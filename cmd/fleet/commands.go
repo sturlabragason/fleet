@@ -451,6 +451,8 @@ var statelessCmds = map[string]func(args []string) error{
 	"logo":      cmdLogo,
 	"doctor":    cmdDoctor,
 	"present":   cmdPresent,
+	// clip-clean is run by tmux's copy-command on each selection (ADR-28).
+	"clip-clean": cmdClipClean,
 	// browser-guard is run by the browser shims on an agent's PATH (ADR-200).
 	"browser-guard": cmdBrowserGuard,
 }

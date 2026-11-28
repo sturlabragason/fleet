@@ -7,6 +7,7 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
 ## 2026-11-29
+- Copying from an agent pane no longer drags Copilot's input-box frame, block glyphs or status bar into the clipboard, and a stray drag on the input box leaves the clipboard alone (ADR-28)
 - Workers now also log each decision they defaulted without asking in a `## Parking lot` section of their result file (the decision, the default taken and how to undo it), so you can review them in one place
 
 ## 2026-11-27

@@ -608,7 +608,7 @@ func tmuxCommands(f *fleet.Fleet) [][]string {
 	}
 	set = append(set, []string{"bind-key", "-n", "M-w", "switch-client", "-T", "fleetwall", "\\;", "display-message", "wall layout: press 1 2 4 6 9 or m (release Alt first)"})
 	set = append(set, mouseSelectBindings()...)
-	if cc := hostCopyCommand(); cc != "" {
+	if cc := hostCopyCommand(f.Exe); cc != "" {
 		set = append(set, []string{"set-option", "-s", "copy-command", cc})
 	}
 	return set

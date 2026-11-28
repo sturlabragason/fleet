@@ -12,6 +12,13 @@ import (
 // TestMain keeps spawns hermetic: the playbook's repo-layer walk stops at the
 // temp root, so no test reads the user's ~/.fleet/worker.md (ADR-62).
 func TestMain(m *testing.M) {
+	// The copy-command tests run this binary as `fleet clip-clean`.
+	if len(os.Args) > 1 && os.Args[1] == "clip-clean" {
+		if err := cmdClipClean(nil); err != nil {
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
 	playbook.Ceiling = os.TempDir()
 	fleet.WakeSettle = 0 // wakes typed at once in tests (ADR-93)
 	os.Exit(testenv.Main(m))

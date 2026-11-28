@@ -22,15 +22,27 @@ func runCopy(t *testing.T, cc, sel string, env ...string) {
 	}
 }
 
+// A clip-clean that cannot run (binary moved, older fleet) must not turn
+// every copy into a no-op: the raw selection is copied instead.
+func TestGuardedCopyFallsBackWhenCleanFails(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "clip")
+	runCopy(t, guardedCopyCommand(filepath.Join(t.TempDir(), "gone"), "tee "+out), "fix it\n")
+	if got, _ := os.ReadFile(out); string(got) != "fix it\n" {
+		t.Errorf("clipboard got %q, want the raw selection", got)
+	}
+}
+
 // A click into a pane runs copy-command with an empty or blank selection;
 // passing that on wiped the user's clipboard.
 func TestGuardedCopySkipsBlankSelections(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "clip")
-	cc := guardedCopyCommand("tee " + out)
+	cc := guardedCopyCommand(os.Args[0], "tee "+out)
 	for _, c := range []struct{ name, sel, want string }{
 		{"empty", "", ""},
 		{"whitespace", " \n\t \n", ""},
-		{"normal", "  hello it's\n\n", "  hello it's\n\n"},
+		{"normal", "  hello it's\n\n", "  hello it's"},
+		{"TUI chrome only", "\n╹▀▀▀▀▀▀▀▀", ""},
+		{"text and chrome", "fix it\n████████", "fix it"},
 	} {
 		os.Remove(out)
 		runCopy(t, cc, c.sel)
@@ -56,7 +68,7 @@ func TestGuardedWlCopyReplacesThePreviousOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	env := []string{"PATH=" + bin + ":" + os.Getenv("PATH"), "XDG_RUNTIME_DIR=" + run}
-	cc := guardedCopyCommand("wl-copy")
+	cc := guardedCopyCommand(os.Args[0], "wl-copy")
 	pidOf := func() int {
 		var p int
 		for i := 0; i < 100; i++ {
