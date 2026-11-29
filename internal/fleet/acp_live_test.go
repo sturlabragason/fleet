@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/tmux"
 )
 
@@ -101,7 +102,7 @@ env = { CLAUDE_CONFIG_DIR = "$HOME/.claude-personal" }
 session_path = "~/.claude-personal/projects/*/{id}.jsonl"
 patterns = "claude"
 acp_from = "claude"
-acp_env = { CLAUDE_CODE_EXECUTABLE = "{command_path}", ANTHROPIC_MODEL = "haiku" }
+acp_env = { CLAUDE_CODE_EXECUTABLE = "{command_path}" }
 `), 0o644)
 	exe := buildFleet(t)
 	tc := &tmux.Client{Socket: fmt.Sprintf("fleet-test-%d", rand.Int63()), Config: "/dev/null"}
@@ -112,7 +113,7 @@ acp_env = { CLAUDE_CODE_EXECUTABLE = "{command_path}", ANTHROPIC_MODEL = "haiku"
 	}
 	dir, wt := t.TempDir(), false
 	const name = "live-claude"
-	a, err := f.SpawnWith(SpawnOpts{Worktree: &wt}, name, "claude-personal", dir,
+	a, err := f.SpawnWith(SpawnOpts{Worktree: &wt, Model: "haiku"}, name, "claude-personal", dir,
 		"Use the Bash tool to run exactly: touch fleet-live.txt  Then reply with the single word DONE.")
 	if err != nil {
 		t.Fatal(err)
@@ -128,8 +129,35 @@ acp_env = { CLAUDE_CODE_EXECUTABLE = "{command_path}", ANTHROPIC_MODEL = "haiku"
 			t.Fatalf("answer: %+v %v", c, err)
 		}
 	}
+	// settle waits for idle and answers any further permission question on
+	// the way: the agent may call fleet-peer (fleet_report) on its own after
+	// the asked-for work, and that tool asks too.
+	settle := func() *board.Agent {
+		t.Helper()
+		deadline := time.Now().Add(180 * time.Second)
+		for {
+			if _, err := f.Refresh(); err != nil {
+				t.Fatal(err)
+			}
+			a := f.Store.Load().Agents[name]
+			switch {
+			case a != nil && a.Status == "idle":
+				return a
+			case time.Now().After(deadline):
+				return waitStatus(t, f, name, "idle", 0)
+			case a != nil && a.Status == "waiting":
+				t.Logf("extra question: %s", a.LastLine)
+				// A stale status can still show the question just answered;
+				// a failed answer is logged and the loop polls again.
+				if c, err := f.Answer(name, "y", ""); err != nil {
+					t.Logf("answer: %+v %v", c, err)
+				}
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+	}
 	answer()
-	idle := waitStatus(t, f, name, "idle", 180*time.Second)
+	idle := settle()
 	if _, err := os.Stat(filepath.Join(dir, "fleet-live.txt")); err != nil {
 		t.Errorf("the allowed command did not run: %v", err)
 	}
@@ -158,7 +186,7 @@ acp_env = { CLAUDE_CODE_EXECUTABLE = "{command_path}", ANTHROPIC_MODEL = "haiku"
 		t.Fatal(err)
 	}
 	answer()
-	waitStatus(t, f, name, "idle", 180*time.Second)
+	settle()
 	p, _ := f.Peek(name, 0)
 	t.Logf("transcript:\n%s", p)
 	if !strings.Contains(p, "fleet-live.txt") {
@@ -168,6 +196,9 @@ acp_env = { CLAUDE_CODE_EXECUTABLE = "{command_path}", ANTHROPIC_MODEL = "haiku"
 	t.Logf("spend: %s (%+v, %v)", sp.Long(), sp, ok)
 	if !ok || sp.Total() == 0 {
 		t.Error("no spend read from the Claude session file")
+	}
+	if !strings.Contains(sp.Model, "haiku") {
+		t.Errorf("ran on %q, want Haiku", sp.Model)
 	}
 	if err := f.Close(name); err != nil {
 		t.Fatal(err)

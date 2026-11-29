@@ -260,7 +260,7 @@ func (p Profile) HasMode(mode string) bool {
 // ClaudeACPVersion pins the Claude ACP adapter (ADR-76). It releases daily,
 // with breaking changes, so bump it on purpose: see DESIGN.md ADR-76 for the
 // steps and TestClaudeACPLive for the check.
-const ClaudeACPVersion = "0.103.0"
+const ClaudeACPVersion = "0.113.0"
 
 // Models for the built-in Claude profiles (ADR-63). The claude CLI takes the
 // alias "opus", which always resolves to the newest model, so it never
