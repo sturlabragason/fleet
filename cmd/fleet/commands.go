@@ -253,6 +253,9 @@ var usage = `usage:
                                             changing code one call or reference away and which branch
                                             merges first; --graph=false turns that off. --graph with no
                                             files checks this worktree's changes. Exit stays the overlap
+                                            answer. A file both sides have committed that git merge-tree
+                                            merges without a conflict is marked "merges clean" and is
+                                            no overlap; so is an append-only doc
   fleet graph [-C dir] [--force] [--path] [--json]
                                             build or refresh the repo's code graph (graphify, optional)
                                             under ~/.fleet/graphs; --path prints its directory for
@@ -298,7 +301,9 @@ var usage = `usage:
                                             another agent's claim: renumber via fleet adr claim.
                                             The check and the docs come from .fleet/repo.toml, else
                                             make build && go vet, CHANGELOG.md and DESIGN.md.
-                                            --dry-run prints the order it would take. Never pushes,
+                                            --dry-run prints the order it would take, with the files
+                                            git merge-tree says really conflict; an overlap that merges
+                                            clean sets no order. Never pushes,
                                             never removes the worktree
   fleet merge --queue [--dry-run [--json]] [--check CMD] [branch...]
                                             land the named or all ready branches (pushed, CI green

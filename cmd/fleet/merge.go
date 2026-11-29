@@ -53,6 +53,7 @@ func cmdMerge(args []string) error {
 		if err != nil {
 			return fail(err)
 		}
+		p.Predict(context.Background(), cfg.AppendOnly)
 		taken := adrTaken(p.Dir, p.Branch)
 		if *asJSON {
 			out := struct {

@@ -424,3 +424,98 @@ func TestMergeAddsFleetAgentTrailer(t *testing.T) {
 		})
 	}
 }
+
+// ADR-223: git merge-tree tells an overlap that merges clean, which no longer
+// orders the merge, from one that really conflicts; a file only uncommitted
+// on one side, or a merge-tree failure, keeps the file-overlap order.
+func TestPlanPredict(t *testing.T) {
+	const seed = "package code\n\nconst A = 1\n\n\n\nconst B = 1\n"
+	tests := []struct {
+		name      string
+		a, b      string // code.go in a (committed) and in b
+		bDirty    bool   // b leaves its code.go uncommitted
+		badHead   bool   // a's head is no commit: merge-tree fails
+		clean     bool
+		conflicts []string
+		step      string
+	}{
+		{name: "different lines", a: "const A = 2", b: "const B = 2", clean: true, step: "no order with fleet/a"},
+		{name: "same line", a: "const A = 2", b: "const A = 3", conflicts: []string{"code.go"}, step: "wait for fleet/a"},
+		{name: "uncommitted", a: "const A = 2", b: "const B = 2", bDirty: true, step: "wait for fleet/a"},
+		{name: "merge-tree fails", a: "const A = 2", b: "const B = 2", badHead: true, step: "wait for fleet/a"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			repo, wts := mergeRepo(t, "a", "b")
+			write(t, repo, "code.go", seed)
+			run(t, repo, "commit", "-qam", "seed code")
+			for _, n := range []string{"a", "b"} {
+				run(t, wts[n], "merge", "-q", "--ff-only", "main")
+			}
+			write(t, wts["a"], "code.go", strings.Replace(seed, tc.a[:7], tc.a, 1))
+			run(t, wts["a"], "commit", "-qam", "feat: a")
+			write(t, wts["b"], "code.go", strings.Replace(seed, tc.b[:7], tc.b, 1))
+			write(t, wts["b"], "b.go", "package b\n")
+			run(t, wts["b"], "add", "b.go")
+			if !tc.bDirty {
+				run(t, wts["b"], "commit", "-qam", "feat: b")
+			}
+			p, err := NewPlan(wts["b"])
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.badHead {
+				p.Neighbours[0].head = strings.Repeat("0", 40)
+			}
+			p.Predict(t.Context(), DefaultRepoConfig().AppendOnly)
+			n := p.Neighbours[0]
+			if p.Predicted == tc.badHead || n.Clean != tc.clean || n.First == tc.clean || strings.Join(n.Conflicts, ",") != strings.Join(tc.conflicts, ",") {
+				t.Fatalf("plan predicted=%v neighbour %+v", p.Predicted, n)
+			}
+			if steps := strings.Join(p.Steps(), "\n"); !strings.Contains(steps, tc.step) {
+				t.Errorf("steps missing %q:\n%s", tc.step, steps)
+			}
+		})
+	}
+}
+
+// ADR-223: an overlap only in the append-only docs merges clean without
+// asking git; a conflict with main shows on the rebase line.
+func TestPlanPredictDocsAndBase(t *testing.T) {
+	repo, wts := mergeRepo(t, "a", "b")
+	for _, n := range []string{"a", "b"} {
+		write(t, wts[n], "CHANGELOG.md", "# What's new\n\n## 2026-11-05\n- from "+n+"\n- base line\n")
+		write(t, wts[n], "code.go", "package code\n\nconst A = \""+n+"\"\n")
+		run(t, wts[n], "commit", "-qam", "feat: "+n)
+	}
+	write(t, repo, "code.go", "package code\n\nconst A = \"main\"\n")
+	run(t, repo, "commit", "-qam", "main moves")
+	run(t, wts["a"], "reset", "-q", "--hard", "HEAD~1")
+	write(t, wts["a"], "CHANGELOG.md", "# What's new\n\n## 2026-11-05\n- from a\n- base line\n")
+	run(t, wts["a"], "commit", "-qam", "docs: a")
+
+	p, err := NewPlan(wts["b"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Predict(t.Context(), DefaultRepoConfig().AppendOnly)
+	if len(p.Neighbours) != 1 || !p.Neighbours[0].Clean {
+		t.Fatalf("CHANGELOG-only overlap should merge clean: %+v", p.Neighbours)
+	}
+	if strings.Join(p.Conflicts, ",") != "code.go" {
+		t.Fatalf("conflicts with main %q, want code.go", p.Conflicts)
+	}
+	if steps := strings.Join(p.Steps(), "\n"); !strings.Contains(steps, "behind); git merge-tree: conflicts in code.go") {
+		t.Errorf("rebase step:\n%s", steps)
+	}
+}
+
+// A path Changes quoted can't be matched with merge-tree's raw names, so it
+// stays a plain overlap rather than reading as clean.
+func TestPredictQuotedPathStaysOverlap(t *testing.T) {
+	q := `"\303\270.txt"`
+	vs, err := predict(t.Context(), t.TempDir(), "HEAD", map[string]bool{q: true}, []overlapCheck{{head: "x", files: []string{q}}}, nil)
+	if err != nil || len(vs[0].clean)+len(vs[0].conflicts) != 0 {
+		t.Fatalf("verdict %+v err %v", vs, err)
+	}
+}

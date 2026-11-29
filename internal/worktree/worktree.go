@@ -29,6 +29,7 @@ type Worktree struct {
 	Prunable bool     `json:"-"`
 	Files    []string `json:"files"`
 	Merged   bool     `json:"merged,omitempty"` // its work is in main (Merged); only `fleet touching --all` lists one with no tracked changes
+	Clean    []string `json:"clean,omitempty"`  // of Files, the ones that merge with ours without a conflict (Touching, ADR-223)
 }
 
 // Parse reads `git worktree list --porcelain` output.

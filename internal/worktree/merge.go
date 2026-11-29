@@ -26,7 +26,11 @@ type Plan struct {
 	Behind     int         `json:"behind"`
 	Files      []string    `json:"files"`
 	Neighbours []Neighbour `json:"neighbours"`
-	ignore     []string
+	// Predicted: git merge-tree checked the overlaps (Predict, ADR-223);
+	// Conflicts are the files the rebase onto Base would stop on.
+	Predicted bool     `json:"predicted,omitempty"`
+	Conflicts []string `json:"conflicts,omitempty"`
+	ignore    []string
 }
 
 // Neighbour is another worktree that changes some of the same files. Files is
@@ -37,6 +41,12 @@ type Neighbour struct {
 	Files  []string `json:"files"`
 	First  bool     `json:"first"` // it merges before us
 	Why    string   `json:"why"`
+	// Clean: every overlapping file merges without a conflict, so no order
+	// is needed; Conflicts are the ones git merge-tree says conflict (ADR-223).
+	Clean     bool     `json:"clean,omitempty"`
+	Conflicts []string `json:"conflicts,omitempty"`
+	head      string
+	hasOurs   bool // its branch already contains ours
 }
 
 // NewPlan reads the branch state `fleet merge` acts on. It fails when dir is
@@ -83,10 +93,10 @@ func NewPlan(dir string, ignore ...string) (*Plan, error) {
 		total[w.Path] = len(w.Files)
 	}
 	for _, w := range Overlap(others, p.Files) {
-		o := Neighbour{Path: w.Path, Branch: w.Branch, Files: w.Files}
+		o := Neighbour{Path: w.Path, Branch: w.Branch, Files: w.Files, head: w.Head}
 		switch {
 		case p.Ahead > 0 && contains(w.Path, head):
-			o.First, o.Why = true, "its branch already contains ours"
+			o.First, o.Why, o.hasOurs = true, "its branch already contains ours", true
 		case total[w.Path] != len(p.Files):
 			o.First = total[w.Path] < len(p.Files)
 			o.Why = "fewer touched files merge first (cheaper rebase)"
@@ -105,17 +115,23 @@ func (p *Plan) Steps() []string {
 	var s []string
 	for _, o := range p.Neighbours {
 		if o.First {
-			s = append(s, fmt.Sprintf("wait for %s (%s): %s — overlaps %s",
-				o.Branch, o.Path, o.Why, strings.Join(o.Files, ", ")))
+			s = append(s, fmt.Sprintf("wait for %s (%s): %s — overlaps %s%s",
+				o.Branch, o.Path, o.Why, strings.Join(o.Files, ", "), conflictNote(o.Conflicts)))
 		}
 	}
 	for _, o := range p.Neighbours {
-		if !o.First {
-			s = append(s, fmt.Sprintf("go before %s (%s): %s", o.Branch, o.Path, o.Why))
+		if !o.First && !o.Clean {
+			s = append(s, fmt.Sprintf("go before %s (%s): %s%s", o.Branch, o.Path, o.Why, conflictNote(o.Conflicts)))
+		}
+	}
+	for _, o := range p.Neighbours {
+		if o.Clean {
+			s = append(s, fmt.Sprintf("no order with %s (%s): overlaps %s, merges clean",
+				o.Branch, o.Path, strings.Join(o.Files, ", ")))
 		}
 	}
 	s = append(s,
-		fmt.Sprintf("rebase %s onto %s (%d ahead, %d behind)", p.Branch, p.Base, p.Ahead, p.Behind),
+		fmt.Sprintf("rebase %s onto %s (%d ahead, %d behind)%s", p.Branch, p.Base, p.Ahead, p.Behind, conflictNote(p.Conflicts)),
 		"run the checks on the rebased branch",
 		fmt.Sprintf("merge %s into %s in %s (fast-forward when possible, else --no-ff)", p.Branch, p.Base, p.BaseDir),
 		fmt.Sprintf("run the checks again on %s", p.Base))

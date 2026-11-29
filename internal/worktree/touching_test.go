@@ -49,3 +49,39 @@ func TestTouchingLeavesOutMergedWorktrees(t *testing.T) {
 		t.Errorf("--all: %+v, left %d", ws, left)
 	}
 }
+
+// ADR-223: a file both worktrees have committed that merges clean is no
+// overlap for Touching; a real conflict still is.
+func TestTouchingMergesClean(t *testing.T) {
+	const seed = "package code\n\nconst A = 1\n\n\n\nconst B = 1\n"
+	for _, tc := range []struct {
+		name, b string
+		overlap bool
+	}{
+		{"clean", "const B = 2", false},
+		{"conflict", "const A = 3", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo, wts := mergeRepo(t, "a", "b")
+			write(t, repo, "code.go", seed)
+			run(t, repo, "commit", "-qam", "seed code")
+			for _, n := range []string{"a", "b"} {
+				run(t, wts[n], "merge", "-q", "--ff-only", "main")
+			}
+			write(t, wts["a"], "code.go", strings.Replace(seed, "const A = 1", "const A = 2", 1))
+			run(t, wts["a"], "commit", "-qam", "feat: a")
+			write(t, wts["b"], "code.go", strings.Replace(seed, tc.b[:7]+" = 1", tc.b, 1))
+			run(t, wts["b"], "commit", "-qam", "feat: b")
+			ws, overlap, _, err := Touching(t.Context(), wts["b"], wts["b"], []string{"code.go"}, nil, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(ws) != 1 || overlap != tc.overlap || (len(ws[0].Clean) == 1) == tc.overlap {
+				t.Fatalf("ws %+v overlap %v", ws, overlap)
+			}
+			if txt := TouchingText(ws, true, 0); strings.Contains(txt, "merges clean") == tc.overlap {
+				t.Errorf("text:\n%s", txt)
+			}
+		})
+	}
+}
