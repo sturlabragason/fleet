@@ -29,7 +29,7 @@ func TestWritePlugin(t *testing.T) {
 	if err := json.Unmarshal(b, &hooks); err != nil {
 		t.Fatal(err)
 	}
-	for _, e := range []string{"Stop", "SubagentStart", "SubagentStop", "PermissionRequest", "SessionEnd"} {
+	for _, e := range []string{"Stop", "StopFailure", "SubagentStart", "SubagentStop", "PermissionRequest", "PostCompact", "ErrorOccurred", "SessionEnd"} {
 		h := hooks.Hooks[e]
 		if len(h) != 1 || len(h[0].Hooks) != 1 || h[0].Hooks[0].Command != "/bin/fleet hook "+strings.ToLower(e)+" --agent a1" {
 			t.Errorf("%s hook %+v", e, h)

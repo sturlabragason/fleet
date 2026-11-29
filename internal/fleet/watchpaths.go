@@ -93,7 +93,9 @@ func (f *Fleet) resolveGlob(agent, g string) string {
 //     pane, nor on Esc, /clear or /compact, the screen shows it. A screen
 //     that matched nothing never clears a hook;
 //   - the hook says working and is older than HookWorkingMax: a tool killed
-//     mid-tool-call leaves its last PreToolUse behind (ADR-49).
+//     mid-tool-call leaves its last PreToolUse behind (ADR-49). An error
+//     hook (StopFailure, ErrorOccurred) ages out the same way, so a stopped
+//     agent reads idle again and its wakes and usage-limit continue fire.
 func (f *Fleet) hookState(a *board.Agent, screen status.Status) (status.State, bool) {
 	s, ok := status.ReadState(status.StateDir(f.Home), a.Name)
 	if !ok || screen == status.Waiting || screen == status.Error {
@@ -103,14 +105,15 @@ func (f *Fleet) hookState(a *board.Agent, screen status.Status) (status.State, b
 	if yields && !s.At.After(a.LastChange) {
 		return status.State{}, false
 	}
-	if s.Status == status.Working && time.Since(s.At) > HookWorkingMax {
+	if (s.Status == status.Working || s.Status == status.Error) && time.Since(s.At) > HookWorkingMax {
 		return status.State{}, false
 	}
 	return s, true
 }
 
-// HookWorkingMax is how long a hook may hold an agent at "working" with no
-// newer evidence; after that the screen decides again (ADR-49).
+// HookWorkingMax is how long a hook may hold an agent at "working" or
+// "error" with no newer evidence; after that the screen decides again
+// (ADR-49, ADR-205).
 const HookWorkingMax = 2 * time.Minute
 
 // applyHook lets a hook decide the status and, for a prompt, the line shown

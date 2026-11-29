@@ -119,6 +119,8 @@ func TestHookPrecedence(t *testing.T) {
 		{"waiting hook yields to a newer pane", "idle.txt", "notification", before, status.Idle},
 		{"newer waiting hook stands", "idle.txt", "notification", after, status.Waiting},
 		{"stale working hook falls back", "idle.txt", "pretooluse", stale, status.Idle},
+		{"API error event beats an idle screen", "idle.txt", "stopfailure", before, status.Error},
+		{"stale error hook falls back", "idle.txt", "stopfailure", stale, status.Idle},
 		{"no event uses screen: working", "working.txt", none, 0, status.Working},
 		{"no event uses screen: idle", "idle.txt", none, 0, status.Idle},
 	} {

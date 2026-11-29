@@ -22,8 +22,10 @@ const PluginName = "fleet"
 // pluginEvents are the hook events the plugin wires to `fleet hook`, in
 // Claude Code's names. Copilot reads a Claude-format hooks.json and maps
 // them to its own (Stop → agentStop, UserPromptSubmit → userPromptSubmitted).
+// Each tool ignores the other's events (ErrorOccurred is Copilot's only;
+// StopFailure and PostCompact are Claude's).
 var pluginEvents = []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Notification",
-	"PermissionRequest", "Stop", "SubagentStart", "SubagentStop", "PreCompact", "SessionEnd"}
+	"PermissionRequest", "Stop", "StopFailure", "SubagentStart", "SubagentStop", "PreCompact", "PostCompact", "ErrorOccurred", "SessionEnd"}
 
 // PluginDir is agent name's fleet plugin dir under the fleet home.
 func PluginDir(home, name string) string { return filepath.Join(home, "plugins", name) }

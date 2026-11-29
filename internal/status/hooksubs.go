@@ -39,6 +39,13 @@ type Payload struct {
 	Prompt string
 	// TranscriptPath is Claude's session transcript (transcript_path).
 	TranscriptPath string
+	// Error is why a turn failed: Claude's StopFailure error type and
+	// error_details, or Copilot's ErrorOccurred error.message.
+	Error string
+	// Recoverable is Copilot's ErrorOccurred flag: the agent goes on.
+	Recoverable bool
+	// Trigger is what started a compaction: "manual" or "auto".
+	Trigger string
 }
 
 // ParsePayload reads a hook's JSON; anything it can't read is empty.
@@ -58,6 +65,12 @@ func ParsePayload(b []byte) Payload {
 		ActiveC   bool   `json:"stopHookActive"`
 		Prompt    string `json:"prompt"`
 		TxPath    string `json:"transcript_path"`
+		// error is a string in Claude's StopFailure, an object in
+		// Copilot's ErrorOccurred.
+		Error       json.RawMessage `json:"error"`
+		Details     string          `json:"error_details"`
+		Recoverable bool            `json:"recoverable"`
+		Trigger     string          `json:"trigger"`
 	}
 	if json.Unmarshal(b, &r) != nil {
 		return Payload{}
@@ -77,7 +90,29 @@ func ParsePayload(b []byte) Payload {
 		StopHookActive:   r.ActiveS || r.ActiveC,
 		Prompt:           strings.TrimSpace(r.Prompt),
 		TranscriptPath:   r.TxPath,
+		Error:            errorText(r.Error, r.Details),
+		Recoverable:      r.Recoverable,
+		Trigger:          r.Trigger,
 	}
+}
+
+// errorText is a hook's error as one line: Claude's "rate_limit" with its
+// details, or the message of Copilot's {message, name}.
+func errorText(raw json.RawMessage, details string) string {
+	var text string
+	if json.Unmarshal(raw, &text) != nil {
+		var obj struct{ Message, Name string }
+		_ = json.Unmarshal(raw, &obj) // not an object either: no error text
+		text = obj.Message
+		if text == "" {
+			text = obj.Name
+		}
+	}
+	text = strings.TrimSpace(text)
+	if d := strings.TrimSpace(details); d != "" && text != "" {
+		return text + ": " + d
+	}
+	return text
 }
 
 // WaitingFor is the line a waiting event shows: the hook's message, else

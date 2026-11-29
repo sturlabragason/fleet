@@ -46,6 +46,9 @@ var hookEvents = map[string]Status{
 	"userpromptsubmitted": Working,
 	"sessionstart":        Working,
 	"precompact":          Working,
+	"postcompact":         Idle,  // an auto-compact mid-turn stays working (Payload.Adjust)
+	"stopfailure":         Error, // Claude's turn ended on an API error, instead of Stop
+	"erroroccurred":       Error, // Copilot; a recoverable one changes nothing (Payload.Adjust)
 	"sessionend":          Idle,
 	// Pi's events, from fleet's Pi extension (ADR-148). agent_settled, not
 	// agent_end: Pi may still retry, compact or run a queued message.
@@ -60,8 +63,9 @@ var hookEvents = map[string]Status{
 
 // HookEvents are the event names `fleet hook` knows, for the CLI's usage text.
 func HookEvents() []string {
-	return []string{"agent_settled", "agent_start", "agentstop", "notification", "posttooluse", "posttoolusefailure", "precompact", "pretooluse",
-		"sessionend", "sessionstart", "stop", "subagentstart", "subagentstop", "ui_prompt_start", "userpromptsubmit", "userpromptsubmitted"}
+	return []string{"agent_settled", "agent_start", "agentstop", "erroroccurred", "notification", "postcompact", "posttooluse", "posttoolusefailure",
+		"precompact", "pretooluse", "sessionend", "sessionstart", "stop", "stopfailure", "subagentstart", "subagentstop", "ui_prompt_start",
+		"userpromptsubmit", "userpromptsubmitted"}
 }
 
 // PromptEvent reports whether event is a submitted prompt.
@@ -85,6 +89,30 @@ func EventState(event, waitingFor string, now time.Time) (State, bool) {
 		return State{}, false
 	}
 	return State{Status: st, WaitingFor: waitingFor, Event: normEvent(event), At: now}, true
+}
+
+// Adjust folds what a hook's payload says into the state its event implies.
+// ok=false when the event changes no status: a recoverable Copilot error.
+// Claude's idle_prompt notice is idle; an auto-compact runs inside a turn,
+// so the turn goes on; an error takes the payload's error as its line (a
+// failed tool call's error stays off a working tile), any other state the
+// payload's message.
+func (p Payload) Adjust(event string, s State) (State, bool) {
+	e := normEvent(event)
+	switch {
+	case e == "erroroccurred" && p.Recoverable:
+		return s, false
+	case p.IdleNotice():
+		s.Status, s.WaitingFor = Idle, ""
+	case e == "postcompact" && p.Trigger == "auto":
+		s.Status = Working
+	case s.WaitingFor != "":
+	case s.Status == Error:
+		s.WaitingFor = p.Error
+	default:
+		s.WaitingFor = p.WaitingFor(event)
+	}
+	return s, true
 }
 
 func normEvent(e string) string {
