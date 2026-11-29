@@ -6,7 +6,7 @@ Phase 1 runs in **dry-run mode by default**: it reads quotas, computes how many 
 
 ## How it works
 
-On each tick (`fleet burn --tick`), for every profile listed in `[burn] profiles`:
+On each tick (`fleet burn --tick`), fleet refreshes the board as `fleet ls` does, then for every profile listed in `[burn] profiles`:
 
 1. **Read quota** using the profile's reader:
    - `agy`: runs `agy -p /quota` (no model call) and parses every weekly and 5-hour window.
@@ -42,6 +42,9 @@ min_samples = 3
 tag = "burn"
 allow_overage = false
 
+[burn.agy]
+group = "claude"          # optional: track one model group ("Gemini Models", "Claude and GPT models"); default is the soonest reset of any group
+
 [burn.pi]
 reader = "nanogpt"
 token_env = "NANOGPT_MANAGEMENT_TOKEN" # optional scoped read-only token
@@ -66,6 +69,7 @@ fleet burn --tick --live        # live tick for one run
 fleet burn --json               # machine-readable plan
 fleet burn --profile agy        # check one profile
 fleet burn --review             # write morning Accept/Reject HTML review page for fleet/burn-* branches
+                                # in this repo and every +burn task's dir
 ```
 
 ## Systemd user timer

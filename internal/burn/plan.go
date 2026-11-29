@@ -121,9 +121,12 @@ func planProfile(in PlanInput, q Quota, activeBurn, totalWorking *int, queue []T
 		pp.SkipReason = "overage/extra usage is enabled"
 		return pp
 	}
-	w, ok := q.PrimaryWindow(pcfg.QuotaWindow)
+	w, ok := q.InGroup(pcfg.Group).PrimaryWindow(pcfg.QuotaWindow)
 	if !ok {
 		pp.SkipReason = "no quota window reported"
+		if pcfg.Group != "" {
+			pp.SkipReason = fmt.Sprintf("no quota window in group %q", pcfg.Group)
+		}
 		return pp
 	}
 	pp.Window = &w

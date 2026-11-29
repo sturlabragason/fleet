@@ -47,6 +47,9 @@ min_samples = 5
 tag = "+burn"
 allow_overage = false
 
+[burn.agy]
+group = "claude"
+
 [burn.pi]
 reader = "nanogpt"
 window = "24h"
@@ -87,6 +90,10 @@ allow_overage = true
 	}
 	if pi.MaxPerTick != 3 {
 		t.Fatalf("pi MaxPerTick = %d, want inherited 3", pi.MaxPerTick)
+	}
+
+	if g := b.ForProfile("agy").Group; g != "claude" {
+		t.Fatalf("agy Group = %q, want claude", g)
 	}
 
 	ct := b.ForProfile("claude-team-a")

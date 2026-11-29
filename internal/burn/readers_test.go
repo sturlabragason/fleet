@@ -371,6 +371,14 @@ func TestParseUsageBarJSON(t *testing.T) {
 			input: `{"entries":[{"id":"openai@x","metrics":[{"label":"Weekly (7d)","percent":1}]},{"id":"anthropic","error":null,"metrics":[{"label":"Weekly (7d)","percent":40,"reset_at":"2026-11-29T10:00:00Z"}]}]}`,
 			want:  []Window{{Group: "anthropic", Kind: "weekly", Label: "Weekly (7d)", RemainingPct: 60, ResetAt: time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC)}},
 		},
+		{
+			name:  "raw snake_case labels classify",
+			input: `{"entries":[{"id":"anthropic@x","metrics":[{"label":"five_hour","percent":10,"reset_at":"2026-11-29T10:00:00Z"},{"label":"seven_day","percent":20,"reset_at":"2026-11-30T10:00:00Z"}]}]}`,
+			want: []Window{
+				{Group: "anthropic@x", Kind: "5h", Label: "five_hour", RemainingPct: 90, ResetAt: time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC)},
+				{Group: "anthropic@x", Kind: "weekly", Label: "seven_day", RemainingPct: 80, ResetAt: time.Date(2026, 11, 30, 10, 0, 0, 0, time.UTC)},
+			},
+		},
 		{name: "entry error is reported", input: usageBarFixture, account: "broken", wantErr: true},
 		{name: "unknown account", input: usageBarFixture, account: "team", wantErr: true},
 		{name: "no account with several entries", input: usageBarFixture, wantErr: true},

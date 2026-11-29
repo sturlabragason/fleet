@@ -201,7 +201,7 @@ func classifyWindowKind(label string) string {
 	switch {
 	case strings.Contains(lower, "five hour") || strings.Contains(lower, "5h") || strings.Contains(lower, "5-hour") || strings.Contains(lower, "5 hour") || strings.Contains(lower, "five_hour"):
 		return "5h"
-	case strings.Contains(lower, "weekly") || strings.Contains(lower, "7d"):
+	case strings.Contains(lower, "weekly") || strings.Contains(lower, "7d") || strings.Contains(lower, "seven_day"):
 		return "weekly"
 	case strings.Contains(lower, "daily") || strings.Contains(lower, "24h"):
 		return "daily"

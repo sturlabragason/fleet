@@ -36,7 +36,7 @@ func cmdBurn(f *fleet.Fleet, args []string) error {
 	now := time.Now()
 
 	if *review {
-		return runBurnReview(ctx, f.Home, now, *outPath, os.Stdout)
+		return runBurnReview(ctx, f.Home, f.Prefs.Burn().Tag, now, *outPath, os.Stdout)
 	}
 
 	cfg := f.Prefs.Burn()
@@ -95,10 +95,15 @@ func cmdBurn(f *fleet.Fleet, args []string) error {
 	cwd, _ := os.Getwd()
 	tasks = burn.DropPendingReview(ctx, tasks, cwd)
 
-	st := f.Store.Load()
-	agents := make([]*board.Agent, 0, len(st.Agents))
-	for _, a := range st.Agents {
-		agents = append(agents, a)
+	// Refresh as `fleet ls` does: the timer runs with no TUI open, and a stale
+	// "working" entry with no pane would hold a burn slot.
+	agents, err := f.Refresh()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "fleet burn: warning: board refresh: %v\n", err)
+		agents = nil
+		for _, a := range f.Store.Load().Agents {
+			agents = append(agents, a)
+		}
 	}
 
 	res := burn.Plan(burn.PlanInput{
@@ -162,14 +167,26 @@ func executeBurnActions(f *fleet.Fleet, res *burn.TickResult) {
 	}
 }
 
-func runBurnReview(ctx context.Context, home string, now time.Time, outPath string, stdout io.Writer) error {
+func runBurnReview(ctx context.Context, home, tag string, now time.Time, outPath string, stdout io.Writer) error {
 	cwd, err := os.Getwd()
 	if err != nil {
 		return fmt.Errorf("getwd: %w", err)
 	}
-	branches, err := burn.CollectBurnBranches(ctx, cwd)
+	// Burn agents work in their task's repo, so look there as well as here.
+	dirs := []string{cwd}
+	tasks, err := burn.ReadTasks(ctx, tag)
 	if err != nil {
-		return err
+		fmt.Fprintf(os.Stderr, "fleet burn: warning: only %s reviewed: %v\n", cwd, err)
+	}
+	for _, t := range tasks {
+		dirs = append(dirs, t.WorkDir(cwd))
+	}
+	branches, err := burn.CollectReviewBranches(ctx, dirs)
+	if err != nil {
+		if len(branches) == 0 {
+			return err
+		}
+		fmt.Fprintf(os.Stderr, "fleet burn: warning: %v\n", err)
 	}
 	html, err := burn.RenderReviewHTML(now, branches)
 	if err != nil {

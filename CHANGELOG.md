@@ -6,6 +6,12 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
+## 2026-11-30
+
+- `fleet burn`: `[burn.<profile>] group = "claude"` makes the planner follow one agy model group instead of whichever group resets first (ADR-190)
+- `fleet burn --review` lists `fleet/burn-*` branches from every `+burn` task's repo, not only the repo it runs in, and names the repo on each card (ADR-190)
+- `fleet burn --tick` refreshes the board first, so a burn agent whose pane is gone no longer holds a burn slot (ADR-190)
+
 ## 2026-11-29
 
 - Sending to a Claude Code agent with messages queued no longer asks for confirmation: the "⎿  Queued · ctrl+x ctrl+s to send now" block is not taken for a prompt.

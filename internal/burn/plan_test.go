@@ -2,6 +2,8 @@ package burn
 
 import (
 	"os/exec"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -199,5 +201,75 @@ func TestDropPendingReview(t *testing.T) {
 	}, dir)
 	if len(got) != 1 || got[0].AgentName() != "burn-bbbbbbbb" {
 		t.Fatalf("want only burn-bbbbbbbb, got %+v", got)
+	}
+}
+
+func TestPlanAgyGroup(t *testing.T) {
+	now := time.Date(2026, 11, 30, 8, 0, 0, 0, time.UTC)
+	// Group names as `agy -p /quota` prints them; Gemini resets first.
+	windows := []Window{
+		{Group: "Gemini Models", Kind: "weekly", RemainingPct: 91, ResetAt: now.Add(4 * time.Hour)},
+		{Group: "Claude and GPT models", Kind: "weekly", RemainingPct: 40, ResetAt: now.Add(6 * time.Hour)},
+	}
+	tests := []struct {
+		group     string
+		wantGroup string
+		wantSkip  string
+	}{
+		{group: "", wantGroup: "Gemini Models"},
+		{group: "claude", wantGroup: "Claude and GPT models"},
+		{group: "GEMINI", wantGroup: "Gemini Models"},
+		{group: "argon", wantSkip: `no quota window in group "argon"`},
+	}
+	for _, tc := range tests {
+		t.Run(tc.group, func(t *testing.T) {
+			cfg := prefs.DefaultBurn()
+			cfg.PerProfile["agy"] = prefs.BurnProfile{ReservePct: -1, Group: tc.group}
+			res := Plan(PlanInput{Now: now, Config: cfg, Quotas: []Quota{{Profile: "agy", Reader: "agy", Available: true, Windows: windows}}})
+			pp := res.Profiles[0]
+			if tc.wantSkip != "" {
+				if pp.SkipReason != tc.wantSkip {
+					t.Fatalf("skip = %q, want %q", pp.SkipReason, tc.wantSkip)
+				}
+				return
+			}
+			if pp.Window == nil || pp.Window.Group != tc.wantGroup {
+				t.Fatalf("window = %+v, want group %q", pp.Window, tc.wantGroup)
+			}
+		})
+	}
+}
+
+func TestCollectReviewBranches(t *testing.T) {
+	git := func(dir string, args ...string) {
+		t.Helper()
+		full := append([]string{"-C", dir, "-c", "user.email=t@example.com", "-c", "user.name=t"}, args...)
+		if out, err := exec.CommandContext(t.Context(), "git", full...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	root := t.TempDir()
+	a, b := filepath.Join(root, "repo-a"), filepath.Join(root, "repo-b")
+	for _, d := range []string{a, b} {
+		git(root, "init", "-q", "-b", "main", d)
+		git(d, "commit", "-q", "--allow-empty", "-m", "init")
+		git(d, "switch", "-q", "-c", "fleet/burn-"+filepath.Base(d)[5:]+"0000000")
+		git(d, "commit", "-q", "--allow-empty", "-m", "feat: work")
+		git(d, "switch", "-q", "main")
+	}
+	wt := filepath.Join(root, "repo-a.wt")
+	git(a, "worktree", "add", "-q", wt, "-b", "fleet/other")
+
+	got, err := CollectReviewBranches(t.Context(), []string{a, wt, b, filepath.Join(root, "missing")})
+	if err == nil {
+		t.Error("want an error for the missing dir")
+	}
+	want := []string{"repo-a:fleet/burn-a0000000", "repo-b:fleet/burn-b0000000"}
+	var have []string
+	for _, br := range got {
+		have = append(have, br.Repo+":"+br.Branch)
+	}
+	if !slices.Equal(have, want) {
+		t.Fatalf("branches = %v, want %v", have, want)
 	}
 }

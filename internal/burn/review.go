@@ -3,19 +3,55 @@ package burn
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"html/template"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 )
 
 // BranchSummary describes one fleet/burn-* branch for the morning review page.
 type BranchSummary struct {
+	Repo    string `json:"repo,omitempty"` // repository directory name
 	Branch  string `json:"branch"`
 	Commits int    `json:"commits"`
 	Subject string `json:"subject"`
 	Stat    string `json:"stat"`
+}
+
+// CollectReviewBranches gathers fleet/burn-* branches from the repos of dirs
+// (the working directory and each +burn task's dir), once per repository:
+// worktrees of one repo share its branches. A dir that fails is skipped and
+// its error returned alongside the branches found in the others.
+func CollectReviewBranches(ctx context.Context, dirs []string) ([]BranchSummary, error) {
+	seen := map[string]bool{}
+	var all []BranchSummary
+	var errs []error
+	for _, d := range dirs {
+		common, err := gitOut(ctx, d, "rev-parse", "--path-format=absolute", "--git-common-dir")
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s: not a git repository: %w", d, err))
+			continue
+		}
+		common = strings.TrimSpace(common)
+		if seen[common] {
+			continue
+		}
+		seen[common] = true
+		bs, err := CollectBurnBranches(ctx, d)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		repo := filepath.Base(strings.TrimSuffix(common, string(filepath.Separator)+".git"))
+		for i := range bs {
+			bs[i].Repo = repo
+		}
+		all = append(all, bs...)
+	}
+	return all, errors.Join(errs...)
 }
 
 // CollectBurnBranches inspects git in dir for local fleet/burn-* branches ahead of main.
@@ -128,9 +164,9 @@ var reviewTmpl = template.Must(template.New("review").Parse(`<!doctype html>
 <div class="card">No <code>fleet/burn-*</code> branches waiting for review.</div>
 {{end}}
 {{range .Branches}}
-<div class="card" data-branch="{{.Branch}}">
+<div class="card" data-branch="{{.Branch}}" data-repo="{{.Repo}}">
   <div class="row">
-    <div><span class="branch">{{.Branch}}</span> · {{.Commits}} commit(s)</div>
+    <div>{{if .Repo}}<span class="meta">{{.Repo}}</span> · {{end}}<span class="branch">{{.Branch}}</span> · {{.Commits}} commit(s)</div>
     <div class="picks">
       <button type="button" class="pick" data-val="accept" onclick="pick(this)">Accept</button>
       <button type="button" class="pick" data-val="reject" onclick="pick(this)">Reject</button>
@@ -155,7 +191,7 @@ function pick(btn) {
 function exportPicks() {
   const picks = {};
   document.querySelectorAll('.card[data-branch]').forEach(c => {
-    picks[c.dataset.branch] = c.dataset.choice || 'undecided';
+    picks[(c.dataset.repo ? c.dataset.repo + ':' : '') + c.dataset.branch] = c.dataset.choice || 'undecided';
   });
   const json = JSON.stringify({ generated: {{.Generated}}, decisions: picks }, null, 2);
   const out = document.getElementById('out');

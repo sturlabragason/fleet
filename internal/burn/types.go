@@ -7,6 +7,8 @@ package burn
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/prefs"
@@ -35,6 +37,19 @@ type Quota struct {
 	Hint      string    `json:"hint,omitempty"`
 	Windows   []Window  `json:"windows,omitempty"`
 	FetchedAt time.Time `json:"fetched_at"`
+}
+
+// InGroup returns q with only the windows whose Group contains group
+// (case-insensitive); an empty group keeps them all.
+func (q Quota) InGroup(group string) Quota {
+	if group == "" {
+		return q
+	}
+	g := strings.ToLower(group)
+	q.Windows = slices.DeleteFunc(slices.Clone(q.Windows), func(w Window) bool {
+		return !strings.Contains(strings.ToLower(w.Group), g)
+	})
+	return q
 }
 
 // PrimaryWindow selects the window matching kind (default "weekly") with the
