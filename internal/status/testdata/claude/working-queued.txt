@@ -1,0 +1,14 @@
+● Running grep -rlE "page publish|brief" ./docs | head · 1m 56s
+  ⎿  $ grep -rlE "page publish|brief" ./docs 2>/dev/null | grep -iE "brief|page" | head
+     (ctrl+b ctrl+b (twice) to run in background)
+
+❯ urgent: the user: no grip tape at all, not even fun/graphic ones. Leave grip tape off the list.
+
+❯ urgent: the user: no light-up wheels either. Leave them off the list.
+  ⎿  Queued · ctrl+x ctrl+s to send now
+
+✶ Jitterbugging… (6m 53s · ↓ 9.9k tokens)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Press up to edit queued messages
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · esc to interrupt

@@ -7,6 +7,8 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
 ## 2026-11-29
+
+- Sending to a Claude Code agent with messages queued no longer asks for confirmation: the "⎿  Queued · ctrl+x ctrl+s to send now" block is not taken for a prompt.
 - Contributors: `make tags` vets every build-tag set on linux and builds it for darwin and windows, in CI too, so a file behind a tag can't miss an API move (ADR-225)
 - A message, squad send or `fleet_wait` aimed at an agent that has closed is refused at once with when it closed and who to go to instead (your leader, the admiral, or resume), and a closed agent's queue no longer goes to a leader that has closed too (ADR-226)
 - Shift+Enter on an overview tile adds the agent as a new pane, like `a`; in the answer box, the waits list and the popups it still means Enter (ADR-225)

@@ -98,9 +98,14 @@ func (s Set) sibling(l string, col int) bool {
 	return ok && !marked && c == col
 }
 
+// connector starts a line Claude hangs under the one above it (a tool
+// result, "⎿  Queued · ctrl+x ctrl+s to send now" under a queued message),
+// so it is never an option.
+const connector = "⎿"
+
 // optionLine splits a pane line into the column its label starts at, whether
 // a cursor marks it, and the label. ok=false for blank lines, box rules and
-// anything too long to be an option.
+// anything too long to be an option, and connector lines.
 func optionLine(l string) (col int, marked bool, label string, ok bool) {
 	r := []rune(strings.TrimRight(l, " \t"))
 	i := 0
@@ -121,7 +126,7 @@ func optionLine(l string) (col int, marked bool, label string, ok bool) {
 		i, marked = j, true
 	}
 	label = strings.TrimSpace(string(r[i:]))
-	if len([]rune(label)) > plainMax || !hasWord(label) {
+	if len([]rune(label)) > plainMax || !hasWord(label) || strings.HasPrefix(label, connector) {
 		return 0, false, "", false
 	}
 	return i, marked, label, true
