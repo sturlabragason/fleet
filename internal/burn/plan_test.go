@@ -327,3 +327,34 @@ func TestPlanAgyGroups(t *testing.T) {
 		}
 	})
 }
+
+// agy prints the epoch as the reset of a group nobody has used yet: its
+// windows start on first use. Unused counts as burnable now; a used window
+// with no reset is still a missing reading.
+func TestPlanAgyWindowNotStarted(t *testing.T) {
+	now := time.Date(2026, 11, 30, 0, 30, 0, 0, time.UTC)
+	tests := []struct {
+		name     string
+		left     float64
+		wantIn   bool
+		wantSkip string
+	}{
+		{name: "unused", left: 100, wantIn: true},
+		{name: "used", left: 60, wantSkip: "reset time unknown"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := prefs.DefaultBurn()
+			cfg.PerProfile["agy"] = prefs.BurnProfile{Groups: []string{"claude"}}
+			windows := []Window{{Group: "Claude and GPT models", Kind: "weekly", RemainingPct: tc.left}}
+			res := Plan(PlanInput{Now: now, Config: cfg, Quotas: []Quota{{Profile: "agy", Reader: "agy", Available: true, Windows: windows}}})
+			pp := res.Profiles[0]
+			if pp.InWindow != tc.wantIn {
+				t.Fatalf("in window = %v, want %v (skip %q)", pp.InWindow, tc.wantIn, pp.SkipReason)
+			}
+			if tc.wantSkip != "" && pp.SkipReason != tc.wantSkip {
+				t.Fatalf("skip = %q, want %q", pp.SkipReason, tc.wantSkip)
+			}
+		})
+	}
+}

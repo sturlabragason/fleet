@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-11-30
 
+- `fleet burn`: an agy model group nobody has used yet (100% left, no reset time) is now planned for burning instead of being skipped as "reset time unknown" (ADR-190)
 - `fleet burn`: `[burn.<profile>] group` takes a list, such as `["gemini", "claude"]`, and burns each agy model group on its own reset window. `group_models = { claude = "claude-opus-5-5-high" }` sets the model each group's agents run (ADR-190)
 - `fleet burn`: `[burn.<profile>] group = "claude"` makes the planner follow one agy model group instead of whichever group resets first (ADR-190)
 - `fleet burn --review` lists `fleet/burn-*` branches from every `+burn` task's repo, not only the repo it runs in, and names the repo on each card (ADR-190)

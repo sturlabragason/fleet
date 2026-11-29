@@ -15,6 +15,7 @@ On each tick (`fleet burn --tick`), fleet refreshes the board as `fleet ls` does
 2. **Safety gates**:
    - Skips profiles whose reader reports paid overage or extra usage enabled (unless `allow_overage = true`).
    - Skips profiles outside the burn window (`time_to_reset > window`).
+   - A window with no reset time and 100% left has not started yet (agy prints `1970-01-01T00:00:00Z` for a model group nobody has used; its windows start on first use). It counts as burnable now, with no wrap-up. A window with no reset and any use is skipped as `reset time unknown`.
    - Stops at the reserve (`remaining_pct <= reserve_pct`).
 3. **Wrap-up before reset**: when `time_to_reset <= wrap_up_before`, asks any running `burn-*` agent on that profile to commit its work to its branch and report done.
 4. **Size N**:

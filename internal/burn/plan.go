@@ -140,35 +140,14 @@ func planProfile(in PlanInput, q Quota, group string, activeBurn, totalWorking *
 		return pp
 	}
 	pp.Window = &w
-	if w.ResetAt.IsZero() {
+	// No reset and nothing used: the window has not started (agy starts it on
+	// first use), so it is burnable now and there is no reset to wrap up for.
+	notStarted := w.ResetAt.IsZero() && w.RemainingPct >= 100
+	if w.ResetAt.IsZero() && !notStarted {
 		pp.SkipReason = "reset time unknown"
 		return pp
 	}
-	ttr := w.ResetAt.Sub(in.Now)
-	pp.TimeToReset = ttr
-	if ttr <= 0 {
-		pp.SkipReason = "window already reset"
-		return pp
-	}
-
-	// Wrap-up check: if reset is within WrapUpBefore, ask running burn agents on
-	// this profile to commit and finish, and do not start new ones.
-	if in.Config.WrapUpBefore > 0 && ttr <= in.Config.WrapUpBefore {
-		for _, a := range in.Active {
-			if a.Working && strings.HasPrefix(a.Name, "burn-") && a.Profile == q.Profile && inGroup(a.Model, model, pcfg.GroupModels) {
-				pp.WrapUps = append(pp.WrapUps, WrapUpPlan{
-					Agent:       a.Name,
-					Profile:     q.Profile,
-					TimeToReset: ttr,
-				})
-			}
-		}
-		pp.SkipReason = fmt.Sprintf("within wrap-up window (%s before reset)", ttr.Round(time.Minute))
-		return pp
-	}
-
-	if ttr > pcfg.Window {
-		pp.SkipReason = fmt.Sprintf("outside burn window (%s until reset > %s)", ttr.Round(time.Minute), pcfg.Window)
+	if !notStarted && !inResetWindow(in, q, w, pcfg, model, &pp) {
 		return pp
 	}
 	pp.InWindow = true
@@ -235,6 +214,39 @@ func planProfile(in PlanInput, q Quota, group string, activeBurn, totalWorking *
 		pp.SkipReason = fmt.Sprintf("no pending +%s tasks available", in.Config.Tag)
 	}
 	return pp
+}
+
+// inResetWindow applies the reset-time gates (already reset, wrap-up, burn
+// window) to pp and reports whether the window is open for spawning.
+func inResetWindow(in PlanInput, q Quota, w Window, pcfg prefs.BurnProfile, model string, pp *ProfilePlan) bool {
+	ttr := w.ResetAt.Sub(in.Now)
+	pp.TimeToReset = ttr
+	if ttr <= 0 {
+		pp.SkipReason = "window already reset"
+		return false
+	}
+
+	// Wrap-up check: if reset is within WrapUpBefore, ask running burn agents on
+	// this profile to commit and finish, and do not start new ones.
+	if in.Config.WrapUpBefore > 0 && ttr <= in.Config.WrapUpBefore {
+		for _, a := range in.Active {
+			if a.Working && strings.HasPrefix(a.Name, "burn-") && a.Profile == q.Profile && inGroup(a.Model, model, pcfg.GroupModels) {
+				pp.WrapUps = append(pp.WrapUps, WrapUpPlan{
+					Agent:       a.Name,
+					Profile:     q.Profile,
+					TimeToReset: ttr,
+				})
+			}
+		}
+		pp.SkipReason = fmt.Sprintf("within wrap-up window (%s before reset)", ttr.Round(time.Minute))
+		return false
+	}
+
+	if ttr > pcfg.Window {
+		pp.SkipReason = fmt.Sprintf("outside burn window (%s until reset > %s)", ttr.Round(time.Minute), pcfg.Window)
+		return false
+	}
+	return true
 }
 
 // inGroup reports whether an agent running agentModel spends the group whose
@@ -314,7 +326,11 @@ func estimateN(history []runs.Record, profile string, w Window, pcfg prefs.BurnP
 // BuildPrompt produces the worktree-only burn task prompt.
 func BuildPrompt(t Task, profile string, w Window) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Quota-burn task [%s] (profile %s, reset %s).\n\n", t.ShortID(), profile, w.ResetAt.UTC().Format("2006-01-02 15:04 UTC"))
+	reset := "window not started"
+	if !w.ResetAt.IsZero() {
+		reset = w.ResetAt.UTC().Format("2006-01-02 15:04 UTC")
+	}
+	fmt.Fprintf(&b, "Quota-burn task [%s] (profile %s, reset %s).\n\n", t.ShortID(), profile, reset)
 	fmt.Fprintf(&b, "Task: %s\n", t.Description)
 	if t.Project != "" {
 		fmt.Fprintf(&b, "Project: %s\n", t.Project)
