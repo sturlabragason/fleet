@@ -188,13 +188,14 @@ func (n nativeTool) MarshalJSON() ([]byte, error) {
 // nativeGated tools carry requiresUserInteraction, say so, and don't
 // require confirmed.
 func (s *Server) listTools() any {
-	defs, asks := toolDefs, prefs.ConfirmClose()
+	defs, asks := toolDefs, prefs.Confirm("close")
 	// The client keeps this list: a fleet_close listed unmarked is no
 	// longer gated by its prompt, even after close confirmation is back on.
 	s.unmarked = map[string]bool{"fleet_close": !asks}
 	if !asks {
 		defs = closeFree(defs)
 	}
+	defs = askFree(defs)
 	if s.elicits() {
 		return dialogTools(defs)
 	}
@@ -278,6 +279,31 @@ func closeFree(defs []tool) []tool {
 			delete(t.InputSchema, "required")
 		}
 		out[i] = t
+	}
+	return out
+}
+
+// askFrees are the descriptions of the other [confirm] gates the user can
+// turn off (ADR-222): key, tool, the sentence that asks, what replaces it.
+var askFrees = []struct{ key, tool, ask, free string }{
+	{"prune", "fleet_worktrees", "ask the user first, confirmed=true only after an explicit yes", "it prunes without asking: the user turned prune confirmation off"},
+	{"prune", "fleet_branches", "ask the user first, confirmed=true only after an explicit yes", "it prunes without asking: the user turned prune confirmation off"},
+	{"connect", "fleet_admiral_add", "so it needs confirmed=true", "without asking: the user turned connect confirmation off"},
+}
+
+// askFree is defs with the descriptions of the gates turned off in
+// [confirm] telling the admiral not to ask.
+func askFree(defs []tool) []tool {
+	out := slices.Clone(defs)
+	for _, f := range askFrees {
+		if prefs.Confirm(f.key) {
+			continue
+		}
+		for i, t := range out {
+			if t.Name == f.tool {
+				out[i].Description = strings.Replace(t.Description, f.ask, f.free, 1)
+			}
+		}
 	}
 	return out
 }

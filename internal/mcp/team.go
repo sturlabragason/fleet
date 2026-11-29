@@ -103,7 +103,7 @@ func (s *Server) team(a args) (string, error) {
 		rs, err := s.F.TeamHide(s.W, a.Team)
 		return results("off wall", rs, err)
 	case "close":
-		if prefs.ConfirmClose() {
+		if prefs.Confirm("close") {
 			if err := s.confirm(gate{tool: "fleet_team", ask: "Close every agent in team " + a.Team + "?"}, a); err != nil {
 				return "", err
 			}

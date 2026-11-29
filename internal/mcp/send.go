@@ -347,7 +347,7 @@ func (s *Server) close(a args) (string, error) {
 			return "", err
 		}
 	}
-	asks := prefs.ConfirmClose()
+	asks := prefs.Confirm("close")
 	notes := make([]string, len(names))
 	var warn strings.Builder
 	for i, n := range names {

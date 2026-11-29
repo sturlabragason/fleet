@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/sturlabragason/fleet/internal/prefs"
 )
 
 // External admiral (ADR-159): an MCP client outside tmux, such as Claude
@@ -39,8 +41,10 @@ func (s *Server) connectClient(ctx context.Context, a args) (string, error) {
 	}
 	g := gate{tool: "fleet_admiral_add", why: "this writes Claude Desktop's config; ",
 		ask: "Add admiral " + a.Name + " for Claude Desktop? This writes Claude Desktop's config (backed up first)."}
-	if err := s.confirm(g, a); err != nil {
-		return "", err
+	if prefs.Confirm("connect") {
+		if err := s.confirm(g, a); err != nil {
+			return "", err
+		}
 	}
 	return cliResult(s.runFleet(ctx, "", "connect", "claude-desktop", "--name", a.Name))
 }

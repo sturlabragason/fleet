@@ -14,6 +14,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/graph"
+	"github.com/sturlabragason/fleet/internal/prefs"
 	"github.com/sturlabragason/fleet/internal/whatsnew"
 	"github.com/sturlabragason/fleet/internal/worktree"
 )
@@ -147,7 +148,7 @@ func (s *Server) cliCall(name string, a args) (string, error) {
 			return "", err
 		}
 		argv := []string{strings.TrimPrefix(name, "fleet_"), "--repo", a.Dir}
-		if a.Prune {
+		if a.Prune && prefs.Confirm("prune") {
 			ask := "Remove the merged agent worktrees of " + a.Dir + "?"
 			if name == "fleet_branches" {
 				ask = "Delete the merged fleet/ branches of " + a.Dir + " from origin?"

@@ -59,6 +59,25 @@ func TestCLIToolsPruneNeedsConfirmed(t *testing.T) {
 	}
 }
 
+// [confirm] prune = false: prune runs without confirmed and the
+// description stops telling the admiral to ask (ADR-222).
+func TestCLIToolsPruneConfirmOff(t *testing.T) {
+	cfg := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(cfg, []byte("[confirm]\nprune = false\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range []string{"fleet_worktrees", "fleet_branches"} {
+		s, runs := cliServer(t, "pruned", 0)
+		t.Setenv("FLEET_CONFIG", cfg)
+		if msg, isErr := callText(t, s, tool, map[string]any{"dir": "/r", "prune": true}); isErr || len(*runs) != 1 {
+			t.Fatalf("%s prune with confirmation off: %q %v %v", tool, msg, isErr, *runs)
+		}
+		if d := listedTools(t, s)[tool]["description"].(string); strings.Contains(d, "ask the user first") {
+			t.Fatalf("%s still says ask: %s", tool, d)
+		}
+	}
+}
+
 // fleet_touching runs in process: an overlap is an answer, not a failure,
 // and a dir outside git is an error, never "no overlap".
 func TestCLIToolsTouchingOverlap(t *testing.T) {
