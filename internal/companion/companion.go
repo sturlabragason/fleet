@@ -346,8 +346,7 @@ func Check(s Spec) Status {
 		st.Version = t.Version()
 		return st
 	}
-	var e *Error
-	if errors.As(err, &e) {
+	if e, ok := errors.AsType[*Error](err); ok {
 		st.Version = e.Version
 	}
 	return st

@@ -5,6 +5,7 @@ package status
 import (
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/sturlabragason/fleet/internal/conf"
@@ -281,18 +282,17 @@ func (s Set) MatchRule(text string) (Status, string, Rule, bool) {
 			st Status
 			rs []*regexp.Regexp
 		}{{Working, s.Working}, {Error, s.Error}} {
-			for i := len(lines) - 1; i >= 0; i-- {
+			for i, line := range slices.Backward(lines) {
 				if skip[i] {
 					continue
 				}
-				if j := firstMatch(c.rs, lines[i]); j >= 0 {
-					return c.st, clean(lines[i]), Rule{string(c.st), j}, true
+				if j := firstMatch(c.rs, line); j >= 0 {
+					return c.st, clean(line), Rule{string(c.st), j}, true
 				}
 			}
 		}
 	}
-	for i := len(lines) - 1; i >= 0; i-- {
-		l := lines[i]
+	for _, l := range slices.Backward(lines) {
 		for _, c := range []struct {
 			st Status
 			rs []*regexp.Regexp
@@ -329,8 +329,8 @@ func (s Set) InputBox(text string) (string, bool) {
 	}
 	lines := Tail(text, Window)
 	top, bot := -1, -1
-	for i := len(lines) - 1; i >= 0; i-- {
-		if _, ok := inputLine(s.Input, lines[i]); ok {
+	for i, line := range slices.Backward(lines) {
+		if _, ok := inputLine(s.Input, line); ok {
 			if bot < 0 {
 				bot = i
 			}

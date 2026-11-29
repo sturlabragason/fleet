@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -657,8 +658,8 @@ func readTranscript(path string, full bool) transcript {
 		}
 		t.Lines = append(t.Lines, renderEntry(e)...)
 	}
-	for i := len(t.Lines) - 1; i >= 0; i-- {
-		if l := strings.TrimSpace(t.Lines[i]); l != "" {
+	for _, v := range slices.Backward(t.Lines) {
+		if l := strings.TrimSpace(v); l != "" {
 			t.Line = status.Cut(l, 200)
 			break
 		}

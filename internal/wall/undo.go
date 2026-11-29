@@ -112,7 +112,7 @@ func (w *Wall) Pinned() map[string]bool {
 	if err != nil {
 		return out
 	}
-	session := strings.SplitN(w.Target, ":", 2)[0]
+	session, _, _ := strings.Cut(w.Target, ":")
 	for _, p := range panes {
 		if p.Session == session && p.Agent != "" && p.Pin {
 			out[p.Agent] = true

@@ -3,6 +3,7 @@ package acphost
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -482,8 +483,8 @@ func (v *view) body(w, n int) ([]string, int) {
 	for i := len(v.blocks) - 1; i >= 0 && len(rev) < want; i-- {
 		b := v.blocks[i]
 		ls := v.lines(b, w)
-		for j := len(ls) - 1; j >= 0; j-- {
-			rev = append(rev, ls[j])
+		for _, l := range slices.Backward(ls) {
+			rev = append(rev, l)
 		}
 		if i > 0 && !(compact(b.kind) && compact(v.blocks[i-1].kind)) {
 			rev = append(rev, segLine{})

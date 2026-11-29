@@ -66,7 +66,7 @@ func (w *Wall) Restore() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	session := strings.SplitN(w.Target, ":", 2)[0]
+	session, _, _ := strings.Cut(w.Target, ":")
 	slots := s.Slots()
 	b := w.newBatch(s)
 	var added []string

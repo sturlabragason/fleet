@@ -2,6 +2,7 @@ package status
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -48,11 +49,11 @@ func tailRaw(text string, n int) []string {
 // prompt box ("❯ what I typed") has no sibling at its own label column, so it
 // is not a menu.
 func (s Set) plainMenu(lines []string) (Menu, bool) {
-	for i := len(lines) - 1; i >= 0; i-- {
-		if matchAny(s.Transcript, lines[i]) {
+	for i, line := range slices.Backward(lines) {
+		if matchAny(s.Transcript, line) {
 			continue
 		}
-		col, marked, label, ok := optionLine(lines[i])
+		col, marked, label, ok := optionLine(line)
 		if !ok || !marked {
 			continue
 		}
@@ -78,7 +79,7 @@ func (s Set) plainMenu(lines []string) (Menu, bool) {
 			}
 		}
 		m.Question = plainQuestion(lines, top)
-		if strings.ContainsAny(string([]rune(strings.TrimSpace(lines[i]))[0:1]), weak) && !s.hinted(lines, bot) {
+		if strings.ContainsAny(string([]rune(strings.TrimSpace(line))[0:1]), weak) && !s.hinted(lines, bot) {
 			// Just a quoted command and a short line after it.
 			continue
 		}

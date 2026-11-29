@@ -263,8 +263,7 @@ func probe(path string) error {
 	cmd.Env = reloadEnv(os.Environ())
 	out, err := cmd.Output()
 	if err != nil {
-		var ee *exec.ExitError
-		if errors.As(err, &ee) {
+		if ee, ok := errors.AsType[*exec.ExitError](err); ok {
 			return fmt.Errorf("%w: stdout %q stderr %q", err, strings.TrimSpace(string(out)), strings.TrimSpace(string(ee.Stderr)))
 		}
 		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))

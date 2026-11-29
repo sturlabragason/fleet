@@ -212,7 +212,7 @@ func (w *Wall) apply(force bool) error {
 		}
 	}
 	p := w.plan(s)
-	session := strings.SplitN(w.Target, ":", 2)[0]
+	session, _, _ := strings.Cut(w.Target, ":")
 	for _, id := range p.hide {
 		w.T.Run("break-pane", "-d", "-s", id, "-t", session+":", "-n", "sup-hidden")
 	}
@@ -494,7 +494,7 @@ func (w *Wall) agentWindow(pane string) string {
 func (w *Wall) breakOut(pane string) {
 	name, _ := w.T.Run("display-message", "-p", "-t", pane, "#{@fleet_agent}")
 	win := w.agentWindow(pane)
-	session := strings.SplitN(w.Target, ":", 2)[0]
+	session, _, _ := strings.Cut(w.Target, ":")
 	if _, err := w.T.Run("break-pane", "-d", "-s", pane, "-t", session+":", "-n", win); err == nil {
 		w.T.SetPaneOption(pane, "@role", "agent")
 		logx.For("wall").Info("off wall", "pane", pane, "agent", name)
@@ -568,7 +568,7 @@ func (w *Wall) fill(s *State, slots int, b *batch) int {
 	if err != nil {
 		return 0
 	}
-	session := strings.SplitN(w.Target, ":", 2)[0]
+	session, _, _ := strings.Cut(w.Target, ":")
 	var hidden []tmux.PaneInfo
 	for _, p := range all {
 		if p.Session == session && p.Agent != "" && !p.Dead && strings.HasPrefix(p.Window, "ag-") {
@@ -599,7 +599,7 @@ func (w *Wall) ToggleSup() error {
 	if err != nil {
 		return err
 	}
-	session := strings.SplitN(w.Target, ":", 2)[0]
+	session, _, _ := strings.Cut(w.Target, ":")
 	if len(s.Sups) > 0 {
 		for _, id := range s.Sups {
 			if _, err := w.T.Run("break-pane", "-d", "-s", id, "-t", session+":", "-n", "sup-hidden"); err != nil {

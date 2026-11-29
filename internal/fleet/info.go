@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -138,8 +139,8 @@ var modeRe = regexp.MustCompile(`(Autopilot|Interactive|Plan) · (Allow All|Manu
 // Mode is the bottom-most mode footer in pane text ("" if none).
 func Mode(text string) string {
 	lines := status.Tail(text, status.Window)
-	for i := len(lines) - 1; i >= 0; i-- {
-		if m := modeRe.FindStringSubmatch(lines[i]); m != nil {
+	for _, line := range slices.Backward(lines) {
+		if m := modeRe.FindStringSubmatch(line); m != nil {
 			return m[1] + " · " + m[2]
 		}
 	}

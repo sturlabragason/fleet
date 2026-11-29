@@ -90,7 +90,7 @@ func (b *batch) breakOut(pane string) {
 }
 
 func (b *batch) breakTo(pane, win string) {
-	session := strings.SplitN(b.w.Target, ":", 2)[0]
+	session, _, _ := strings.Cut(b.w.Target, ":")
 	b.add("break-pane", "-d", "-s", pane, "-t", session+":", "-n", win)
 	if i := index(b.order, pane); i >= 0 {
 		b.order = slices.Delete(b.order, i, i+1)

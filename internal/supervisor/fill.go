@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -90,8 +91,8 @@ var usageTag = []byte(`"session.usage_record"`)
 
 func lastUsage(buf []byte) (int, int, bool) {
 	lines := bytes.Split(buf, []byte("\n"))
-	for i := len(lines) - 1; i >= 0; i-- {
-		if !bytes.Contains(lines[i], usageTag) {
+	for _, line := range slices.Backward(lines) {
+		if !bytes.Contains(line, usageTag) {
 			continue
 		}
 		var ev struct {
@@ -103,7 +104,7 @@ func lastUsage(buf []byte) (int, int, bool) {
 				} `json:"usage"`
 			} `json:"data"`
 		}
-		if json.Unmarshal(lines[i], &ev) != nil || ev.Type != "session.usage_record" {
+		if json.Unmarshal(line, &ev) != nil || ev.Type != "session.usage_record" {
 			continue
 		}
 		if u := ev.Data.Usage; u.MaxPromptTokens > 0 {
