@@ -56,26 +56,18 @@ func markClean(ctx context.Context, top string, ws []Worktree) error {
 	if err != nil {
 		return err
 	}
-	head, err := revParse(top, "HEAD")
-	if err != nil {
-		return err
-	}
-	dirty, err := uncommitted(ctx, top)
-	if err != nil {
-		return err
-	}
 	mine, err := changes(ctx, top)
 	if err != nil {
 		return err
 	}
-	ours := committed(mine, dirty)
+	head, ours, err := ourSide(ctx, top, mine)
+	if err != nil {
+		return err
+	}
 	checks := make([]overlapCheck, len(ws))
 	for i, w := range ws {
-		checks[i] = overlapCheck{head: w.Head, files: w.Files}
-		if needsTree(w.Files, ours, cfg.AppendOnly) {
-			if checks[i].dirty, err = uncommitted(ctx, w.Path); err != nil {
-				return fmt.Errorf("worktree %s: %w", w.Path, err)
-			}
+		if checks[i], err = newCheck(ctx, w.Path, w.Head, w.Files, ours, cfg.AppendOnly); err != nil {
+			return err
 		}
 	}
 	vs, err := predict(ctx, top, head, ours, checks, cfg.AppendOnly)

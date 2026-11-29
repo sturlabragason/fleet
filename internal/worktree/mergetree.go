@@ -23,19 +23,14 @@ func (p *Plan) Predict(ctx context.Context, appendOnly map[string]bool) {
 }
 
 func (p *Plan) predict(ctx context.Context, appendOnly map[string]bool) error {
-	head, err := revParse(p.Dir, "HEAD")
-	if err != nil {
-		return err
-	}
 	base, err := revParse(p.Dir, "refs/heads/"+p.Base)
 	if err != nil {
 		return err
 	}
-	dirty, err := uncommitted(ctx, p.Dir)
+	head, ours, err := ourSide(ctx, p.Dir, p.Files)
 	if err != nil {
 		return err
 	}
-	ours := committed(p.Files, dirty)
 	// The first check is the rebase onto the base; with nothing new on the
 	// base it can't conflict and has no files to ask about.
 	var onBase []string
@@ -50,11 +45,9 @@ func (p *Plan) predict(ctx context.Context, appendOnly map[string]bool) error {
 		if o.hasOurs {
 			continue
 		}
-		c := overlapCheck{head: o.head, files: o.Files}
-		if needsTree(o.Files, ours, appendOnly) {
-			if c.dirty, err = uncommitted(ctx, o.Path); err != nil {
-				return fmt.Errorf("worktree %s: %w", o.Path, err)
-			}
+		c, err := newCheck(ctx, o.Path, o.head, o.Files, ours, appendOnly)
+		if err != nil {
+			return err
 		}
 		checks = append(checks, c)
 		idx = append(idx, i)
@@ -74,15 +67,40 @@ func (p *Plan) predict(ctx context.Context, appendOnly map[string]bool) error {
 	return nil
 }
 
-// needsTree says whether any of files is one merge-tree must judge: not
-// append-only, and committed on our side.
-func needsTree(files []string, ours, appendOnly map[string]bool) bool {
-	for _, f := range files {
-		if ours[f] && !isAppendOnly(appendOnly, f) {
-			return true
+// ourSide is this worktree's commit and the files of changes it has
+// committed (a file changed in both counts as uncommitted).
+func ourSide(ctx context.Context, dir string, changes []string) (head string, ours map[string]bool, err error) {
+	if head, err = revParse(dir, "HEAD"); err != nil {
+		return "", nil, err
+	}
+	dirty, err := uncommitted(ctx, dir)
+	if err != nil {
+		return "", nil, err
+	}
+	ours = map[string]bool{}
+	for _, f := range changes {
+		if !dirty[f] {
+			ours[f] = true
 		}
 	}
-	return false
+	return head, ours, nil
+}
+
+// newCheck is the check for the worktree at wt, reading its uncommitted
+// files only when merge-tree has one to judge: not append-only, and
+// committed on our side.
+func newCheck(ctx context.Context, wt, head string, files []string, ours, appendOnly map[string]bool) (overlapCheck, error) {
+	c := overlapCheck{head: head, files: files}
+	for _, f := range files {
+		if ours[f] && !isAppendOnly(appendOnly, f) {
+			var err error
+			if c.dirty, err = uncommitted(ctx, wt); err != nil {
+				return c, fmt.Errorf("worktree %s: %w", wt, err)
+			}
+			break
+		}
+	}
+	return c, nil
 }
 
 // conflictNote is the dry run's "; conflicts in ..." suffix, empty for none.
@@ -206,16 +224,4 @@ func uncommitted(ctx context.Context, dir string) (map[string]bool, error) {
 		m[f] = true
 	}
 	return m, nil
-}
-
-// committed is files without the ones in dirty: what a worktree changes in
-// its commits only (a file changed in both counts as uncommitted).
-func committed(files []string, dirty map[string]bool) map[string]bool {
-	m := map[string]bool{}
-	for _, f := range files {
-		if !dirty[f] {
-			m[f] = true
-		}
-	}
-	return m
 }
