@@ -73,12 +73,21 @@ scripts go in its `.fleet/worker.md`, and what `fleet merge` and `fleet adr` nee
 ## A weekly review
 
 Every rule above came out of a retro: a worker's `retro:` line, a correction the user had to
-repeat, a merge that conflicted. Fleet has no scheduler of its own, so a recurring review is an
-agent that a systemd user timer spawns. The timer runs a script that calls `fleet spawn --goal
-"weekly review" --result result-review-<date>.md review-<date> <profile> <dir> "<prompt>"`. The
-prompt points the agent at the evidence (`fleet day --since 7d`, `fleet reports --all`,
+repeat, a merge that conflicted. A recurring review is a route with a calendar:
+`fleet schedule add <route> "Sat 09:00"` writes a systemd user timer that spawns the route's agent
+(ADR-211); `fleet schedule ls` shows the next and last runs. The route's prompt points the agent at the evidence (`fleet day --since 7d`, `fleet reports --all`,
 `fleet spend --json`, `~/.fleet/decisions.log`, the tools' session logs, the week's `retro:`
 lines). It asks for ranked, cited changes: text changes on `fleet/` branches for review, code
-changes as issues. It also tells the agent never to merge or push. Use `Persistent=true` so a
-week the machine was off still runs at the next boot, and check `fleet ls --json` so the agent
-spawns at most once.
+changes as issues. It also tells the agent never to merge or push. The timer is `Persistent=true`, so a
+week the machine was off still runs at the next boot, and a run is skipped while the last one is
+still on the board.
+
+## Keeping the stack current
+
+Dependabot opens one grouped PR a week for Go module minor and patch bumps and one for Actions
+(`.github/dependabot.yml`); majors and the Charm modules are left to people. A weekly
+`stack-audit` route (Monday morning) runs the `.claude/skills/stack-audit` skill: it checks Go
+releases, the modules, the agent CLIs, the MCP and ACP specs, tmux, git, systemd, the Actions and
+golangci-lint against a baseline of what was already seen or decided, takes the green grouped
+Dependabot PRs through a `fleet/` branch and `fleet merge`, and publishes a decision page only when
+something is new (ADR-224).

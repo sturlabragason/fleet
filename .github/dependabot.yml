@@ -1,11 +1,43 @@
-# Go modules get Dependabot security updates only (a repository setting): version
-# bumps of the pre-1.0 Charm libraries break the build and need a person (ADR-162).
+# Weekly version updates, grouped so each week is at most one routine PR per
+# ecosystem (ADR-224, supersedes ADR-162's "Go security updates only").
+# Dependabot can't bump the go/toolchain lines of go.mod (dependabot-core#13520);
+# the weekly stack-audit route covers Go releases and agent CLIs.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+      include: scope
     groups:
       actions:
         patterns: ["*"]
+
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      go-minor-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      # The Bubble Tea v2 port moves these by hand (new charm.land paths) and
+      # their pre-1.0 minor bumps break v1. The port's branch removes this block.
+      - dependency-name: "github.com/charmbracelet/*"
+      - dependency-name: "github.com/lrstanley/bubblezone"
+      # Majors are a new module path in Go; they become stack-audit cards.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

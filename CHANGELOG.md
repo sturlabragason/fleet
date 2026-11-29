@@ -7,6 +7,7 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
 ## 2026-11-29
+- Contributors: Dependabot now proposes Go module updates weekly too, one grouped PR for minor and patch bumps, and a weekly `stack-audit` skill checks Go, the agent CLIs, the MCP and ACP specs, host tools and CI against what was already decided, asking only about what is new (ADR-224)
 - A state file (board, mail, hooks, plans, sessions) can no longer end up half-written when two fleet processes write it at the same moment: each write now uses its own temp file before the rename
 - `fleet merge --dry-run` and `fleet touching <files>` now say which shared files really conflict (from `git merge-tree`); a worktree whose shared files merge clean is shown as "overlaps, merges clean" and no longer makes you wait or exit 1 (ADR-223)
 - `fleet doctor` warns when you have scheduled routes but systemd linger is off, so they would not run while you are logged out, and gives the `loginctl enable-linger` command (ADR-211)
