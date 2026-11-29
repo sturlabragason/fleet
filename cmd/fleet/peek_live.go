@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/sturlabragason/fleet/internal/fleet"
@@ -116,7 +116,7 @@ func (m *liveModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case liveTick:
 		m.screen, m.err = m.capture()
 		return m, tea.Tick(liveEvery, func(time.Time) tea.Msg { return liveTick{} })
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		if m.noPane {
 			return m, tea.Quit
 		}
@@ -126,14 +126,16 @@ func (m *liveModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				logx.For("peek").Error("live: show", "agent", m.name, "err", err)
 			}
 			return m, tea.Quit
-		case "q", "esc", " ", "ctrl+c":
+		case "q", "esc", "space", "ctrl+c":
 			return m, tea.Quit
 		}
 	}
 	return m, nil
 }
 
-func (m *liveModel) View() string {
+func (m *liveModel) View() tea.View { return screenView(m.draw(), false) }
+
+func (m *liveModel) draw() string {
 	if m.noPane {
 		return m.name + " has no pane · any key closes"
 	}
@@ -179,6 +181,6 @@ func cmdPeekLive(f *fleet.Fleet, name string) error {
 		}
 		m.show = func() error { _, err := w.Show(pane); return err }
 	}
-	_, err = tea.NewProgram(m, tea.WithAltScreen()).Run()
+	_, err = newProgram(m).Run()
 	return err
 }

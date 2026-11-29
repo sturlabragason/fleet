@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/sturlabragason/fleet/internal/fleet"
@@ -77,33 +77,40 @@ func (m *replyModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
-	case tea.KeyMsg:
-		switch msg.Type {
-		case tea.KeyUp, tea.KeyCtrlP:
+	case tea.KeyPressMsg:
+		switch msg.String() {
+		case "up", "ctrl+p":
 			m.cur = max(m.cur-1, 0)
-		case tea.KeyDown, tea.KeyCtrlN:
+		case "down", "ctrl+n":
 			m.cur = min(m.cur+1, max(len(m.shown)-1, 0))
-		case tea.KeyEnter:
+		case "enter":
 			if len(m.shown) > 0 {
 				m.chosen = &m.shown[m.cur]
 			}
 			return m, tea.Quit
-		case tea.KeyEsc, tea.KeyCtrlC:
+		case "esc", "ctrl+c":
 			return m, tea.Quit
-		case tea.KeyBackspace:
+		case "backspace":
 			if r := []rune(m.filter); len(r) > 0 {
 				m.filter = string(r[:len(r)-1])
 				m.refilter()
 			}
-		case tea.KeyRunes, tea.KeySpace:
-			m.filter += string(msg.Runes)
-			m.refilter()
+		default:
+			if msg.Text != "" {
+				m.filter += msg.Text
+				m.refilter()
+			}
 		}
+	case tea.PasteMsg: // v2 sends a paste on its own, not as key presses
+		m.filter += strings.Join(strings.Fields(msg.Content), " ")
+		m.refilter()
 	}
 	return m, nil
 }
 
-func (m *replyModel) View() string {
+func (m *replyModel) View() tea.View { return tea.NewView(m.draw()) }
+
+func (m *replyModel) draw() string {
 	muted := lipgloss.NewStyle().Foreground(lipgloss.Color(theme.Muted))
 	var b strings.Builder
 	b.WriteString(muted.Render(" filter (words, or a todo/report id): ") + m.filter + "▏\n\n")
@@ -164,7 +171,7 @@ func cmdAdmiralReply(f *fleet.Fleet, args []string) error {
 		note = fleet.LastMessageScreenNote
 	}
 	m := newReplyModel(replies, func(ref string) []fleet.Quotable { return f.ResolveRef(adm, ref) }, note)
-	if _, err := tea.NewProgram(m).Run(); err != nil {
+	if _, err := newProgram(m).Run(); err != nil {
 		return fmt.Errorf("reply picker: %w", err)
 	}
 	if m.chosen == nil {

@@ -21,6 +21,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/spend"
 	"github.com/sturlabragason/fleet/internal/sysx"
+	"github.com/sturlabragason/fleet/internal/theme"
 	"github.com/sturlabragason/fleet/internal/todo"
 	"golang.org/x/term"
 )
@@ -123,7 +124,7 @@ func cmdACPHost(args []string) error {
 			cfg.Keys = true
 			// fleet's tmux titles every pane with the agent and its status.
 			cfg.Bordered = os.Getenv("TMUX") != ""
-			cfg.Color = acphost.ColorProfile(os.Environ())
+			cfg.Color = theme.Profile(os.Environ())
 			cfg.Backdrop = os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
 			cfg.Still = !animOn || logo.Still(os.Getenv)
 			if !cfg.Still {

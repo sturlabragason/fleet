@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
-	zone "github.com/lrstanley/bubblezone"
+	zone "github.com/lrstanley/bubblezone/v2"
 
 	"github.com/sturlabragason/fleet/internal/theme"
 )
@@ -107,7 +107,7 @@ func TestThemePickerDrawsAboveTiles(t *testing.T) {
 	as, _ := be.Refresh()
 	m.setAgents(as)
 	run(m, "T")
-	v := ansi.Strip(m.View())
+	v := ansi.Strip(m.View().Content)
 	first, _ := theme.Get(theme.Names()[0])
 	if !strings.Contains(v, "theme 1/") || !strings.Contains(v, "› ") || !strings.Contains(v, first.Label) || !strings.Contains(v, "alpha") {
 		t.Fatalf("picker view:\n%s", v)
@@ -123,7 +123,7 @@ func TestThemePickerBackdropIsGlass(t *testing.T) {
 	if m.tp == nil {
 		t.Fatal("picker did not open")
 	}
-	_ = m.View()
+	_ = m.View().Content
 	spans := 0
 	for r, l := range m.bg.base[1:] {
 		for _, sp := range l.Spans {

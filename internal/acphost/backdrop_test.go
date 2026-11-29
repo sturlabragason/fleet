@@ -37,7 +37,7 @@ func TestBackdropOverlay(t *testing.T) {
 
 	// Without colour (NO_COLOR / Ascii), no backdrop glyphs appear.
 	var plain bytes.Buffer
-	vp := newView(&plain, func() (int, int) { return 60, 14 }, colorprofile.Ascii, "a1", "copilot")
+	vp := newView(&plain, func() (int, int) { return 60, 14 }, colorprofile.ASCII, "a1", "copilot")
 	vp.bordered = true
 	vp.enableBackdrop(true, 1)
 	vp.add(Entry{Kind: KindAgent, Text: "plain text"})

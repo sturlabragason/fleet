@@ -3,8 +3,8 @@ package main
 import (
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/sturlabragason/fleet/internal/keys"
@@ -64,7 +64,7 @@ func (p *changesPopup) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		p.w, p.h = msg.Width, msg.Height
 		p.render()
 		p.scroll(0)
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "q", "esc", "ctrl+c", "g", "alt+g":
 			return p, tea.Quit
@@ -81,11 +81,11 @@ func (p *changesPopup) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "end":
 			p.scroll(len(p.lines))
 		}
-	case tea.MouseMsg:
+	case tea.MouseWheelMsg:
 		switch msg.Button {
-		case tea.MouseButtonWheelUp:
+		case tea.MouseWheelUp:
 			p.scroll(-wnWheel)
-		case tea.MouseButtonWheelDown:
+		case tea.MouseWheelDown:
 			p.scroll(wnWheel)
 		}
 	}
@@ -99,7 +99,9 @@ func (p *changesPopup) scroll(d int) {
 	p.top = max(0, min(p.top+d, len(p.lines)-p.bodyH()))
 }
 
-func (p *changesPopup) View() string {
+func (p *changesPopup) View() tea.View { return screenView(p.draw(), true) }
+
+func (p *changesPopup) draw() string {
 	if p.w <= 0 || p.h <= 0 {
 		return ""
 	}

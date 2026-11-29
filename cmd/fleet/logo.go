@@ -25,8 +25,7 @@ func cmdLogo(args []string) error {
 		return fmt.Errorf("usage: fleet logo [--no-anim]")
 	}
 	if !ttyOut() {
-		fmt.Println(logo.Render(logo.Splash, logo.ASCII(os.Getenv)))
-		return nil
+		return printColoured(os.Stdout, logo.Render(logo.Splash, logo.ASCII(os.Getenv))+"\n")
 	}
 	return playBanner(context.Background(), logo.Animate(bannerGate(*still, true)))
 }

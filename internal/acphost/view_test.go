@@ -198,23 +198,9 @@ func TestViewThoughtsFoldedAndDim(t *testing.T) {
 	}
 }
 
-func TestColorProfileAndNoColor(t *testing.T) {
-	cases := []struct {
-		env  []string
-		want colorprofile.Profile
-	}{
-		{[]string{"TERM=xterm-256color", "NO_COLOR=1"}, colorprofile.Ascii},
-		{[]string{"TERM=dumb"}, colorprofile.NoTTY},
-		{[]string{"TERM=tmux-256color", "TMUX=/tmp/s,1,0"}, colorprofile.TrueColor},
-		{[]string{"TERM=xterm-256color"}, colorprofile.ANSI256},
-	}
-	for _, c := range cases {
-		if got := ColorProfile(c.env); got != c.want {
-			t.Errorf("%v: %v, want %v", c.env, got, c.want)
-		}
-	}
+func TestPaintNoColor(t *testing.T) {
 	bold := sty{fg: "#a6e3a1", bold: true}
-	if got := (painter{colorprofile.Ascii}).paint(bold, "x"); strings.Contains(got, "38;") || !strings.Contains(got, "\x1b[1") {
+	if got := (painter{colorprofile.ASCII}).paint(bold, "x"); strings.Contains(got, "38;") || !strings.Contains(got, "\x1b[1") {
 		t.Errorf("NO_COLOR paint %q: want bold, no colour", got)
 	}
 	if got := (painter{colorprofile.NoTTY}).paint(bold, "x"); got != "x" {
@@ -224,7 +210,7 @@ func TestColorProfileAndNoColor(t *testing.T) {
 		t.Errorf("true colour paint %q", got)
 	}
 	// No colour: the frame never blinks and nothing relies on colour alone.
-	v := newView(io.Discard, nil, colorprofile.Ascii, "a1", "")
+	v := newView(io.Discard, nil, colorprofile.ASCII, "a1", "")
 	v.add(Entry{Kind: KindStatus, Status: "working"})
 	v.add(Entry{Kind: KindTool, ToolID: "t", Title: "Edit", Status: "completed"})
 	v.mu.Lock()

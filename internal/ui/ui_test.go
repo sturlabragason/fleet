@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/charmbracelet/x/exp/teatest"
-	zone "github.com/lrstanley/bubblezone"
+	"github.com/charmbracelet/x/exp/teatest/v2"
+	zone "github.com/lrstanley/bubblezone/v2"
 
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/keys"
@@ -126,10 +126,10 @@ func TestOrderAndKeys(t *testing.T) {
 	if got := strings.Join(names, ","); got != "delta,bravo,charlie,alpha,echo" {
 		t.Errorf("order %s", got)
 	}
-	tm.Send(tea.KeyMsg{Type: tea.KeyRight}) // delta -> bravo
-	tm.Send(tea.KeyMsg{Type: tea.KeyRight}) // -> charlie
-	tm.Send(tea.KeyMsg{Type: tea.KeyEnter})
-	tm.Send(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("q")})
+	tm.Send(tea.KeyPressMsg{Code: tea.KeyRight}) // delta -> bravo
+	tm.Send(tea.KeyPressMsg{Code: tea.KeyRight}) // -> charlie
+	tm.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
+	tm.Send(tea.KeyPressMsg{Code: 'q', Text: "q"})
 	tm.WaitFinished(t, teatest.WithFinalTimeout(3*time.Second))
 	if len(be.shown) != 1 || be.shown[0] != "charlie" {
 		t.Errorf("shown %v", be.shown)
@@ -146,7 +146,7 @@ func TestViewTilesThenRows(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 60, Height: 9}) // 2 cards, 2 row lines
 	as, _ := (&fakeBE{}).Refresh()
 	m.setAgents(as)
-	v := ansi.Strip(m.View())
+	v := ansi.Strip(m.View().Content)
 	for _, want := range []string{"delta", "bravo", "✖ charlie", "↓ 2 more", "5 agents"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("view missing %q:\n%s", want, v)
@@ -168,7 +168,7 @@ func TestViewEmptySplash(t *testing.T) {
 	}{{80, 24, "▀████▀"}, {40, 10, "━━╳━━━━■"}, {12, 3, "╳━■ fleet"}} {
 		m := New(&fakeBE{}, "")
 		m.Update(tea.WindowSizeMsg{Width: tc.w, Height: tc.h})
-		if v := ansi.Strip(m.View()); !strings.Contains(v, tc.want) {
+		if v := ansi.Strip(m.View().Content); !strings.Contains(v, tc.want) {
 			t.Errorf("%dx%d: want %q:\n%s", tc.w, tc.h, tc.want, v)
 		}
 	}
@@ -176,7 +176,7 @@ func TestViewEmptySplash(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	as, _ := (&fakeBE{}).Refresh()
 	m.setAgents(as)
-	if _, body, _ := strings.Cut(ansi.Strip(m.View()), "\n"); strings.Contains(body, "■") {
+	if _, body, _ := strings.Cut(ansi.Strip(m.View().Content), "\n"); strings.Contains(body, "■") {
 		t.Errorf("splash with agents:\n%s", body)
 	}
 }
@@ -190,7 +190,7 @@ func TestMouseClickSelectsAndShows(t *testing.T) {
 	m.setAgents(as)
 	viewSettled(t, m)
 	// 5 cards wrap 3+2 at 43 columns: the second (bravo) spans columns 43..85, rows 1..6
-	_, cmd := m.Update(tea.MouseMsg{X: 50, Y: 3, Action: tea.MouseActionRelease, Button: tea.MouseButtonLeft})
+	_, cmd := m.Update(tea.MouseReleaseMsg{X: 50, Y: 3, Button: tea.MouseLeft})
 	if m.sel != "bravo" || cmd == nil {
 		t.Fatalf("sel=%s cmd=%v", m.sel, cmd)
 	}
@@ -287,9 +287,9 @@ func TestTargetKeys(t *testing.T) {
 	m.setAgents(as)
 	m.Update(m.poll()())
 	m.sel = "echo"
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyTab})
 	m.Update(cmd())
-	_, cmd = m.Update(tea.KeyMsg{Type: tea.KeyShiftTab})
+	_, cmd = m.Update(tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift})
 	m.Update(cmd())
 	if len(be.nexts) != 2 || be.nexts[0] != 1 || be.nexts[1] != -1 {
 		t.Errorf("Next calls %v, want [1 -1]", be.nexts)
@@ -298,14 +298,14 @@ func TestTargetKeys(t *testing.T) {
 		t.Errorf("sel %q target %q, want delta", m.sel, m.target)
 	}
 	be.nextName = ""
-	_, cmd = m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	_, cmd = m.Update(tea.KeyPressMsg{Code: tea.KeyTab})
 	m.Update(cmd())
 	if m.msg != "nothing waiting" {
 		t.Errorf("msg %q", m.msg)
 	}
 	for _, k := range []string{"a", "+"} {
 		m.sel = "echo"
-		_, cmd = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)})
+		_, cmd = m.Update(tea.KeyPressMsg{Code: []rune(k)[0], Text: k})
 		if got := cmd().(wallMsg); got.info != "echo added to wall" {
 			t.Errorf("%s: %q", k, got.info)
 		}
@@ -317,7 +317,7 @@ func TestTargetKeys(t *testing.T) {
 	if got := m.add()().(infoMsg); string(got) != wall.AddFullMsg {
 		t.Errorf("refused add: %q", got)
 	}
-	_, cmd = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	_, cmd = m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
 	if cmd == nil {
 		t.Fatal("esc with a target must clear it")
 	}
@@ -326,13 +326,13 @@ func TestTargetKeys(t *testing.T) {
 		t.Errorf("untargets %d target %q msg %q", be.untargets, m.target, m.msg)
 	}
 	m.msg = ""
-	if _, cmd = m.Update(tea.KeyMsg{Type: tea.KeyEsc}); cmd != nil || m.msg != "" {
+	if _, cmd = m.Update(tea.KeyPressMsg{Code: tea.KeyEsc}); cmd != nil || m.msg != "" {
 		t.Errorf("esc without a target: cmd %v msg %q", cmd != nil, m.msg)
 	}
 	// Esc with the ? overlay open only closes it.
 	m.target = "alpha"
 	m.help = true
-	if _, cmd = m.Update(tea.KeyMsg{Type: tea.KeyEsc}); cmd != nil || m.help || m.target != "alpha" {
+	if _, cmd = m.Update(tea.KeyPressMsg{Code: tea.KeyEsc}); cmd != nil || m.help || m.target != "alpha" {
 		t.Errorf("esc in the overlay: cmd %v help %v target %q", cmd != nil, m.help, m.target)
 	}
 }
@@ -404,11 +404,11 @@ func TestHelpOverlay(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 180, Height: 30})
 	as, _ := (&fakeBE{}).Refresh()
 	m.setAgents(as)
-	if v := m.View(); !strings.Contains(v, "no ▶ pane · click a wall pane to pick one · ⏎ add/evict · Space preview · ? all keys") {
+	if v := m.View().Content; !strings.Contains(v, "no ▶ pane · click a wall pane to pick one · ⏎ add/evict · Space preview · ? all keys") {
 		t.Errorf("header hint under fleet up with no target:\n%s", v)
 	}
 	m.be = &fakeBE{noWall: true}
-	if v := m.View(); !strings.Contains(v, "⏎ replace ▶ · a add · Space preview · Tab next waiting · x take off wall · ←↑↓→ select · g what's new"+keys.ExtOverviewHint+" · ? all keys") {
+	if v := m.View().Content; !strings.Contains(v, "⏎ replace ▶ · a add · Space preview · Tab next waiting · x take off wall · ←↑↓→ select · g what's new"+keys.ExtOverviewHint+" · ? all keys") {
 		t.Errorf("header hint without fleet up:\n%s", v)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
@@ -416,18 +416,18 @@ func TestHelpOverlay(t *testing.T) {
 		t.Errorf("narrow header must keep \"? all keys\": %q", h)
 	}
 	press := func(r string) tea.Cmd {
-		_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(r)})
+		_, cmd := m.Update(tea.KeyPressMsg{Code: []rune(r)[0], Text: r})
 		return cmd
 	}
 	press("?")
-	v := m.View()
+	v := m.View().Content
 	if !strings.Contains(v, "hide this pane (the agent keeps") || strings.Contains(v, "╭") {
 		t.Fatalf("overlay should replace tiles:\n%s", v)
 	}
 	if cmd := press("q"); cmd != nil {
 		t.Fatal("q with the overlay open must not quit")
 	}
-	if m.help || strings.Contains(m.View(), "hide this pane (the agent keeps") {
+	if m.help || strings.Contains(m.View().Content, "hide this pane (the agent keeps") {
 		t.Fatal("q should close the overlay")
 	}
 	press("?")
@@ -436,7 +436,7 @@ func TestHelpOverlay(t *testing.T) {
 		t.Fatal("? should toggle the overlay closed")
 	}
 	press("?")
-	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.help {
 		t.Fatal("esc should close the overlay")
 	}
@@ -451,8 +451,8 @@ func TestHelpOverlayShortPane(t *testing.T) {
 	zone.NewGlobal()
 	m := New(&fakeBE{}, "")
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 14})
-	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("?")})
-	v := ansi.Strip(m.View())
+	m.Update(tea.KeyPressMsg{Code: '?', Text: "?"})
+	v := ansi.Strip(m.View().Content)
 	lines := strings.Split(v, "\n")
 	if len(lines) > 14 {
 		t.Errorf("view is %d lines, pane is 14", len(lines))
@@ -479,11 +479,11 @@ func TestHelpOverlayScrollsToEveryKey(t *testing.T) {
 	zone.NewGlobal()
 	m := New(&fakeBE{}, "")
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 14})
-	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("?")})
+	m.Update(tea.KeyPressMsg{Code: '?', Text: "?"})
 	seen := map[string]bool{}
 	var all strings.Builder
 	view := func() string {
-		v := ansi.Strip(m.View())
+		v := ansi.Strip(m.View().Content)
 		if n := len(strings.Split(v, "\n")); n > 14 {
 			t.Fatalf("view is %d lines at offset %d, pane is 14", n, m.helpOff)
 		}
@@ -493,7 +493,7 @@ func TestHelpOverlayScrollsToEveryKey(t *testing.T) {
 	view()
 	for range 100 {
 		prev := m.helpOff
-		m.Update(tea.KeyMsg{Type: tea.KeyDown})
+		m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
 		v := view()
 		if m.helpOff == prev {
 			if strings.Contains(v, "↓ more") || !strings.Contains(v, "↑ more · ↑↓ scroll") {
@@ -519,7 +519,7 @@ func TestHelpOverlayScrollsToEveryKey(t *testing.T) {
 		t.Error("Alt-m never visible")
 	}
 	end := m.helpOff
-	m.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonWheelUp})
+	m.Update(tea.MouseWheelMsg{Button: tea.MouseWheelUp})
 	if m.helpOff != end-1 {
 		t.Errorf("wheel up: offset %d, want %d", m.helpOff, end-1)
 	}
@@ -527,17 +527,17 @@ func TestHelpOverlayScrollsToEveryKey(t *testing.T) {
 	// list longer, so the number of pages is not fixed.
 	for i, prev := 0, -1; i < 100 && m.helpOff != prev; i++ {
 		prev = m.helpOff
-		m.Update(tea.KeyMsg{Type: tea.KeyPgUp})
+		m.Update(tea.KeyPressMsg{Code: tea.KeyPgUp})
 	}
 	if m.helpOff != 0 {
 		t.Errorf("PgUp: offset %d, want 0 (clamped)", m.helpOff)
 	}
-	m.Update(tea.KeyMsg{Type: tea.KeyPgDown})
-	m.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown})
+	m.Update(tea.KeyPressMsg{Code: tea.KeyPgDown})
+	m.Update(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
 	if m.helpOff == 0 {
 		t.Error("PgDn/wheel down did not scroll")
 	}
-	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.help || m.helpOff != 0 {
 		t.Errorf("esc: help %v off %d, want closed and reset", m.help, m.helpOff)
 	}
@@ -742,7 +742,7 @@ func TestOverviewNeverBlinks(t *testing.T) {
 			Report: &board.Report{State: "done", Summary: "shipped"}},
 		{Name: "delta", Profile: "fake", Status: "error", StatusSince: t0},
 	}})
-	first := m.View()
+	first := m.View().Content
 	if !strings.Contains(ansi.Strip(first), "○ alpha") || !strings.Contains(ansi.Strip(first), "● bravo") {
 		t.Fatalf("static glyphs missing:\n%s", ansi.Strip(first))
 	}
@@ -751,7 +751,7 @@ func TestOverviewNeverBlinks(t *testing.T) {
 	}
 	for i := range 20 {
 		m.Update(animMsg{})
-		if v := m.View(); v != first {
+		if v := m.View().Content; v != first {
 			t.Fatalf("tick %d changed the frame:\n%s\nwas:\n%s", i, v, first)
 		}
 	}

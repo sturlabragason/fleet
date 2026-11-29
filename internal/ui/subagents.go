@@ -1,10 +1,11 @@
 package ui
 
 import (
+	"image/color"
 	"strconv"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/sturlabragason/fleet/internal/status"
 )
@@ -15,7 +16,7 @@ const subDot = "•"
 // subagentDots picks the dots that fit in width (the newest, in start order)
 // and their steady colours; hidden is how many didn't fit. Running dots are
 // the working colour and never pulse (ADR-81).
-func subagentDots(subs []status.Subagent, width int) (cols []lipgloss.Color, hidden int) {
+func subagentDots(subs []status.Subagent, width int) (cols []color.Color, hidden int) {
 	n := len(subs)
 	show := n
 	if 2*n-1 > width {

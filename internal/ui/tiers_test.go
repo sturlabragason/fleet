@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
-	zone "github.com/lrstanley/bubblezone"
+	zone "github.com/lrstanley/bubblezone/v2"
 
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/team"
@@ -61,7 +61,7 @@ func TestTiersOffWhenCardsFit(t *testing.T) {
 
 func TestTiersCardsAndRows(t *testing.T) {
 	m, _ := crowd(150)
-	v := ansi.Strip(m.View())
+	v := ansi.Strip(m.View().Content)
 	if got := cards(v); got != 4 {
 		t.Errorf("want cards for 3 waiting + 1 on the wall, got %d:\n%s", got, v)
 	}
@@ -94,7 +94,7 @@ func TestTiersCardsAndRows(t *testing.T) {
 func TestClickOnARow(t *testing.T) {
 	m, be := crowd(80) // 3 cards: wall is the first row
 	viewSettled(t, m)
-	_, cmd := m.Update(tea.MouseMsg{X: 5, Y: 7, Action: tea.MouseActionRelease, Button: tea.MouseButtonLeft})
+	_, cmd := m.Update(tea.MouseReleaseMsg{X: 5, Y: 7, Button: tea.MouseLeft})
 	if m.sel != "wall" || cmd == nil {
 		t.Fatalf("sel=%s cmd=%v", m.sel, cmd)
 	}
@@ -102,8 +102,8 @@ func TestClickOnARow(t *testing.T) {
 	if len(be.shown) != 1 || be.shown[0] != "wall" {
 		t.Errorf("shown %v", be.shown)
 	}
-	m.Update(tea.MouseMsg{X: 45, Y: 7, Action: tea.MouseActionPress, Button: tea.MouseButtonRight})
-	if _, cmd := m.Update(tea.MouseMsg{X: 45, Y: 7, Action: tea.MouseActionRelease, Button: tea.MouseButtonRight}); m.sel != "r00" || cmd == nil {
+	m.Update(tea.MouseClickMsg{X: 45, Y: 7, Button: tea.MouseRight})
+	if _, cmd := m.Update(tea.MouseReleaseMsg{X: 45, Y: 7, Button: tea.MouseRight}); m.sel != "r00" || cmd == nil {
 		t.Fatalf("right click on a row: sel=%s", m.sel)
 	}
 }
@@ -115,27 +115,27 @@ func TestFoldChipAndWheel(t *testing.T) {
 		t.Fatalf("idle agents should fold:\n%s", v)
 	}
 	// wall + 10 working + chip: the chip is cell 11, line 5, column 1
-	m.Update(tea.MouseMsg{X: 45, Y: 12, Action: tea.MouseActionRelease, Button: tea.MouseButtonLeft})
+	m.Update(tea.MouseReleaseMsg{X: 45, Y: 12, Button: tea.MouseLeft})
 	if !m.unfold {
 		t.Fatal("clicking the chip unfolds")
 	}
-	v = ansi.Strip(m.View())
+	v = ansi.Strip(m.View().Content)
 	if !strings.Contains(v, "↓ 4 more") || strings.Contains(v, "↑") {
 		t.Errorf("unfolded rows overflow downwards:\n%s", v)
 	}
 	for range 3 {
-		m.Update(tea.MouseMsg{X: 5, Y: 10, Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown})
+		m.Update(tea.MouseWheelMsg{X: 5, Y: 10, Button: tea.MouseWheelDown})
 	}
 	if m.rowOff != 2 {
 		t.Errorf("wheel scrolls to the end and stops: rowOff=%d", m.rowOff)
 	}
-	v = ansi.Strip(m.View())
+	v = ansi.Strip(m.View().Content)
 	for _, want := range []string{"↑ 5 more", "i5", "− fold idle"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("scrolled to the end, missing %q:\n%s", want, v)
 		}
 	}
-	m.Update(tea.MouseMsg{X: 5, Y: 3, Action: tea.MouseActionPress, Button: tea.MouseButtonWheelUp})
+	m.Update(tea.MouseWheelMsg{X: 5, Y: 3, Button: tea.MouseWheelUp})
 	if m.rowOff != 2 {
 		t.Error("the wheel over the cards does not scroll the rows")
 	}
@@ -166,7 +166,7 @@ func TestTierKeys(t *testing.T) {
 		t.Errorf("down to the last line: sel=%q rowOff=%d", m.sel, m.rowOff)
 	}
 	m.key("right")
-	if v := ansi.Strip(m.View()); m.sel != foldSel || m.rowOff != 2 || !strings.Contains(v, "− fold idle") {
+	if v := ansi.Strip(m.View().Content); m.sel != foldSel || m.rowOff != 2 || !strings.Contains(v, "− fold idle") {
 		t.Errorf("sel=%q rowOff=%d:\n%s", m.sel, m.rowOff, v)
 	}
 }
@@ -174,7 +174,7 @@ func TestTierKeys(t *testing.T) {
 func TestTiersNarrowPane(t *testing.T) {
 	for _, w := range []int{10, 25, 31} {
 		m, _ := crowd(w)
-		v := ansi.Strip(m.View())
+		v := ansi.Strip(m.View().Content)
 		lines := strings.Split(v, "\n")
 		if len(lines) > 14 {
 			t.Errorf("w=%d: %d lines", w, len(lines))
@@ -213,7 +213,7 @@ func TestStableOrderFreezes(t *testing.T) {
 	if got := names(m); got != "bravo,alpha,delta,echo" {
 		t.Fatalf("first order %s", got)
 	}
-	m.Update(tea.MouseMsg{X: 1, Y: 1, Action: tea.MouseActionMotion})
+	m.Update(tea.MouseMotionMsg{X: 1, Y: 1})
 	now = now.Add(time.Second)
 	poll("waiting")
 	if got := names(m); got != "bravo,alpha,delta,echo" {
@@ -304,7 +304,7 @@ func TestNoReportAgentDoesNotFold(t *testing.T) {
 		}
 	}
 	m.setAgents(m.agents)
-	v := ansi.Strip(m.View())
+	v := ansi.Strip(m.View().Content)
 	if !strings.Contains(v, "+5 idle") || !strings.Contains(v, "i0 "+noReportMark) {
 		t.Fatalf("i0 should be a row with %s, the other 5 folded:\n%s", noReportMark, v)
 	}
@@ -320,7 +320,7 @@ func TestUserNoReportAgentDoesNotFold(t *testing.T) {
 		}
 	}
 	m.setAgents(m.agents)
-	v := ansi.Strip(m.View())
+	v := ansi.Strip(m.View().Content)
 	if !strings.Contains(v, "+5 idle") || !strings.Contains(v, noReportMark) {
 		t.Fatalf("i0 should be a row with %s, the other 5 folded:\n%s", noReportMark, v)
 	}
@@ -337,7 +337,7 @@ func TestAskingAgentReadsAsWaiting(t *testing.T) {
 		}
 	}
 	m.setAgents(m.agents)
-	v := ansi.Strip(m.View())
+	v := ansi.Strip(m.View().Content)
 	if !strings.Contains(v, "+5 idle") || !strings.Contains(v, theme.Glyph("waiting")+" i0") {
 		t.Fatalf("i0 should be a waiting row, the other 5 folded:\n%s", v)
 	}

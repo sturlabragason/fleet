@@ -3,9 +3,9 @@ package logo
 import (
 	"math"
 	"math/rand/v2"
-	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/colorprofile"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/sturlabragason/fleet/internal/theme"
 )
@@ -411,19 +411,22 @@ func FlowColours(dim float64) []string {
 	return out
 }
 
-// FlowEscapes is the escape that starts each FlowColours colour in the
-// terminal's own colour profile, nil when it has no colour (NO_COLOR, a
-// test, a dumb terminal): then there is nothing to draw.
-func FlowEscapes(dim float64) []string {
+// FlowEscapes is the escape that starts each FlowColours colour in colour
+// profile p, nil when p has no colour (NO_COLOR, a test, a dumb terminal):
+// then there is nothing to draw.
+func FlowEscapes(p colorprofile.Profile, dim float64) []string {
+	if p <= colorprofile.ASCII {
+		return nil
+	}
 	cols := FlowColours(dim)
 	out := make([]string, len(cols))
 	for i, c := range cols {
-		s := lipgloss.NewStyle().Foreground(lipgloss.Color(c)).Render("x")
-		pre, _, _ := strings.Cut(s, "x")
-		if pre == "" {
+		rgb, ok := parseHexColor(c)
+		if !ok {
 			return nil
 		}
-		out[i] = pre
+		var st ansi.Style
+		out[i] = st.ForegroundColor(p.Convert(rgb)).String()
 	}
 	return out
 }

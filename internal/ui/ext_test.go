@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/sturlabragason/fleet/internal/board"
 )
@@ -93,7 +93,7 @@ func TestExtViewThroughUpdate(t *testing.T) {
 	if h := m.header(); !strings.Contains(h, "3 agents") {
 		t.Fatalf("header after a poll with the view open: %q", h)
 	}
-	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
 	if open || extViewOpen(m) {
 		t.Fatal("Esc through Update did not close the view")
 	}

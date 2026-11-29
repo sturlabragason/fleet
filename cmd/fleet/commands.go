@@ -988,8 +988,7 @@ func writeLs(out io.Writer, as []*board.Agent, teams map[string]team.Info, asJSO
 	if withTeam {
 		table = colourMarks(table, strings.Index(table, "TEAM"), colors)
 	}
-	_, err := io.WriteString(out, table)
-	return err
+	return printColoured(out, table)
 }
 
 func cmdPeek(f *fleet.Fleet, args []string) error {

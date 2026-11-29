@@ -4,10 +4,13 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/sturlabragason/fleet/internal/theme"
 )
 
 // FrameRate is the time between frames; Hold is how long the finished mark
@@ -27,14 +30,15 @@ func Banner(ctx context.Context, in io.Reader, out io.Writer, w, h int, asc, ani
 		return nil
 	}
 	if !anim || s != Splash {
-		_, err := fmt.Fprintln(out, Render(s, asc))
+		_, err := io.WriteString(theme.Writer(out), Render(s, asc)+"\n")
 		if err != nil {
 			return fmt.Errorf("print banner: %w", err)
 		}
 		return nil
 	}
 	p := tea.NewProgram(newPlayer(Frames(Splash, asc, FrameCount)),
-		tea.WithContext(ctx), tea.WithInput(in), tea.WithOutput(out), tea.WithoutSignalHandler())
+		tea.WithContext(ctx), tea.WithInput(in), tea.WithOutput(out), tea.WithoutSignalHandler(),
+		tea.WithColorProfile(theme.Profile(os.Environ())))
 	if _, err := p.Run(); err != nil {
 		return fmt.Errorf("play banner: %w", err)
 	}
@@ -59,7 +63,7 @@ func (p player) Init() tea.Cmd { return tick(FrameRate) }
 
 func (p player) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg.(type) {
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		p.i = len(p.frames) - 1
 		return p, tea.Quit
 	case tickMsg:
@@ -75,9 +79,9 @@ func (p player) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return p, nil
 }
 
-func (p player) View() string {
+func (p player) View() tea.View {
 	if len(p.frames) == 0 {
-		return ""
+		return tea.NewView("")
 	}
-	return strings.TrimRight(p.frames[p.i], "\n") + "\n"
+	return tea.NewView(strings.TrimRight(p.frames[p.i], "\n") + "\n")
 }

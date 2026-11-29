@@ -1,7 +1,9 @@
 package ui
 
 import (
-	"github.com/charmbracelet/lipgloss"
+	"image/color"
+
+	"charm.land/lipgloss/v2"
 
 	"github.com/sturlabragason/fleet/internal/theme"
 )
@@ -11,14 +13,13 @@ import (
 // whenever the active palette changes, because a lipgloss colour is a value,
 // not a reference (ADR-55).
 var (
-	colWorking lipgloss.Color
-	colWaitA   lipgloss.Color
-	colError   lipgloss.Color
-	colStuck   lipgloss.Color
-	colIdle    lipgloss.Color
-	colGone    lipgloss.Color
-	colSelect  lipgloss.Color
-	colText    lipgloss.Color
+	colWorking color.Color
+	colWaitA   color.Color
+	colError   color.Color
+	colIdle    color.Color
+	colGone    color.Color
+	colSelect  color.Color
+	colText    color.Color
 
 	leadStyle     lipgloss.Style // leadMark: Overlay1, like ⚑, so no new colour role
 	pinStyle      lipgloss.Style // pinMark: Overlay1, never the select colour
@@ -32,7 +33,6 @@ func applyTheme() {
 	colWorking = lipgloss.Color(theme.Working)
 	colWaitA = lipgloss.Color(theme.Waiting)
 	colError = lipgloss.Color(theme.Error)
-	colStuck = lipgloss.Color(theme.Stuck)
 	colIdle = lipgloss.Color(theme.Idle)
 	colGone = lipgloss.Color(theme.Gone)
 	colSelect = lipgloss.Color(theme.Select)
@@ -46,10 +46,10 @@ func applyTheme() {
 
 // statusColor is an agent status's colour from the one state table
 // (theme/states.go, ADR-201).
-func statusColor(st string) lipgloss.Color { return lipgloss.Color(theme.Status(st)) }
+func statusColor(st string) color.Color { return lipgloss.Color(theme.Status(st)) }
 
 // reportStyle is the glyph and colour of a report state on a tile.
-func reportStyle(state string) (string, lipgloss.Color) {
+func reportStyle(state string) (string, color.Color) {
 	g, hex := theme.Report(state)
 	return g, lipgloss.Color(hex)
 }
@@ -69,7 +69,7 @@ func cursorStyle(s lipgloss.Style, on bool) lipgloss.Style {
 // statuses that are meant to recede. Surface2 (gone, queued) is 2.5:1 on the
 // base, so an underline drawn in it would be invisible; those cells take the
 // plain bright Text instead. No new role either way.
-func cursorColor(c lipgloss.Color) lipgloss.Color {
+func cursorColor(c color.Color) color.Color {
 	if c == colGone {
 		return colText
 	}

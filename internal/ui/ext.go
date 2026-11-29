@@ -4,7 +4,7 @@ import (
 	"maps"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 // Extension is what a feature compiled in with a build tag adds to the

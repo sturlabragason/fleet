@@ -2,15 +2,16 @@ package ui
 
 import (
 	"fmt"
+	"image/color"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	zone "github.com/lrstanley/bubblezone"
+	zone "github.com/lrstanley/bubblezone/v2"
 
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/waits"
@@ -19,7 +20,7 @@ import (
 // sectionLook is a section's mark, colour and title in the w tree.
 var sectionLook = map[string]struct {
 	glyph, title string
-	col          lipgloss.Color
+	col          color.Color
 }{
 	waits.Waiting: {"■", "WAITING ON YOU", colWaitA},
 	waits.Running: {"⠋", "RUNNING", colWorking},
@@ -258,7 +259,7 @@ func fitRight(left, right string, w int) string {
 
 // kindColor reuses the status roles: what blocks is the error colour, what
 // waits on the user is the waiting colour, the rest its section's colour.
-func kindColor(it waits.Item) lipgloss.Color {
+func kindColor(it waits.Item) color.Color {
 	switch {
 	case it.Kind == waits.Blocked || it.Kind == "error":
 		return colError
@@ -276,16 +277,16 @@ func (m *Model) waitsMouse(msg tea.MouseMsg) tea.Cmd {
 	if v.input != nil {
 		return nil
 	}
-	if msg.Action == tea.MouseActionPress {
-		switch msg.Button {
-		case tea.MouseButtonWheelUp:
+	if w, ok := msg.(tea.MouseWheelMsg); ok {
+		switch w.Button {
+		case tea.MouseWheelUp:
 			v.move(-1)
-		case tea.MouseButtonWheelDown:
+		case tea.MouseWheelDown:
 			v.move(1)
 		}
 		return nil
 	}
-	if msg.Action != tea.MouseActionRelease || msg.Button != tea.MouseButtonLeft {
+	if r, ok := msg.(tea.MouseReleaseMsg); !ok || r.Button != tea.MouseLeft {
 		return nil
 	}
 	for _, k := range append(slices.Clone(waitsFooter), [2]string{"s"}, [2]string{"/"}, [2]string{"T"}, [2]string{"G"}, [2]string{"esc"}) {

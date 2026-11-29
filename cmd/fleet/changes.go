@@ -8,8 +8,6 @@ import (
 	"os"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
-
 	aifleet "github.com/sturlabragason/fleet"
 	"github.com/sturlabragason/fleet/internal/keys"
 	"github.com/sturlabragason/fleet/internal/whatsnew"
@@ -98,7 +96,7 @@ func cmdChanges(args []string) error {
 	version := whatsnew.Version()
 	if *popupMode {
 		p := newChangesPopup(version, es, isNew, whatsnew.MarkSeen)
-		_, err := tea.NewProgram(p, tea.WithAltScreen(), tea.WithMouseCellMotion()).Run()
+		_, err := newProgram(p).Run()
 		p.markAll()
 		return err
 	}

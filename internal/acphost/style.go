@@ -27,23 +27,7 @@ type sty struct {
 // painter turns styled text into escape sequences for one colour profile.
 type painter struct{ p colorprofile.Profile }
 
-// ColorProfile is what the pane can show, from the environment: NO_COLOR
-// keeps bold and italic but drops colour, TERM=dumb drops both. Inside tmux
-// a 256-colour TERM still gets true colour: tmux maps it down itself when
-// the outer terminal can't show it.
-func ColorProfile(env []string) colorprofile.Profile {
-	p := colorprofile.Env(env)
-	if p == colorprofile.ANSI256 {
-		for _, kv := range env {
-			if strings.HasPrefix(kv, "TMUX=") && len(kv) > len("TMUX=") {
-				return colorprofile.TrueColor
-			}
-		}
-	}
-	return p
-}
-
-func (pt painter) color() bool { return pt.p > colorprofile.Ascii }
+func (pt painter) color() bool { return pt.p > colorprofile.ASCII }
 
 // paint wraps text in s's escape sequences and a reset.
 func (pt painter) paint(s sty, text string) string {
@@ -58,10 +42,10 @@ func (pt painter) paint(s sty, text string) string {
 		st = st.Faint()
 	}
 	if s.italic {
-		st = st.Italic()
+		st = st.Italic(true)
 	}
 	if s.under {
-		st = st.Underline()
+		st = st.Underline(true)
 	}
 	if pt.color() {
 		if c := pt.conv(s.fg); c != nil {

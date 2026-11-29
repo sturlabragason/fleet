@@ -2,14 +2,14 @@ package ui
 
 import (
 	"fmt"
+	"image/color"
 	"strings"
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
-	zone "github.com/lrstanley/bubblezone"
+	zone "github.com/lrstanley/bubblezone/v2"
 
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/layout"
@@ -31,7 +31,7 @@ func TestSubagentDotColours(t *testing.T) {
 	if len(cols) != 5 || hidden != 0 {
 		t.Fatalf("%d dots, %d hidden", len(cols), hidden)
 	}
-	want := []lipgloss.Color{colWorking, colWorking, colWorking, colIdle, colError}
+	want := []color.Color{colWorking, colWorking, colWorking, colIdle, colError}
 	for i, c := range cols {
 		if c != want[i] {
 			t.Errorf("dot %d: %v, want %v", i, c, want[i])

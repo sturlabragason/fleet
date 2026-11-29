@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/sturlabragason/fleet/internal/fleet"
@@ -41,7 +41,7 @@ func testPopup(t *testing.T, es []whatsnew.Entry, w, h int) (*changesPopup, *[][
 	var marked [][]whatsnew.Entry
 	p := newChangesPopup("fleet 66a2ece · built 2026-11-05 09:00", es, isNew,
 		func(es []whatsnew.Entry) error { marked = append(marked, es); return nil })
-	if p.View() != "" {
+	if p.View().Content != "" {
 		t.Fatal("before the first WindowSizeMsg the popup must draw nothing")
 	}
 	p.Update(tea.WindowSizeMsg{Width: w, Height: h})
@@ -50,7 +50,7 @@ func testPopup(t *testing.T, es []whatsnew.Entry, w, h int) (*changesPopup, *[][
 
 func checkWidth(t *testing.T, p *changesPopup) {
 	t.Helper()
-	lines := strings.Split(p.View(), "\n")
+	lines := strings.Split(p.View().Content, "\n")
 	if len(lines) > p.h {
 		t.Errorf("%d lines for height %d", len(lines), p.h)
 	}
@@ -65,7 +65,7 @@ func TestChangesPopupRows(t *testing.T) {
 	isolate(t)
 	es := whatsnew.Parse(testMD)
 	p, marked := testPopup(t, es, 200, 30)
-	lines := strings.Split(ansi.Strip(p.View()), "\n")
+	lines := strings.Split(ansi.Strip(p.View().Content), "\n")
 	if lines[0] != " fleet 66a2ece · built 2026-11-05 09:00 · 2 new" || lines[1] != "" {
 		t.Fatalf("header: %q", lines[:2])
 	}
@@ -78,7 +78,7 @@ func TestChangesPopupRows(t *testing.T) {
 	if got := lines[2:]; strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("rows:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	if strings.Contains(p.View(), "`") {
+	if strings.Contains(p.View().Content, "`") {
 		t.Error("backticks must be stripped")
 	}
 	if *marked != nil {
@@ -95,7 +95,7 @@ func TestChangesPopupWrap(t *testing.T) {
 	isolate(t)
 	es := whatsnew.Parse(testMD)
 	p, _ := testPopup(t, es, 50, 30) // text column 50-2-15 = 33
-	lines := strings.Split(ansi.Strip(p.View()), "\n")
+	lines := strings.Split(ansi.Strip(p.View().Content), "\n")
 	var entry []string
 	for _, l := range lines[3:] {
 		if l == "" {
@@ -139,36 +139,36 @@ func TestChangesPopupScroll(t *testing.T) {
 	}
 	es := whatsnew.Parse(md.String())
 	p, _ := testPopup(t, es, 80, 12)
-	v := ansi.Strip(p.View())
+	v := ansi.Strip(p.View().Content)
 	if !strings.HasSuffix(v, "↓ more") || !strings.Contains(v, "entry 28") {
 		t.Fatalf("top: %q", v)
 	}
-	p.Update(tea.KeyMsg{Type: tea.KeyUp})
+	p.Update(tea.KeyPressMsg{Code: tea.KeyUp})
 	if p.top != 0 {
 		t.Errorf("up at the top: %d", p.top)
 	}
-	p.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
+	p.Update(tea.KeyPressMsg{Code: 'j', Text: "j"})
 	if p.top != 1 {
 		t.Errorf("j: %d", p.top)
 	}
-	p.Update(tea.MouseMsg{Button: tea.MouseButtonWheelDown})
+	p.Update(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
 	if p.top != 4 {
 		t.Errorf("wheel: %d", p.top)
 	}
-	p.Update(tea.KeyMsg{Type: tea.KeyPgDown})
+	p.Update(tea.KeyPressMsg{Code: tea.KeyPgDown})
 	if p.top != 4+p.page() {
 		t.Errorf("pgdown: %d", p.top)
 	}
-	p.Update(tea.KeyMsg{Type: tea.KeyEnd})
-	v = ansi.Strip(p.View())
+	p.Update(tea.KeyPressMsg{Code: tea.KeyEnd})
+	v = ansi.Strip(p.View().Content)
 	if p.top != len(p.lines)-p.bodyH() || strings.Contains(v, "more") || !strings.HasSuffix(v, "entry 1") {
 		t.Errorf("end: top %d %q", p.top, v)
 	}
-	p.Update(tea.KeyMsg{Type: tea.KeyDown})
+	p.Update(tea.KeyPressMsg{Code: tea.KeyDown})
 	if p.top != len(p.lines)-p.bodyH() {
 		t.Errorf("down past the end: %d", p.top)
 	}
-	p.Update(tea.KeyMsg{Type: tea.KeyHome})
+	p.Update(tea.KeyPressMsg{Code: tea.KeyHome})
 	if p.top != 0 {
 		t.Errorf("home: %d", p.top)
 	}
@@ -179,9 +179,9 @@ func TestChangesPopupScroll(t *testing.T) {
 
 func TestChangesPopupQuitAndEmpty(t *testing.T) {
 	isolate(t)
-	for _, k := range []tea.KeyMsg{
-		{Type: tea.KeyRunes, Runes: []rune("q")}, {Type: tea.KeyRunes, Runes: []rune("g")},
-		{Type: tea.KeyEsc}, {Type: tea.KeyCtrlC}, {Type: tea.KeyRunes, Runes: []rune("g"), Alt: true},
+	for _, k := range []tea.KeyPressMsg{
+		{Code: 'q', Text: "q"}, {Code: 'g', Text: "g"},
+		{Code: tea.KeyEsc}, {Code: 'c', Mod: tea.ModCtrl}, {Code: 'g', Mod: tea.ModAlt},
 	} {
 		p, _ := testPopup(t, nil, 80, 10)
 		if _, cmd := p.Update(k); cmd == nil {
@@ -191,10 +191,10 @@ func TestChangesPopupQuitAndEmpty(t *testing.T) {
 		}
 	}
 	p, _ := testPopup(t, nil, 80, 10)
-	if _, cmd := p.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("G")}); cmd != nil {
+	if _, cmd := p.Update(tea.KeyPressMsg{Code: 'G', Text: "G"}); cmd != nil {
 		t.Error("G must not quit")
 	}
-	if v := ansi.Strip(p.View()); !strings.Contains(v, "no entries") || strings.Contains(v, "new") {
+	if v := ansi.Strip(p.View().Content); !strings.Contains(v, "no entries") || strings.Contains(v, "new") {
 		t.Errorf("empty: %q", v)
 	}
 }

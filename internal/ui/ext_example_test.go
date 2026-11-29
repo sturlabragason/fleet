@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-	zone "github.com/lrstanley/bubblezone"
+	tea "charm.land/bubbletea/v2"
+	zone "github.com/lrstanley/bubblezone/v2"
 )
 
 type exampleBE struct {
@@ -44,15 +44,15 @@ func TestExampleExtUpdate(t *testing.T) {
 func TestExampleExtKeyAndView(t *testing.T) {
 	m := exampleModel(t, &fakeBE{})
 	m.Update(exampleMsg("hello"))
-	if strings.Contains(m.View(), "example view") {
+	if strings.Contains(m.View().Content, "example view") {
 		t.Fatal("view open before its key")
 	}
-	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("e")})
-	if v := m.View(); !strings.Contains(v, "example view") || !strings.Contains(v, "note: hello") {
+	m.Update(tea.KeyPressMsg{Code: 'e', Text: "e"})
+	if v := m.View().Content; !strings.Contains(v, "example view") || !strings.Contains(v, "note: hello") {
 		t.Fatalf("view not open after e:\n%s", v)
 	}
-	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
-	if strings.Contains(m.View(), "example view") {
+	m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
+	if strings.Contains(m.View().Content, "example view") {
 		t.Fatal("esc did not close the view")
 	}
 }

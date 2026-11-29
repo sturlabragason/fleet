@@ -11,10 +11,11 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/team"
+	"github.com/sturlabragason/fleet/internal/theme"
 	"github.com/sturlabragason/fleet/internal/wall"
 )
 
@@ -156,8 +157,16 @@ func teamLs(f *fleet.Fleet, out io.Writer, asJSON bool) error {
 		colors = append(colors, r.Color)
 	}
 	w.Flush()
-	_, err := io.WriteString(out, colourMarks(buf.String(), 0, colors))
-	return err
+	return printColoured(out, colourMarks(buf.String(), 0, colors))
+}
+
+// printColoured writes s to out, dropping colours out can't show: none when
+// out is not a terminal (fleet ls | cat), as Lip Gloss v1 did on its own.
+func printColoured(out io.Writer, s string) error {
+	if _, err := io.WriteString(theme.Writer(out), s); err != nil {
+		return fmt.Errorf("print table: %w", err)
+	}
+	return nil
 }
 
 const teamMark = "◆"

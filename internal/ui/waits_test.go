@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
-	zone "github.com/lrstanley/bubblezone"
+	zone "github.com/lrstanley/bubblezone/v2"
 
 	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/waits"
@@ -69,18 +69,18 @@ func (b *waitsBE) Reply(name string, r fleet.Reply, expect string) (string, erro
 
 // run feeds a key and every message its commands return back into m.
 func run(m *Model, k string) {
-	var msg tea.Msg = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)}
+	var msg tea.Msg = tea.KeyPressMsg{Code: []rune(k)[0], Text: k}
 	switch k {
 	case "enter":
-		msg = tea.KeyMsg{Type: tea.KeyEnter}
+		msg = tea.KeyPressMsg{Code: tea.KeyEnter}
 	case "esc":
-		msg = tea.KeyMsg{Type: tea.KeyEsc}
+		msg = tea.KeyPressMsg{Code: tea.KeyEsc}
 	case "down":
-		msg = tea.KeyMsg{Type: tea.KeyDown}
+		msg = tea.KeyPressMsg{Code: tea.KeyDown}
 	case "backspace":
-		msg = tea.KeyMsg{Type: tea.KeyBackspace}
+		msg = tea.KeyPressMsg{Code: tea.KeyBackspace}
 	case " ":
-		msg = tea.KeyMsg{Type: tea.KeySpace, Runes: []rune(" ")}
+		msg = tea.KeyPressMsg{Code: tea.KeySpace, Text: " "}
 	}
 	_, cmd := m.Update(msg)
 	for cmd != nil {
@@ -102,17 +102,17 @@ func TestWaitsAnswerFlow(t *testing.T) {
 
 	run(m, "w")
 	run(m, "T")
-	v := ansi.Strip(m.View())
+	v := ansi.Strip(m.View().Content)
 	if !strings.Contains(v, "Waits on you  flat · newest first · oldest 2d") || strings.Index(v, "Teams thread") < strings.Index(v, "Approve?") || strings.Contains(v, "build it") {
 		t.Fatalf("flat waits view, waiting only, newest first:\n%s", v)
 	}
 	run(m, "r")
-	if v := ansi.Strip(m.View()); !strings.Contains(v, "Answer bravo") || !strings.Contains(v, "Allow write to go.mod?") || !strings.Contains(v, "2. No") {
+	if v := ansi.Strip(m.View().Content); !strings.Contains(v, "Answer bravo") || !strings.Contains(v, "Allow write to go.mod?") || !strings.Contains(v, "2. No") {
 		t.Fatalf("answer view must show the exact prompt and options:\n%s", v)
 	}
 	run(m, "2")
-	if len(be.replies) != 0 || !strings.Contains(ansi.Strip(m.View()), `Send "2. No" to bravo?`) {
-		t.Fatalf("a pick must ask to confirm before sending:\n%s", ansi.Strip(m.View()))
+	if len(be.replies) != 0 || !strings.Contains(ansi.Strip(m.View().Content), `Send "2. No" to bravo?`) {
+		t.Fatalf("a pick must ask to confirm before sending:\n%s", ansi.Strip(m.View().Content))
 	}
 
 	// The prompt changes before ⏎: the send is refused and the view shows the new one.
@@ -121,7 +121,7 @@ func TestWaitsAnswerFlow(t *testing.T) {
 	if len(be.replies) != 1 || !strings.HasSuffix(be.replies[0], "|Allow write to go.mod? | 1. Yes | 2. No") {
 		t.Fatalf("reply must carry the prompt the user saw as expect: %q", be.replies)
 	}
-	v = ansi.Strip(m.View())
+	v = ansi.Strip(m.View().Content)
 	if m.ans == nil || !strings.Contains(v, "prompt changed") || !strings.Contains(v, "Delete the branch?") {
 		t.Fatalf("a changed prompt must be refused and shown:\n%s", v)
 	}
@@ -147,7 +147,7 @@ func TestWaitsTree(t *testing.T) {
 	as, _ := be.Refresh()
 	m.setAgents(as)
 	run(m, "w")
-	v := ansi.Strip(m.View())
+	v := ansi.Strip(m.View().Content)
 	for _, want := range []string{"▾ WAITING ON YOU  2", "▾ work  2", "◆ bravo", "Approve?", "⏎ answer", "⏎ admiral", "▸ RUNNING  1   ⠋ alpha", "▸ QUIET  2", "■ 2 waiting on you", "[all 5]"} {
 		if !strings.Contains(v, want) {
 			t.Fatalf("tree misses %q:\n%s", want, v)
@@ -160,14 +160,14 @@ func TestWaitsTree(t *testing.T) {
 	// d on the ask completes it and the list reloads.
 	m.wv.sel = rowOf(t, m, "reply to the Teams thread")
 	run(m, "d")
-	if len(be.acts) != 1 || be.acts[0] != "done aaaa1111" || strings.Contains(ansi.Strip(m.View()), "Teams thread") {
-		t.Fatalf("d: acts %q\n%s", be.acts, ansi.Strip(m.View()))
+	if len(be.acts) != 1 || be.acts[0] != "done aaaa1111" || strings.Contains(ansi.Strip(m.View().Content), "Teams thread") {
+		t.Fatalf("d: acts %q\n%s", be.acts, ansi.Strip(m.View().Content))
 	}
 
 	// 4 opens Quiet; x marks both threads and L lets them go with one reason.
 	run(m, "4")
-	if !strings.Contains(ansi.Strip(m.View()), "slides 6-9") {
-		t.Fatalf("4 jumps to Quiet and unfolds it:\n%s", ansi.Strip(m.View()))
+	if !strings.Contains(ansi.Strip(m.View().Content), "slides 6-9") {
+		t.Fatalf("4 jumps to Quiet and unfolds it:\n%s", ansi.Strip(m.View().Content))
 	}
 	for _, ask := range []string{"review the draft", "slides 6-9"} {
 		m.wv.sel = rowOf(t, m, ask)
@@ -191,12 +191,12 @@ func TestWaitsTree(t *testing.T) {
 	for _, k := range []string{"/", "a", "p", "p", "r", "enter"} {
 		run(m, k)
 	}
-	if v := ansi.Strip(m.View()); !strings.Contains(v, "Approve?") || strings.Contains(v, "RUNNING") || !strings.Contains(v, "/appr") {
+	if v := ansi.Strip(m.View().Content); !strings.Contains(v, "Approve?") || strings.Contains(v, "RUNNING") || !strings.Contains(v, "/appr") {
 		t.Fatalf("filter:\n%s", v)
 	}
 	run(m, "esc")
 	run(m, "G")
-	if v := ansi.Strip(m.View()); !strings.Contains(v, "by context") || strings.Index(v, "work") > strings.Index(v, "WAITING ON YOU") {
+	if v := ansi.Strip(m.View().Content); !strings.Contains(v, "by context") || strings.Index(v, "work") > strings.Index(v, "WAITING ON YOU") {
 		t.Fatalf("G groups by context first:\n%s", v)
 	}
 }
@@ -229,7 +229,7 @@ func TestWaitsSort(t *testing.T) {
 		if i > 0 {
 			run(m, "s")
 		}
-		v := ansi.Strip(m.View())
+		v := ansi.Strip(m.View().Content)
 		if got := order(); got != s.want || !strings.Contains(v, "tree · by section · "+s.name) || !strings.Contains(v, "s "+s.name) {
 			t.Fatalf("%s: rows %s, want %s\n%s", s.name, got, s.want, v)
 		}
@@ -242,7 +242,7 @@ func TestWaitsSort(t *testing.T) {
 		t.Fatalf("w reopens with sort %d, want the last one (1)", m.wv.sort)
 	}
 	run(m, "T")
-	if v := ansi.Strip(m.View()); strings.Index(v, "Teams thread") > strings.Index(v, "Approve?") {
+	if v := ansi.Strip(m.View().Content); strings.Index(v, "Teams thread") > strings.Index(v, "Approve?") {
 		t.Fatalf("flat list follows the sort, oldest first:\n%s", v)
 	}
 }
@@ -274,10 +274,10 @@ func TestWaitsPage(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 10})
 	m.wv = &waitsView{rows: make([]wrow, 50)}
 	for _, s := range []struct {
-		key  tea.KeyType
+		key  rune
 		want int
 	}{{tea.KeyPgDown, 6}, {tea.KeyPgDown, 12}, {tea.KeyPgUp, 6}, {tea.KeyEnd, 49}, {tea.KeyHome, 0}} {
-		m.Update(tea.KeyMsg{Type: s.key})
+		m.Update(tea.KeyPressMsg{Code: s.key})
 		if m.wv.sel != s.want {
 			t.Fatalf("%v: sel %d, want %d", s.key, m.wv.sel, s.want)
 		}
@@ -345,7 +345,7 @@ func viewSettled(t *testing.T, m *Model) string {
 		}
 	}
 	until("took the sentinel", func() bool { return zone.Get("settle") != nil })
-	v := m.View()
+	v := m.View().Content
 	until("took the view", func() bool { return zone.Get("settle") == nil })
 	return v
 }
@@ -365,7 +365,7 @@ func TestWaitsClicks(t *testing.T) {
 		if z.IsZero() {
 			t.Fatalf("no zone %s", id)
 		}
-		m.Update(tea.MouseMsg{X: z.StartX, Y: z.StartY, Action: tea.MouseActionRelease, Button: tea.MouseButtonLeft})
+		m.Update(tea.MouseReleaseMsg{X: z.StartX, Y: z.StartY, Button: tea.MouseLeft})
 	}
 	running := -1
 	for i, r := range m.wv.rows {
@@ -374,11 +374,11 @@ func TestWaitsClicks(t *testing.T) {
 		}
 	}
 	click("wrow" + strconv.Itoa(running))
-	if v := ansi.Strip(m.View()); !strings.Contains(v, "build it") || m.wv.sel != running {
+	if v := ansi.Strip(m.View().Content); !strings.Contains(v, "build it") || m.wv.sel != running {
 		t.Fatalf("a click on RUNNING selects and unfolds it:\n%s", v)
 	}
 	click("wchip:home")
-	if v := ansi.Strip(m.View()); !strings.Contains(v, "[home 1]") || strings.Contains(v, "Approve?") {
+	if v := ansi.Strip(m.View().Content); !strings.Contains(v, "[home 1]") || strings.Contains(v, "Approve?") {
 		t.Fatalf("the home chip shows only home:\n%s", v)
 	}
 	click("wkey:T")
@@ -399,7 +399,7 @@ func TestWaitsEnter(t *testing.T) {
 	as, _ := be.Refresh()
 	m.setAgents(as)
 	run(m, "w")
-	if v := ansi.Strip(m.View()); !strings.Contains(v, "⏎ act (send to owner)") || !strings.Contains(v, "thread   ") || strings.Contains(v, "d done    2d") {
+	if v := ansi.Strip(m.View().Content); !strings.Contains(v, "⏎ act (send to owner)") || !strings.Contains(v, "thread   ") || strings.Contains(v, "d done    2d") {
 		t.Fatalf("the footer says what ⏎ does and rows carry no d done hint:\n%s", v)
 	}
 
@@ -408,7 +408,7 @@ func TestWaitsEnter(t *testing.T) {
 	if len(be.acts) != 1 || be.acts[0] != "send main reply to the Teams thread" {
 		t.Fatalf("⏎ on an admiral ask: acts %q", be.acts)
 	}
-	if v := ansi.Strip(m.View()); !strings.Contains(v, "→ sent to main") {
+	if v := ansi.Strip(m.View().Content); !strings.Contains(v, "→ sent to main") {
 		t.Fatalf("the row shows where it went:\n%s", v)
 	}
 

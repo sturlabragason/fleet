@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/sturlabragason/fleet/internal/logo"
@@ -208,7 +208,7 @@ func TestBackdropLean(t *testing.T) {
 func TestBackdropShown(t *testing.T) {
 	m, _ := overview(120, 30, 2)
 	m.bg.key, m.bg.esc = "", nil
-	lines := strings.Split(m.View(), "\n")
+	lines := strings.Split(m.View().Content, "\n")
 	if m.bg.esc == nil { // a test terminal has no colour: nothing is drawn
 		for _, l := range lines {
 			if strings.ContainsAny(ansi.Strip(l), "@%#░") {

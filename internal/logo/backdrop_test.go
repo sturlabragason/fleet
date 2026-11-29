@@ -46,7 +46,7 @@ func TestParseBackdropLine(t *testing.T) {
 }
 
 func TestGlassEscapesFor(t *testing.T) {
-	if got := GlassEscapesFor(colorprofile.Ascii); got != nil {
+	if got := GlassEscapesFor(colorprofile.ASCII); got != nil {
 		t.Errorf("Ascii profile returned escapes %v, want nil", got)
 	}
 	esc := GlassEscapesFor(colorprofile.TrueColor)

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"sync"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 // The public example extension (DESIGN §15 "Extensions"): it fills every

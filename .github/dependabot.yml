@@ -34,10 +34,6 @@ updates:
         patterns: ["*"]
         update-types: [minor, patch]
     ignore:
-      # The Bubble Tea v2 port moves these by hand (new charm.land paths) and
-      # their pre-1.0 minor bumps break v1. The port's branch removes this block.
-      - dependency-name: "github.com/charmbracelet/*"
-      - dependency-name: "github.com/lrstanley/bubblezone"
       # Majors are a new module path in Go; they become stack-audit cards.
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]

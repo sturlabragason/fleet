@@ -4,15 +4,15 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 )
 
 func TestPopupClosesOnAnyKey(t *testing.T) {
-	for _, k := range []tea.KeyMsg{
-		{Type: tea.KeyRunes, Runes: []rune("a")},
-		{Type: tea.KeyRunes, Runes: []rune("?"), Alt: true},
-		{Type: tea.KeyEsc},
+	for _, k := range []tea.KeyPressMsg{
+		{Code: 'a', Text: "a"},
+		{Code: '?', Mod: tea.ModAlt},
+		{Code: tea.KeyEsc},
 	} {
 		_, cmd := popup{}.Update(k)
 		if cmd == nil {
@@ -25,11 +25,11 @@ func TestPopupClosesOnAnyKey(t *testing.T) {
 }
 
 func TestPopupSizing(t *testing.T) {
-	if v := (popup{}).View(); v != "" {
+	if v := (popup{}).View().Content; v != "" {
 		t.Fatalf("before the first WindowSizeMsg the popup should draw nothing, got %q", v)
 	}
 	m, _ := popup{}.Update(tea.WindowSizeMsg{Width: 30, Height: 5})
-	lines := strings.Split(ansi.Strip(m.View()), "\n")
+	lines := strings.Split(ansi.Strip(m.View().Content), "\n")
 	if len(lines) != 5 || lines[0] != " Panes" {
 		t.Fatalf("small client must cut the bottom, keep the top: %q", lines)
 	}

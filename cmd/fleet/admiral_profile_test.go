@@ -12,8 +12,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
+	"github.com/charmbracelet/x/ansi"
 	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/mcp"
 	"github.com/sturlabragason/fleet/internal/supervisor"
@@ -212,20 +213,20 @@ func TestPickModel(t *testing.T) {
 	if m.cur != 1 {
 		t.Fatalf("cursor must start on the active row: %d", m.cur)
 	}
-	v := m.View()
+	v := ansi.Strip(m.View().Content) // Bubble Tea, not the model, drops colours a terminal can't show
 	if !strings.Contains(v, "❯ 2  copilot") || !strings.Contains(v, "● now · restart") || !strings.Contains(v, "new chat") || !strings.Contains(v, "⏎ switch · esc cancel") {
 		t.Errorf("view:\n%s", v)
 	}
-	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
-	if _, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter}); cmd == nil || m.chosen != "claude" {
+	m.Update(tea.KeyPressMsg{Code: 'j', Text: "j"})
+	if _, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter}); cmd == nil || m.chosen != "claude" {
 		t.Errorf("enter: %q", m.chosen)
 	}
 	m = newPick([]string{"a", "b"}, "a")
-	if _, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("2")}); cmd == nil || m.chosen != "b" {
+	if _, cmd := m.Update(tea.KeyPressMsg{Code: '2', Text: "2"}); cmd == nil || m.chosen != "b" {
 		t.Errorf("digit: %q", m.chosen)
 	}
 	m = newPick([]string{"a", "b"}, "a")
-	if _, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEsc}); cmd == nil || m.chosen != "" {
+	if _, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEsc}); cmd == nil || m.chosen != "" {
 		t.Errorf("esc: %q", m.chosen)
 	}
 	ps := map[string]tools.Profile{"copilot": {Patterns: "copilot"}, "claude": {Patterns: "claude"}, "agy": {Patterns: "agy"}}

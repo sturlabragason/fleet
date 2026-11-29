@@ -4,10 +4,10 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	zone "github.com/lrstanley/bubblezone"
+	zone "github.com/lrstanley/bubblezone/v2"
 
 	"github.com/sturlabragason/fleet/internal/wall"
 )
@@ -36,7 +36,7 @@ func TestUndoPinPreviewKeys(t *testing.T) {
 	if m.msg != "bravo unpinned" {
 		t.Errorf("unpin: %q", m.msg)
 	}
-	if cmd := m.key(" "); cmd == nil || cmd() != nil {
+	if cmd := m.key("space"); cmd == nil || cmd() != nil {
 		t.Fatal("Space must open the preview quietly")
 	}
 	if len(be.previews) != 1 || be.previews[0] != "bravo" {
@@ -83,10 +83,10 @@ func TestRightClickOpensTheMenu(t *testing.T) {
 	as, _ := be.Refresh()
 	m.setAgents(as)
 	viewSettled(t, m)
-	if _, cmd := m.Update(tea.MouseMsg{X: 50, Y: 3, Action: tea.MouseActionPress, Button: tea.MouseButtonRight}); cmd != nil {
+	if _, cmd := m.Update(tea.MouseClickMsg{X: 50, Y: 3, Button: tea.MouseRight}); cmd != nil {
 		t.Fatal("right press must not open the menu")
 	}
-	_, cmd := m.Update(tea.MouseMsg{X: 50, Y: 3, Action: tea.MouseActionRelease, Button: tea.MouseButtonRight})
+	_, cmd := m.Update(tea.MouseReleaseMsg{X: 50, Y: 3, Button: tea.MouseRight})
 	if m.sel != "bravo" || cmd == nil {
 		t.Fatalf("sel=%s cmd=%v", m.sel, cmd)
 	}
@@ -95,11 +95,11 @@ func TestRightClickOpensTheMenu(t *testing.T) {
 		t.Errorf("menus %v shown %v", be.menus, be.shown)
 	}
 	// X10 mouse reports the release as button none.
-	m.Update(tea.MouseMsg{X: 50, Y: 3, Action: tea.MouseActionPress, Button: tea.MouseButtonRight})
-	if _, cmd := m.Update(tea.MouseMsg{X: 50, Y: 3, Action: tea.MouseActionRelease, Button: tea.MouseButtonNone}); cmd == nil {
+	m.Update(tea.MouseClickMsg{X: 50, Y: 3, Button: tea.MouseRight})
+	if _, cmd := m.Update(tea.MouseReleaseMsg{X: 50, Y: 3, Button: tea.MouseNone}); cmd == nil {
 		t.Fatal("release (none) after a right press must open the menu")
 	}
-	if _, cmd := m.Update(tea.MouseMsg{X: 50, Y: 3, Action: tea.MouseActionRelease, Button: tea.MouseButtonNone}); cmd != nil {
+	if _, cmd := m.Update(tea.MouseReleaseMsg{X: 50, Y: 3, Button: tea.MouseNone}); cmd != nil {
 		t.Error("a stray release must do nothing")
 	}
 }

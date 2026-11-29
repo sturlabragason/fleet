@@ -48,7 +48,7 @@ func TestFooter(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			v := newView(io.Discard, nil, colorprofile.Ascii, "a1", "")
+			v := newView(io.Discard, nil, colorprofile.ASCII, "a1", "")
 			tc.set(&v.meter)
 			got := strings.TrimSpace(ansi.Strip(v.footer(tc.w)))
 			if got != tc.want {
@@ -60,7 +60,7 @@ func TestFooter(t *testing.T) {
 
 func TestUnknownWindowShown(t *testing.T) {
 	now := time.Now()
-	v := newView(io.Discard, nil, colorprofile.Ascii, "a1", "")
+	v := newView(io.Discard, nil, colorprofile.ASCII, "a1", "")
 	for _, w := range []struct {
 		typ  string
 		util float64

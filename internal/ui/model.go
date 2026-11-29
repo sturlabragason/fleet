@@ -8,8 +8,8 @@ import (
 	"runtime/debug"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	zone "github.com/lrstanley/bubblezone"
+	tea "charm.land/bubbletea/v2"
+	zone "github.com/lrstanley/bubblezone/v2"
 
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/fleet"
@@ -185,6 +185,8 @@ func (m *Model) Update(msg tea.Msg) (_ tea.Model, cmd tea.Cmd) {
 		return m, c
 	}
 	switch msg := msg.(type) {
+	case tea.ColorProfileMsg:
+		m.bg.profile = msg.Profile
 	case tea.WindowSizeMsg:
 		m.w, m.h = msg.Width, msg.Height
 		m.bg.lastView = "" // Bubble Tea repaints on WindowSizeMsg; wait for its flush before patching
@@ -244,71 +246,89 @@ func (m *Model) Update(msg tea.Msg) (_ tea.Model, cmd tea.Cmd) {
 			m.saveCursor()
 			m.reveal()
 		}
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		m.touch()
 		return m, m.key(msg.String())
 	case tea.MouseMsg:
 		m.touch() // the pointer is over the overview: hold the order still
-		if m.wv != nil && m.ans == nil {
-			return m, m.waitsMouse(msg)
-		}
-		if extViewOpen(m) || m.wv != nil || m.ans != nil || m.tp != nil {
-			return m, nil
-		}
-		if m.help && msg.Action == tea.MouseActionPress {
-			switch msg.Button {
-			case tea.MouseButtonWheelUp:
-				m.scrollHelp(-1)
-			case tea.MouseButtonWheelDown:
-				m.scrollHelp(1)
-			}
-			return m, nil
-		}
-		if tv, ok := m.tiers(); ok && msg.Action == tea.MouseActionPress && msg.Y > tv.g.Top {
-			switch msg.Button { // over the row area (below the header and cards)
-			case tea.MouseButtonWheelUp:
-				m.scrollRows(tv, -1)
-				return m, nil
-			case tea.MouseButtonWheelDown:
-				m.scrollRows(tv, 1)
-				return m, nil
-			}
-		}
-		// The menu opens on the right button's release: opened on the press,
-		// the release that follows would land outside its items and close it.
-		// SGR mouse reports the released button; X10 says none, so a release
-		// right after a right press counts too.
-		if !m.help && msg.Button == tea.MouseButtonRight && msg.Action == tea.MouseActionPress {
-			m.rightDown = true
-			return m, nil
-		}
-		if !m.help && msg.Action == tea.MouseActionRelease &&
-			(msg.Button == tea.MouseButtonRight || msg.Button == tea.MouseButtonNone && m.rightDown) {
-			m.rightDown = false
-			for _, a := range m.agents {
-				if zone.Get("tile-" + a.Name).InBounds(msg) {
-					m.sel = a.Name
-					m.saveCursor()
-					return m, m.menu(a.Name, msg.X, msg.Y)
-				}
-			}
-			return m, nil
-		}
-		if !m.help && msg.Action == tea.MouseActionRelease && msg.Button == tea.MouseButtonLeft {
-			if zone.Get("fold").InBounds(msg) {
-				m.toggleFold()
-				return m, nil
-			}
-			for _, a := range m.agents {
-				if zone.Get("tile-" + a.Name).InBounds(msg) {
-					m.sel = a.Name
-					m.saveCursor()
-					return m, m.show()
-				}
-			}
-		}
+		return m, m.mouse(msg)
 	}
 	return m, nil
+}
+
+// mouse handles a click, release or wheel over the overview.
+func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
+	if m.wv != nil && m.ans == nil {
+		return m.waitsMouse(msg)
+	}
+	if extViewOpen(m) || m.wv != nil || m.ans != nil || m.tp != nil {
+		return nil
+	}
+	ms := msg.Mouse()
+	switch msg := msg.(type) {
+	case tea.MouseWheelMsg:
+		step := 0
+		switch msg.Button {
+		case tea.MouseWheelUp:
+			step = -1
+		case tea.MouseWheelDown:
+			step = 1
+		}
+		if step == 0 {
+			return nil
+		}
+		if m.help {
+			m.scrollHelp(step)
+		} else if tv, ok := m.tiers(); ok && ms.Y > tv.g.Top { // over the row area (below the header and cards)
+			m.scrollRows(tv, step)
+		}
+		return nil
+	case tea.MouseClickMsg:
+		// The menu opens on the right button's release: opened on the press,
+		// the release that follows would land outside its items and close it.
+		if !m.help && msg.Button == tea.MouseRight {
+			m.rightDown = true
+		}
+		return nil
+	case tea.MouseReleaseMsg:
+		if m.help {
+			return nil
+		}
+		// SGR mouse reports the released button; X10 says none, so a release
+		// right after a right press counts too.
+		if msg.Button == tea.MouseRight || msg.Button == tea.MouseNone && m.rightDown {
+			m.rightDown = false
+			if a := m.tileAt(msg); a != "" {
+				m.sel = a
+				m.saveCursor()
+				return m.menu(a, ms.X, ms.Y)
+			}
+			return nil
+		}
+		if msg.Button != tea.MouseLeft {
+			return nil
+		}
+		if zone.Get("fold").InBounds(msg) {
+			m.toggleFold()
+			return nil
+		}
+		if a := m.tileAt(msg); a != "" {
+			m.sel = a
+			m.saveCursor()
+			return m.show()
+		}
+	}
+	return nil
+}
+
+// tileAt is the name of the agent whose tile is under the pointer, or "".
+func (m *Model) tileAt(msg tea.MouseMsg) string {
+	for _, a := range m.agents {
+		if zone.Get("tile-" + a.Name).InBounds(msg) {
+			return a.Name
+		}
+	}
+	return ""
 }
 
 func (m *Model) setAgents(as []*board.Agent) {
@@ -452,7 +472,7 @@ func (m *Model) key(k string) tea.Cmd {
 		return m.show()
 	case "a", "+":
 		return m.add()
-	case " ":
+	case "space":
 		return m.preview()
 	case "u":
 		return m.undo()

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/fleet"
@@ -155,7 +155,6 @@ var waitsKeys = map[string]func(m *Model) tea.Cmd{
 	"o":      (*Model).waitsShow,
 	">":      (*Model).waitsToTarget,
 	"D":      (*Model).waitsClearStale,
-	" ":      (*Model).waitsPeek,
 	"space":  (*Model).waitsPeek,
 	"r":      (*Model).waitsAnswer,
 	"d":      (*Model).waitsDone,

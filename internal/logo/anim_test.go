@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -101,16 +101,16 @@ func TestPlayer(t *testing.T) {
 	var m tea.Model = newPlayer([]string{"a", "b", "c"})
 	for _, want := range []string{"b\n", "c\n"} {
 		m, _ = m.Update(tickMsg{})
-		if m.View() != want {
-			t.Fatalf("view %q, want %q", m.View(), want)
+		if m.View().Content != want {
+			t.Fatalf("view %q, want %q", m.View().Content, want)
 		}
 	}
 	if _, cmd := m.Update(tickMsg{}); cmd == nil || cmd() != tea.Quit() {
 		t.Error("tick on the last frame does not quit")
 	}
-	m, cmd := newPlayer([]string{"a", "b", "c"}).Update(tea.KeyMsg{Type: tea.KeySpace})
-	if m.View() != "c\n" || cmd == nil || cmd() != tea.Quit() {
-		t.Errorf("key: view %q, want the last frame and quit", m.View())
+	m, cmd := newPlayer([]string{"a", "b", "c"}).Update(tea.KeyPressMsg{Code: tea.KeySpace, Text: " "})
+	if m.View().Content != "c\n" || cmd == nil || cmd() != tea.Quit() {
+		t.Errorf("key: view %q, want the last frame and quit", m.View().Content)
 	}
 }
 

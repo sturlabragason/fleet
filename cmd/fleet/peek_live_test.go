@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/sturlabragason/fleet/internal/fleet"
@@ -92,7 +92,7 @@ func TestLiveViewCropsAndEnterShows(t *testing.T) {
 	if _, cmd := m.Update(liveTick{}); cmd == nil {
 		t.Fatal("live view must keep ticking")
 	}
-	v := m.View()
+	v := m.View().Content
 	lines := strings.Split(v, "\n")
 	if len(lines) != 2 {
 		t.Fatalf("want the bottom 2 non-blank lines, got %q", v)
@@ -108,10 +108,10 @@ func TestLiveViewCropsAndEnterShows(t *testing.T) {
 			t.Errorf("line wider than 20: %q", l)
 		}
 	}
-	if _, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter}); cmd == nil || shows != 1 {
+	if _, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter}); cmd == nil || shows != 1 {
 		t.Errorf("Enter: shows=%d", shows)
 	}
-	for _, k := range []tea.KeyMsg{{Type: tea.KeyRunes, Runes: []rune("q")}, {Type: tea.KeyEsc}, {Type: tea.KeySpace}} {
+	for _, k := range []tea.KeyPressMsg{{Code: 'q', Text: "q"}, {Code: tea.KeyEsc}, {Code: tea.KeySpace, Text: " "}} {
 		if _, cmd := m.Update(k); cmd == nil {
 			t.Errorf("%s must close", k)
 		}
@@ -126,10 +126,10 @@ func TestLiveViewWithoutAPane(t *testing.T) {
 	if m.Init() != nil {
 		t.Error("no pane: nothing to capture")
 	}
-	if v := m.View(); v != "queued1 has no pane · any key closes" {
+	if v := m.View().Content; v != "queued1 has no pane · any key closes" {
 		t.Errorf("view %q", v)
 	}
-	if _, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("x")}); cmd == nil {
+	if _, cmd := m.Update(tea.KeyPressMsg{Code: 'x', Text: "x"}); cmd == nil {
 		t.Error("any key closes")
 	}
 }

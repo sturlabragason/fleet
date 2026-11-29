@@ -6,9 +6,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	zone "github.com/lrstanley/bubblezone"
+	zone "github.com/lrstanley/bubblezone/v2"
 
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/keys"
@@ -18,10 +19,19 @@ import (
 	"github.com/sturlabragason/fleet/internal/theme"
 )
 
-// View renders the header and a card per agent wrapped to the pane. When the
+// View is the overview's frame: the alternate screen with cell mouse
+// reports, drawn by render.
+func (m *Model) View() tea.View {
+	v := tea.NewView(m.render())
+	v.AltScreen = true
+	v.MouseMode = tea.MouseModeCellMotion
+	return v
+}
+
+// render draws the header and a card per agent wrapped to the pane. When the
 // cards don't all fit it switches to tiers (tiers.go); a pane too short for
 // a card row gets one line of chips instead.
-func (m *Model) View() (out string) {
+func (m *Model) render() (out string) {
 	defer func() {
 		if r := recover(); r != nil {
 			logx.For("ui").Error("panic in View", "panic", fmt.Sprint(r), "stack", string(debug.Stack()))
@@ -387,7 +397,7 @@ func (m *Model) tile(a *board.Agent, tw int) string {
 		text += "\n" + l4
 	}
 	body := lipgloss.NewStyle().Width(inner+2).Padding(0, 1).Render(text)
-	t := lipgloss.NewStyle().Border(border).BorderForeground(bc).Width(w).Height(m.cfg.TileH - 2).Render(body)
+	t := lipgloss.NewStyle().Border(border).BorderForeground(bc).Width(tw).Height(m.cfg.TileH).Render(body) // v2 sizes include the border
 	return zone.Mark("tile-"+a.Name, t)
 }
 

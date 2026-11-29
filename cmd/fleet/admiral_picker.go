@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/sturlabragason/fleet/internal/fleet"
@@ -78,7 +78,7 @@ func newPick(names []string, active string) *pickModel {
 func (m *pickModel) Init() tea.Cmd { return nil }
 
 func (m *pickModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	k, ok := msg.(tea.KeyMsg)
+	k, ok := msg.(tea.KeyPressMsg)
 	if !ok {
 		return m, nil
 	}
@@ -107,7 +107,9 @@ func (m *pickModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m *pickModel) View() string {
+func (m *pickModel) View() tea.View { return tea.NewView(m.draw()) }
+
+func (m *pickModel) draw() string {
 	var b strings.Builder
 	for i, n := range m.names {
 		b.WriteString(m.row(i, n) + "\n")
@@ -146,7 +148,7 @@ func (m *pickModel) row(i int, name string) string {
 // cmdAdmiralPick runs the picker and schedules the swap in the background.
 func cmdAdmiralPick(f *fleet.Fleet, adm, active string) error {
 	m := newPick(pickable(f.Profiles), active)
-	if _, err := tea.NewProgram(m).Run(); err != nil {
+	if _, err := newProgram(m).Run(); err != nil {
 		return err
 	}
 	if m.chosen == "" {

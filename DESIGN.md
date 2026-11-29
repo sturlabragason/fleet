@@ -3155,3 +3155,27 @@ Rejected: (a) running `git merge-tree` once per worktree (a process each, slower
 **Rejected.** Renovate: it can bump the Go toolchain line, but it is a second bot and app for one line the weekly audit already reads from go.dev; Dependabot is what the repo already runs and Scorecard counts. Auto-merging Dependabot PRs on GitHub: it would move origin main ahead of local main. A monthly audit: the agent CLIs ship weekly or faster. A page every week: most weeks have nothing to decide, and an empty page costs the user a look.
 
 **Trade-offs.** The `ignore` entries also stop security updates for the Charm modules until the port lands; govulncheck (`vuln.yml`, weekly) still reports a vulnerable call. A component the skill's table doesn't list is not audited until someone adds it. The baseline lives in the fleet home, not the repo, so a second machine starts with its own seed.
+
+**ADR-225: the TUI runs on Bubble Tea v2, Lip Gloss v2 and bubblezone v2** (§5 overview, §6.9, R15; amends ADR-180, ADR-198, ADR-111, ADR-224) — accepted 2026-11-29.
+
+**Context.** fleet was one Charm major behind (stack audit, ADR-224). v1's renderer repaints changed lines and cannot tell Shift+Enter from Enter. The user approved the port as card 14.
+
+**Decision.**
+- Every program moves to `charm.land/bubbletea/v2`, `charm.land/lipgloss/v2` and `github.com/lrstanley/bubblezone/v2`. `View` returns a `tea.View` that sets the alt screen and mouse mode. Keys come as `tea.KeyPressMsg` and mouse events as `tea.MouseClickMsg`, `MouseWheelMsg` and the others. Lip Gloss no longer reads the terminal, so styled text printed outside a program goes through `lipgloss.Fprint`, which drops the colour on a pipe.
+- Colour profile: `theme.Profile(env)` is the one rule, and every program passes it with `tea.WithColorProfile` (`newProgram` in `cmd/fleet`). colorprofile ignores `COLORTERM` under `TERM=tmux-*` and asks `tmux info` for `Tc`/`RGB`, which fleet's server does not set, so v2 drew 256 colours where v1 drew true colour. Inside tmux, a 256-colour answer counts as true colour, as v1 did. acphost uses the same function.
+- Shift+Enter: v2 turns on modifyOtherKeys and the kitty protocol, and fleet's tmux has `extended-keys on` (ADR-111), so Shift+Enter arrives as its own key. On a tile it adds the agent as a new pane, like `a`. In the answer box, the waits list, the theme picker and the popups it is still Enter ("Shift+Enter (ADR-225)" in §5).
+- Backdrop (amends ADR-180 part 4 and ADR-198): a tick still sends only the cells that changed, grouped by colour. The patch goes out as `tea.Raw`, wrapped in DEC 2026 and DECSC/DECRC, and `View` returns the previous frame, which v2 skips. A full frame within 50 ms of the last one never patches, because a Raw write goes out ahead of a frame v2 has not written yet. In a full frame, a cell a patch already set right is given as v2's own buffer value, so v2 does not send it again (`internal/ui/bgpatch.go`).
+- Dependabot's ignore for `github.com/charmbracelet/*` and bubblezone is gone (ADR-224): v2's minor and patch bumps go through the weekly group.
+
+**Measured** on a 289x67 overview with no agents and the backdrop at full brightness (its worst case), 20 s on a `fleet-test-*` socket, against a build of main:
+
+| Build | Output | tmux CPU | overview CPU |
+|---|---|---|---|
+| v1 (main) | 86-89 KB/s | 1.1-1.3% | 4.2-4.4% |
+| v2, v2's cell diff only | 246 KB/s | 2.2% | 11.9% |
+| v2, Raw patch | 170 KB/s | 1.8% | 5.8% |
+| v2, Raw patch + v2's own value for patched cells (shipped) | 92 KB/s | 1.3% | 3.5% |
+
+**Rejected.** Letting v2 diff every backdrop frame: simpler, but 2.7x the bytes (one SGR per colour change, the whole pane parsed each frame), which is what ADR-180 was written to stop. Setting `Tc` in fleet's tmux config: it fixes only fleet's own server, not a user who runs `fleet ui` in their own tmux. Shift+Enter as a new action: nothing needed one, and `a` is the action users reach for on a tile.
+
+**Trade-offs.** If v2 rewrites a run of cells with its buffer values (an erase or repeat optimisation), the screen can show an old backdrop glyph until that cell changes again; nothing else is affected. `fleet ls` and other printed colour still come from `lipgloss.Fprint`'s own detection, so inside tmux they use 256 colours.

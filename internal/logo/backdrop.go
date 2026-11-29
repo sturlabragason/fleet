@@ -52,48 +52,40 @@ func GlassCell(c FlowCell) FlowCell {
 	return FlowCell{R: ch, Col: CrispCols + role*GlassSteps + step}
 }
 
-// BackdropEscapes builds the combined colour escape table for the terminal's
-// lipgloss colour profile: CrispCols open-area colours at dim followed by
-// 2*GlassSteps blurred glass colours at GlassDim. Returns nil without colour.
-func BackdropEscapes(dim float64) []string {
-	crisp := FlowEscapes(dim)
+// BackdropEscapes builds the combined colour escape table for colour profile
+// p: CrispCols open-area colours at dim followed by 2*GlassSteps blurred
+// glass colours at GlassDim. Returns nil without colour.
+func BackdropEscapes(p colorprofile.Profile, dim float64) []string {
+	crisp := FlowEscapes(p, dim)
 	if crisp == nil {
 		return nil
 	}
-	rawGlass := FlowEscapes(GlassDim)
-	if rawGlass == nil {
-		return nil
-	}
-	out := make([]string, 0, BackdropCols)
-	out = append(out, crisp...)
-	for role := range 2 {
-		base := role * FlowLevels
-		for step := range GlassSteps {
-			out = append(out, rawGlass[base+step*2+1])
-		}
-	}
-	return out
+	return append(crisp, glassEscapes(p)...)
 }
 
-// GlassEscapesFor builds a BackdropCols escape table with blurred glass
-// colours encoded for an explicit colorprofile.Profile (used by acphost).
-// Returns nil when p has no colour.
+// GlassEscapesFor builds a BackdropCols escape table with only the blurred
+// glass colours set, for profile p (used by acphost). Returns nil when p has
+// no colour.
 func GlassEscapesFor(p colorprofile.Profile) []string {
-	if p <= colorprofile.Ascii {
+	glass := glassEscapes(p)
+	if glass == nil {
 		return nil
 	}
-	rawGlass := FlowColours(GlassDim)
-	out := make([]string, BackdropCols)
+	return append(make([]string, CrispCols, BackdropCols), glass...)
+}
+
+// glassEscapes is the 2*GlassSteps glass colours: every other FlowColours
+// level at GlassDim, per role.
+func glassEscapes(p colorprofile.Profile) []string {
+	raw := FlowEscapes(p, GlassDim)
+	if raw == nil {
+		return nil
+	}
+	out := make([]string, 0, 2*GlassSteps)
 	for role := range 2 {
 		base := role * FlowLevels
 		for step := range GlassSteps {
-			c, ok := parseHexColor(rawGlass[base+step*2+1])
-			if !ok {
-				return nil
-			}
-			var st ansi.Style
-			st = st.ForegroundColor(p.Convert(c))
-			out[CrispCols+role*GlassSteps+step] = st.String()
+			out = append(out, raw[base+step*2+1])
 		}
 	}
 	return out

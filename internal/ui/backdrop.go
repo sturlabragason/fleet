@@ -11,7 +11,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/colorprofile"
 
 	"github.com/sturlabragason/fleet/internal/logo"
 	"github.com/sturlabragason/fleet/internal/theme"
@@ -94,21 +95,24 @@ func (s *SyncOut) patch(p []byte) {
 type bgMsg struct{ gen int }
 
 type backdrop struct {
-	off    bool // NO_COLOR or TERM=dumb: no backdrop at all
-	paused bool // z, kept in ui.json
-	gen    int  // the running tick chain; a stale bgMsg is dropped
-	seed   uint64
-	t      float64
-	last   time.Time
-	lean   logo.Lean
-	flow   *logo.Flow
-	flowW  int
-	flowH  int
-	cells  []logo.FlowCell // newly rendered raw flow cells
-	drawn  []logo.FlowCell // rendered cells (crisp or glass) currently on screen
-	key    string          // size, theme, dim and glass mode the cells and escapes were drawn for
-	esc    []string        // colour escapes (crisp + glass); nil: the terminal has no colour
-	frameT float64         // t the cells were drawn at
+	off bool // NO_COLOR or TERM=dumb: no backdrop at all
+	// profile is what the terminal shows, from Bubble Tea's ColorProfileMsg;
+	// until it arrives (and always in tests) there is no colour to draw with.
+	profile colorprofile.Profile
+	paused  bool // z, kept in ui.json
+	gen     int  // the running tick chain; a stale bgMsg is dropped
+	seed    uint64
+	t       float64
+	last    time.Time
+	lean    logo.Lean
+	flow    *logo.Flow
+	flowW   int
+	flowH   int
+	cells   []logo.FlowCell // newly rendered raw flow cells
+	drawn   []logo.FlowCell // rendered cells (crisp or glass) currently on screen
+	key     string          // size, theme, dim and glass mode the cells and escapes were drawn for
+	esc     []string        // colour escapes (crisp + glass); nil: the terminal has no colour
+	frameT  float64         // t the cells were drawn at
 	// base is the overview without the backdrop, one entry per pane row.
 	// A frame whose only news is a bgMsg reuses it, so backdrop ticks never
 	// redraw the tiles (tickOnly).
@@ -304,8 +308,8 @@ func (m *Model) bgCells() ([]logo.FlowCell, bool) {
 	}
 	w, h := m.w, m.h-1
 	keyChanged := false
-	if key := fmt.Sprint(theme.Base, theme.Text, theme.Select, dim, fullGlass, w, h); key != m.bg.key {
-		m.bg.key, m.bg.esc = key, logo.BackdropEscapes(dim)
+	if key := fmt.Sprint(theme.Base, theme.Text, theme.Select, dim, fullGlass, w, h, m.bg.profile); key != m.bg.key {
+		m.bg.key, m.bg.esc = key, logo.BackdropEscapes(m.bg.profile, dim)
 		if m.bg.flow == nil || m.bg.flowW != w || m.bg.flowH != h {
 			if m.bg.seed != 0 {
 				m.bg.flow = logo.NewFlowSeeded(w, h, m.bg.seed)
@@ -354,5 +358,5 @@ func (m *Model) bgShown() (dim float64, fullGlass, ok bool) {
 // bgOnEmpty reports whether an empty overview shows the backdrop instead of
 // the static splash: the backdrop is on and the terminal draws colour.
 func (m *Model) bgOnEmpty() bool {
-	return !m.bg.off && logo.FlowEscapes(1) != nil
+	return !m.bg.off && m.bg.profile > colorprofile.ASCII
 }

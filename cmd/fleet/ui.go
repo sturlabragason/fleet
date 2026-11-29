@@ -11,8 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	zone "github.com/lrstanley/bubblezone"
+	zone "github.com/lrstanley/bubblezone/v2"
 
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/fleet"
@@ -456,9 +455,7 @@ func cmdUI(f *fleet.Fleet) error {
 		m.SetBackdropStart(12)
 	}
 	m.SetBackdrop(os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb") // ADR-176
-	out := ui.NewSyncOut(os.Stdout)
-	m.SetBackdropOut(out)
-	p := tea.NewProgram(m, tea.WithOutput(out), tea.WithAltScreen(), tea.WithMouseCellMotion())
+	p := newProgram(m)
 	// A rebuilt bin/fleet takes over this pane (ADR-62).
 	re := newUIReexec(f.Exe, "", probeBinary, p.Quit)
 	ctx, stop := context.WithCancel(context.Background())

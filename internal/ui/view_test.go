@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
-	zone "github.com/lrstanley/bubblezone"
+	zone "github.com/lrstanley/bubblezone/v2"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/status"
@@ -30,7 +30,7 @@ func overview(w, h, n int) (*Model, string) {
 	m.setAgents(as)
 	m.sel = as[n-1].Name
 	m.reveal()
-	return m, ansi.Strip(m.View())
+	return m, ansi.Strip(m.View().Content)
 }
 
 func cards(v string) int { return strings.Count(v, "╭") + strings.Count(v, "┏") }
@@ -128,7 +128,7 @@ func TestOverviewLeavesNoStaleRows(t *testing.T) {
 			}
 			big.setAgents(big.agents[:2]) // four (or more) agents close at once
 			big.sel = big.agents[1].Name
-			after := ansi.Strip(big.View())
+			after := ansi.Strip(big.View().Content)
 			lines := strings.Split(after, "\n")
 			if len(lines) != h {
 				t.Errorf("%dx%d n=%d->2: frame is %d rows, pane is %d", w, h, n, len(lines), h)
@@ -341,7 +341,7 @@ func TestHeaderReportBadge(t *testing.T) {
 		m.Update(tea.WindowSizeMsg{Width: w, Height: 20})
 		be.reports = 12
 		m.Update(m.poll()())
-		for l := range strings.SplitSeq(ansi.Strip(m.View()), "\n") {
+		for l := range strings.SplitSeq(ansi.Strip(m.View().Content), "\n") {
 			if ansi.StringWidth(l) > w {
 				t.Errorf("w=%d: line wider than pane: %q", w, l)
 			}
@@ -357,13 +357,13 @@ func TestTaskCardLineOnTile(t *testing.T) {
 		Card: &board.Card{Goal: "ship the card", Result: "result.md"}}
 	m, _ := overview(90, 20, 1)
 	m.setAgents([]*board.Agent{a})
-	v := ansi.Strip(m.View())
+	v := ansi.Strip(m.View().Content)
 	if !strings.Contains(v, "◇ ship the card") {
 		t.Fatalf("no card line:\n%s", v)
 	}
 	a.Card.Checked = &board.Check{Code: 1, Want: 0}
 	m.setAgents([]*board.Agent{a})
-	v = ansi.Strip(m.View())
+	v = ansi.Strip(m.View().Content)
 	if !strings.Contains(v, "✗ done-check fail (exit 1, want 0)") {
 		t.Fatalf("no verdict line:\n%s", v)
 	}
@@ -373,7 +373,7 @@ func TestTaskCardLineOnTile(t *testing.T) {
 	// Without a card the tile is unchanged: no card line at all.
 	a.Card = nil
 	m.setAgents([]*board.Agent{a})
-	if v := ansi.Strip(m.View()); strings.Contains(v, "◇") || strings.Contains(v, "done-check") {
+	if v := ansi.Strip(m.View().Content); strings.Contains(v, "◇") || strings.Contains(v, "done-check") {
 		t.Fatalf("card line without a card:\n%s", v)
 	}
 }
@@ -387,7 +387,7 @@ func TestTaskCardLineSharesRowWithSubagents(t *testing.T) {
 		Subagents: []status.Subagent{{State: status.SubRunning}, {State: status.SubRunning}}}
 	m, plain := overview(90, 20, 1)
 	m.setAgents([]*board.Agent{a})
-	v := ansi.Strip(m.View())
+	v := ansi.Strip(m.View().Content)
 	if !strings.Contains(v, "◇ ship it") || !strings.Contains(v, subDot) {
 		t.Fatalf("row 4 lost one of the two:\n%s", v)
 	}
@@ -401,7 +401,7 @@ func TestCardSaysNoReport(t *testing.T) {
 	a := m.agents[0]
 	a.Status, a.PromptAt = "idle", a.StatusSince.Add(-time.Minute)
 	m.setAgents(m.agents)
-	if v := ansi.Strip(m.View()); !strings.Contains(v, "idle · no report") || !strings.Contains(v, noReportMark) {
+	if v := ansi.Strip(m.View().Content); !strings.Contains(v, "idle · no report") || !strings.Contains(v, noReportMark) {
 		t.Fatalf("card should say idle · no report:\n%s", v)
 	}
 }
@@ -442,7 +442,7 @@ func TestHeaderMark(t *testing.T) {
 			m, _ := overview(tc.w, 20, 1)
 			m.SetStill(tc.still)
 			m.Update(animMsg{})
-			after, _, _ := strings.Cut(m.View(), "\n")
+			after, _, _ := strings.Cut(m.View().Content, "\n")
 			if !strings.HasPrefix(ansi.Strip(after), tc.prefix) {
 				t.Errorf("header %q, want prefix %q", ansi.Strip(after), tc.prefix)
 			}
