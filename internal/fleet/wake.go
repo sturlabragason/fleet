@@ -41,13 +41,20 @@ var Quiet = 3 * time.Second
 var GuardWait = 1500 * time.Millisecond
 
 // WakeSettle is how long a new wake waits for the next report before it is
-// typed: reports that land close together wake the admiral once, in one
-// line, and so cost one turn instead of one each (ADR-93). 0 types at once.
-var WakeSettle = 30 * time.Second
+// typed: reports that land in the same couple of seconds (a squad finishing
+// together) wake the admiral once, in one line (ADR-93). It is short so a
+// report reaches an idle admiral within seconds (ADR-93 amendment,
+// 2026-11-29). 0 types at once.
+var WakeSettle = wakeSettleDefault
 
 // WakeMaxHold caps the wait, counted from the oldest report not yet
 // announced, so a steady trickle of reports can't hold a wake back.
-var WakeMaxHold = 90 * time.Second
+var WakeMaxHold = wakeMaxHoldDefault
+
+const (
+	wakeSettleDefault  = 2 * time.Second
+	wakeMaxHoldDefault = 5 * time.Second
+)
 
 // wakeNow is the clock the settle window reads; tests move it.
 var wakeNow = time.Now
@@ -357,7 +364,7 @@ func (f *Fleet) deliverWakeTo(box string, snap *tmux.Snapshot) {
 		return
 	}
 	if !f.canType(f.boxView(box)) {
-		f.stalledWake("wake waiting for an idle, empty input box", "box", box, "queued", len(es))
+		f.stalledWake(box, "wake waiting for an idle, empty input box", "queued", len(es))
 		return
 	}
 	release, ok := f.lockWake(box)
@@ -378,7 +385,7 @@ func (f *Fleet) deliverWakeTo(box string, snap *tmux.Snapshot) {
 	prev, ok, err := f.Mail().ClaimWakeUpTo(box, newestID(es))
 	if err != nil {
 		_ = f.requeueWake(box, es) // it logs a loss itself
-		f.stalledWake("wake not claimed", "box", box, "err", err, "queued", len(es))
+		f.stalledWake(box, "wake not claimed", "err", err, "queued", len(es))
 		return
 	}
 	if !ok {
@@ -442,7 +449,7 @@ func settling(es []wakeEntry, unread []mail.Msg, mark string, now time.Time) boo
 
 // canType reports whether the admiral pane may be typed into right now.
 func (f *Fleet) canType(v AdmiralView) bool {
-	return v.Pane != "" && v.Idle && v.Box && v.Input == "" && f.quiet()
+	return v.Pane != "" && v.Idle && v.Box && v.Input == "" && f.quietFor(v.Pane)
 }
 
 // undelivered puts a wake that was typed but not submitted back on the
@@ -486,16 +493,20 @@ func (f *Fleet) undelivered(box string, es []wakeEntry, prev, why string) {
 // poll runs every second, so every stall would otherwise flood the log.
 var WakeWarnEvery = time.Minute
 
-// stalledWake logs, at most once per WakeWarnEvery per process, that a
-// queued wake is still sitting there.
-func (f *Fleet) stalledWake(msg string, args ...any) {
+// stalledWake logs, at most once per WakeWarnEvery per box and process,
+// that a queued wake is still sitting there. Per box, so one admiral that
+// never goes idle can't hide another's stalled wake from the log.
+func (f *Fleet) stalledWake(box, msg string, args ...any) {
 	f.wakeMu.Lock()
 	defer f.wakeMu.Unlock()
-	if time.Since(f.wakeWarn) < WakeWarnEvery {
+	if time.Since(f.wakeWarn[box]) < WakeWarnEvery {
 		return
 	}
-	f.wakeWarn = time.Now()
-	logx.For("mail").Warn(msg, args...)
+	if f.wakeWarn == nil {
+		f.wakeWarn = map[string]time.Time{}
+	}
+	f.wakeWarn[box] = time.Now()
+	logx.For("mail").Warn(msg, append([]any{"box", box}, args...)...)
 }
 
 // guardEnter presses Enter only if the box holds exactly line, and reports
@@ -589,13 +600,27 @@ func (f *Fleet) pressKeys(pane string, keys ...string) error {
 
 // quiet reports whether no client of the fleet session pressed a key
 // within Quiet (tmux client_activity, whole seconds).
-func (f *Fleet) quiet() bool {
-	out, err := f.T.Run("list-clients", "-F", "#{client_activity}")
+func (f *Fleet) quiet() bool { return f.quietFor("") }
+
+// quietFor is quiet for the clients whose current pane is pane ("" = every
+// client): a wake is pasted into one pane, so keys the user is typing into
+// an agent's pane can't collide with it and don't hold it back.
+func (f *Fleet) quietFor(pane string) bool {
+	out, err := f.T.Run("list-clients", "-F", "#{client_activity} #{pane_id}")
 	if err != nil {
 		return true // no server or no client: nobody is typing
 	}
-	for l := range strings.FieldsSeq(out) {
-		if s, err := strconv.ParseInt(l, 10, 64); err == nil && time.Since(time.Unix(s, 0)) < Quiet {
+	return quietIn(out, pane, time.Now())
+}
+
+// quietIn reads list-clients lines of "<activity> <pane id>".
+func quietIn(out, pane string, now time.Time) bool {
+	for l := range strings.Lines(out) {
+		act, at, _ := strings.Cut(strings.TrimSpace(l), " ")
+		if pane != "" && at != pane {
+			continue
+		}
+		if s, err := strconv.ParseInt(act, 10, 64); err == nil && now.Sub(time.Unix(s, 0)) < Quiet {
 			return false
 		}
 	}
@@ -737,7 +762,7 @@ func (f *Fleet) resubmitTyped(box string) {
 	}
 	defer release()
 	v := f.boxView(box)
-	if v.Pane == "" || !v.Idle || !v.Box || !f.quiet() {
+	if v.Pane == "" || !v.Idle || !v.Box || !f.quietFor(v.Pane) {
 		return // look again on the next poll
 	}
 	defer os.Remove(f.typedPath(box))

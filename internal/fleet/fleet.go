@@ -140,7 +140,7 @@ type Fleet struct {
 	summarizer  *summary.Summarizer
 	summaryMu   sync.Mutex
 	wakeMu      sync.Mutex
-	wakeWarn    time.Time
+	wakeWarn    map[string]time.Time // box -> last stalled-wake warning
 	lastCap     map[string]time.Time
 	disagree    map[string]string // agent -> last status_disagree recorded
 	caps        capCache

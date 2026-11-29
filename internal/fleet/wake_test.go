@@ -454,6 +454,43 @@ func TestWakeSettlesBeforeTyping(t *testing.T) {
 	}
 }
 
+// With the shipped settle window a done report reaches an idle admiral
+// within seconds; it used to wait 30 s (live, 2026-11-29: the user asked
+// about a done report before its wake was typed).
+func TestDoneWakeReachesIdleAdmiralInSeconds(t *testing.T) {
+	f, pasted := mailFleet(t)
+	off := settleWake(t, wakeSettleDefault, wakeMaxHoldDefault)
+	a := fakeAdm(f, pasted, new(true))
+	f.Report("a", "done", "x")
+	*off = 3 * time.Second
+	f.DeliverWake()
+	if want := ReportLine("a", "done", "x"); len(a.submitted) != 1 || a.submitted[0] != want {
+		t.Fatalf("submitted %q after 3 s, want %q", a.submitted, want)
+	}
+}
+
+// Only keys typed into the pane the wake goes to hold it back.
+func TestQuietIn(t *testing.T) {
+	now := time.Unix(1000, 0)
+	cases := []struct {
+		name, out, pane string
+		want            bool
+	}{
+		{"no clients", "", "%1", true},
+		{"typing in another pane", "1000 %2\n", "%1", true},
+		{"typing in the wake's pane", "1000 %2\n999 %1\n", "%1", false},
+		{"typed there long ago", "990 %1\n", "%1", true},
+		{"any pane counts without one", "1000 %2\n", "", false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := quietIn(c.out, c.pane, now); got != c.want {
+				t.Fatalf("quietIn(%q, %q) = %v, want %v", c.out, c.pane, got, c.want)
+			}
+		})
+	}
+}
+
 // A steady trickle of reports can't hold the wake back for longer than
 // WakeMaxHold, counted from the oldest unannounced one.
 func TestWakeMaxHold(t *testing.T) {
