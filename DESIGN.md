@@ -355,7 +355,7 @@ Source: the tool's own session event log, not the pane. The pane only holds the 
 
 ## 5. The TUI
 
-Built in **Go with Bubble Tea and Lip Gloss** (see ADR-10). It's one binary, the same one as the CLI. Go 1.26 is already installed.
+Built in **Go with Bubble Tea and Lip Gloss** (see ADR-10). It's one binary, the same one as the CLI. Go 1.26 is already installed. go.mod's `go` line (1.26.10) is the minimum that builds fleet; its `toolchain` line (go1.27.4) is what CI and the release binaries use, through `setup-go`'s `go-version-file`.
 
 ### Layout
 
