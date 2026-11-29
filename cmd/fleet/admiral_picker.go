@@ -91,7 +91,7 @@ func (m *pickModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.cur < len(m.names)-1 {
 			m.cur++
 		}
-	case "enter":
+	case "enter", "shift+enter":
 		if len(m.names) > 0 {
 			m.chosen = m.names[m.cur]
 		}

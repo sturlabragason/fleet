@@ -83,7 +83,7 @@ func (m *replyModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.cur = max(m.cur-1, 0)
 		case "down", "ctrl+n":
 			m.cur = min(m.cur+1, max(len(m.shown)-1, 0))
-		case "enter":
+		case "enter", "shift+enter":
 			if len(m.shown) > 0 {
 				m.chosen = &m.shown[m.cur]
 			}

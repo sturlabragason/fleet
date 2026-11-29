@@ -92,7 +92,7 @@ var Bindings = []Binding{
 	{Group: Overview, Key: "⏎ / click",
 		Desc:  "put the selected agent into the ▶ pane (or onto the wall if no pane is ▶)",
 		Hints: map[Scope]string{ScopeOverview: "⏎ replace ▶", ScopeNoTarget: "⏎ add/evict"}},
-	{Group: Overview, Key: "a / +",
+	{Group: Overview, Key: "a / + / Shift-⏎",
 		Desc:  "add the selected agent as a new pane (more slots if full)",
 		Hints: map[Scope]string{ScopeOverview: "a add", ScopeTarget: "a add"}},
 	{Group: Overview, Key: "Space",

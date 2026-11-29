@@ -379,6 +379,9 @@ func (m *Model) key(k string) tea.Cmd {
 		m.sel = m.agents[j].Name
 		m.saveCursor()
 	}
+	if k == "shift+enter" && (m.ans != nil || m.tp != nil || m.wv != nil || extView(m) != nil) {
+		k = "enter" // only the tiles give Shift+Enter its own meaning (add)
+	}
 	if m.ans != nil {
 		return m.answerKey(k)
 	}
@@ -475,7 +478,7 @@ func (m *Model) key(k string) tea.Cmd {
 		m.reveal()
 	case "enter":
 		return m.show()
-	case "a", "+":
+	case "a", "+", "shift+enter":
 		return m.add()
 	case "space":
 		return m.preview()

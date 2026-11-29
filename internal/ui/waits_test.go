@@ -73,6 +73,8 @@ func run(m *Model, k string) {
 	switch k {
 	case "enter":
 		msg = tea.KeyPressMsg{Code: tea.KeyEnter}
+	case "shift+enter":
+		msg = tea.KeyPressMsg{Code: tea.KeyEnter, Mod: tea.ModShift}
 	case "esc":
 		msg = tea.KeyPressMsg{Code: tea.KeyEsc}
 	case "down":
@@ -127,7 +129,7 @@ func TestWaitsAnswerFlow(t *testing.T) {
 	}
 
 	run(m, "1")
-	run(m, "enter")
+	run(m, "shift+enter") // a panel reads Shift+Enter as Enter
 	if m.ans != nil || m.wv == nil || !strings.Contains(m.msg, "bravo: chose ok") {
 		t.Fatalf("a confirmed answer closes back to the list: ans=%v msg=%q", m.ans, m.msg)
 	}

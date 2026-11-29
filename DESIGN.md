@@ -439,7 +439,7 @@ The bottom tmux status line and the overview header show a short hint in plain w
 | Admiral | `Alt-r` | reply to an earlier admiral message: pick it, ⏎ quotes it into the input box |
 | Overview | `Alt-c` | overview: tiles ↔ compact chips |
 | Overview | `⏎ / click` | put the selected agent into the ▶ pane (or onto the wall if no pane is ▶) |
-| Overview | `a / +` | add the selected agent as a new pane (more slots if full) |
+| Overview | `a / + / Shift-⏎` | add the selected agent as a new pane (more slots if full) |
 | Overview | `Space` | preview the selected agent in a popup (⏎ there puts it in ▶) |
 | Overview | `Tab / Shift-Tab` | put the next/previous waiting agent into the ▶ pane (or onto the wall) |
 | Overview | `w` | waits on you, as a tree of section, context and agent or thread: ⏎ act on the row through its owner (answer an agent, peek a report, resume a thread, send work to its agent, waking or resuming it, or to the admiral), o put in ▶, > send to the agent in ▶, Space peek, r answer or resume, d done, D clear stale, p pause, l let go, x/L mark and let go, 1-4 section, / filter, PgUp/PgDn page, Home/End top/bottom, c context, s sort (newest first, oldest, context, source), T flat, G by context; click folds and acts |
@@ -715,9 +715,13 @@ Every key above is in the key registry (`internal/keys`), so it shows in `?`, `A
 - **Stable order:** within a tier, agents keep their position. Re-sorting waits while the mouse was over the overview or a key was pressed in the last 3 seconds, so nothing moves under the pointer. Within a tier, team members sit together.
 - With every agent fitting as a full card (the common case), the overview looks as before.
 
+### Shift+Enter (ADR-225)
+
+Since Bubble Tea v2, which asks for modified keys (xterm modifyOtherKeys, kitty keyboard protocol) and gets them through tmux `extended-keys on` (ADR-111 amendment), `Shift-⏎` on a tile adds the agent as a new pane, like `a`. In a panel (answer box, waits, theme picker, an extension view) and in the reply, profile and live-preview popups it means `⏎`, as it did under v1.
+
 ### Out of scope
 
-Drag a card onto a pane (tmux sends the release to the pane the drag started in), Shift+click and Shift+Enter (the terminal keeps Shift+click for selection; Bubble Tea v1 cannot see Shift+Enter), an interactive preview, collapsing teams, a taller overview size.
+Drag a card onto a pane (tmux sends the release to the pane the drag started in), Shift+click (the terminal keeps it for selection), an interactive preview, collapsing teams, a taller overview size.
 
 ## 5g. Waits on you and answer from the overview (ADR-167, built)
 

@@ -121,7 +121,7 @@ func (m *liveModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		}
 		switch msg.String() {
-		case "enter":
+		case "enter", "shift+enter":
 			if err := m.show(); err != nil {
 				logx.For("peek").Error("live: show", "agent", m.name, "err", err)
 			}

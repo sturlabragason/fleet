@@ -86,8 +86,8 @@ tmux defaults were checked on tmux 3.8.
 - **Shift+click never reaches tmux** in VTE (Ptyxis, GNOME Terminal), kitty, WezTerm or foot:
   the terminal keeps it to bypass mouse reporting for text selection. Ctrl+click opens links in
   several of them. Neither can carry a fleet action.
-- **Shift+Enter is not visible** to fleet's Bubble Tea v1.3.10: it arrives as `enter`. It needs
-  Bubble Tea v2 and the kitty keyboard protocol.
+- **Shift+Enter** is visible since fleet moved to Bubble Tea v2 (ADR-225), through tmux
+  `extended-keys on`. On a tile it adds a pane like `a`; in panels and popups it is `enter`.
 - Drag a card onto a pane: the drag belongs to the overview pane. tmux does not deliver the
   release to the pane under the cursor. Not feasible.
 - Hover: the overview can see motion over itself (`WithMouseAllMotion`), not over wall panes.
@@ -213,7 +213,7 @@ Rejected. Its `next out` mark is kept in A for the no-target case.
 |---|---|---|
 | 1 | Always show where you are | **In A**: `▶` on the target pane and card, and the header line names the target and the next action |
 | 2 | Focusing a pane highlights its card, and the reverse | **In A**: target is linked both ways. Cursor card highlights its pane (`@fleet_hl`). Hover is optional |
-| 3 | Shift+Enter adds a pane without replacing | **In A, other keys**: Shift+Enter cannot be seen (Bubble Tea v1) and Shift+click never reaches tmux. Add is `a`/`+` and right-click → Add. Shift+Enter becomes an alias once fleet moves to Bubble Tea v2 |
+| 3 | Shift+Enter adds a pane without replacing | **In A, other keys**: Shift+Enter cannot be seen (Bubble Tea v1) and Shift+click never reaches tmux. Add is `a`/`+` and right-click → Add. Since Bubble Tea v2 (ADR-225) Shift+Enter is an alias of `a` |
 | 4 | Tab sends the next waiting agent into your last slot | **In A**: `Tab` in the overview and `Alt-n` anywhere replace the **target** slot (not `#{pane_last}`, which the admiral or the overview can overwrite) |
 | 5 | Space previews an agent in a full-size popup | **In A, read-only**: `display-popup` running `fleet peek --live NAME` (capture-pane every 250 ms). An interactive popup would need a nested client on the same server, which tmux discourages and which breaks if the pane is on the wall. `Enter` in the popup = replace target |
 

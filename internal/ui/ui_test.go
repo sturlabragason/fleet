@@ -303,14 +303,14 @@ func TestTargetKeys(t *testing.T) {
 	if m.msg != "nothing waiting" {
 		t.Errorf("msg %q", m.msg)
 	}
-	for _, k := range []string{"a", "+"} {
+	for _, k := range []tea.KeyPressMsg{{Code: 'a', Text: "a"}, {Code: '+', Text: "+"}, {Code: tea.KeyEnter, Mod: tea.ModShift}} {
 		m.sel = "echo"
-		_, cmd = m.Update(tea.KeyPressMsg{Code: []rune(k)[0], Text: k})
+		_, cmd = m.Update(k)
 		if got := cmd().(wallMsg); got.info != "echo added to wall" {
 			t.Errorf("%s: %q", k, got.info)
 		}
 	}
-	if len(be.added) != 2 || be.added[0] != "echo" {
+	if len(be.added) != 3 || be.added[0] != "echo" {
 		t.Errorf("added %v", be.added)
 	}
 	be.addRefuse = true
