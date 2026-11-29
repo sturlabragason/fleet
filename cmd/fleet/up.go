@@ -444,7 +444,8 @@ func hotApply(f *fleet.Fleet) bool {
 const hyperlinkTerms = "xterm*"
 
 // relinkedOption lists the client pids relinkClients already re-attached.
-const relinkedOption = "@fleet_relinked"
+// Renamed when a feature joins the set, so each client is re-attached once more.
+const relinkedOption = "@fleet_relinked_extkeys"
 
 type staleClient struct{ name, pid, session string }
 
@@ -466,7 +467,8 @@ func staleLinkClients(listing, done string) []staleClient {
 		if ok, _ := path.Match(hyperlinkTerms, c[2]); !ok {
 			continue
 		}
-		if slices.Contains(strings.Split(c[3], ","), "hyperlinks") {
+		feats := strings.Split(c[3], ",")
+		if slices.Contains(feats, "hyperlinks") && slices.Contains(feats, "extkeys") {
 			continue
 		}
 		out = append(out, staleClient{name: c[0], pid: c[1], session: c[4]})
@@ -475,7 +477,7 @@ func staleLinkClients(listing, done string) []staleClient {
 }
 
 // relinkClients re-attaches, in place, every client that attached before
-// fleet set terminal-features[91]. tmux reads terminal features
+// fleet set terminal-features[91] and [92] (hyperlinks, extkeys). tmux reads terminal features
 // only when a client attaches, so a terminal still attached from an older
 // build, or from before the watcher hot-applied the option, gets every OSC 8
 // link as plain text: the terminal's own URL detection then stops at the
@@ -535,6 +537,12 @@ func tmuxCommands(f *fleet.Fleet) [][]string {
 		// rows is clickable only up to the line break.
 		// tmux applies it only at attach; relinkClients re-attaches older clients.
 		{"set-option", "-s", "terminal-features[91]", hyperlinkTerms + ":hyperlinks"},
+		// Extended keys: tmux forwards Shift+Enter and other modified keys
+		// to a pane that asks for them, so Claude Code adds a newline
+		// instead of submitting. "on", not "always": a pane that never asks
+		// gets plain keys. Also applied only at attach (relinkClients).
+		{"set-option", "-s", "extended-keys", "on"},
+		{"set-option", "-s", "terminal-features[92]", hyperlinkTerms + ":extkeys"},
 		{"set-option", "-g", "pane-border-status", "top"},
 		// Panes learn when they gain and lose focus: an acp pane shows its
 		// key hints only while focused (ADR-121).

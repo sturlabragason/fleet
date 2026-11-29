@@ -16,15 +16,16 @@ import (
 
 func TestStaleLinkClients(t *testing.T) {
 	listing := strings.Join([]string{
-		"/dev/pts/1\t101\txterm-256color\tclipboard,sync,title\tfleet\t0", // stale
-		"/dev/pts/2\t102\txterm-256color\tclipboard,hyperlinks\tfleet\t0", // has it
-		"/dev/pts/3\t103\tscreen-256color\tclipboard\tfleet\t0",           // not xterm*
-		"client-4\t104\txterm\t\tfleet\t1",                                // control mode
-		"/dev/pts/5\t105\txterm-kitty\tRGB\tfleet-wall\t0",                // stale
-		"/dev/pts/6\t106\txterm\tRGB\tfleet\t0",                           // done before
+		"/dev/pts/1\t101\txterm-256color\tclipboard,sync,title\tfleet\t0",         // stale
+		"/dev/pts/2\t102\txterm-256color\tclipboard,hyperlinks,extkeys\tfleet\t0", // has both
+		"/dev/pts/7\t107\txterm-256color\thyperlinks\tfleet\t0",                   // stale: no extkeys
+		"/dev/pts/3\t103\tscreen-256color\tclipboard\tfleet\t0",                   // not xterm*
+		"client-4\t104\txterm\t\tfleet\t1",                                        // control mode
+		"/dev/pts/5\t105\txterm-kitty\tRGB\tfleet-wall\t0",                        // stale
+		"/dev/pts/6\t106\txterm\tRGB\tfleet\t0",                                   // done before
 	}, "\n")
 	got := staleLinkClients(listing, "999 106")
-	want := []staleClient{{"/dev/pts/1", "101", "fleet"}, {"/dev/pts/5", "105", "fleet-wall"}}
+	want := []staleClient{{"/dev/pts/1", "101", "fleet"}, {"/dev/pts/7", "107", "fleet"}, {"/dev/pts/5", "105", "fleet-wall"}}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
