@@ -39,6 +39,9 @@ type Route struct {
 	May         []string
 	Interactive string // "", "true" or "false"
 	Check       string
+	// Fallback lists profiles a spawn may move to, in order, when the
+	// route's profile's account is held (ADR-218).
+	Fallback []string
 	// Schedule is the systemd calendar the route runs on (ADR-211). Only
 	// fleet schedule add/rm set it, since it must match a timer unit.
 	Schedule string
@@ -53,12 +56,12 @@ type Route struct {
 }
 
 // Fields are the keys fleet_route set accepts, in file order.
-var Fields = []string{"description", "triggers", "dir", "profile", "effort", "model", "worktree", "skill", "may", "interactive", "check", "prompt", "learned_from"}
+var Fields = []string{"description", "triggers", "dir", "profile", "effort", "model", "worktree", "skill", "may", "interactive", "check", "fallback", "prompt", "learned_from"}
 
 // keyOrder is every field fleet writes, in file order.
 var keyOrder = append(append([]string{}, Fields...), "schedule", "updated")
 
-var listFields = map[string]bool{"triggers": true, "may": true}
+var listFields = map[string]bool{"triggers": true, "may": true, "fallback": true}
 
 var nameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 
@@ -256,9 +259,12 @@ func (r *Route) set(k string, v conf.Value) error {
 		default:
 			return fmt.Errorf("%s: want a list of strings", k)
 		}
-		if k == "triggers" {
+		switch k {
+		case "triggers":
 			r.Triggers = l
-		} else {
+		case "fallback":
+			r.Fallback = l
+		default:
 			r.May = l
 		}
 		return nil
@@ -316,6 +322,8 @@ func (r *Route) show(k string) string {
 		return strings.Join(r.Triggers, ", ")
 	case "may":
 		return strings.Join(r.May, ", ")
+	case "fallback":
+		return strings.Join(r.Fallback, ", ")
 	}
 	v, _ := r.value(k).(string)
 	return v
@@ -341,6 +349,8 @@ func (r *Route) value(k string) conf.Value {
 		return r.Skill
 	case "may":
 		return r.May
+	case "fallback":
+		return r.Fallback
 	case "interactive":
 		return r.Interactive
 	case "check":

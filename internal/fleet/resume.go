@@ -56,7 +56,7 @@ func (f *Fleet) Resume(name, text string) (a *board.Agent, held bool, err error)
 		return nil, false, err
 	}
 	liveLead(b, &rec)
-	q, err := f.enqueueWith(func(now time.Time, note string) *board.Agent {
+	q, err := f.enqueueWith(rec.Profile, func(now time.Time, note string) *board.Agent {
 		return &board.Agent{Name: name, Profile: rec.Profile, Patterns: f.Profiles[rec.Profile].Patterns, Dir: rec.Dir,
 			Goal: text, SessionID: rec.SessionID, Status: string(status.Queued), Created: now, StatusSince: now, LastLine: note,
 			Baseline: rec.Baseline, Worktree: rec.Worktree, NoWorktree: rec.NoWorktree, Card: rec.Card, Leader: rec.Leader,

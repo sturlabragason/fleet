@@ -97,6 +97,9 @@ func (c *Cache) File(path string, k Kind) (Spend, bool) {
 	if r.add.Quota != nil {
 		e.acc.Quota = r.add.Quota
 	}
+	if r.limitSet {
+		e.acc.Limit = r.add.Limit
+	}
 	e.last = r.lastID
 	e.off = off + r.consumed
 	e.size, e.mod = st.Size(), st.ModTime()

@@ -315,3 +315,13 @@ mode_args = { autopilot = "--allow-all --autopilot", plan = "--plan" }
 # account = "work"          # its [[anthropic.accounts]] label in ai-usagebar
 # projects = ["my-project"] # optional: restrict this profile to specific task projects
 # max_per_tick = 1          # optional: tighter cap for scoped seats
+
+# Account capacity (DESIGN §7f, ADR-218). Profiles that bill one subscription
+# are one account: named by the basename of their CLAUDE_CONFIG_DIR (or other
+# *_CONFIG_DIR / *_HOME env), without the dot, unless `profiles` lists them.
+# A held account queues its spawns with the reason; other accounts still start.
+#[account.claude-personal]
+#max_agents = 2                       # agents with a pane on this account (0 = no cap)
+#reserve = 25                         # keep 25% of the 5-hour window free (needs usagebar)
+#usagebar = "anthropic@example"       # the ai-usagebar account that reads its usage
+#profiles = ["claude-personal", "claude-personal-admiral"]

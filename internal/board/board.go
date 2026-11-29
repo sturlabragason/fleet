@@ -109,6 +109,11 @@ type Agent struct {
 	// NoReportTold is when the owner was told this agent stopped without a
 	// report; once per task, so a newer PromptAt re-arms it (ADR-68).
 	NoReportTold time.Time `json:"no_report_told"`
+	// LimitUntil is when the usage limit its tool hit resets: while it is
+	// ahead the agent shows "limited" and its account takes no new spawns
+	// (ADR-218). LimitResumed is the reset of its last episode, ended by a continue or by work.
+	LimitUntil   time.Time `json:"limit_until,omitzero"`
+	LimitResumed time.Time `json:"limit_resumed,omitzero"`
 	// RecycleTold is when the owner was told to hand this agent's work to a
 	// fresh agent; once per agent (ADR-71).
 	RecycleTold time.Time `json:"recycle_told"`

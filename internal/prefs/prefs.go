@@ -139,6 +139,7 @@ type Prefs struct {
 	resurface    time.Duration
 	usage        map[string]conf.Value
 	burn         Burn
+	accounts     map[string]Account
 	stray        []string // keys above the first [section]: nothing reads them
 }
 
@@ -281,6 +282,16 @@ func Load() (*Prefs, error) {
 				return nil, err
 			}
 			p.burn.PerProfile[n] = bp
+		}
+		if n, ok := strings.CutPrefix(name, "account."); ok && n != "" {
+			ac, err := applyAccount(sec, path, n)
+			if err != nil {
+				return nil, err
+			}
+			if p.accounts == nil {
+				p.accounts = map[string]Account{}
+			}
+			p.accounts[n] = ac
 		}
 		if n, ok := strings.CutPrefix(name, "profile."); ok && n != "" {
 			p.profiles[n] = sec

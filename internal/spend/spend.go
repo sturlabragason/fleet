@@ -43,6 +43,16 @@ type Spend struct {
 	// that reported it (nil: never reported). Like Model it is the latest
 	// value, not a sum.
 	Quota *Quota `json:"quota,omitempty"`
+	// Limit is set while the tool's last word is a usage-limit stop
+	// (Claude's synthetic usage_limit_reached line); a later billed call
+	// clears it (ADR-218). Like Model it is the latest value, not a sum.
+	Limit *Limit `json:"limit,omitempty"`
+}
+
+// Limit is an account usage limit the tool hit: no calls until Until.
+type Limit struct {
+	Until time.Time `json:"until"`
+	Kind  string    `json:"kind,omitempty"` // e.g. "five_hour"
 }
 
 // Quota is a Copilot premium-request allowance: unlimited, or the percent
@@ -312,6 +322,13 @@ func claudeLine(b []byte) (record, bool) {
 		Metadata struct {
 			Trigger string `json:"trigger"`
 		} `json:"compactMetadata"`
+		APIError string `json:"apiError"`
+		Params   struct {
+			Info struct {
+				ResetsAt int64  `json:"resetsAt"`
+				Type     string `json:"rateLimitType"`
+			} `json:"rate_limit_info"`
+		} `json:"apiErrorParams"`
 		Message struct {
 			ID    string `json:"id"`
 			Model string `json:"model"`
@@ -354,7 +371,11 @@ func claudeLine(b []byte) (record, bool) {
 		return record{sp: sp, snapshot: true}, true
 	case "assistant":
 		if ev.Message.Model == "<synthetic>" {
-			return record{}, false // an API error, not a billed call
+			// An API error, not a billed call; a usage limit is kept.
+			if i := ev.Params.Info; ev.APIError == "usage_limit_reached" && i.ResetsAt > 0 {
+				return record{sp: Spend{Limit: &Limit{Until: time.Unix(i.ResetsAt, 0), Kind: i.Type}}}, true
+			}
+			return record{}, false
 		}
 		u := ev.Message.Usage
 		return record{sp: Spend{
@@ -448,6 +469,7 @@ type result struct {
 	hasSnap  bool   // a snapshot was seen in this buffer
 	atSnap   Spend  // records of this buffer counted up to that snapshot
 	lastID   string // the last record id, carried into the next read
+	limitSet bool   // a limit or a billed call was seen: add.Limit is the latest word
 	consumed int64  // bytes accounted for: everything up to the last newline
 }
 
@@ -477,6 +499,13 @@ func scan(p parser, buf []byte, lastID string) result {
 		}
 		if r.id != "" {
 			out.lastID = r.id
+		}
+		switch {
+		case r.sp.Limit != nil:
+			out.add.Limit, out.limitSet = r.sp.Limit, true
+			continue
+		case r.sp.Calls > 0:
+			out.add.Limit, out.limitSet = nil, true
 		}
 		model, ctx, quota := r.sp.Model, out.add.Context, out.add.Quota
 		if r.sp.Context > 0 {

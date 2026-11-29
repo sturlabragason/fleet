@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/sturlabragason/fleet/internal/board"
@@ -29,6 +30,10 @@ func spawnRoute(f *fleet.Fleet, route string, args []string, o *fleet.SpawnOpts,
 	r.Fill(&sp)
 	if sp.Profile == "" || sp.Dir == "" {
 		return "", "", "", "", fmt.Errorf("route %s has no profile or dir", route)
+	}
+	if p, note := f.SteerProfile(sp.Profile, sp.Fallback); note != "" {
+		sp.Profile = p
+		fmt.Fprintln(os.Stderr, strings.TrimPrefix(note, " — "))
 	}
 	o.Effort, o.Model, o.Worktree = sp.Effort, sp.Model, sp.Worktree
 	if sp.Interactive != nil {

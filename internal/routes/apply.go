@@ -8,6 +8,9 @@ type Spawn struct {
 	Worktree, Interactive              *bool
 	May                                []string
 	Prompt                             string
+	// Fallback is the route's fallback profiles, set only when the route
+	// chose the profile: an explicit profile is never steered (ADR-218).
+	Fallback []string
 }
 
 // Fill sets s's unset fields from the route and wraps s.Prompt in the
@@ -20,6 +23,9 @@ func (r Route) Fill(s *Spawn) {
 		}
 	}
 	fill(&s.Dir, ExpandDir(r.Dir))
+	if s.Profile == "" && r.Profile != "" {
+		s.Fallback = r.Fallback
+	}
 	fill(&s.Profile, r.Profile)
 	fill(&s.Effort, r.Effort)
 	fill(&s.Model, r.Model)

@@ -244,6 +244,9 @@ func (f *Fleet) Wake(name string, force bool) (*board.Agent, error) {
 	if low, free, m := f.LowMemory(); low && !force {
 		return nil, fmt.Errorf("not waking %s: %s; park something else, or force it (fleet wake %s --force, fleet_park force=true)", name, LowMemoryNote(free, m), name)
 	}
+	if why, held := f.AccountHeld(old.Profile); held && !force {
+		return nil, fmt.Errorf("not waking %s: %s; force it (fleet wake %s --force, fleet_park force=true) to use the account anyway", name, why, name)
+	}
 	// Claim it under the board lock, so two wakes (the CLI and the
 	// admiral's MCP server) can never start two processes on one session.
 	if err := f.Store.Update(func(b *board.Board) error {

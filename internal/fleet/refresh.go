@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/board"
+	"github.com/sturlabragason/fleet/internal/capacity"
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/netwatch"
 	"github.com/sturlabragason/fleet/internal/prefs"
@@ -64,6 +65,8 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 	var claimed *board.Agent
 	var stuck []stuckNote
 	var silent []stuckNote
+	var resume []string
+	resumeAt := map[string]time.Time{}
 	// Only the overview claims and reports stuck episodes, so a one-shot
 	// `fleet ls` or the admiral's MCP server -- which now drain the queue
 	// too (ADR-44) -- neither wakes the admiral nor burns the one
@@ -77,9 +80,11 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 	// process waits on the lock while another reads a file (§7, ADR-44).
 	low, limit, free := false, 0, uint64(0)
 	var mem prefs.Memory
+	var gate *capacity.Gate
 	if f.DrainQueue {
 		low, free, mem = f.LowMemory()
 		limit = f.MaxWorking()
+		gate = f.capacityGate(now)
 	}
 	var cs []ClientSeen
 	if perr == nil {
@@ -106,6 +111,14 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 				case !dead[a.Name] && netwatch.NetError(a.LastLine) && f.Housekeeping:
 					f.netKick()
 				}
+			}
+			if f.Housekeeping && byAgent[a.Name] && !dead[a.Name] {
+				f.sessionLimit(a, next, now)
+			}
+			next = limitStatus(a, next, now)
+			if tell && dueResume(a, next, now) {
+				a.LimitResumed, resumeAt[a.Name] = a.LimitUntil, a.LimitUntil
+				resume = append(resume, a.Name)
 			}
 			if perr == nil {
 				// A tmux hiccup must not end every running subagent.
@@ -146,7 +159,7 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 		// never drain on that.
 		// Offline, a new start would only fail: the queue holds.
 		if f.DrainQueue && perr == nil && !off {
-			claimed = f.claimQueued(b, now, low, limit)
+			claimed = f.claimQueued(b, now, low, limit, gate)
 		}
 		out = b.Sorted()
 		return nil
@@ -163,6 +176,13 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 	}
 	for _, n := range silent {
 		go f.reportNoReport(n)
+	}
+	if len(resume) > 0 {
+		go f.resumeLimited(resume, resumeAt)
+	}
+	if tell {
+		f.tellLimits(out, now)
+		go f.readUsage(now)
 	}
 	f.syncTeams(agentPanes)
 	if snap != nil {
@@ -298,6 +318,7 @@ func (f *Fleet) classify(a *board.Agent, alive, dead bool, pane, ck string, now 
 	if t := status.Tail(text, 1); len(t) > 0 {
 		a.LastLine = t[0]
 	}
+	screenLimit(a, f.Profiles[a.Profile], text, now)
 	st, line, rule, ok := f.Patterns[a.Patterns].MatchRule(text)
 	if ok && (st == status.Waiting || st == status.Error) && line != "" {
 		// waiting_for: the prompt, not the footer under it.

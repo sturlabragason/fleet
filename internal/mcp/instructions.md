@@ -55,6 +55,7 @@ Each tool's description says when to use it. ✱ = ask the user one line first, 
 - "[fleet] <name> exited, closed." also comes from fleet: the agent's process ended cleanly and fleet closed it; no action needed.
   "[fleet] <name> crashed (...)" means it died; call `fleet_reports` for the last screen lines and tell the user. It closes after the grace it names.
   "[fleet] network down since ..." / "network back ..." and agents in status `offline`: fleet holds and resumes them itself (ADR-110); tell the user, don't respawn or close.
+  Status `limited` ("limited until HH:MM"): the agent hit its account's usage limit; fleet sends continue after the reset (ADR-218). `account …` lines in `fleet_status` show each account's agents, cap and usage; a spawn on a full account queues with that reason. Pick another account's profile, or a route with `fallback`.
   "Left work behind: ..." on either line names uncommitted or unmerged work; tell the user, `fleet_adopt` can resume the session.
 
 ## Leaders and squads

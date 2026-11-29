@@ -467,3 +467,50 @@ func TestCopilotQuota(t *testing.T) {
 		})
 	}
 }
+
+// A usage-limit stop (Claude's synthetic usage_limit_reached line) sets
+// Limit without counting a call; the next billed call clears it, whether it
+// arrives in a later read or the same one (ADR-218).
+func TestClaudeLimit(t *testing.T) {
+	src, err := os.ReadFile("testdata/claude-limit.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	after := `{"type":"assistant","message":{"id":"msg_b","model":"claude-opus-5-5","usage":{"input_tokens":1,"output_tokens":2}}}` + "\n"
+	path := filepath.Join(t.TempDir(), "s.jsonl")
+	if err := os.WriteFile(path, src, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c := NewCache()
+	got, _ := c.File(path, Claude)
+	if got.Calls != 1 || got.Limit == nil || got.Limit.Kind != "five_hour" || !got.Limit.Until.Equal(time.Unix(1795818600, 0)) {
+		t.Fatalf("after the limit: calls %d limit %+v", got.Calls, got.Limit)
+	}
+	again, _ := c.File(path, Claude) // unchanged file: the limit stays
+	if again.Limit == nil {
+		t.Fatal("limit lost on a re-read")
+	}
+	appendFile(t, path, after)
+	if got, _ = c.File(path, Claude); got.Calls != 2 || got.Limit != nil {
+		t.Fatalf("after a billed call: calls %d limit %+v", got.Calls, got.Limit)
+	}
+	one := filepath.Join(t.TempDir(), "one.jsonl")
+	if err := os.WriteFile(one, append(src, after...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ = NewCache().File(one, Claude); got.Limit != nil {
+		t.Fatalf("limit and a later call in one read: limit %+v", got.Limit)
+	}
+}
+
+func appendFile(t *testing.T, path, s string) {
+	t.Helper()
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if _, err := f.WriteString(s); err != nil {
+		t.Fatal(err)
+	}
+}

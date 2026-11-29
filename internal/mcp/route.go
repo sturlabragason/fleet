@@ -13,10 +13,10 @@ import (
 // Request routes (ADR-120): the admiral matches a request to a route from
 // the brief's index; fleet stores the routes and fills a spawn from one.
 
-var routeToolDef = tool{"fleet_route", "Request routes: where and how a recurring kind of request runs (dir, profile, effort, skill, may, interactive, check, prompt template), kept in the user's local routes file. The brief lists them by name and trigger. list; show (name): the whole card; set (name, fields): create or change a route, e.g. when the user corrects one (\"no, that goes to X\"): save it at once with reason = the user's words; rm (name). fleet_spawn route=NAME applies a route.", obj([]string{"action"}, map[string]any{
+var routeToolDef = tool{"fleet_route", "Request routes: where and how a recurring kind of request runs (dir, profile, effort, skill, may, interactive, check, fallback, prompt template), kept in the user's local routes file. The brief lists them by name and trigger. list; show (name): the whole card; set (name, fields): create or change a route, e.g. when the user corrects one (\"no, that goes to X\"): save it at once with reason = the user's words; rm (name). fleet_spawn route=NAME applies a route.", obj([]string{"action"}, map[string]any{
 	"action": map[string]any{"type": "string", "enum": []string{"list", "show", "set", "rm"}},
 	"name":   str("route name: lowercase letters, digits, - and _"),
-	"fields": map[string]any{"type": "object", "description": "for set: the fields to change, e.g. {\"dir\": \"/abs/repo\", \"triggers\": [\"check my mail\"]}; \"\" unsets one. Fields: " + strings.Join(routes.Fields, ", ") + ". triggers and may are lists; worktree and interactive are true/false; effort is light, standard or pro; prompt is a template where {task} stands for the spawn's prompt (without {task} it goes before it); skill adds \"Use the <skill> skill\" to the prompt."},
+	"fields": map[string]any{"type": "object", "description": "for set: the fields to change, e.g. {\"dir\": \"/abs/repo\", \"triggers\": [\"check my mail\"]}; \"\" unsets one. Fields: " + strings.Join(routes.Fields, ", ") + ". triggers and may are lists; worktree and interactive are true/false; effort is light, standard or pro; fallback is a list of profiles a spawn moves to, in order, when the route's profile's account is held (limit hit, max_agents, reserve); prompt is a template where {task} stands for the spawn's prompt (without {task} it goes before it); skill adds \"Use the <skill> skill\" to the prompt."},
 	"reason": str("for set: why, in the user's words (kept on the route as learned_from and in the decisions log)"),
 })}
 
@@ -134,12 +134,14 @@ func (s *Server) applyRoute(a *args) (string, error) {
 		sp.Interactive = &a.Interactive
 	}
 	r.Fill(&sp)
+	p, steered := s.F.SteerProfile(sp.Profile, sp.Fallback)
+	sp.Profile = p
 	a.Dir, a.Profile, a.Effort, a.Model, a.Check = sp.Dir, sp.Profile, sp.Effort, sp.Model, sp.Check
 	a.Worktree, a.May, a.Prompt = sp.Worktree, sp.May, sp.Prompt
 	if sp.Interactive != nil {
 		a.Interactive = *sp.Interactive
 	}
-	return " — route " + r.Name, nil
+	return " — route " + r.Name + steered, nil
 }
 
 // short is a changed value for the log line: (none) when unset, cut to 60.

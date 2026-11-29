@@ -35,6 +35,9 @@ const (
 	// network down (DESIGN §7e, ADR-110): held, not an error, and sent a
 	// "continue" when the network is back.
 	Offline Status = "offline"
+	// Limited is a live agent whose tool hit its account's usage limit
+	// (ADR-218): held until the reset, then resumed. Not an error.
+	Limited Status = "limited"
 )
 
 // DefaultPatterns, per tool. Detect reads the last Window non-empty lines:

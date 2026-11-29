@@ -3,9 +3,11 @@ package fleet
 import (
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/board"
+	"github.com/sturlabragason/fleet/internal/capacity"
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/prefs"
 	"github.com/sturlabragason/fleet/internal/status"
@@ -48,12 +50,18 @@ func countBusy(b *board.Board, now time.Time) int {
 	return n
 }
 
-// hasPending reports whether any agent is queued or starting.
-func hasPending(b *board.Board) bool {
+// hasPending reports whether any agent is queued or starting. A queued
+// agent whose account is held (ADR-218) doesn't count: it waits for its
+// account, not its turn, so other accounts keep their FIFO.
+func hasPending(b *board.Board, g *capacity.Gate) bool {
 	for _, a := range b.Agents {
-		if pending(a.Status) {
-			return true
+		if !pending(a.Status) {
+			continue
 		}
+		if _, held := g.Held(a.Profile); a.Status == string(status.Queued) && held {
+			continue
+		}
+		return true
 	}
 	return false
 }
@@ -89,7 +97,7 @@ func QueueOrder(as []*board.Agent) []*board.Agent {
 // card is kept for the same reason (ADR-43), and so is the effort level
 // (ADR-57) and the model the spawn named (ADR-100).
 func (f *Fleet) enqueue(name, profile, dir, prompt string, wantWT bool, card *board.Card, role Role, effort, driver, model string) (*board.Agent, error) {
-	return f.enqueueWith(func(now time.Time, note string) *board.Agent {
+	return f.enqueueWith(profile, func(now time.Time, note string) *board.Agent {
 		a := &board.Agent{Name: name, Profile: profile, Patterns: f.Profiles[profile].Patterns, Dir: dir, Goal: prompt,
 			Status: string(status.Queued), Created: now, StatusSince: now, NoWorktree: !wantWT, LastLine: note, Card: card,
 			Leader: role.Leader, LeadBy: role.LeadBy, Interactive: role.Interactive, Effort: effort, Driver: boardDriver(driver), Model: model}
@@ -98,11 +106,13 @@ func (f *Fleet) enqueue(name, profile, dir, prompt string, wantWT bool, card *bo
 	})
 }
 
-// enqueueWith is enqueue for the queued entry build makes.
-func (f *Fleet) enqueueWith(build func(now time.Time, note string) *board.Agent) (*board.Agent, error) {
+// enqueueWith is enqueue for the queued entry build makes, which runs on
+// profile.
+func (f *Fleet) enqueueWith(profile string, build func(now time.Time, note string) *board.Agent) (*board.Agent, error) {
 	limit := f.MaxWorking()
 	low, free, mem := f.LowMemory()
 	off, since := f.Offline()
+	gate := f.capacityGate(time.Now())
 	hold, note := low || off, ""
 	switch {
 	case off: // a start would fail on the network (ADR-110)
@@ -110,16 +120,22 @@ func (f *Fleet) enqueueWith(build func(now time.Time, note string) *board.Agent)
 	case low:
 		note = LowMemoryNote(free, mem)
 	}
-	if limit <= 0 && !hold {
+	if limit <= 0 && !hold && !gate.Active() {
 		return nil, nil
 	}
 	var a *board.Agent
 	n := 0
 	err := f.Store.Update(func(b *board.Board) error {
 		now := time.Now()
-		if n = countBusy(b, now); !hold && n < limit && !hasPending(b) {
+		gate.Count(b.Agents)
+		why, held := gate.Held(profile)
+		if held && note == "" {
+			note = why
+		}
+		if n = countBusy(b, now); !hold && !held && (limit <= 0 || n < limit && !hasPending(b, gate)) {
 			return nil
 		}
+		hold = hold || held
 		a = build(now, note)
 		if _, taken := b.Agents[a.Name]; taken {
 			name := a.Name
@@ -137,7 +153,7 @@ func (f *Fleet) enqueueWith(build func(now time.Time, note string) *board.Agent)
 		return nil, err
 	}
 	if a != nil {
-		logx.For("fleet").Info("queued", "agent", a.Name, "profile", a.Profile, "dir", a.Dir, "busy", n, "max_working", limit, "low_memory", low, "offline", off)
+		logx.For("fleet").Info("queued", "agent", a.Name, "profile", a.Profile, "dir", a.Dir, "busy", n, "max_working", limit, "low_memory", low, "offline", off, "account", note)
 	}
 	return a, nil
 }
@@ -148,18 +164,32 @@ func (f *Fleet) enqueueWith(build func(now time.Time, note string) *board.Agent)
 // the guard is there to prevent.
 // limit is max_working as Refresh read it, outside the board lock: a
 // config read must not happen while every other process waits on it.
-func (f *Fleet) claimQueued(b *board.Board, now time.Time, low bool, limit int) *board.Agent {
+// g is the account gate (ADR-218), also built outside the lock: the first
+// queued agent whose account admits it starts, and each one held for its
+// account shows why.
+func (f *Fleet) claimQueued(b *board.Board, now time.Time, low bool, limit int, g *capacity.Gate) *board.Agent {
 	if low {
 		return nil
 	}
 	if limit > 0 && countBusy(b, now) >= limit {
 		return nil
 	}
-	q := QueueOrder(b.Sorted())
-	if len(q) == 0 {
+	g.Count(b.Agents)
+	var a *board.Agent
+	for _, q := range QueueOrder(b.Sorted()) {
+		if why, held := g.Held(q.Profile); held {
+			q.LastLine = why
+			continue
+		}
+		if strings.HasPrefix(q.LastLine, "account ") {
+			q.LastLine = ""
+		}
+		a = q
+		break
+	}
+	if a == nil {
 		return nil
 	}
-	a := q[0]
 	a.Status, a.StatusSince = string(status.Starting), now
 	f.Store.AppendEvent(board.Event{Time: now, Agent: a.Name, From: string(status.Queued), To: a.Status})
 	logx.For("fleet").Info("queue start", "agent", a.Name, "profile", a.Profile)
