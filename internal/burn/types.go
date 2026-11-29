@@ -135,6 +135,7 @@ const (
 // ProfilePlan is the planner's evaluation for one burnable profile.
 type ProfilePlan struct {
 	Profile       string        `json:"profile"`
+	Group         string        `json:"group,omitempty"` // model group this plan burns; "" = any
 	Reader        string        `json:"reader"`
 	Quota         Quota         `json:"quota"`
 	Window        *Window       `json:"window,omitempty"`
@@ -157,6 +158,7 @@ type SpawnPlan struct {
 	Task    Task   `json:"task"`
 	Dir     string `json:"dir"`
 	Effort  string `json:"effort"`
+	Model   string `json:"model,omitempty"` // the group's model; "" = profile default
 	Prompt  string `json:"prompt"`
 	Spawned bool   `json:"spawned,omitempty"`
 	Error   string `json:"error,omitempty"`

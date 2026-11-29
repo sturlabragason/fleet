@@ -224,7 +224,7 @@ func TestPlanAgyGroup(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.group, func(t *testing.T) {
 			cfg := prefs.DefaultBurn()
-			cfg.PerProfile["agy"] = prefs.BurnProfile{ReservePct: -1, Group: tc.group}
+			cfg.PerProfile["agy"] = prefs.BurnProfile{ReservePct: -1, Groups: []string{tc.group}}
 			res := Plan(PlanInput{Now: now, Config: cfg, Quotas: []Quota{{Profile: "agy", Reader: "agy", Available: true, Windows: windows}}})
 			pp := res.Profiles[0]
 			if tc.wantSkip != "" {
@@ -272,4 +272,58 @@ func TestCollectReviewBranches(t *testing.T) {
 	if !slices.Equal(have, want) {
 		t.Fatalf("branches = %v, want %v", have, want)
 	}
+}
+
+func TestPlanAgyGroups(t *testing.T) {
+	now := time.Date(2026, 11, 30, 8, 0, 0, 0, time.UTC)
+	quota := Quota{Profile: "agy", Reader: "agy", Available: true, Windows: []Window{
+		{Group: "Gemini Models", Kind: "weekly", RemainingPct: 91, ResetAt: now.Add(4 * time.Hour)},
+		{Group: "Claude and GPT models", Kind: "weekly", RemainingPct: 60, ResetAt: now.Add(10 * time.Minute)},
+	}}
+	cfg := prefs.DefaultBurn()
+	cfg.PerProfile["agy"] = prefs.BurnProfile{
+		ReservePct:  -1,
+		MaxPerTick:  1,
+		Groups:      []string{"gemini", "claude"},
+		GroupModels: map[string]string{"claude": "claude-opus-5-5-high"},
+	}
+	tasks := []Task{{UUID: "11111111-a", Description: "a"}, {UUID: "22222222-b", Description: "b"}}
+
+	t.Run("each group on its own window", func(t *testing.T) {
+		quota := quota
+		quota.Windows = slices.Clone(quota.Windows)
+		quota.Windows[1].ResetAt = now.Add(6 * time.Hour)
+		res := Plan(PlanInput{Now: now, Config: cfg, Quotas: []Quota{quota}, Tasks: tasks})
+		if len(res.Profiles) != 2 {
+			t.Fatalf("want 2 plans, got %d", len(res.Profiles))
+		}
+		for i, want := range []struct{ group, window, model string }{
+			{"gemini", "Gemini Models", ""},
+			{"claude", "Claude and GPT models", "claude-opus-5-5-high"},
+		} {
+			pp := res.Profiles[i]
+			if pp.Group != want.group || pp.Window == nil || pp.Window.Group != want.window {
+				t.Fatalf("plan %d = group %q window %+v, want %q on %q", i, pp.Group, pp.Window, want.group, want.window)
+			}
+			if len(pp.PlannedSpawns) != 1 || pp.PlannedSpawns[0].Model != want.model {
+				t.Fatalf("plan %d spawns = %+v, want one with model %q", i, pp.PlannedSpawns, want.model)
+			}
+		}
+		if res.Profiles[0].PlannedSpawns[0].Task.UUID == res.Profiles[1].PlannedSpawns[0].Task.UUID {
+			t.Fatal("both groups took the same task")
+		}
+	})
+
+	t.Run("wrap-up reaches only the group's agents", func(t *testing.T) {
+		res := Plan(PlanInput{Now: now, Config: cfg, Quotas: []Quota{quota}, Active: []ActiveAgent{
+			{Name: "burn-gemini01", Profile: "agy", Working: true, Live: true, Model: "gemini-4-neon-high"},
+			{Name: "burn-claude01", Profile: "agy", Working: true, Live: true, Model: "claude-opus-5-5-high"},
+		}})
+		if w := res.Profiles[0].WrapUps; len(w) != 0 {
+			t.Fatalf("gemini group wrapped up %+v; its reset is hours away", w)
+		}
+		if w := res.Profiles[1].WrapUps; len(w) != 1 || w[0].Agent != "burn-claude01" {
+			t.Fatalf("claude group wrap-ups = %+v, want burn-claude01 only", w)
+		}
+	})
 }

@@ -2,6 +2,7 @@ package prefs
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -55,10 +56,14 @@ type BurnProfile struct {
 	Account string
 	// QuotaWindow picks which window to track (e.g. "weekly", "5h"; default "weekly").
 	QuotaWindow string
-	// Group limits the reader's windows to one model group (agy reports
-	// "Gemini Models" and "Claude and GPT models"); a case-insensitive
-	// substring of the group name. Empty = any group.
-	Group string
+	// Groups are the model groups to burn, each planned on its own window
+	// (agy reports "Gemini Models" and "Claude and GPT models"); each is a
+	// case-insensitive substring of a group name. Empty = one plan over any group.
+	Groups []string
+	// GroupModels maps a group to the model its burn agents run, since one
+	// agent spends only its model's group. A group without one runs the
+	// profile's default model.
+	GroupModels map[string]string
 	// Window overrides [burn] window for this profile when > 0.
 	Window time.Duration
 	// ReservePct overrides [burn] reserve_pct when >= 0 (-1 = unset).
@@ -139,7 +144,8 @@ func (b Burn) ForProfile(profile string) BurnProfile {
 	}
 	eff.Reader = ov.Reader
 	eff.Account = ov.Account
-	eff.Group = ov.Group
+	eff.Groups = ov.Groups
+	eff.GroupModels = ov.GroupModels
 	eff.TokenEnv = ov.TokenEnv
 	eff.UsageURL = ov.UsageURL
 	eff.LimitTokens = ov.LimitTokens
@@ -253,7 +259,17 @@ func applyBurnProfile(sec map[string]conf.Value, path, name string) (BurnProfile
 	bp.Reader = strings.TrimSpace(conf.Str(sec, "reader"))
 	bp.Account = strings.TrimSpace(conf.Str(sec, "account"))
 	bp.QuotaWindow = strings.TrimSpace(conf.Str(sec, "quota_window"))
-	bp.Group = strings.TrimSpace(conf.Str(sec, "group"))
+	if g := strings.TrimSpace(conf.Str(sec, "group")); g != "" {
+		bp.Groups = []string{g}
+	} else {
+		bp.Groups = conf.List(sec, "group")
+	}
+	bp.GroupModels = conf.Map(sec, "group_models")
+	for g := range bp.GroupModels {
+		if !slices.Contains(bp.Groups, g) {
+			return bp, fmt.Errorf("%s: [burn.%s] group_models: %q is not in group", path, name, g)
+		}
+	}
 	bp.TokenEnv = strings.TrimSpace(conf.Str(sec, "token_env"))
 	bp.UsageURL = strings.TrimSpace(conf.Str(sec, "usage_url"))
 	if v, ok := conf.Dur(sec, "window"); ok {

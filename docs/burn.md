@@ -43,7 +43,14 @@ tag = "burn"
 allow_overage = false
 
 [burn.agy]
-group = "claude"          # optional: track one model group ("Gemini Models", "Claude and GPT models"); default is the soonest reset of any group
+# Optional model groups ("Gemini Models", "Claude and GPT models"), each a
+# case-insensitive part of the name. One group: track only it. Several: each
+# group gets its own plan on its own reset window. Unset: one plan on the
+# group that resets first.
+group = ["gemini", "claude"]
+# One agy agent runs one model and spends only that model's group, so a group
+# whose model is not the profile default needs its model here.
+group_models = { claude = "claude-opus-5-5-high" }
 
 [burn.pi]
 reader = "nanogpt"

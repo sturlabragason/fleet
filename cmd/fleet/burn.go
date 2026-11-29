@@ -152,6 +152,7 @@ func executeBurnActions(f *fleet.Fleet, res *burn.TickResult) {
 			opts := fleet.SpawnOpts{
 				Worktree: &yes,
 				Effort:   sp.Effort,
+				Model:    sp.Model,
 				Card: &board.Card{
 					Goal:   sp.Task.Description,
 					Result: "result.md",
@@ -256,7 +257,11 @@ func writeBurnText(out io.Writer, res burn.TickResult) {
 			}
 			action = fmt.Sprintf("%s %d agent(s)", verb, len(pp.PlannedSpawns))
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%d/%d\t%s\n", pp.Profile, pp.Reader, left, resetIn, pp.CappedN, pp.ComputedN, action)
+		name := pp.Profile
+		if pp.Group != "" {
+			name += "/" + pp.Group
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%d/%d\t%s\n", name, pp.Reader, left, resetIn, pp.CappedN, pp.ComputedN, action)
 	}
 	_ = tw.Flush()
 	for _, pp := range res.Profiles {
@@ -266,6 +271,9 @@ func writeBurnText(out io.Writer, res burn.TickResult) {
 				verb = "spawned"
 			}
 			line := fmt.Sprintf("  %s %s (%s, effort=%s): %s", verb, sp.Agent, sp.Profile, sp.Effort, sp.Task.Description)
+			if sp.Model != "" {
+				line = fmt.Sprintf("  %s %s (%s, model=%s, effort=%s): %s", verb, sp.Agent, sp.Profile, sp.Model, sp.Effort, sp.Task.Description)
+			}
 			if sp.Error != "" {
 				line += " [error: " + sp.Error + "]"
 			}

@@ -19,6 +19,7 @@ type ActiveAgent struct {
 	Name    string
 	Profile string
 	Working bool
+	Model   string // "" = the profile's default model
 	// Live: on the board, not failed and not reported done (waiting, idle,
 	// stuck, queued...). A live burn agent counts toward max_concurrent.
 	Live bool
@@ -100,16 +101,25 @@ func Plan(in PlanInput) TickResult {
 	claimed := make(map[string]bool, len(queue))
 
 	for _, q := range in.Quotas {
-		pp := planProfile(in, q, &activeBurn, &totalWorking, queue, claimed)
-		res.Profiles = append(res.Profiles, pp)
+		// One plan per model group: an agent spends only its model's group,
+		// so each group is sized and timed on its own window.
+		groups := in.Config.ForProfile(q.Profile).Groups
+		if len(groups) == 0 {
+			groups = []string{""}
+		}
+		for _, g := range groups {
+			res.Profiles = append(res.Profiles, planProfile(in, q, g, &activeBurn, &totalWorking, queue, claimed))
+		}
 	}
 	return res
 }
 
-func planProfile(in PlanInput, q Quota, activeBurn, totalWorking *int, queue []Task, claimed map[string]bool) ProfilePlan {
+func planProfile(in PlanInput, q Quota, group string, activeBurn, totalWorking *int, queue []Task, claimed map[string]bool) ProfilePlan {
 	pcfg := in.Config.ForProfile(q.Profile)
+	model := pcfg.GroupModels[group]
 	pp := ProfilePlan{
 		Profile: q.Profile,
+		Group:   group,
 		Reader:  q.Reader,
 		Quota:   q,
 	}
@@ -121,11 +131,11 @@ func planProfile(in PlanInput, q Quota, activeBurn, totalWorking *int, queue []T
 		pp.SkipReason = "overage/extra usage is enabled"
 		return pp
 	}
-	w, ok := q.InGroup(pcfg.Group).PrimaryWindow(pcfg.QuotaWindow)
+	w, ok := q.InGroup(group).PrimaryWindow(pcfg.QuotaWindow)
 	if !ok {
 		pp.SkipReason = "no quota window reported"
-		if pcfg.Group != "" {
-			pp.SkipReason = fmt.Sprintf("no quota window in group %q", pcfg.Group)
+		if group != "" {
+			pp.SkipReason = fmt.Sprintf("no quota window in group %q", group)
 		}
 		return pp
 	}
@@ -145,7 +155,7 @@ func planProfile(in PlanInput, q Quota, activeBurn, totalWorking *int, queue []T
 	// this profile to commit and finish, and do not start new ones.
 	if in.Config.WrapUpBefore > 0 && ttr <= in.Config.WrapUpBefore {
 		for _, a := range in.Active {
-			if a.Working && strings.HasPrefix(a.Name, "burn-") && a.Profile == q.Profile {
+			if a.Working && strings.HasPrefix(a.Name, "burn-") && a.Profile == q.Profile && inGroup(a.Model, model, pcfg.GroupModels) {
 				pp.WrapUps = append(pp.WrapUps, WrapUpPlan{
 					Agent:       a.Name,
 					Profile:     q.Profile,
@@ -215,6 +225,7 @@ func planProfile(in PlanInput, q Quota, activeBurn, totalWorking *int, queue []T
 			Task:    t,
 			Dir:     dir,
 			Effort:  effort,
+			Model:   model,
 			Prompt:  BuildPrompt(t, q.Profile, w),
 		})
 		*activeBurn++
@@ -224,6 +235,21 @@ func planProfile(in PlanInput, q Quota, activeBurn, totalWorking *int, queue []T
 		pp.SkipReason = fmt.Sprintf("no pending +%s tasks available", in.Config.Tag)
 	}
 	return pp
+}
+
+// inGroup reports whether an agent running agentModel spends the group whose
+// burn model is model: the same model, or for a group with none (the profile
+// default) any model no other group claims.
+func inGroup(agentModel, model string, groupModels map[string]string) bool {
+	if model != "" {
+		return agentModel == model
+	}
+	for _, m := range groupModels {
+		if agentModel == m {
+			return false
+		}
+	}
+	return true
 }
 
 func projectAllowed(project string, allowed []string) bool {
@@ -335,6 +361,7 @@ func ActiveFromBoard(agents []*board.Agent) []ActiveAgent {
 			Name:    a.Name,
 			Profile: a.Profile,
 			Working: a.Status == "working" || a.Status == "starting",
+			Model:   a.Model,
 			Live:    a.Status != "parked" && a.Status != "gone" && a.Status != "error" && (a.Report == nil || a.Report.State != "done"),
 		})
 	}

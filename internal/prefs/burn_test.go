@@ -3,6 +3,7 @@ package prefs
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -48,6 +49,10 @@ tag = "+burn"
 allow_overage = false
 
 [burn.agy]
+group = ["gemini", "claude"]
+group_models = { claude = "claude-opus-5-5-high" }
+
+[burn.agy-one]
 group = "claude"
 
 [burn.pi]
@@ -92,8 +97,11 @@ allow_overage = true
 		t.Fatalf("pi MaxPerTick = %d, want inherited 3", pi.MaxPerTick)
 	}
 
-	if g := b.ForProfile("agy").Group; g != "claude" {
-		t.Fatalf("agy Group = %q, want claude", g)
+	if agy := b.ForProfile("agy"); !slices.Equal(agy.Groups, []string{"gemini", "claude"}) || agy.GroupModels["claude"] != "claude-opus-5-5-high" {
+		t.Fatalf("agy groups = %v models = %v", agy.Groups, agy.GroupModels)
+	}
+	if g := b.ForProfile("agy-one").Groups; !slices.Equal(g, []string{"claude"}) {
+		t.Fatalf("agy-one Groups = %v, want [claude]", g)
 	}
 
 	ct := b.ForProfile("claude-team-a")
@@ -114,6 +122,7 @@ func TestBurnValidationErrors(t *testing.T) {
 		{"bad_reserve", "[burn]\nreserve_pct = 100\n"},
 		{"bad_max_per_tick", "[burn]\nmax_per_tick = 0\n"},
 		{"bad_profile_reserve", "[burn.pi]\nreserve_pct = -5\n"},
+		{"group_model_not_in_group", "[burn.agy]\ngroup = [\"gemini\"]\ngroup_models = { claude = \"x\" }\n"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
