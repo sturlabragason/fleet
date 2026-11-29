@@ -188,8 +188,7 @@ func TestMouseClickSelectsAndShows(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 130, Height: 14})
 	as, _ := be.Refresh()
 	m.setAgents(as)
-	m.View()
-	waitZone(t, "tile-bravo")
+	viewSettled(t, m)
 	// 5 cards wrap 3+2 at 43 columns: the second (bravo) spans columns 43..85, rows 1..6
 	_, cmd := m.Update(tea.MouseMsg{X: 50, Y: 3, Action: tea.MouseActionRelease, Button: tea.MouseButtonLeft})
 	if m.sel != "bravo" || cmd == nil {

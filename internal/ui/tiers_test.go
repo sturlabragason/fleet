@@ -93,9 +93,7 @@ func TestTiersCardsAndRows(t *testing.T) {
 // A click on a row does what it does on a card.
 func TestClickOnARow(t *testing.T) {
 	m, be := crowd(80) // 3 cards: wall is the first row
-	m.View()
-	waitZone(t, "tile-wall")
-	waitZone(t, "tile-r00")
+	viewSettled(t, m)
 	_, cmd := m.Update(tea.MouseMsg{X: 5, Y: 7, Action: tea.MouseActionRelease, Button: tea.MouseButtonLeft})
 	if m.sel != "wall" || cmd == nil {
 		t.Fatalf("sel=%s cmd=%v", m.sel, cmd)
@@ -112,11 +110,10 @@ func TestClickOnARow(t *testing.T) {
 
 func TestFoldChipAndWheel(t *testing.T) {
 	m, _ := crowd(80) // 2 row columns, 7 lines: 17 rows don't fit
-	v := ansi.Strip(m.View())
+	v := ansi.Strip(viewSettled(t, m))
 	if !strings.Contains(v, "+6 idle") || strings.Contains(v, "i0") {
 		t.Fatalf("idle agents should fold:\n%s", v)
 	}
-	waitZone(t, "fold")
 	// wall + 10 working + chip: the chip is cell 11, line 5, column 1
 	m.Update(tea.MouseMsg{X: 45, Y: 12, Action: tea.MouseActionRelease, Button: tea.MouseButtonLeft})
 	if !m.unfold {

@@ -327,18 +327,27 @@ func TestAnswerNeedsBackend(t *testing.T) {
 	}
 }
 
-// waitZone polls until the zone id is registered (zones register
-// asynchronously) and returns it.
-func waitZone(t *testing.T, id string) *zone.ZoneInfo {
+// viewSettled renders m and waits until the zone manager has stored that
+// frame's zones. Zones register asynchronously and the global manager
+// keeps earlier tests' zones until a scan replaces them: a sentinel zone
+// from a scan before the view is dropped once the view's scan is stored.
+func viewSettled(t *testing.T, m *Model) string {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
-	for zone.Get(id).IsZero() {
-		if time.Now().After(deadline) {
-			t.Fatalf("no zone %s", id)
+	zone.Scan(zone.Mark("settle", "x"))
+	until := func(what string, ok func() bool) {
+		t.Helper()
+		deadline := time.Now().Add(2 * time.Second)
+		for !ok() {
+			if time.Now().After(deadline) {
+				t.Fatalf("zones never %s", what)
+			}
+			time.Sleep(time.Millisecond)
 		}
-		time.Sleep(time.Millisecond)
 	}
-	return zone.Get(id)
+	until("took the sentinel", func() bool { return zone.Get("settle") != nil })
+	v := m.View()
+	until("took the view", func() bool { return zone.Get("settle") == nil })
+	return v
 }
 
 // TestWaitsClicks: a click on a section unfolds it, a chip filters by
@@ -351,8 +360,11 @@ func TestWaitsClicks(t *testing.T) {
 	run(m, "w")
 	click := func(id string) {
 		t.Helper()
-		m.View()
-		z := waitZone(t, id)
+		viewSettled(t, m)
+		z := zone.Get(id)
+		if z.IsZero() {
+			t.Fatalf("no zone %s", id)
+		}
 		m.Update(tea.MouseMsg{X: z.StartX, Y: z.StartY, Action: tea.MouseActionRelease, Button: tea.MouseButtonLeft})
 	}
 	running := -1

@@ -82,8 +82,7 @@ func TestRightClickOpensTheMenu(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 130, Height: 14})
 	as, _ := be.Refresh()
 	m.setAgents(as)
-	m.View()
-	waitZone(t, "tile-bravo")
+	viewSettled(t, m)
 	if _, cmd := m.Update(tea.MouseMsg{X: 50, Y: 3, Action: tea.MouseActionPress, Button: tea.MouseButtonRight}); cmd != nil {
 		t.Fatal("right press must not open the menu")
 	}
