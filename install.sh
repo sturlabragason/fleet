@@ -8,6 +8,8 @@
 #   FLEET_VERSION      release tag to install (vX.Y.Z); default: the latest release
 #   FLEET_INSTALL_DIR  where the binary goes; default: ~/.local/bin
 #   FLEET_SKIP_ATTEST  set to 1 to skip the provenance check
+#   GITHUB_TOKEN       sent to api.github.com when wget looks up the latest
+#                      release (60 unauthenticated lookups an hour per IP)
 #
 # Downloads fleet-<os>-<arch> and SHA256SUMS, refuses on a checksum mismatch
 # and, when gh is installed and logged in, on a failed provenance check
@@ -33,6 +35,7 @@ Environment:
   FLEET_VERSION      release tag (vX.Y.Z); default: the latest release
   FLEET_INSTALL_DIR  install directory; default: \$HOME/.local/bin
   FLEET_SKIP_ATTEST  1 = skip the provenance check (gh attestation verify)
+  GITHUB_TOKEN       used for the latest-release lookup when only wget is found
 EOF
 }
 
@@ -54,17 +57,20 @@ detect_target() {
 }
 
 if command -v curl >/dev/null 2>&1; then
-	fetch() { curl -fsSL --proto '=https' --tlsv1.2 -o "$2" "$1"; }
+	fetch() { curl -fsSL --retry 3 --proto '=https' --tlsv1.2 -o "$2" "$1"; }
 	# The redirect of /releases/latest names the tag: no API call, no rate limit.
 	latest_tag() {
-		u=$(curl -fsSLI --proto '=https' --tlsv1.2 -o /dev/null -w '%{url_effective}' "$BASE_URL/latest") || return 1
+		u=$(curl -fsSLI --retry 3 --proto '=https' --tlsv1.2 -o /dev/null -w '%{url_effective}' "$BASE_URL/latest") || return 1
 		echo "${u##*/}"
 	}
 elif command -v wget >/dev/null 2>&1; then
 	fetch() { wget -q -O "$2" "$1"; }
-	# wget and wget2 print redirects differently, so ask the API instead.
+	# wget and wget2 print redirects differently, so ask the API instead,
+	# with GITHUB_TOKEN when set: shared IPs (CI runners) hit the 60/hour limit.
 	latest_tag() {
-		wget -q -O - "https://api.github.com/repos/$REPO/releases/latest" |
+		set -- -q -O -
+		[ -z "${GITHUB_TOKEN:-}" ] || set -- "$@" --header "Authorization: Bearer $GITHUB_TOKEN"
+		wget "$@" "https://api.github.com/repos/$REPO/releases/latest" |
 			sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1
 	}
 else

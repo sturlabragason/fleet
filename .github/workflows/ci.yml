@@ -266,6 +266,8 @@ jobs:
       # The published latest release, as a user gets it.
       - name: install the latest release (install.ps1, bucket/fleet.json)
         shell: powershell
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # the API's 60/hour per-IP limit fails shared runners
         run: |
           $ErrorActionPreference = 'Stop'
           $env:FLEET_INSTALL_DIR = "$env:RUNNER_TEMP\latest"
@@ -311,4 +313,6 @@ jobs:
           FLEET_INSTALL_DIR=$dir FLEET_VERSION=v1.3.0 sh install.sh
           "$dir/fleet" version | grep -q '^fleet v1.3.0 '
       - name: install with busybox wget in alpine
-        run: docker run --rm -v "$PWD/install.sh:/install.sh:ro" alpine:3 sh -c 'sh /install.sh && /root/.local/bin/fleet version'
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # the API's 60/hour per-IP limit fails shared runners
+        run: docker run --rm -e GITHUB_TOKEN -v "$PWD/install.sh:/install.sh:ro" alpine:3 sh -c 'sh /install.sh && /root/.local/bin/fleet version'

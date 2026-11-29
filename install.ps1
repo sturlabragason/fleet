@@ -6,6 +6,7 @@
 #   FLEET_VERSION      release tag to install (vX.Y.Z); default: the latest release
 #   FLEET_INSTALL_DIR  where fleet.exe goes; default: %LOCALAPPDATA%\Programs\fleet
 #   FLEET_DRY_RUN      1 = show what would be downloaded and where; change nothing
+#   GITHUB_TOKEN       sent to api.github.com for the latest-release lookup
 #
 # Downloads fleet-windows-<arch>.exe and SHA256SUMS, refuses on a checksum
 # mismatch, installs fleet.exe and adds its directory to the user PATH.
@@ -29,7 +30,10 @@ function Install-Fleet {
 
 	$v = $env:FLEET_VERSION
 	if (-not $v) {
-		$v = (Invoke-RestMethod -UseBasicParsing "https://api.github.com/repos/$repo/releases/latest").tag_name
+		# GITHUB_TOKEN lifts the 60 lookups an hour per IP that shared CI runners hit.
+		$h = @{}
+		if ($env:GITHUB_TOKEN) { $h.Authorization = "Bearer $env:GITHUB_TOKEN" }
+		$v = (Invoke-RestMethod -UseBasicParsing -Headers $h "https://api.github.com/repos/$repo/releases/latest").tag_name
 		if (-not $v) { throw "fleet-install: could not find the latest release of $repo (set FLEET_VERSION=vX.Y.Z)" }
 	}
 	if ($v -match '^\d+\.\d+\.\d+$') { $v = "v$v" }

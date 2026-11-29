@@ -31,6 +31,7 @@ The script downloads the latest release's binary for your OS and architecture (a
 | `FLEET_VERSION=v1.3.0` | Pins a release |
 | `FLEET_INSTALL_DIR` | Installs into another directory |
 | `FLEET_SKIP_ATTEST=1` | Installs a release made before attestations on the SHA-256 check alone |
+| `GITHUB_TOKEN` | Without curl, looks up the latest release as you, past GitHub's 60-an-hour limit per IP |
 | `--dry-run` | Shows what it would do |
 
 To read the script before you run it:
