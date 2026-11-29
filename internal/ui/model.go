@@ -181,6 +181,10 @@ func (m *Model) Update(msg tea.Msg) (_ tea.Model, cmd tea.Cmd) {
 		}
 	}()
 	_, m.bg.tickOnly = msg.(bgMsg) // View redraws only the backdrop after a tick
+	m.bg.patched = false
+	if _, ok := msg.(tea.RawMsg); ok { // a backdrop patch on its way out: nothing else changed
+		return m, m.bgLanded()
+	}
 	if c, ok := extUpdate(m, msg); ok {
 		return m, c
 	}
@@ -189,7 +193,8 @@ func (m *Model) Update(msg tea.Msg) (_ tea.Model, cmd tea.Cmd) {
 		m.bg.profile = msg.Profile
 	case tea.WindowSizeMsg:
 		m.w, m.h = msg.Width, msg.Height
-		m.bg.lastView = "" // Bubble Tea repaints on WindowSizeMsg; wait for its flush before patching
+		m.bg.lastView, m.bg.stale = "", true // Bubble Tea repaints the screen
+		m.bg.resized = m.bg.inflight         // a patch still on its way would land on the new frame
 		m.reveal()
 	case agentsMsg:
 		if msg.err != nil {

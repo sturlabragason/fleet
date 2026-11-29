@@ -2,13 +2,8 @@ package ui
 
 import (
 	"fmt"
-	"io"
 	"math"
-	"os"
-	"strconv"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -25,72 +20,10 @@ import (
 // Open space right of tiles is crisp; blank cells inside tiles and panels show
 // a blurred, very-low-opacity frosted-glass layer of the same frame.
 const (
-	bgFPS    = 12  // frames a second while it runs; cell-delta patching keeps tmux CPU low (ADR-180)
+	bgFPS    = 12  // frames a second while it runs; a tick sends tmux only the changed cells (ADR-180, ADR-225)
 	bgDim    = 0.4 // open area behind tiles: the tiles stay the brightest thing
 	leanEase = 8.0 // seconds to cover about 63% of a lean change: slow enough to stay under TestFlowSmooth's quarter row a frame
 )
-
-// SyncOut wraps a terminal output file so Bubble Tea's full frames and our
-// cell-delta backdrop patches never interleave, while exposing Fd/Read/Close
-// for Bubble Tea's tty detection. Holding *os.File as a private field (instead
-// of embedding it) ensures io.WriteString cannot bypass mu.
-type SyncOut struct {
-	f   *os.File
-	mu  sync.Mutex
-	w   io.Writer
-	seq atomic.Uint64
-}
-
-// NewSyncOut wraps f for use with both tea.WithOutput and Model.SetBackdropOut.
-func NewSyncOut(f *os.File) *SyncOut { return &SyncOut{f: f, w: f} }
-
-// Fd returns the wrapped file's descriptor for Bubble Tea's tty check.
-func (s *SyncOut) Fd() uintptr { return s.f.Fd() }
-
-// Read delegates to the wrapped file to satisfy term.File.
-func (s *SyncOut) Read(p []byte) (int, error) { return s.f.Read(p) }
-
-// Close closes the wrapped file.
-func (s *SyncOut) Close() error { return s.f.Close() }
-
-// Write writes a Bubble Tea frame as one synchronized update, so tmux never
-// shows half of a full repaint, and records that a full flush happened.
-func (s *SyncOut) Write(p []byte) (int, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if _, err := io.WriteString(s.w, syncOn); err != nil {
-		return 0, err
-	}
-	n, err := s.w.Write(p)
-	if err == nil {
-		_, err = io.WriteString(s.w, syncOff)
-	}
-	s.seq.Add(1)
-	return n, err
-}
-
-// syncOn and syncOff bracket a synchronized update (DEC mode 2026).
-const (
-	syncOn  = "\x1b[?2026h"
-	syncOff = "\x1b[?2026l"
-)
-
-// WriteString serializes Bubble Tea's control writes (standardRenderer.execute)
-// under mu without bumping seq, since they are not full frame flushes.
-func (s *SyncOut) WriteString(str string) (int, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return io.WriteString(s.w, str)
-}
-
-func (s *SyncOut) patch(p []byte) {
-	if len(p) == 0 {
-		return
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	_, _ = s.w.Write(p)
-}
 
 type bgMsg struct{ gen int }
 
@@ -109,7 +42,6 @@ type backdrop struct {
 	flowW   int
 	flowH   int
 	cells   []logo.FlowCell // newly rendered raw flow cells
-	drawn   []logo.FlowCell // rendered cells (crisp or glass) currently on screen
 	key     string          // size, theme, dim and glass mode the cells and escapes were drawn for
 	esc     []string        // colour escapes (crisp + glass); nil: the terminal has no colour
 	frameT  float64         // t the cells were drawn at
@@ -121,26 +53,26 @@ type backdrop struct {
 	baseW    int  // width base was parsed for
 	baseFull bool // fullGlass mode base was parsed for
 	tickOnly bool
-	out      *SyncOut // nil in tests: falls back to full View() strings
-	lastView string   // last full frame handed to bubbletea
-	fullSeq  uint64   // out.seq when lastView was handed to bubbletea
+
+	// Patching ticks (bgpatch.go). Cell records are w×(h-1), like cells.
+	lastView string    // the frame Bubble Tea has
+	fullAt   time.Time // when lastView last changed
+	patched  bool      // this Update's tick went out as a patch: View is lastView
+	stale    bool      // size, theme or mode changed: painted is unknown
+	inflight bool      // a patch is between bgTick and its RawMsg
+	deferred bool      // a frame waited for the patch in flight
+	resized  bool      // the size changed while a patch was in flight
+	painted  []logo.FlowCell
+	drawn    []logo.FlowCell
+	next     []logo.FlowCell // the backdrop of the frame being drawn
+	emit     []logo.FlowCell // what that frame puts in each cell
+	rowRaw   []string        // the overview rows of lastView, without the backdrop
 	patcher  logo.BackdropPatcher
-	patchBuf []byte
-	// patched: cells were patched since the last full frame, so the screen
-	// no longer matches the lines Bubble Tea remembers. mark flips on the
-	// next full frame and adds a no-op reset to every backdrop row, so no row
-	// equals its painted line and Bubble Tea rewrites them all.
-	patched bool
-	mark    bool
 }
 
 // SetBackdrop turns the backdrop off for NO_COLOR and TERM=dumb, where its
 // density glyphs would only fight the tiles.
 func (m *Model) SetBackdrop(on bool) { m.bg.off = !on }
-
-// SetBackdropOut lets backdrop ticks patch only changed cells directly to the
-// terminal instead of handing Bubble Tea a full-pane string every frame.
-func (m *Model) SetBackdropOut(out *SyncOut) { m.bg.out = out }
 
 // SetBackdropSeed seeds the backdrop's wandering control points so each live
 // overview launch traces a unique non-repeating path; seed 0 uses the default.
@@ -185,7 +117,7 @@ func (m *Model) bgTick(msg bgMsg) tea.Cmd {
 	}
 	m.bg.lean.Row += (target.Row - m.bg.lean.Row) * k
 	m.bg.lean.Pull += (target.Pull - m.bg.lean.Pull) * k
-	return m.bgNext()
+	return tea.Batch(m.bgPatch(), m.bgNext())
 }
 
 // togglePause is z: hold the backdrop still, or let it move again; the
@@ -217,16 +149,21 @@ func (m *Model) selRow() (float64, bool) {
 
 // frame is the pane: the overview's rows (redrawn unless only the backdrop
 // ticked) with the backdrop in open space and blurred low-opacity glass in
-// blank spans of tiles and panels, below the header. When the last full frame
-// has already been flushed to m.bg.out and only the backdrop changed, it
-// patches only the changed cells directly and returns lastView unchanged so
-// Bubble Tea skips a full repaint.
+// blank spans of tiles and panels, below the header. After a tick that went
+// out as a patch (bgpatch.go) it is the last frame again, which Bubble Tea
+// skips.
 func (m *Model) frame(draw func() string) string {
+	if m.bg.patched {
+		return m.bg.lastView
+	}
+	if m.bg.inflight && m.bg.lastView != "" { // a new frame now could reach the screen before the patch
+		m.bg.deferred = true
+		return m.bg.lastView
+	}
 	_, fullGlass, _ := m.bgShown()
-	baseChanged := false
-	if !m.bg.tickOnly || len(m.bg.base) == 0 || m.bg.baseFull != fullGlass || m.bg.baseW != m.w {
+	if !m.bg.tickOnly || !m.baseFits(fullGlass) {
 		raw := draw()
-		if raw != m.bg.baseRaw || len(m.bg.base) == 0 || m.bg.baseFull != fullGlass || m.bg.baseW != m.w {
+		if raw != m.bg.baseRaw || !m.baseFits(fullGlass) {
 			m.bg.baseRaw = raw
 			m.bg.baseW = m.w
 			m.bg.baseFull = fullGlass
@@ -240,19 +177,14 @@ func (m *Model) frame(draw func() string) string {
 				}
 				r++
 			}
-			baseChanged = true
 		}
 	}
-	cells, keyChanged := m.bgCells()
-	if !baseChanged && !keyChanged && m.bg.out != nil && m.bg.lastView != "" && m.bg.out.seq.Load() > m.bg.fullSeq {
-		if cells != nil {
-			m.bgPatch(cells)
-		}
-		return m.bg.lastView
+	cells := m.bgCells()
+	if m.bg.stale {
+		clear(m.bg.painted) // a new size, theme or mode: Bubble Tea's cells are unknown
+		m.bg.stale = false
 	}
-	if m.bg.patched {
-		m.bg.mark, m.bg.patched = !m.bg.mark, false
-	}
+	clear(m.bg.next)
 	var b strings.Builder
 	for r, l := range m.bg.base {
 		if r > 0 {
@@ -262,54 +194,37 @@ func (m *Model) frame(draw func() string) string {
 			b.WriteString(l.Raw)
 			continue
 		}
-		rowOff := (r - 1) * m.w
-		for si, sp := range l.Spans {
-			b.WriteString(l.Segs[si])
-			if si == 0 && m.bg.mark {
-				b.WriteString("\x1b[0m") // a second reset before the span's own: invisible
-			}
-			logo.WriteBackdropSpan(&b, cells[rowOff+sp.C0:rowOff+sp.C1], m.bg.drawn[rowOff+sp.C0:rowOff+sp.C1], m.bg.esc, sp.Glass, sp.Restore)
-		}
-		b.WriteString(l.Segs[len(l.Spans)])
+		m.bgEmitRow(&b, l, r, cells)
+	}
+	m.settle()
+	m.bg.rowRaw = m.bg.rowRaw[:0]
+	for _, l := range m.bg.base {
+		m.bg.rowRaw = append(m.bg.rowRaw, l.Raw)
 	}
 	s := b.String()
-	if m.bg.out != nil && s != m.bg.lastView {
-		m.bg.fullSeq = m.bg.out.seq.Load()
+	if s != m.bg.lastView {
+		m.bg.fullAt = m.now()
+		m.bg.lastView = s
 	}
-	m.bg.lastView = s
 	return s
 }
 
-// bgPatch writes only changed backdrop cells (open and blurred glass) straight
-// to the terminal inside a synchronized update (ADR-180, ADR-183).
-func (m *Model) bgPatch(cells []logo.FlowCell) {
-	inner := m.bg.patcher.Patch(m.bg.base, 1, min(len(m.bg.base), m.h), m.w, 1, cells, m.bg.drawn, m.bg.esc)
-	if len(inner) == 0 {
-		return
-	}
-	buf := append(m.bg.patchBuf[:0], syncOn...)
-	buf = append(buf, inner...)
-	buf = append(buf, "\x1b["...)
-	buf = strconv.AppendInt(buf, int64(m.h), 10)
-	buf = append(buf, ";1H"+syncOff...)
-	m.bg.patchBuf = buf
-	m.bg.out.patch(buf)
-	m.bg.patched = true
+// baseFits reports whether base was parsed for this width and glass mode.
+func (m *Model) baseFits(fullGlass bool) bool {
+	return len(m.bg.base) > 0 && m.bg.baseFull == fullGlass && m.bg.baseW == m.w
 }
 
-// bgCells is this frame's backdrop, w×(h-1) cells, nil when none is shown,
-// and whether the backdrop's geometry, theme, brightness or mode changed.
-func (m *Model) bgCells() ([]logo.FlowCell, bool) {
+// bgCells is this frame's backdrop, w×(h-1) cells, nil when none is shown.
+func (m *Model) bgCells() []logo.FlowCell {
 	dim, fullGlass, ok := m.bgShown()
 	if !ok || m.h < 2 || m.w < 1 {
-		changed := m.bg.key != ""
 		m.bg.key = ""
-		return nil, changed
+		return nil
 	}
 	w, h := m.w, m.h-1
-	keyChanged := false
 	if key := fmt.Sprint(theme.Base, theme.Text, theme.Select, dim, fullGlass, w, h, m.bg.profile); key != m.bg.key {
 		m.bg.key, m.bg.esc = key, logo.BackdropEscapes(m.bg.profile, dim)
+		m.bg.stale = true
 		if m.bg.flow == nil || m.bg.flowW != w || m.bg.flowH != h {
 			if m.bg.seed != 0 {
 				m.bg.flow = logo.NewFlowSeeded(w, h, m.bg.seed)
@@ -317,20 +232,18 @@ func (m *Model) bgCells() ([]logo.FlowCell, bool) {
 				m.bg.flow = logo.NewFlow(w, h)
 			}
 			m.bg.flowW, m.bg.flowH = w, h
-			m.bg.cells = make([]logo.FlowCell, w*h)
-			m.bg.drawn = make([]logo.FlowCell, w*h)
+			m.bg.bgAlloc(w, h)
 		}
 		m.bg.frameT = -1
-		keyChanged = true
 	}
 	if m.bg.esc == nil {
-		return nil, keyChanged
+		return nil
 	}
 	if m.bg.frameT != m.bg.t {
 		m.bg.flow.Frame(m.bg.t, m.bg.lean, m.bg.cells)
 		m.bg.frameT = m.bg.t
 	}
-	return m.bg.cells, keyChanged
+	return m.bg.cells
 }
 
 // bgRow writes crisp cells after a reset, one escape per colour change.
