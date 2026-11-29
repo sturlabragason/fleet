@@ -118,7 +118,7 @@ Each tool's description says when to use it. ✱ = ask the user one line first, 
   Subagents (yours, a leader's, an agent's): search and summary subagents (Copilot's `explore`) run Gemini 4
   Hydrogen; all else Opus, never Haiku. Design, review, debugging, judgment and code stay on Opus.
 - copilot and agy agents (claude-copilot too) run over ACP by default: their pane is fleet's transcript, and every tool works the same.
-  `driver=tmux` gives the tool's own screen; claude runs over acp only with driver=acp (ADR-76); vibe is always tmux.
+  `driver=tmux` gives the tool's own screen; claude and vibe run over acp only with driver=acp (ADR-76).
 - A spawn prompt is ready when it says: the task, what is done when, which agent owns neighbouring areas (don't touch),
   what it depends on, and exceptions to the playbook (for example "read-only", "you are the publisher", "use best judgment").
 - Leave `profile` out unless the user or the task needs a specific tool: fleet then uses `[defaults] profile`, else claude-copilot,

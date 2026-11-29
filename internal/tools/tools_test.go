@@ -624,6 +624,10 @@ func TestACPArgv(t *testing.T) {
 		{"agy", "", []string{"agy", "acp"}},
 		{"agy", AutoMode, []string{"agy", "acp", "--dangerously-skip-permissions"}},
 		{"fake", AutoMode, []string{"/bin/fleet", "fakeagent", "a1", "--acp"}},
+		{"vibe", AutoMode, []string{"vibe-acp"}}, // the mode goes over the session
+	}
+	if m := ps["vibe"].ACPSessionMode(AutoMode); m != "auto-approve" {
+		t.Errorf("vibe auto session mode %q want auto-approve", m)
 	}
 	for _, c := range cases {
 		p := ps[c.profile]
@@ -634,7 +638,7 @@ func TestACPArgv(t *testing.T) {
 			t.Errorf("%s mode %q: %q want %q", c.profile, c.mode, got, c.want)
 		}
 	}
-	for _, n := range []string{"vibe"} {
+	for _, n := range []string{"pi"} {
 		if ps[n].HasACP() {
 			t.Errorf("%s: has no ACP server, got %v", n, ps[n].ACP)
 		}
@@ -649,13 +653,13 @@ func TestACPArgv(t *testing.T) {
 
 func TestACPUserOverride(t *testing.T) {
 	home := t.TempDir()
-	os.WriteFile(filepath.Join(home, "tools.toml"), []byte("[vibe]\nacp = [\"--acp\"]\nacp_mode_args = { auto = \"--yolo --x\" }\n"), 0o644)
+	os.WriteFile(filepath.Join(home, "tools.toml"), []byte("[pi]\nacp = [\"--acp\"]\nacp_mode_args = { auto = \"--yolo --x\" }\n"), 0o644)
 	ps, err := Load(home)
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := ps["vibe"].ACPArgv(Vars{}, Launch{Mode: AutoMode})
-	if want := []string{"vibe", "--acp", "--yolo", "--x"}; !reflect.DeepEqual(got, want) {
+	got := ps["pi"].ACPArgv(Vars{}, Launch{Mode: AutoMode})
+	if want := []string{"pi", "--acp", "--yolo", "--x"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("%q want %q", got, want)
 	}
 }

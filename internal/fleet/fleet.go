@@ -420,8 +420,9 @@ func (f *Fleet) launch(name, profile, dir, prompt string, claimed, wantWT bool, 
 	}
 	// The dir is final here (worktree or not), so this is the last moment
 	// before the tool reads it: pre-answer its trust dialog (ADR-47). An
-	// ACP server shows no dialog.
-	marked := acp || f.TrustDir(profile, p, dir)
+	// ACP server shows no dialog, but may still read the trust (vibe-acp
+	// loads no project config or AGENTS.md in an untrusted dir).
+	marked := f.TrustDir(profile, p, dir) || acp
 	id := ""
 	if len(p.LaunchID) > 0 {
 		id = tools.NewUUID()

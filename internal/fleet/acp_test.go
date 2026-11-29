@@ -39,7 +39,9 @@ func TestDriverResolution(t *testing.T) {
 		{"tmux", "copilot", "tmux", ""}, // and back
 		{"", "claude", "tmux", ""},      // ADR-76: [defaults] never moves claude to acp
 		{"acp", "claude", "acp", ""},    // but --driver acp does
-		{"acp", "vibe", "", "no ACP server"},
+		{"", "vibe", "tmux", ""},        // vibe-acp is opt-in like claude
+		{"acp", "vibe", "acp", ""},
+		{"acp", "pi", "", "no ACP server"},
 		{"tmux", "claude", "tmux", ""},
 		{"ssh", "copilot", "", "unknown driver"},
 	}
@@ -56,7 +58,7 @@ func TestDriverResolution(t *testing.T) {
 		}
 	}
 	// fleet config explain names the layer that decided.
-	for profile, want := range map[string]string{"copilot": "acp [defaults]", "agy": "tmux [profile.agy]", "claude": "tmux built-in", "vibe": "refused: profile vibe has no ACP server (no acp args in its profile); use --driver tmux "} {
+	for profile, want := range map[string]string{"copilot": "acp [defaults]", "agy": "tmux [profile.agy]", "claude": "tmux built-in", "pi": "refused: profile pi has no ACP server (no acp args in its profile); use --driver tmux "} {
 		if s := f.ExplainDriver(profile); s.Value+" "+s.Source != want {
 			t.Errorf("explain %s: %q want %q", profile, s.Value+" "+s.Source, want)
 		}
@@ -71,8 +73,8 @@ func TestDriverResolution(t *testing.T) {
 			t.Errorf("no config, %s: %q, %v want %q", profile, got, err, want)
 		}
 	}
-	if _, err := f.SpawnWith(SpawnOpts{Driver: "acp"}, "c1", "vibe", home, ""); err == nil || !strings.Contains(err.Error(), "no ACP server") {
-		t.Errorf("spawn vibe --driver acp: %v", err)
+	if _, err := f.SpawnWith(SpawnOpts{Driver: "acp"}, "c1", "pi", home, ""); err == nil || !strings.Contains(err.Error(), "no ACP server") {
+		t.Errorf("spawn pi --driver acp: %v", err)
 	}
 	if len(f.Store.Load().Agents) != 0 {
 		t.Error("a refused spawn left a board entry")
@@ -101,8 +103,8 @@ func TestDriverHeadless(t *testing.T) {
 	if _, err := f.driverFor("tmux", "claude"); err == nil || !strings.Contains(err.Error(), "needs tmux") {
 		t.Errorf("--driver tmux: %v", err)
 	}
-	if _, err := f.driverFor("", "vibe"); err == nil || !strings.Contains(err.Error(), "no ACP server") {
-		t.Errorf("vibe: %v", err)
+	if _, err := f.driverFor("", "pi"); err == nil || !strings.Contains(err.Error(), "no ACP server") {
+		t.Errorf("pi: %v", err)
 	}
 }
 

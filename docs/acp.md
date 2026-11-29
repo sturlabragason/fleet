@@ -2,7 +2,7 @@
 
 How to work with an agent that fleet drives over the Agent Client Protocol (ACP), and how to keep the old tmux behaviour.
 
-Copilot and agy agents (every profile that runs them, `claude-copilot` included) run over ACP by default since v1.0.0. Their status, questions and answers come from the tool itself, and their pane shows fleet's transcript of the session instead of the tool's own screen. Claude and vibe agents stay on tmux. The full design is in [DESIGN.md §7d](../DESIGN.md#7d-acp-agents-fleet-drives-the-tool-over-the-agent-client-protocol-adr-74-the-default-for-copilot-and-agy-since-v100).
+Copilot and agy agents (every profile that runs them, `claude-copilot` included) run over ACP by default since v1.0.0. Their status, questions and answers come from the tool itself, and their pane shows fleet's transcript of the session instead of the tool's own screen. Claude and vibe agents stay on tmux unless you ask for acp (`--driver acp`, or `driver = "acp"` under `[profile.claude]` or `[profile.vibe]`); vibe then runs its own `vibe-acp` server. The full design is in [DESIGN.md §7d](../DESIGN.md#7d-acp-agents-fleet-drives-the-tool-over-the-agent-client-protocol-adr-74-the-default-for-copilot-and-agy-since-v100).
 
 ## Typing into an ACP agent
 

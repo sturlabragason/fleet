@@ -412,6 +412,9 @@ mode_args = { auto = "--auto-approve", smart-approve = "--smart-approve", ask = 
 resume = ["--resume", "{id}"]
 patterns = "vibe"
 family = "vibe"
+acp_command = ["vibe-acp"]
+acp_modes = { auto = "auto-approve", accept-edits = "accept-edits", ask = "ask" }
+acp_mcp = "session"
 
 [pi]
 command = "pi"

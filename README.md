@@ -33,7 +33,7 @@ fleet is for running many coding-agent sessions at once without visiting each on
 
 ## What you get
 
-- **Status tiles.** Every agent is working, waiting, error, stuck or idle, refreshed every second and sorted so the ones waiting on you come first. Copilot and agy report status over the Agent Client Protocol ([docs/acp.md](docs/acp.md)); Claude and vibe are read from their screen, and Pi reports through a small extension fleet loads into it.
+- **Status tiles.** Every agent is working, waiting, error, stuck or idle, refreshed every second and sorted so the ones waiting on you come first. Copilot and agy report status over the Agent Client Protocol ([docs/acp.md](docs/acp.md)); Claude and vibe are read from their screen unless started with `--driver acp`, and Pi reports through a small extension fleet loads into it.
 - **A live wall.** Real, interactive tmux panes in layouts of 1, 2, 4, 6 or 9, or main plus stack. The pane that needs you gets the big slot. `fleet up --monitors 2` puts the wall on a second screen.
 - **The admiral.** An agent with `fleet_*` MCP tools to read status, peek at screens, send prompts, answer, spawn and close. `fleet peek --summary <name>` gives it about five lines from a small model instead of a full screen. It shows how full its context is, and `Alt+R` hands it off to a fresh session. See [docs/admiral.md](docs/admiral.md).
 - **A worktree per agent.** Spawning into a git repo gives the agent `<repo>.wt/<name>` on branch `fleet/<name>`. `fleet touching` shows which other worktrees change the same files, and `fleet merge` rebases, checks and merges one into local main.
