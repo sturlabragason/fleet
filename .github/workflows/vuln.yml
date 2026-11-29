@@ -1,0 +1,48 @@
+# govulncheck against the Go vulnerability database (go.dev/doc/security/vuln).
+# Runs on main, weekly and by hand. A fleet/* branch runs it only when it edits
+# go.mod, go.sum or this file, so a new advisory can't turn every open branch
+# red at once while a change that adds a vulnerable dependency still fails.
+name: vuln
+
+on:
+  push:
+    branches: [main, "fleet/**"]
+  pull_request:
+    branches: [main]
+    paths: [go.mod, go.sum, .github/workflows/vuln.yml]
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vuln-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  govulncheck:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Skip a fleet/* branch that leaves the dependencies alone
+        id: gate
+        run: |
+          run=true
+          if [[ $GITHUB_REF == refs/heads/fleet/* ]] &&
+            ! git diff --name-only origin/main...HEAD | grep -qxE 'go\.(mod|sum)|\.github/workflows/vuln\.yml'; then
+            run=false
+          fi
+          echo "run=$run" >>"$GITHUB_OUTPUT"
+      - if: steps.gate.outputs.run == 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - if: steps.gate.outputs.run == 'true'
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...

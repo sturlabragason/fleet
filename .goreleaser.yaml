@@ -13,6 +13,8 @@ builds:
     goos: [linux, darwin, windows]
     goarch: [amd64, arm64]
     flags: [-trimpath]
+    # Reproducible binaries: file times from the commit, not the build clock.
+    mod_timestamp: "{{ .CommitTimestamp }}"
     ldflags:
       - -s -w -X main.version=v{{ .Version }} -X main.channel=release
 

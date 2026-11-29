@@ -2543,6 +2543,8 @@ The run stopped early by its own rule (no graphify call in the first 12 runs of 
 
 **Trade-offs.** A `FLEET_HOME` shared on purpose with another user or group is made private on every run; only a home owned by another user is left as it is, since fleet can't chmod it. No setting brings the old mode back: no one asked for a shared home. Secret-scanning validity checks and non-provider patterns need GitHub Advanced Security and stay off.
 
+**Amended 2026-11-29 (CI hardening).** Every action in `.github/workflows/` is pinned by commit SHA with a `# vX.Y.Z` comment; Dependabot's Actions updates bump the pins. Checkouts in jobs that never push set `persist-credentials: false` (all but `release.yml`, which pushes the tag). `vuln.yml` runs govulncheck (v1.10.0, `go run`) on main, weekly, by hand and on pull requests that change `go.mod`/`go.sum`; a `fleet/**` push runs it only when the branch changes those files or the workflow, so a new advisory doesn't turn every open branch red at once. goreleaser sets `mod_timestamp` to the commit time, so with `-trimpath` a rebuild of a tag gives the same bytes. The CI `tmux` install prints `tmux -V`.
+
 **ADR-163: fleet hands decision-page answers nobody took to the admiral** (§6.7, extends ADR-126) — accepted 2026-11-18.
 
 **Context.** An agent published a decision page, reported done and was auto-closed. The user pressed Send; the page said the agent picks it up, but nothing ran `artifact answer`, so the answer sat on the host and the user pasted it into chat by hand. Any agent that reports, parks or closes before the user answers drops the answer the same way.
