@@ -116,7 +116,7 @@ func RepoRel(top, cwd, arg string) string {
 			return filepath.ToSlash(filepath.Clean(arg))
 		}
 	}
-	if r, err := filepath.Rel(realPath(top), realPath(p)); err == nil && !strings.HasPrefix(r, "..") {
+	if r, err := filepath.Rel(realPath(top), realPath(p)); err == nil && filepath.IsLocal(r) {
 		return filepath.ToSlash(r)
 	}
 	return filepath.ToSlash(filepath.Clean(arg))
@@ -347,7 +347,7 @@ func Ignored(dir string, ignore []string) map[string]bool {
 		}
 		// The file may not exist: resolve its directory, keep its name.
 		full := filepath.Join(realPath(filepath.Dir(p)), filepath.Base(p))
-		if r, err := filepath.Rel(top, full); err == nil && r != "." && r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator)) {
+		if r, err := filepath.Rel(top, full); err == nil && r != "." && filepath.IsLocal(r) {
 			m[filepath.ToSlash(r)] = true
 		}
 	}

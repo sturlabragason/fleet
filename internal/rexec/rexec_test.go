@@ -13,6 +13,10 @@ func TestMakeRunsInTheSameSubdirOfACopyPerWorktree(t *testing.T) {
 	if !strings.HasPrefix(p.Dir, "fleet-exec/a-") || !strings.HasSuffix(p.Dir, "/internal/x") {
 		t.Fatalf("dir %q", p.Dir)
 	}
+	// A subdir whose name starts with ".." is still inside the worktree.
+	if d := Make("box", "", "/w/a", "/w/a/..foo", []string{"true"}).Dir; !strings.HasSuffix(d, "/..foo") {
+		t.Errorf("..foo dir %q", d)
+	}
 	if RemoteDir("", "/w/fleet.wt/a") == RemoteDir("", "/w/other/a") {
 		t.Error("two worktrees with one base name share a copy")
 	}

@@ -65,49 +65,66 @@ func (s *Server) openFile(file string) (io.ReaderAt, int64, func(), error) {
 		}
 		return strings.NewReader(text), int64(len(text)), func() {}, nil
 	}
-	path, err := spillPath(file)
+	dir, rel, err := spillPath(file)
 	if err != nil {
 		return nil, 0, nil, err
 	}
-	f, err := os.Open(path)
+	f, size, err := openSpill(dir, rel, file)
 	if err != nil {
-		return nil, 0, nil, fmt.Errorf("read %s: %w", file, err)
+		return nil, 0, nil, err
 	}
-	st, err := f.Stat()
-	if err != nil {
-		_ = f.Close()
-		return nil, 0, nil, fmt.Errorf("read %s: %w", file, err)
-	}
-	return f, st.Size(), func() { _ = f.Close() }, nil
+	return f, size, func() { _ = f.Close() }, nil
 }
 
-// spillPath is file resolved, when it is a saved tool reply under the temp
-// dir; anything else is refused, so the admiral can't read other files.
-func spillPath(file string) (string, error) {
-	refuse := fmt.Errorf("file must be pinned, todo, rules or the path of a saved tool reply (a *%s* file in %s)", spillMark, os.TempDir())
+func refuseFile() error {
+	return fmt.Errorf("file must be pinned, todo, rules or the path of a saved tool reply (a *%s* file in %s)", spillMark, os.TempDir())
+}
+
+// spillPath is file as a path relative to the resolved temp dir, when it is
+// a saved tool reply there; anything else is refused, so the admiral can't
+// read other files.
+func spillPath(file string) (dir, rel string, err error) {
 	if !filepath.IsAbs(file) {
-		return "", refuse
+		return "", "", refuseFile()
 	}
 	resolved, err := filepath.EvalSymlinks(file)
 	if err != nil {
-		return "", fmt.Errorf("read %s: %w", file, err)
+		return "", "", fmt.Errorf("read %s: %w", file, err)
 	}
 	if !strings.Contains(filepath.Base(resolved), spillMark) {
-		return "", refuse
+		return "", "", refuseFile()
 	}
 	// The MCP server inherits the client's TMPDIR, so this is where it saves.
-	root, err := filepath.EvalSymlinks(os.TempDir())
+	dir, err = filepath.EvalSymlinks(os.TempDir())
 	if err != nil {
-		return "", fmt.Errorf("temp dir: %w", err)
+		return "", "", fmt.Errorf("temp dir: %w", err)
 	}
-	if rel, err := filepath.Rel(root, resolved); err != nil || !filepath.IsLocal(rel) {
-		return "", refuse
+	if rel, err = filepath.Rel(dir, resolved); err != nil || !filepath.IsLocal(rel) {
+		return "", "", refuseFile()
 	}
-	// The temp dir is shared: a FIFO or device there would block the server.
-	if fi, err := os.Stat(resolved); err != nil || !fi.Mode().IsRegular() {
-		return "", refuse
+	return dir, rel, nil
+}
+
+// openSpill opens rel inside dir through an os.Root, so a path component
+// swapped for a symlink after spillPath checked it can't lead out of dir.
+// The temp dir is shared: a FIFO or device there would block the server,
+// so it opens without blocking and keeps only a regular file.
+func openSpill(dir, rel, file string) (*os.File, int64, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, 0, fmt.Errorf("temp dir: %w", err)
 	}
-	return resolved, nil
+	defer func() { _ = root.Close() }()
+	f, err := root.OpenFile(rel, os.O_RDONLY|openNonblock, 0)
+	if err != nil {
+		return nil, 0, fmt.Errorf("read %s: %w", file, err)
+	}
+	st, err := f.Stat()
+	if err != nil || !st.Mode().IsRegular() {
+		_ = f.Close()
+		return nil, 0, refuseFile()
+	}
+	return f, st.Size(), nil
 }
 
 // page is up to pageBytes of r from byte offset off, ending on a line

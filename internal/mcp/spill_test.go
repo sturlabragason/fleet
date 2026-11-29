@@ -66,3 +66,20 @@ func TestBriefReadsSavedReply(t *testing.T) {
 		}
 	}
 }
+
+// A temp-dir component swapped for a symlink after spillPath checked the
+// path can't lead openSpill out of the temp dir.
+func TestOpenSpillStaysInTempDir(t *testing.T) {
+	tmp, outside := t.TempDir(), t.TempDir()
+	name := "x-copilot-tool-output-y.txt"
+	if err := os.WriteFile(filepath.Join(outside, name), []byte("secret"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(tmp, "d")); err != nil {
+		t.Fatal(err)
+	}
+	if f, _, err := openSpill(tmp, filepath.Join("d", name), name); err == nil {
+		_ = f.Close()
+		t.Fatal("opened a file outside the temp dir")
+	}
+}

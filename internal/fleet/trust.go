@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"strings"
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/logx"
@@ -59,7 +58,7 @@ func (f *Fleet) InScratch(dir string) bool {
 	}
 	root := filepath.Join(f.Home, ScratchRoot)
 	rel, err := filepath.Rel(root, filepath.Clean(dir))
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+	return err == nil && filepath.IsLocal(rel)
 }
 
 // isHomeOrRoot reports whether dir is the user's home directory or /.

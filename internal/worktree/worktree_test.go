@@ -85,11 +85,13 @@ func TestRepoRel(t *testing.T) {
 	top := t.TempDir()
 	os.MkdirAll(filepath.Join(top, "internal", "x"), 0o755)
 	os.WriteFile(filepath.Join(top, "internal", "x", "f.go"), nil, 0o644)
+	os.MkdirAll(filepath.Join(top, "..foo"), 0o755)
 	sub := filepath.Join(top, "internal")
 	cases := map[string]string{
 		"x/f.go":                     "internal/x/f.go", // relative to cwd
 		"internal/new.go":            "internal/new.go", // not here: taken as repo-relative
 		filepath.Join(sub, "x/f.go"): "internal/x/f.go", // absolute
+		filepath.Join(top, "..foo"):  "..foo",           // a dir named ..foo is inside
 	}
 	for arg, want := range cases {
 		if got := RepoRel(top, sub, arg); got != want {

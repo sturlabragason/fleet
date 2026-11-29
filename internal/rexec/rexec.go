@@ -78,7 +78,7 @@ func (p Plan) Resolve() (Plan, error) {
 func Make(host, root, top, dir string, cmd []string) Plan {
 	rd := RemoteDir(root, top)
 	rel, err := filepath.Rel(top, dir)
-	if err != nil || strings.HasPrefix(rel, "..") {
+	if err != nil || !filepath.IsLocal(rel) {
 		rel = "."
 	}
 	wd := path.Join(rd, filepath.ToSlash(rel))
