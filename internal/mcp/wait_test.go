@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/acphost"
@@ -24,7 +25,11 @@ func fastWait(t *testing.T) {
 	t.Cleanup(func() { waitTick = old })
 }
 
-func TestWaitAdmiral(t *testing.T) {
+// The waits run in a synctest bubble: the sleeps and the 1s timeouts pass
+// on the fake clock, so they cost no wall time.
+func TestWaitAdmiral(t *testing.T) { synctest.Test(t, testWaitAdmiral) }
+
+func testWaitAdmiral(t *testing.T) {
 	fastWait(t)
 	f := mailHome(t)
 	f.SupPane = func() fleet.AdmiralView { return fleet.AdmiralView{} }
@@ -56,7 +61,9 @@ func TestWaitAdmiral(t *testing.T) {
 	}
 }
 
-func TestWaitAgentMessage(t *testing.T) {
+func TestWaitAgentMessage(t *testing.T) { synctest.Test(t, testWaitAgentMessage) }
+
+func testWaitAgentMessage(t *testing.T) {
 	fastWait(t)
 	f := mailHome(t)
 	if err := f.Mail().Decide("a", "b", "grant"); err != nil {
@@ -84,7 +91,9 @@ func TestWaitTimeout(t *testing.T) {
 	}
 }
 
-func TestWaitSendsProgress(t *testing.T) {
+func TestWaitSendsProgress(t *testing.T) { synctest.Test(t, testWaitSendsProgress) }
+
+func testWaitSendsProgress(t *testing.T) {
 	fastWait(t)
 	old := progressEvery
 	progressEvery = 100 * time.Millisecond

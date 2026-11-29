@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"syscall"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/charmbracelet/colorprofile"
@@ -326,11 +327,14 @@ func TestViewBorderedChrome(t *testing.T) {
 
 // A frame writes only the rows that changed, and an unchanged one writes
 // nothing at all: an idle wall must not repaint.
-func TestViewWritesOnlyChangedRows(t *testing.T) {
+func TestViewWritesOnlyChangedRows(t *testing.T) { synctest.Test(t, testViewWritesOnlyChangedRows) }
+
+func testViewWritesOnlyChangedRows(t *testing.T) {
 	var out strings.Builder
 	v := newView(&out, func() (int, int) { return 40, 10 }, colorprofile.TrueColor, "a1", "")
 	v.add(Entry{Kind: KindAgent, Text: "first"})
-	time.Sleep(2 * frameGap)
+	time.Sleep(2 * frameGap) // on the bubble's fake clock
+	synctest.Wait()          // the deferred frame has painted
 	v.mu.Lock()
 	v.paint(false)
 	n := out.Len()

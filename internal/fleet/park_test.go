@@ -231,12 +231,14 @@ func TestGuardParksLongestIdleFirstAndTellsTheAdmiral(t *testing.T) {
 		}
 		return out
 	}
-	guard(t, f, time.Now())
+	// Each check is a second after the last, past check_every, with no sleep.
+	now := time.Now()
+	guard(t, f, now)
 	if s := status(); s["old"] != "parked" || s["new"] == "parked" {
 		t.Fatalf("first check parked the wrong agent: %v", s)
 	}
-	time.Sleep(5 * time.Millisecond)
-	guard(t, f, time.Now())
+	now = now.Add(time.Second)
+	guard(t, f, now)
 	s := status()
 	if s["new"] != "parked" {
 		t.Fatalf("second check: %v", s)
@@ -260,15 +262,15 @@ func TestGuardParksLongestIdleFirstAndTellsTheAdmiral(t *testing.T) {
 	// Guard off, or enough memory: nothing more is parked.
 	putAgent(t, f, "spare", "idle", time.Hour, "s5")
 	f.FreeMem = func() (uint64, error) { return 8 << 30, nil }
-	time.Sleep(5 * time.Millisecond)
-	guard(t, f, time.Now())
+	now = now.Add(time.Second)
+	guard(t, f, now)
 	if status()["spare"] != "idle" {
 		t.Error("parked with memory to spare")
 	}
 	f.FreeMem = func() (uint64, error) { return 1 << 30, nil }
 	os.WriteFile(filepath.Join(f.Home, "config.toml"), []byte("[memory]\nguard = false\n"), 0o644)
-	time.Sleep(5 * time.Millisecond)
-	guard(t, f, time.Now())
+	now = now.Add(time.Second)
+	guard(t, f, now)
 	if status()["spare"] != "idle" {
 		t.Error("guard = false did not switch the guard off")
 	}
@@ -282,17 +284,18 @@ func TestParkIdleParksOnlyPastTheLimit(t *testing.T) {
 	putAgent(t, f, "old", "idle", time.Hour, "s1")
 	putAgent(t, f, "new", "idle", time.Minute, "s2")
 	putAgent(t, f, "busy", "working", 2*time.Hour, "s3")
-	guard(t, f, time.Now())
-	time.Sleep(5 * time.Millisecond)
-	guard(t, f, time.Now())
+	now := time.Now()
+	guard(t, f, now)
+	now = now.Add(time.Second)
+	guard(t, f, now)
 	as := f.Store.Load().Agents
 	if as["old"].Status != "parked" || as["new"].Status != "idle" || as["busy"].Status != "working" {
 		t.Fatalf("old=%s new=%s busy=%s", as["old"].Status, as["new"].Status, as["busy"].Status)
 	}
 	putAgent(t, f, "spare", "idle", time.Hour, "s4")
 	os.WriteFile(path, []byte("[memory]\ncheck_every = \"1ms\"\n"), 0o644)
-	time.Sleep(5 * time.Millisecond)
-	guard(t, f, time.Now())
+	now = now.Add(time.Second)
+	guard(t, f, now)
 	if st := f.Store.Load().Agents["spare"].Status; st != "idle" {
 		t.Errorf("parked with park_idle unset: %s", st)
 	}

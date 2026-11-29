@@ -94,7 +94,8 @@ func TestTiersCardsAndRows(t *testing.T) {
 func TestClickOnARow(t *testing.T) {
 	m, be := crowd(80) // 3 cards: wall is the first row
 	m.View()
-	time.Sleep(50 * time.Millisecond) // zones register asynchronously
+	waitZone(t, "tile-wall")
+	waitZone(t, "tile-r00")
 	_, cmd := m.Update(tea.MouseMsg{X: 5, Y: 7, Action: tea.MouseActionRelease, Button: tea.MouseButtonLeft})
 	if m.sel != "wall" || cmd == nil {
 		t.Fatalf("sel=%s cmd=%v", m.sel, cmd)
@@ -115,7 +116,7 @@ func TestFoldChipAndWheel(t *testing.T) {
 	if !strings.Contains(v, "+6 idle") || strings.Contains(v, "i0") {
 		t.Fatalf("idle agents should fold:\n%s", v)
 	}
-	time.Sleep(50 * time.Millisecond)
+	waitZone(t, "fold")
 	// wall + 10 working + chip: the chip is cell 11, line 5, column 1
 	m.Update(tea.MouseMsg{X: 45, Y: 12, Action: tea.MouseActionRelease, Button: tea.MouseButtonLeft})
 	if !m.unfold {

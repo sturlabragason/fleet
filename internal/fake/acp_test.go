@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -317,13 +318,16 @@ func TestACPLoadReplaysResumeDoesNot(t *testing.T) {
 }
 
 // Without --acp, Main is the TUI fake byte for byte.
-func TestMainWithoutACPIsTheTUIFake(t *testing.T) {
+func TestMainWithoutACPIsTheTUIFake(t *testing.T) { synctest.Test(t, testMainWithoutACPIsTheTUIFake) }
+
+func testMainWithoutACPIsTheTUIFake(t *testing.T) {
 	in, w := io.Pipe()
 	var out bytes.Buffer
 	done := make(chan int)
 	go func() { done <- Main([]string{"a1"}, in, &out, io.Discard) }()
 	io.WriteString(w, "!done refactor auth middleware\n")
-	time.Sleep(300 * time.Millisecond)
+	time.Sleep(300 * time.Millisecond) // on the bubble's fake clock
+	synctest.Wait()
 	w.Close()
 	if code := <-done; code != 0 {
 		t.Fatalf("exit %d", code)

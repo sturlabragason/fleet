@@ -327,6 +327,20 @@ func TestAnswerNeedsBackend(t *testing.T) {
 	}
 }
 
+// waitZone polls until the zone id is registered (zones register
+// asynchronously) and returns it.
+func waitZone(t *testing.T, id string) *zone.ZoneInfo {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for zone.Get(id).IsZero() {
+		if time.Now().After(deadline) {
+			t.Fatalf("no zone %s", id)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	return zone.Get(id)
+}
+
 // TestWaitsClicks: a click on a section unfolds it, a chip filters by
 // context and a footer label is its key.
 func TestWaitsClicks(t *testing.T) {
@@ -338,14 +352,7 @@ func TestWaitsClicks(t *testing.T) {
 	click := func(id string) {
 		t.Helper()
 		m.View()
-		deadline := time.Now().Add(2 * time.Second)
-		for zone.Get(id).IsZero() { // zones register asynchronously
-			if time.Now().After(deadline) {
-				t.Fatalf("no zone %s", id)
-			}
-			time.Sleep(time.Millisecond)
-		}
-		z := zone.Get(id)
+		z := waitZone(t, id)
 		m.Update(tea.MouseMsg{X: z.StartX, Y: z.StartY, Action: tea.MouseActionRelease, Button: tea.MouseButtonLeft})
 	}
 	running := -1

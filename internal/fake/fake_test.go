@@ -5,6 +5,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 	"unicode/utf8"
 
@@ -114,19 +115,24 @@ func TestStepLinesFitAPane(t *testing.T) {
 // printed after the directive cleared the screen.
 func runFake(t *testing.T, name, send string) string {
 	t.Helper()
-	in, w := io.Pipe()
-	var out bytes.Buffer
-	done := make(chan struct{})
-	go func() { Run(name, in, &out); close(done) }()
-	if _, err := io.WriteString(w, send+"\n"); err != nil {
-		t.Fatal(err)
-	}
-	// Long enough for the directive to be read and drawn, short enough that
-	// the test stays fast; the state itself is held, so there is no race on it.
-	time.Sleep(300 * time.Millisecond)
-	w.Close()
-	<-done
-	s := out.String()
+	var s string
+	// The bubble's fake clock runs the agent's timers without wall time.
+	synctest.Test(t, func(t *testing.T) {
+		in, w := io.Pipe()
+		var out bytes.Buffer
+		done := make(chan struct{})
+		go func() { Run(name, in, &out); close(done) }()
+		if _, err := io.WriteString(w, send+"\n"); err != nil {
+			t.Fatal(err)
+		}
+		// Long enough for the directive to be read and drawn; the state
+		// itself is held, so there is no race on it.
+		time.Sleep(300 * time.Millisecond)
+		synctest.Wait()
+		w.Close()
+		<-done
+		s = out.String()
+	})
 	if i := strings.LastIndex(s, "\x1b[2J\x1b[H"); i >= 0 {
 		s = s[i+len("\x1b[2J\x1b[H"):]
 	}

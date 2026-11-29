@@ -3,7 +3,6 @@ package ui
 import (
 	"strings"
 	"testing"
-	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -84,7 +83,7 @@ func TestRightClickOpensTheMenu(t *testing.T) {
 	as, _ := be.Refresh()
 	m.setAgents(as)
 	m.View()
-	time.Sleep(50 * time.Millisecond) // zones register asynchronously
+	waitZone(t, "tile-bravo")
 	if _, cmd := m.Update(tea.MouseMsg{X: 50, Y: 3, Action: tea.MouseActionPress, Button: tea.MouseButtonRight}); cmd != nil {
 		t.Fatal("right press must not open the menu")
 	}
