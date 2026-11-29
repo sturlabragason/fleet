@@ -184,3 +184,57 @@ func TestMRTRMultiSend(t *testing.T) {
 		t.Fatalf("retry: %q isError=%v", text, isErr)
 	}
 }
+
+// Several closes in one call are one dialog that names them all (ADR-221).
+func TestMRTRCloseNames(t *testing.T) {
+	s := capsServer(t, "", "", "")
+	r := startRPC(t, s)
+	two := map[string]any{"names": []string{"a", "b"}}
+	r.send(modernCall(1, formCaps, "fleet_close", two, nil))
+	res, _ := r.msg()["result"].(map[string]any)
+	req, _ := res["inputRequests"].(map[string]any)[confirmKey].(map[string]any)
+	p, _ := req["params"].(map[string]any)
+	st, _ := res["requestState"].(string)
+	if p["message"] != "Close agents a, b?" || st == "" {
+		t.Fatalf("want one dialog for both, got %v", res)
+	}
+	r.send(modernCall(2, formCaps, "fleet_close", two, map[string]any{"requestState": st, "inputResponses": map[string]any{confirmKey: answer("accept", true)}}))
+	if text, isErr := toolReply(t, r.msg()); isErr || onBoard(s, "a") || onBoard(s, "b") {
+		t.Fatalf("got %q isError=%v", text, isErr)
+	}
+}
+
+// A yes given just before a hot reload still counts in the new process,
+// once (ADR-221).
+func TestMRTRAnswerSurvivesReload(t *testing.T) {
+	old := mrtrKey
+	t.Cleanup(func() { mrtrKey = old })
+	s := capsServer(t, "", "", "")
+	r := startRPC(t, s)
+	r.send(modernClose(1, formCaps, nil, nil))
+	st := inputRequired(t, r.msg())
+	dir := filepath.Join(t.TempDir(), "run")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	env, path := s.mrtrHandoff(dir)
+	mrtrKey = []byte("not the old key, 32 bytes long!!")
+	t.Setenv(envMRTR, strings.TrimPrefix(env, envMRTR+"="))
+	s2 := capsServer(t, "", "", "")
+	s2.Reloaded = true
+	s2.takeReloadedMRTR()
+	s2.Reloaded = false
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("handoff file left behind: %v", err)
+	}
+	r2 := startRPC(t, s2)
+	yes := map[string]any{"requestState": st, "inputResponses": map[string]any{confirmKey: answer("accept", true)}}
+	r2.send(modernClose(2, formCaps, nil, yes))
+	if text, isErr := toolReply(t, r2.msg()); isErr || onBoard(s2, "a") {
+		t.Fatalf("after reload: %q", text)
+	}
+	r2.send(modernClose(3, formCaps, nil, yes))
+	if text, isErr := toolReply(t, r2.msg()); !isErr || !strings.Contains(text, "already used") {
+		t.Fatalf("replay after reload: %q", text)
+	}
+}

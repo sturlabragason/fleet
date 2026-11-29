@@ -215,6 +215,14 @@ mode_args = { autopilot = "--allow-all --autopilot", plan = "--plan" }
 # agent_max = "8GB"      # park an agent above this RSS + swap, whatever its status (default: RAM/4, at least 2GB; "off")
 # agent_max_cpu = "2"    # park an idle agent burning more cores than this for 5 min (default: 2; "off")
 
+# Confirmations (ADR-221). close = false lets the admiral run fleet_close and
+# fleet_team close without asking you (no dialog, no confirmed=true); the
+# reply still names uncommitted or unmerged work left behind. Read on every
+# call. Answering prompts (fleet_answer, a send onto a prompt) and
+# fleet_access_decide always ask.
+# [confirm]
+# close = true
+
 # Where `fleet exec -- <cmd>` runs builds and tests (DESIGN §4, ADR-107): an ssh
 # destination with the toolchain and rsync. Unset: fleet exec runs locally.
 # [exec]

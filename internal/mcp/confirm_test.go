@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -222,5 +223,47 @@ func TestNegotiateVersion(t *testing.T) {
 				t.Fatalf("asked %q: answered %v, want %s", tc.asked, got, tc.want)
 			}
 		})
+	}
+}
+
+// [confirm] close = false: fleet_close closes without a dialog or
+// confirmed, and tools/list stops telling the admiral to ask (ADR-221).
+func TestCloseConfirmOff(t *testing.T) {
+	s := capsServer(t, "claude-code", "2.1.327", `{}`)
+	cfg := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(cfg, []byte("[confirm]\nclose = false\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FLEET_CONFIG", cfg)
+	d := listedTools(t, s)["fleet_close"]
+	props, _ := d["inputSchema"].(map[string]any)["properties"].(map[string]any)
+	if _, ok := d["_meta"]; ok || props["confirmed"] != nil || strings.Contains(d["description"].(string), askInChat) {
+		t.Fatalf("fleet_close still asks: %v", d)
+	}
+	if strings.Contains(listedTools(t, s)["fleet_team"]["description"].(string), teamCloseAsk) {
+		t.Fatal("fleet_team close still asks")
+	}
+	r := startRPC(t, s)
+	r.send(modernClose(1, formCaps, nil, nil))
+	if text, isErr := toolReply(t, r.msg()); isErr || !strings.HasPrefix(text, "closed a") || onBoard(s, "a") {
+		t.Fatalf("got %q isError=%v", text, isErr)
+	}
+}
+
+// Close confirmation turned back on after Claude Code listed fleet_close
+// unmarked: its prompt no longer stands in for the yes (ADR-221).
+func TestCloseConfirmBackOn(t *testing.T) {
+	s := capsServer(t, "claude-code", "2.1.327", `{}`)
+	cfg := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(cfg, []byte("[confirm]\nclose = false\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FLEET_CONFIG", cfg)
+	listedTools(t, s)
+	if err := os.WriteFile(cfg, []byte("[confirm]\nclose = true\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.close(args{Name: "a"}); err == nil || !strings.Contains(err.Error(), "confirmed=true") || !onBoard(s, "a") {
+		t.Fatalf("closed without a yes: %v", err)
 	}
 }

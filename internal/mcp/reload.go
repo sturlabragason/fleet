@@ -187,7 +187,8 @@ func (s *Server) maybeReload(fi os.FileInfo, line []byte, br *bufio.Reader, w io
 	if s.served != "" {
 		env = append(env, envServed+"="+s.served)
 	}
-	for _, e := range []string{s.clientEnv(), s.listenEnv()} {
+	carryEnv, carry := s.mrtrHandoff(filepath.Dir(pending))
+	for _, e := range []string{s.clientEnv(), s.listenEnv(), carryEnv} {
 		if e != "" {
 			env = append(env, e)
 		}
@@ -196,6 +197,9 @@ func (s *Server) maybeReload(fi os.FileInfo, line []byte, br *bufio.Reader, w io
 	if err := s.Exec(s.ExePath, os.Args, env); err != nil {
 		log.Error("reload exec failed; keeping the old code", "exe", s.ExePath, "err", err)
 		os.Remove(pending)
+		if carry != "" {
+			os.Remove(carry)
+		}
 		s.failInfo, s.failAt = fi, s.Now()
 		return false
 	}
@@ -237,7 +241,7 @@ func (s *Server) writePending(line []byte, br *bufio.Reader) (string, error) {
 }
 
 // reloadVars is the state a reload hands over in the environment.
-var reloadVars = []string{envPending, envReloaded, envServed, envClient, envListen}
+var reloadVars = []string{envPending, envReloaded, envServed, envClient, envListen, envMRTR}
 
 // reloadEnv drops stale reload vars from env.
 func reloadEnv(env []string) []string {

@@ -15,6 +15,7 @@ import (
 
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/logx"
+	"github.com/sturlabragason/fleet/internal/prefs"
 )
 
 // envClient carries the client's initialize identity across a hot reload
@@ -152,7 +153,7 @@ func (s *Server) confirm(g gate, a args) error {
 		if g.err = s.elicit(g); g.err == nil {
 			return nil
 		}
-	case g.warn == "" && nativeGated[g.tool] && s.nativePrompt(), a.Confirmed:
+	case g.warn == "" && nativeGated[g.tool] && s.nativePrompt() && !s.unmarked[g.tool], a.Confirmed:
 		return nil
 	}
 	return s.refuse(g)
@@ -187,15 +188,22 @@ func (n nativeTool) MarshalJSON() ([]byte, error) {
 // nativeGated tools carry requiresUserInteraction, say so, and don't
 // require confirmed.
 func (s *Server) listTools() any {
+	defs, asks := toolDefs, prefs.ConfirmClose()
+	// The client keeps this list: a fleet_close listed unmarked is no
+	// longer gated by its prompt, even after close confirmation is back on.
+	s.unmarked = map[string]bool{"fleet_close": !asks}
+	if !asks {
+		defs = closeFree(defs)
+	}
 	if s.elicits() {
-		return dialogTools()
+		return dialogTools(defs)
 	}
 	if !s.nativePrompt() {
-		return toolDefs
+		return defs
 	}
-	out := make([]any, len(toolDefs))
-	for i, t := range toolDefs {
-		if !nativeGated[t.Name] {
+	out := make([]any, len(defs))
+	for i, t := range defs {
+		if !nativeGated[t.Name] || t.Name == "fleet_close" && !asks {
 			out[i] = t
 			continue
 		}
@@ -222,10 +230,10 @@ var dialogNotes = strings.NewReplacer(
 // dialogConfirmed is the confirmed property for such a client.
 var dialogConfirmed = map[string]any{"type": "boolean", "description": "not a yes: fleet asks the user in a dialog"}
 
-// dialogTools is toolDefs for a client that elicits: no description asks in
+// dialogTools is defs for a client that elicits: no description asks in
 // chat and confirmed is never required.
-func dialogTools() []tool {
-	out := slices.Clone(toolDefs)
+func dialogTools(defs []tool) []tool {
+	out := slices.Clone(defs)
 	for i, t := range out {
 		props, ok := t.InputSchema["properties"].(map[string]any)
 		if _, has := props["confirmed"]; !ok || !has {
@@ -238,6 +246,36 @@ func dialogTools() []tool {
 		t.InputSchema["properties"] = props
 		if req, ok := t.InputSchema["required"].([]string); ok {
 			t.InputSchema["required"] = slices.DeleteFunc(slices.Clone(req), func(r string) bool { return r == "confirmed" })
+		}
+		out[i] = t
+	}
+	return out
+}
+
+// Close without asking ([confirm] close = false, ADR-221): the sentences
+// that tell the admiral to ask before a close.
+const (
+	teamCloseAsk  = "close (team) every member - ask the user first, confirmed=true only after an explicit yes."
+	closeNoAsk    = "It closes without asking: the user turned close confirmation off, so don't ask in chat and leave out confirmed"
+	teamCloseFree = "close (team) every member, without asking: the user turned close confirmation off."
+)
+
+// closeFree is defs with fleet_close and fleet_team close telling the admiral
+// to close without asking, and fleet_close without confirmed.
+func closeFree(defs []tool) []tool {
+	out := slices.Clone(defs)
+	for i, t := range out {
+		switch t.Name {
+		case "fleet_team":
+			t.Description = strings.Replace(t.Description, teamCloseAsk, teamCloseFree, 1)
+		case "fleet_close":
+			t.Description = strings.Replace(t.Description, askInChat, closeNoAsk, 1)
+			t.InputSchema = maps.Clone(t.InputSchema)
+			props, _ := t.InputSchema["properties"].(map[string]any)
+			props = maps.Clone(props)
+			delete(props, "confirmed")
+			t.InputSchema["properties"] = props
+			delete(t.InputSchema, "required")
 		}
 		out[i] = t
 	}

@@ -17,15 +17,20 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/sturlabragason/fleet/internal/logx"
 )
 
 // errInputRequired ends a tools/call with the call's input_required result.
 var errInputRequired = errors.New("input required")
 
-// mrtrKey signs requestState; per process, so a retry that reaches a
-// reloaded process fails to verify and the model calls again.
+// mrtrKey signs requestState. It is per fleet mcp session: a hot reload
+// hands it and the spent nonces to the new binary (mrtrHandoff), so a dialog
+// answered just before a self-upgrade still counts (ADR-221).
 var mrtrKey = func() []byte {
 	k := make([]byte, 32)
 	_, _ = rand.Read(k) // crypto/rand.Read never returns an error (Go 1.24+)
@@ -145,4 +150,63 @@ func (s *Server) verifyState(in *mrtrIn, g gate, now time.Time) error {
 	}
 	s.spent[st.Nonce] = st.Exp
 	return nil
+}
+
+// envMRTR names the 0600 file under <home>/run/ that carries mrtrKey and the
+// spent nonces across a hot reload; the new process reads and deletes it.
+const envMRTR = "FLEET_MCP_MRTR"
+
+// mrtrCarry is the handoff file's content.
+type mrtrCarry struct {
+	Key   []byte           `json:"key"`
+	Spent map[string]int64 `json:"spent,omitempty"`
+}
+
+// mrtrHandoff writes the handoff file into dir and returns its env entry
+// and path, or "" when it could not be written: then answers given before
+// the reload are refused with "call again", as before.
+func (s *Server) mrtrHandoff(dir string) (env, path string) {
+	b, err := json.Marshal(mrtrCarry{Key: mrtrKey, Spent: s.spent})
+	if err == nil {
+		var f *os.File
+		if f, err = os.CreateTemp(dir, "mcp-mrtr-*"); err == nil {
+			path = f.Name()
+			_, err = f.Write(b)
+			if cerr := f.Close(); err == nil {
+				err = cerr
+			}
+		}
+	}
+	if err != nil {
+		logx.For("mcp").Warn("reload: dialog key not handed over", "err", err)
+		if path != "" {
+			os.Remove(path)
+		}
+		return "", ""
+	}
+	return envMRTR + "=" + path, path
+}
+
+// takeReloadedMRTR adopts the key and spent nonces a reload handed over and
+// deletes the file, so no child inherits it.
+func (s *Server) takeReloadedMRTR() {
+	path := os.Getenv(envMRTR)
+	os.Unsetenv(envMRTR)
+	if path == "" || !s.Reloaded {
+		return
+	}
+	if filepath.Base(filepath.Dir(path)) != "run" {
+		return
+	}
+	b, err := os.ReadFile(path)
+	os.Remove(path)
+	var c mrtrCarry
+	if err == nil {
+		err = json.Unmarshal(b, &c)
+	}
+	if err != nil || len(c.Key) != len(mrtrKey) {
+		logx.For("mcp").Warn("reload: dialog key not taken over", "err", err)
+		return
+	}
+	mrtrKey, s.spent = c.Key, c.Spent
 }

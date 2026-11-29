@@ -10,6 +10,7 @@ import (
 
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/fleet"
+	"github.com/sturlabragason/fleet/internal/prefs"
 	"github.com/sturlabragason/fleet/internal/sessions"
 	"github.com/sturlabragason/fleet/internal/status"
 	"github.com/sturlabragason/fleet/internal/todo"
@@ -329,44 +330,101 @@ func lastLines(text string, n int) string {
 	return strings.Join(lines, "\n")
 }
 
-// close runs fleet_close; both the refusal and the result name what the
-// close could lose.
+// close runs fleet_close: one agent (name) or several (names) behind one
+// question, so a batch of closes is one dialog (ADR-221). Both the refusal
+// and the result name what the closes could lose. With [confirm] close =
+// false it closes without asking.
 func (s *Server) close(a args) (string, error) {
-	if a.Name == "" {
-		return "", fmt.Errorf("name is required")
+	names := a.Names
+	if a.Name != "" {
+		names = append([]string{a.Name}, names...)
 	}
-	if err := s.scope(a.Name); err != nil {
-		return "", err
+	if len(names) == 0 {
+		return "", errors.New("name or names is required")
 	}
-	note := s.F.CloseNote(a.Name)
+	for _, n := range names {
+		if err := s.scope(n); err != nil {
+			return "", err
+		}
+	}
+	asks := prefs.ConfirmClose()
+	notes := make([]string, len(names))
+	var warn strings.Builder
+	for i, n := range names {
+		notes[i] = s.closeNote(n, a, asks)
+		if notes[i] != "" && len(names) > 1 {
+			warn.WriteString(". " + n + ": " + strings.TrimPrefix(notes[i], ". "))
+		} else {
+			warn.WriteString(notes[i])
+		}
+	}
+	if asks {
+		g := gate{tool: "fleet_close", what: "close", warn: warn.String(), ask: closeAsk(names, a.Squad)}
+		if len(names) == 1 {
+			g.agent = names[0]
+		}
+		if err := s.confirm(g, a); err != nil {
+			return "", err
+		}
+	}
+	var out []string
+	var failed error
+	for i, n := range names {
+		line, err := s.closeOne(n, notes[i], a.Squad)
+		if err != nil {
+			failed = err
+			line = "not closed " + n + ": " + err.Error()
+		}
+		out = append(out, line)
+	}
+	if len(names) == 1 && failed != nil {
+		return "", failed
+	}
+	return strings.Join(out, "\n"), nil
+}
+
+// closeNote is what closing name could lose: uncommitted or unmerged work,
+// and a leader's squad left running unless squad=true (ADR-53).
+func (s *Server) closeNote(name string, a args, asks bool) string {
+	note := s.F.CloseNote(name)
 	if note != "" {
 		note = ". " + note
 	}
-	// A leader's squad keeps running unless the close says otherwise, so
-	// the warning comes before the confirmation (ADR-53).
-	if sq := fleet.SquadNote(a.Name, s.F.Squad(a.Name)); sq != "" && !a.Squad {
+	if sq := fleet.SquadNote(name, s.F.Squad(name)); sq != "" && !a.Squad {
 		note += ". " + sq
-		if !a.Confirmed && !s.elicits() {
+		if asks && !a.Confirmed && !s.elicits() {
 			note += ", or close again with squad=true"
 		}
 	}
-	ask := "Close agent " + a.Name + "?"
-	if a.Squad {
-		ask = "Close agent " + a.Name + " and its squad?"
+	return note
+}
+
+// closeAsk is fleet_close's dialog question.
+func closeAsk(names []string, squad bool) string {
+	if len(names) == 1 {
+		if squad {
+			return "Close agent " + names[0] + " and its squad?"
+		}
+		return "Close agent " + names[0] + "?"
 	}
-	if err := s.confirm(gate{tool: "fleet_close", agent: a.Name, what: "close", warn: note, ask: ask}, a); err != nil {
-		return "", err
+	if squad {
+		return "Close agents " + strings.Join(names, ", ") + " and their squads?"
 	}
+	return "Close agents " + strings.Join(names, ", ") + "?"
+}
+
+// closeOne closes one agent (and its squad with squad) after the yes.
+func (s *Server) closeOne(name, note string, squad bool) (string, error) {
 	closed := ""
-	if a.Squad {
-		if rs := s.F.SquadCloseAll(a.Name); len(rs) > 0 {
+	if squad {
+		if rs := s.F.SquadCloseAll(name); len(rs) > 0 {
 			closed = ". squad: " + fleet.FormatResults("closed", rs)
 		}
 	}
-	if err := s.F.Close(a.Name); err != nil {
+	if err := s.F.Close(name); err != nil {
 		return "", err
 	}
-	return "closed " + a.Name + note + closed, nil
+	return "closed " + name + note + closed, nil
 }
 
 // info runs fleet_info.

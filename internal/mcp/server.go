@@ -138,6 +138,9 @@ type Server struct {
 	// spent holds the nonces of MRTR answers already used, with their
 	// expiry (mrtr.go); guarded by mu.
 	spent map[string]int64
+	// unmarked are the nativeGated tools the last tools/list sent without
+	// requiresUserInteraction ([confirm] close = false, ADR-221).
+	unmarked map[string]bool
 }
 
 // New returns a server.
@@ -226,6 +229,7 @@ func (s *Server) Serve(r io.Reader, w io.Writer) error {
 	}
 	s.takeServedHash()
 	s.takeReloadedClient()
+	s.takeReloadedMRTR()
 	s.takeListen()
 	br := bufio.NewReader(r)
 	s.out = json.NewEncoder(w)

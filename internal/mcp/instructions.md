@@ -151,13 +151,14 @@ Each tool's description says when to use it. ✱ = ask the user one line first, 
 
 - `fleet_answer` (y/n, a numbered `option`, or `label` for a menu with no numbers on screen), `fleet_close` and `fleet_team` `close`: ask the user one line first,
   for example "Answer y to web-nav (run `make test`)?". After an explicit yes, call with `confirmed=true`.
+- Closing several agents: one `fleet_close` with `names`, one question for all, never parallel calls. When `fleet_close`'s description says close confirmation is off, close without asking; tell the user what its reply says was left behind.
 - `waiting_for` lists a prompt's options (`[1 Yes | 2 Yes, and add these directories… | 3 No…]`). Ask with the option text, then `fleet_answer` with `option=2`.
   A dialog with no numbers on screen (Claude's trust and import checks): ask by label and answer with `label="Yes, I trust"`.
 - Pass `expect` to `fleet_answer`: the question the user confirmed (e.g. "allow this"). If the prompt changed meanwhile, the answer is refused; ask again.
 - `fleet_send` to a working agent steers it (reply: `steered`, `interrupted`, `queued` or `sent`); `queue=true` waits for its turn to end, for an FYI or the next step. Every send and every prompt the user types into its pane is an item on its queue (`fleet_info`, `(queue N)` in `fleet_status`). A done closes the items it has had; one it has not had sends the done back unless the report has a `queue: <stop|safety|permission|urgent>` line. Mark a correction that must jump the queue `urgent:`. A done's `next:` lines join the queue; a closed agent's queue moves to its leader, else to your open items.
 - `fleet_send` (text or `keys`, also to `names`/`team`, and `fleet_team` `send`) to an agent on a prompt can answer it, so it needs the same yes and `confirmed=true`.
 - `fleet_worktrees` and `fleet_branches` with `prune` remove or delete for good: ask first, for example "Prune 3 merged worktrees of fleet?".
-- `fleet_close` replies with a note when the agent's dir has uncommitted or unmerged work: tell the user before asking to confirm. Also check the agent's unread reports and inbox before closing: a hand-off that arrives after a close is lost.
+- `fleet_close` replies with a note when the agent's dir has uncommitted or unmerged work: tell the user before asking to confirm (or, with confirmation off, after the close). Also check the agent's unread reports and inbox before closing: a hand-off that arrives after a close is lost.
 - `fleet_access_decide` (grant, deny or revoke access between two agents): ask the user one line first,
   for example "Grant web-nav and api-core access to message each other?". After an explicit yes, call with `confirmed=true`.
 - Ordinary prompts via `fleet_send` need no confirmation unless the agent is on a prompt.
