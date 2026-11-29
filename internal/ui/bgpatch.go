@@ -145,12 +145,18 @@ func (m *Model) bgEmitRow(b *strings.Builder, l logo.BackdropLine, r int, cells 
 
 // drifts reports whether Bubble Tea repaints a row holding this text in
 // full on every frame (ultraviolet's lineHasDrift): a wide cell, or one whose
-// width the width methods disagree about. Conservative: a combining mark
-// counts too.
+// width the width methods disagree about. Conservative: any rune that is
+// not one column under both methods counts, a combining mark too.
 func drifts(raw string) bool {
-	s := ansi.Strip(raw)
-	w := ansi.StringWidth(s)
-	return w != utf8.RuneCountInString(s) || w != ansi.StringWidthWc(s)
+	for _, r := range ansi.Strip(raw) {
+		if r < utf8.RuneSelf {
+			continue
+		}
+		if s := string(r); ansi.StringWidth(s) != 1 || ansi.StringWidthWc(s) != 1 {
+			return true
+		}
+	}
+	return false
 }
 
 // settle forgets the cells this frame drew no backdrop in (a tile, a

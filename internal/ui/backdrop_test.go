@@ -216,6 +216,22 @@ func TestBgDriftRow(t *testing.T) {
 	}
 }
 
+func TestDrifts(t *testing.T) {
+	for _, tc := range []struct {
+		raw  string
+		want bool
+	}{
+		{"\x1b[1mplain ascii\x1b[0m", false},
+		{"box ─│╭ ●", false},
+		{"wide 界", true},
+		{"emoji 🙂 and e\u0301", true}, // totals agree, the cells do not
+	} {
+		if got := drifts(tc.raw); got != tc.want {
+			t.Errorf("drifts(%q) = %v, want %v", tc.raw, got, tc.want)
+		}
+	}
+}
+
 // TestBgInflight: while a patch is between its tick and its RawMsg, a frame
 // waits (it could reach the screen first) and a tick sends no second patch;
 // the RawMsg draws the waiting frame, and after a resize clears the screen.
