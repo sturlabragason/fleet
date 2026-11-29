@@ -805,7 +805,8 @@ func TestACPLabel(t *testing.T) {
 		"copilot": "copilot --acp",
 		"agy":     "agy acp",
 		"claude":  "claude-agent-acp@" + ClaudeACPVersion,
-		"vibe":    "",
+		"vibe":    "vibe-acp",
+		"pi":      "",
 	} {
 		if got := ps[prof].ACPLabel(); got != want {
 			t.Errorf("%s: ACPLabel %q, want %q", prof, got, want)
