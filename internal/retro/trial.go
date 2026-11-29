@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sturlabragason/fleet/internal/fsx"
 	"github.com/sturlabragason/fleet/internal/playbook"
 	"github.com/sturlabragason/fleet/internal/rules"
 	"github.com/sturlabragason/fleet/internal/runs"
@@ -156,11 +157,7 @@ func Promote(home string, t Trial, v Verdict) error {
 		return err
 	}
 	// Spawns read the user layer without a lock, so it is replaced whole.
-	tmp := user + ".tmp"
-	if err := os.WriteFile(tmp, []byte(next+"\n"), 0o600); err != nil {
-		return fmt.Errorf("write user layer: %w", err)
-	}
-	if err := os.Rename(tmp, user); err != nil {
+	if err := fsx.WriteFile(user, []byte(next+"\n"), 0o600); err != nil {
 		return fmt.Errorf("write user layer: %w", err)
 	}
 	return Stop(home)

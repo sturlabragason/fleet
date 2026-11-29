@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/sturlabragason/fleet/internal/fsx"
 )
 
 // PluginVersion is the fleet plugin's format version, in its plugin.json.
@@ -90,11 +92,7 @@ func WritePlugin(dir string, pl Plugin) error {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return err
 		}
-		tmp := path + ".tmp"
-		if err := os.WriteFile(tmp, data, 0o644); err != nil {
-			return err
-		}
-		if err := os.Rename(tmp, path); err != nil {
+		if err := fsx.WriteFile(path, data, 0o644); err != nil {
 			return err
 		}
 	}

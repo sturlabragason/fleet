@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/sturlabragason/fleet/internal/fsx"
 )
 
 // StopEvent reports whether event ends the agent's turn: Claude's Stop or
@@ -43,11 +45,7 @@ func MarkStopBlocked(home, agent string, t time.Time) error {
 	if err := os.MkdirAll(StopBlockDir(home), 0o755); err != nil {
 		return err
 	}
-	tmp := stopBlockPath(home, agent) + ".tmp"
-	if err := os.WriteFile(tmp, []byte(t.UTC().Format(time.RFC3339Nano)+"\n"), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, stopBlockPath(home, agent))
+	return fsx.WriteFile(stopBlockPath(home, agent), []byte(t.UTC().Format(time.RFC3339Nano)+"\n"), 0o644)
 }
 
 // DropStopBlock removes agent's marker, so a new agent of the same name

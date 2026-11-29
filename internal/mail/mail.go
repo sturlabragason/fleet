@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sturlabragason/fleet/internal/fsx"
 	"github.com/sturlabragason/fleet/internal/jsonx"
 	"github.com/sturlabragason/fleet/internal/sysx"
 
@@ -259,15 +260,12 @@ func (st *state) notify(inbox, from, kind, text string) error {
 	return st.deliver(inbox, st.nextID(), from, inbox, kind, text)
 }
 
-func writeAtomic(path string, data []byte) error {
+// put replaces path with data, creating its directory first.
+func put(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return fsx.WriteFile(path, data, 0o644)
 }
 
 func readTrim(path string) string {
@@ -326,7 +324,7 @@ func (s *Store) update(fn func(*state) error) error {
 	ferr := fn(st)
 	// Lines may be appended even when fn fails later; keep ids monotonic.
 	if st.last != prev {
-		if err := writeAtomic(s.lastPath(), []byte(st.last)); err != nil {
+		if err := put(s.lastPath(), []byte(st.last)); err != nil {
 			return err
 		}
 	}
@@ -340,7 +338,7 @@ func (s *Store) update(fn func(*state) error) error {
 		return st.pairs[i].B < st.pairs[j].B
 	})
 	data, _ := json.MarshalIndent(st.pairs, "", "  ")
-	return writeAtomic(s.grantsPath(), data)
+	return put(s.grantsPath(), data)
 }
 
 // All returns every pair, sorted.

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sturlabragason/fleet/internal/fsx"
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/sysx"
 )
@@ -224,11 +225,7 @@ func RecordSubs(home, agent, event string, p Payload, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	tmp := subsPath(home, agent) + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, subsPath(home, agent))
+	return fsx.WriteFile(subsPath(home, agent), data, 0o644)
 }
 
 func readSubs(home, agent string) (hookSubs, bool) {

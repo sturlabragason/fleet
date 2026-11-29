@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/companion"
+	"github.com/sturlabragason/fleet/internal/fsx"
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/prefs"
 	"github.com/sturlabragason/fleet/internal/sysx"
@@ -217,11 +218,7 @@ func writeStamp(out string, st Stamp) error {
 	if err != nil {
 		return err
 	}
-	tmp := filepath.Join(out, stampFile+".tmp")
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, filepath.Join(out, stampFile))
+	return fsx.WriteFile(filepath.Join(out, stampFile), b, 0o644)
 }
 
 // BuildMode is [integrations.graphify] build: "merge" (default) or "manual".

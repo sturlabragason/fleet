@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sturlabragason/fleet/internal/fsx"
 	"github.com/sturlabragason/fleet/internal/sysx"
 )
 
@@ -163,11 +164,7 @@ func Update(home, name string, fn func(s *State) (*State, error)) error {
 	if err != nil {
 		return fmt.Errorf("encode plan %s: %w", name, err)
 	}
-	tmp := statePath(home, name) + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
-		return fmt.Errorf("write plan %s: %w", name, err)
-	}
-	if err := os.Rename(tmp, statePath(home, name)); err != nil {
+	if err := fsx.WriteFile(statePath(home, name), b, 0o644); err != nil {
 		return fmt.Errorf("write plan %s: %w", name, err)
 	}
 	return nil

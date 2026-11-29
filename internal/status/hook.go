@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/sturlabragason/fleet/internal/fsx"
 	"github.com/sturlabragason/fleet/internal/logx"
 )
 
@@ -145,11 +146,7 @@ func WriteState(dir, agent string, s State) error {
 	if err != nil {
 		return err
 	}
-	tmp := statePath(dir, agent) + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, statePath(dir, agent))
+	return fsx.WriteFile(statePath(dir, agent), data, 0o644)
 }
 
 // ReadState reads the last hook report for agent. ok=false when there is

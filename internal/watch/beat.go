@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/sturlabragason/fleet/internal/fsx"
 	"github.com/sturlabragason/fleet/internal/sysx"
 )
 
@@ -43,11 +44,7 @@ func WriteBeat(home string, b Beat) error {
 	if err != nil {
 		return err
 	}
-	tmp := BeatPath(home) + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, BeatPath(home))
+	return fsx.WriteFile(BeatPath(home), data, 0o644)
 }
 
 // ReadBeat returns the last heartbeat written under home.

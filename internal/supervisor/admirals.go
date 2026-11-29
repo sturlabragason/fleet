@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/sturlabragason/fleet/internal/fsx"
 	"github.com/sturlabragason/fleet/internal/sysx"
 )
 
@@ -128,11 +129,7 @@ func updateRegistry(home string, fn func([]Admiral) ([]Admiral, error)) error {
 	if err != nil {
 		return err
 	}
-	tmp := registryPath(home) + ".tmp"
-	if err := os.WriteFile(tmp, append(b, '\n'), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, registryPath(home))
+	return fsx.WriteFile(registryPath(home), append(b, '\n'), 0o644)
 }
 
 // IsExternal reports whether name is a registered external admiral.

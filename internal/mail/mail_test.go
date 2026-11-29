@@ -418,7 +418,7 @@ func TestClaimWakeUpTo(t *testing.T) {
 func TestGrantsKeepUnknownKeys(t *testing.T) {
 	s := &Store{Dir: t.TempDir()}
 	raw := `[{"a":"x","b":"y","state":"granted","k_pair":1}]`
-	if err := writeAtomic(s.grantsPath(), []byte(raw)); err != nil {
+	if err := put(s.grantsPath(), []byte(raw)); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.update(func(st *state) error { st.dirty = true; return nil }); err != nil {
@@ -480,7 +480,7 @@ func TestReadSeesEveryChange(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			if err := writeAtomic(p, []byte(line("3")+line("4"))); err != nil {
+			if err := put(p, []byte(line("3")+line("4"))); err != nil {
 				return err
 			}
 			return os.Chtimes(p, fi.ModTime(), fi.ModTime())

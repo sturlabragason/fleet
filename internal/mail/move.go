@@ -45,7 +45,7 @@ func (s *Store) MoveReports(from, to string, who func(sender string) bool) ([]Ms
 			b, _ := json.Marshal(m)
 			keep = append(keep, append(b, '\n')...)
 		}
-		return writeAtomic(s.inboxPath(from), keep)
+		return put(s.inboxPath(from), keep)
 	})
 	return moved, err
 }

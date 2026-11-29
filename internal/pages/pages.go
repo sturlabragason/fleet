@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/companion"
+	"github.com/sturlabragason/fleet/internal/fsx"
 )
 
 // Spec is the artifact CLI: `artifact list` and `artifact answer --peek`.
@@ -149,11 +150,7 @@ func save(home string, st state) error {
 	if err != nil {
 		return fmt.Errorf("encode pages state: %w", err)
 	}
-	tmp := statePath(home) + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return fmt.Errorf("write pages state: %w", err)
-	}
-	if err := os.Rename(tmp, statePath(home)); err != nil {
+	if err := fsx.WriteFile(statePath(home), data, 0o600); err != nil {
 		return fmt.Errorf("write pages state: %w", err)
 	}
 	return nil

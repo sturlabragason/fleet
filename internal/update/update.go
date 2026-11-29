@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/companion"
+	"github.com/sturlabragason/fleet/internal/fsx"
 	"github.com/sturlabragason/fleet/internal/logx"
 )
 
@@ -197,11 +198,7 @@ func save(home string, s State) error {
 	if err != nil {
 		return err
 	}
-	tmp := statePath(home) + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, statePath(home))
+	return fsx.WriteFile(statePath(home), data, 0o600)
 }
 
 // saveLogged is save where the caller goes on either way: a state file that

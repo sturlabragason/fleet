@@ -99,9 +99,9 @@ func TestClosedLivesInItsOwnFile(t *testing.T) {
 // close (board.json and closed.json) are (ADR-113).
 func TestOnlyStructuralWritesSync(t *testing.T) {
 	syncs := 0
-	orig := fileSync
-	fileSync = func(f *os.File) error { syncs++; return orig(f) }
-	t.Cleanup(func() { fileSync = orig })
+	orig := writeSync
+	writeSync = func(p string, b []byte, m os.FileMode) error { syncs++; return orig(p, b, m) }
+	t.Cleanup(func() { writeSync = orig })
 	s := NewStore(t.TempDir())
 	step := func(name string, want int, fn func(*Board)) {
 		t.Helper()

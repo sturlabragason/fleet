@@ -237,7 +237,7 @@ func (v view) markRead(ms, read []Msg) error {
 	}
 	sort.Strings(rest)
 	if newMark != mark {
-		if err := writeAtomic(v.mark, []byte(newMark)); err != nil {
+		if err := put(v.mark, []byte(newMark)); err != nil {
 			return err
 		}
 	}
@@ -247,7 +247,7 @@ func (v view) markRead(ms, read []Msg) error {
 		}
 		return nil
 	}
-	return writeAtomic(v.idsPath(), []byte(strings.Join(rest, "\n")+"\n"))
+	return put(v.idsPath(), []byte(strings.Join(rest, "\n")+"\n"))
 }
 
 func (s *Store) readView(box string, reports bool) ([]Msg, view) {
@@ -354,7 +354,7 @@ func (s *Store) ClaimNudge(agent string) (unread int, ok bool, err error) {
 			return nil
 		}
 		ok = true
-		return writeAtomic(s.nudgePath(agent), []byte(un[len(un)-1].ID))
+		return put(s.nudgePath(agent), []byte(un[len(un)-1].ID))
 	})
 	return unread, ok, err
 }
@@ -380,7 +380,7 @@ func (s *Store) ClaimWakeUpTo(agent, id string) (prev string, ok bool, err error
 			return nil
 		}
 		ok = true
-		return writeAtomic(s.wokenPath(agent), []byte(id))
+		return put(s.wokenPath(agent), []byte(id))
 	})
 	return prev, ok, err
 }
@@ -408,7 +408,7 @@ func (s *Store) UnclaimWakeTo(agent, prev string) error {
 			}
 			return nil
 		}
-		return writeAtomic(s.wokenPath(agent), []byte(prev))
+		return put(s.wokenPath(agent), []byte(prev))
 	})
 }
 

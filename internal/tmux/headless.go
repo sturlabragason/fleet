@@ -14,6 +14,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/sturlabragason/fleet/internal/fsx"
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/sysx"
 )
@@ -89,10 +90,7 @@ func (c *Client) headlessRun(args []string) (string, error) {
 	out, changed, err := c.hlCmd(st, dir, args[0], args[1:])
 	if changed {
 		b, _ := json.Marshal(st)
-		tmp := path + ".tmp"
-		if werr := os.WriteFile(tmp, b, 0o600); werr == nil {
-			_ = os.Rename(tmp, path)
-		}
+		_ = fsx.WriteFile(path, b, 0o600)
 	}
 	if err != nil {
 		err = fmt.Errorf("tmux %s: %w", strings.Join(args, " "), err)

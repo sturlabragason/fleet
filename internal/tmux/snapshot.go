@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/sturlabragason/fleet/internal/fsx"
 )
 
 // WindowKeys are the window fields a Snapshot carries: the main window's
@@ -164,11 +166,7 @@ func WriteSnapshot(path string, s *Snapshot) error {
 	if err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return fsx.WriteFile(path, data, 0o644)
 }
 
 // ReadSnapshot loads the snapshot at path.

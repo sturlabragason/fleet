@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sturlabragason/fleet/internal/fsx"
 	"github.com/sturlabragason/fleet/internal/jsonx"
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/status"
@@ -587,43 +588,16 @@ func agentNames(b *Board) string {
 	return strings.Join(names, "\x00")
 }
 
-// fileSync is f.Sync; tests count the calls.
-var fileSync = (*os.File).Sync
+// writeSync is fsx.WriteFileSync; tests count the calls.
+var writeSync = fsx.WriteFileSync
 
-// writeAtomic replaces path with data through a temp file and a rename, so
-// a reader or a crash sees the old file or the new one. With sync, the temp
-// file and then the directory are synced, so the new file also survives a
-// power loss.
+// writeAtomic replaces path with data. With sync, the file and its directory
+// are fsynced, so the new file also survives a power loss.
 func writeAtomic(path string, data []byte, sync bool) error {
-	tmp := path + ".tmp"
-	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
-	if err != nil {
-		return err
-	}
-	if _, err := f.Write(data); err != nil {
-		f.Close()
-		return err
-	}
 	if sync {
-		if err := fileSync(f); err != nil {
-			f.Close()
-			return err
-		}
+		return writeSync(path, data, 0o644)
 	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		return err
-	}
-	if !sync {
-		return nil
-	}
-	if d, err := os.Open(filepath.Dir(path)); err == nil {
-		_ = d.Sync()
-		d.Close()
-	}
-	return nil
+	return fsx.WriteFile(path, data, 0o644)
 }
 
 // Sorted returns agents sorted by name.

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sturlabragason/fleet/internal/fsx"
 	"github.com/sturlabragason/fleet/internal/jsonx"
 	"github.com/sturlabragason/fleet/internal/sysx"
 
@@ -100,11 +101,7 @@ func (s *Store) Update(fn func(*File) error) error {
 		return err
 	}
 	data, _ := json.MarshalIndent(f, "", "  ")
-	tmp := s.path() + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.path())
+	return fsx.WriteFile(s.path(), data, 0o644)
 }
 
 func checkName(kind, n string) error {

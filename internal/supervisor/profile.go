@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/sturlabragason/fleet/internal/fsx"
 )
 
 func choicePath(home, name string) string { return filepath.Join(DirOf(home, name), "profile") }
@@ -29,9 +31,5 @@ func SaveChoiceOf(home, name, profile string) error {
 	if _, err := mkdirOf(home, name); err != nil {
 		return err
 	}
-	tmp := choicePath(home, name) + ".tmp"
-	if err := os.WriteFile(tmp, []byte(strings.TrimSpace(profile)+"\n"), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, choicePath(home, name))
+	return fsx.WriteFile(choicePath(home, name), []byte(strings.TrimSpace(profile)+"\n"), 0o644)
 }

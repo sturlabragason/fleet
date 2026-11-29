@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/sturlabragason/fleet/internal/fsx"
 	"github.com/sturlabragason/fleet/internal/jsonx"
 
 	"github.com/sturlabragason/fleet/internal/legacy"
@@ -83,11 +84,7 @@ func SaveOf(home, name string, s Session) error {
 	if err != nil {
 		return err
 	}
-	tmp := sessionPath(home, name) + ".tmp"
-	if err := os.WriteFile(tmp, append(b, '\n'), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, sessionPath(home, name))
+	return fsx.WriteFile(sessionPath(home, name), append(b, '\n'), 0o644)
 }
 
 // sessionJSON is Session without its methods, for jsonx.

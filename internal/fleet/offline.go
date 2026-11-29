@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/board"
+	"github.com/sturlabragason/fleet/internal/fsx"
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/netwatch"
 	"github.com/sturlabragason/fleet/internal/status"
@@ -90,11 +91,8 @@ func (f *Fleet) readOffline() (offlineFile, bool) {
 
 func (f *Fleet) writeOffline(o offlineFile) {
 	b, _ := json.Marshal(o)
-	tmp := f.offlinePath() + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o644); err == nil {
-		if err := os.Rename(tmp, f.offlinePath()); err != nil {
-			logx.For("net").Warn("offline state not saved", "err", err)
-		}
+	if err := fsx.WriteFile(f.offlinePath(), b, 0o644); err != nil {
+		logx.For("net").Warn("offline state not saved", "err", err)
 	}
 }
 
