@@ -26,6 +26,40 @@ func (f *Fleet) ClosedError(name, how string) error {
 	return fmt.Errorf("%s closed at %s; %s to resume its last session", name, closedAt(c.At, time.Now()), how)
 }
 
+// GoneError is the answer to a message, ask or wait aimed at an agent that
+// is not on the board: nil when it is on it, "no agent" when fleet never
+// knew it. A closed agent's answer names when it closed and who the caller
+// me goes to instead: an agent or a leader its own leader or the admiral,
+// who decides whether to resume it; me "" (the admiral or the user) gets
+// the resume. Nothing is queued for a closed agent.
+func (f *Fleet) GoneError(me, name string) error {
+	b := f.Store.Load()
+	if _, ok := b.Agents[name]; ok {
+		return nil
+	}
+	c, ok := b.AnyClosed(name)
+	if !ok {
+		return fmt.Errorf("no agent %q", name)
+	}
+	when := closedAt(c.At, time.Now())
+	if _, agent := b.Agents[me]; !agent {
+		if _, ok := b.ClosedRecord(name, time.Now()); !ok {
+			return &GoneErr{fmt.Sprintf("%s closed at %s, too long ago to resume; nothing was sent. Spawn a new agent if its work is still owed", name, when)}
+		}
+		return &GoneErr{fmt.Sprintf("%s closed at %s; nothing was sent. fleet_send resume=true resumes its last session if its work is still owed", name, when)}
+	}
+	up := "the admiral"
+	if l := f.ReportsTo(me); l != "" {
+		up = "your leader " + l
+	}
+	return &GoneErr{fmt.Sprintf("%s closed at %s; nothing was sent and nothing will wait on it. Don't ask it again: if it still needs this, put it in your fleet_report to %s, who decides who takes it", name, when, up)}
+}
+
+// GoneErr is GoneError's refusal for a closed agent.
+type GoneErr struct{ msg string }
+
+func (e *GoneErr) Error() string { return e.msg }
+
 // closedAt is "15:04", with the date when it was not today.
 func closedAt(t, now time.Time) string {
 	if y, m, d := t.Date(); y == now.Year() && m == now.Month() && d == now.Day() {

@@ -898,15 +898,17 @@ func (f *Fleet) Close(name string) error {
 	}
 	var wt *board.Worktree
 	var run board.Agent
-	leader, owner, outcome := "", "", ""
-	box := f.ReportBox(name) // before the close forgets the squad
+	// Both before the close forgets the squad; a leader that has closed
+	// takes no hand-over.
+	leader, owner, outcome := f.ReportsTo(name), "", ""
+	box := f.ReportBox(name)
 	err := f.Store.Update(func(b *board.Board) error {
 		a, ok := b.Agents[name]
 		if !ok {
 			return fmt.Errorf("no agent %q", name)
 		}
 		run = *a
-		wt, leader, owner, outcome = a.Worktree, a.LeadBy, a.Owner(), sessionOutcome(a)
+		wt, owner, outcome = a.Worktree, a.Owner(), sessionOutcome(a)
 		// Kept so a send can resume it with its card (ADR-95); without a
 		// session there is nothing to resume.
 		if a.SessionID != "" {

@@ -10,6 +10,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/prefs"
 	"github.com/sturlabragason/fleet/internal/supervisor"
+	"github.com/sturlabragason/fleet/internal/tmux"
 )
 
 // resumeFleet is adoptFleet with config.toml set to cfg, and agent "w1"
@@ -171,4 +172,51 @@ func TestResumeQueuesOverCap(t *testing.T) {
 func hasClosed(b *board.Board, name string) bool {
 	_, ok := b.AnyClosed(name)
 	return ok
+}
+
+// A message, ask or wait aimed at a closed agent is refused at once
+// and names who the caller goes to instead; nothing reaches its inbox.
+func TestGoneErrorNamesWhoToAsk(t *testing.T) {
+	t.Setenv("FLEET_CONFIG", filepath.Join(t.TempDir(), "none.toml"))
+	f, err := New(&tmux.Client{Socket: "fleet-test-gone", Config: "/dev/null"}, t.TempDir(), "/nonexistent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Store.Update(func(b *board.Board) error {
+		b.Agents = map[string]*board.Agent{"lead": {Name: "lead", Leader: true}, "m": {Name: "m", LeadBy: "lead"}, "x": {Name: "x"}}
+		b.AddClosed(&board.Agent{Name: "old", SessionID: "s0"}, "", time.Now())
+		b.AddClosed(&board.Agent{Name: "gone", SessionID: "s1"}, "", time.Now())
+		c, _ := b.AnyClosed("old")
+		c.At = time.Now().Add(-2 * board.ClosedKeep) // past resume, not yet pruned
+		return nil
+	})
+	for _, c := range []struct{ me, name, want string }{
+		{"", "gone", "resume=true"},
+		{"", "old", "too long ago to resume"},
+		{"x", "gone", "fleet_report to the admiral"},
+		{"m", "gone", "fleet_report to your leader lead"},
+		{"lead", "gone", "fleet_report to the admiral"},
+		{"x", "ghost", `no agent "ghost"`},
+		{"x", "m", ""},
+	} {
+		err := f.GoneError(c.me, c.name)
+		if c.want == "" {
+			if err != nil {
+				t.Errorf("%s->%s: %v, want nil", c.me, c.name, err)
+			}
+			continue
+		}
+		if err == nil || !strings.Contains(err.Error(), c.want) || (c.name == "gone" && !strings.HasPrefix(err.Error(), "gone closed at ")) {
+			t.Errorf("%s->%s: %v, want %q", c.me, c.name, err, c.want)
+		}
+	}
+	if _, err := f.MailSend("m", "gone", "ask it"); err == nil || !strings.Contains(err.Error(), "your leader lead") {
+		t.Errorf("mail to a closed agent: %v", err)
+	}
+	if len(f.Mail().Peek("gone")) != 0 {
+		t.Error("mail was filed for a closed agent")
+	}
+	if _, err := f.SquadMember("lead", "gone"); err == nil || !strings.Contains(err.Error(), "gone closed at ") {
+		t.Errorf("squad send to a closed member: %v", err)
+	}
 }

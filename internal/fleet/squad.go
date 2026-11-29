@@ -156,7 +156,7 @@ func (f *Fleet) SquadMember(leader, name string) (*board.Agent, error) {
 	b := f.Store.Load()
 	a, ok := b.Agents[name]
 	if !ok {
-		return nil, fmt.Errorf("no agent %q", name)
+		return nil, f.GoneError(leader, name)
 	}
 	if a.LeadBy != leader {
 		return nil, fmt.Errorf("%s is not in your squad; you can only act on the agents you spawned (%s)",

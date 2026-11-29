@@ -189,7 +189,11 @@ func (s *Server) wait(box, readWith string, a args, prompts func() []string) (st
 	if err != nil {
 		return "", err
 	}
-	if err := CheckSenders(s.F, a.Agents); err != nil {
+	me := box
+	if mail.IsAdmiralBox(box) {
+		me = ""
+	}
+	if err := CheckSenders(s.F, me, a.Agents); err != nil {
 		return "", err
 	}
 	o := WaitOpts{Box: box, From: a.Agents, Timeout: d, Prompts: prompts}
@@ -215,13 +219,17 @@ func (s *Server) wait(box, readWith string, a args, prompts func() []string) (st
 }
 
 // CheckSenders refuses an agents filter naming an agent that is not on the
-// board: a typo would otherwise wait out the whole timeout. Admiral
-// mailboxes pass, they are not on the board.
-func CheckSenders(f *fleet.Fleet, names []string) error {
-	b := f.Store.Load()
+// board: a typo would otherwise wait out the whole timeout, and a closed
+// agent sends nothing more (GoneError says who to go to instead). Admiral
+// mailboxes pass, they are not on the board. me is the waiting agent, ""
+// for the admiral.
+func CheckSenders(f *fleet.Fleet, me string, names []string) error {
 	for _, n := range names {
-		if _, ok := b.Agents[n]; !ok && !mail.IsAdmiralBox(n) {
-			return fmt.Errorf("no agent %q", n)
+		if mail.IsAdmiralBox(n) {
+			continue
+		}
+		if err := f.GoneError(me, n); err != nil {
+			return err
 		}
 	}
 	return nil

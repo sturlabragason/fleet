@@ -60,7 +60,7 @@ func runWait(ctx context.Context, w io.Writer, f *fleet.Fleet, as, adm string, f
 	if me != "" {
 		box, readWith, prompts = me, "fleet mail inbox reads them", f.QueuedTaker(me)
 	}
-	if err := mcp.CheckSenders(f, from); err != nil {
+	if err := mcp.CheckSenders(f, me, from); err != nil {
 		return err
 	}
 	start := time.Now()

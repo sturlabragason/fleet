@@ -3,6 +3,7 @@ package mcp
 import (
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -236,6 +237,9 @@ func (s *Server) squadSend(me string, a args) (string, error) {
 				return "", err
 			}
 			r.OK, r.Note = false, "not in your squad"
+			if _, gone := errors.AsType[*fleet.GoneErr](err); gone {
+				r.Note = err.Error()
+			}
 		} else if m.Status == string(status.Waiting) {
 			r.OK, r.Note = false, "on a prompt; report it to the admiral, you may not answer prompts"
 		} else if d, err := s.sendOne(args{Name: n, Text: a.Text, Force: a.Force, Queue: a.Queue}, n, false); err != nil {

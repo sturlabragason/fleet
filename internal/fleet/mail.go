@@ -174,18 +174,28 @@ func (f *Fleet) Me(override string) (string, error) {
 	return me, f.onBoard(me)
 }
 
-func (f *Fleet) onBoard(names ...string) error {
+// onBoard checks the caller me ("" for the user) and the agents it
+// addresses are live. A closed target gets GoneError's answer, naming who
+// me goes to instead.
+func (f *Fleet) onBoard(me string, to ...string) error {
 	b := f.Store.Load()
-	for _, n := range names {
+	for i, n := range append([]string{me}, to...) {
+		if i == 0 && n == "" && len(to) > 0 { // the user deciding a pair
+			continue
+		}
 		if mail.IsAdmiralBox(n) { // an admiral is not on the board: it is registered
 			if !supervisor.Exists(f.Home, mail.AdmiralOf(n)) {
 				return fmt.Errorf("no admiral %q", mail.AdmiralOf(n))
 			}
 			continue
 		}
-		if _, ok := b.Agents[n]; !ok {
+		if _, ok := b.Agents[n]; ok {
+			continue
+		}
+		if i == 0 {
 			return fmt.Errorf("no agent %q", n)
 		}
+		return f.GoneError(me, n)
 	}
 	return nil
 }
@@ -281,7 +291,7 @@ func (f *Fleet) MailSendAs(me, to, text string, act bool) ([]string, error) {
 // both agents on the board.
 func (f *Fleet) AccessDecide(a, b, action string) error {
 	if action == "grant" {
-		if err := f.onBoard(a, b); err != nil {
+		if err := f.onBoard("", a, b); err != nil {
 			return err
 		}
 	}

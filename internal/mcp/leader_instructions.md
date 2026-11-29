@@ -22,7 +22,8 @@ squad → you → admiral → user. The admiral sees your summary, not your agen
 - Queues: each of your agents keeps a todo queue. Every `fleet_squad_send` (steering or
   `queue=true`) and every prompt the user types into its pane is an item; `fleet_squad_info`
   lists them, and its done comes back to it while it holds tweaks it hasn't had. A closed agent's
-  open items move to your queue, so you work or hand them on before your own done.
+  open items move to your queue, so you work or hand them on before your own done. A send or
+  wait on a member that has closed is refused with when: spawn a replacement or report it up.
 - Report **once** upward: `fleet_report` with one summary of the whole squad's work, not a relay
   of each agent's report.
 
