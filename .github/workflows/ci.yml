@@ -185,6 +185,8 @@ jobs:
       - run: tmux -V
       - run: make build
       - run: go vet -tags extexample ./...
+      # Every build-tag set: vet on linux, build for darwin and windows.
+      - run: make tags
       - run: go test -tags extexample ./cmd/fleet/... ./internal/mcp/... ./internal/fleet/... ./internal/ui/... ./internal/keys/... ./internal/recall/... ./internal/web/...
 
   # The portable Windows fleet.exe: build it like make build, smoke-test what

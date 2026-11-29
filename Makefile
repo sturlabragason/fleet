@@ -3,12 +3,16 @@ GO ?= go
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null)
 LDFLAGS := -X main.version=$(VERSION)
 
-.PHONY: build test lint dev run install up clean-dev hooks graph
+.PHONY: build tags test lint dev run install up clean-dev hooks graph
 
 build:
 	@mkdir -p $(BIN)
 	$(GO) build -ldflags "$(LDFLAGS)" -o $(BIN)/fleet.tmp ./cmd/fleet && mv $(BIN)/fleet.tmp $(BIN)/fleet
 	$(GO) build -o $(BIN)/fakeagent.tmp ./cmd/fakeagent && mv $(BIN)/fakeagent.tmp $(BIN)/fakeagent
+
+# Every build-tag set, alone and together: vet on linux, build for darwin and windows.
+tags:
+	scripts/build-tags.sh
 
 test:
 	$(GO) test ./... 2>&1 | tee -a $(HOME)/.fleet/logs/test.log; true
