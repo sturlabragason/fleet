@@ -64,7 +64,7 @@ func (s Set) plainMenu(lines []string) (Menu, bool) {
 		for j := i + 1; j < len(lines) && s.sibling(lines[j], col); j++ {
 			bot = j
 		}
-		if bot-top < 1 {
+		if bot-top < 1 || hangsOver(lines, bot) {
 			continue
 		}
 		var m Menu
@@ -96,6 +96,25 @@ func (s Set) sibling(l string, col int) bool {
 	}
 	c, marked, _, ok := optionLine(l)
 	return ok && !marked && c == col
+}
+
+// hangsOver reports whether the lines under bot are more messages
+// (blank, "❯ …" or indented continuation lines) ending in a connector line.
+// That is Claude's queue: each queued message is a "❯" block, the last one
+// has "⎿  Queued · …" under it, and a multi-line one indents its continuation
+// lines to the label column like a picker's options.
+func hangsOver(lines []string, bot int) bool {
+	for _, l := range lines[bot+1:] {
+		t := strings.TrimSpace(l)
+		switch {
+		case strings.HasPrefix(t, connector):
+			return true
+		case t == "" || strings.HasPrefix(l, "❯ ") || strings.HasPrefix(l, "  "):
+		default:
+			return false
+		}
+	}
+	return false
 }
 
 // connector starts a line Claude hangs under the one above it (a tool
