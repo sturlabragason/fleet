@@ -20,10 +20,13 @@ linters:
     - gocyclo
     - gocognit
     - revive
+    - noctx                    # exec.Command/http calls without a context (Go rule 4)
+    - sloglint                 # no global slog logger: log through a component logger
   settings:
     gocyclo: {min-complexity: 30}
     gocognit: {min-complexity: 40}
     nolintlint: {require-explanation: true, require-specific: true}
+    sloglint: {no-global: default}
     errcheck:
       exclude-functions:
         - fmt.Fprint
@@ -50,7 +53,7 @@ linters:
     presets: [comments, std-error-handling, common-false-positives]
     rules:
       - path: _test\.go
-        linters: [errcheck, gocognit, gocyclo]
+        linters: [errcheck, gocognit, gocyclo, noctx]
 formatters:
   enable: [gofmt, goimports]
 issues:

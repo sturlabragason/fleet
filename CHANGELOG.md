@@ -7,6 +7,7 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
 ## 2026-11-29
+- Contributors: `make lint` and CI now reject new `exec.Command` and HTTP calls without a context (`noctx`) and bare `slog.Info` calls (`sloglint`); old code is not flagged until it is edited (ADR-134)
 - `fleet_brief file=…` opens a saved tool reply in a way that cannot be redirected outside the temp dir between the check and the read, and files or dirs whose names start with `..` (such as `..foo`) now count as inside the worktree for `fleet exec` and file arguments
 - Release binaries are built with Go 1.26.11, which has security fixes for Go's own web server and TLS code; building from source still works with Go 1.26.10
 - A Claude turn that ends on an API error (rate limit, auth, billing, server) and a Copilot error now show `error` with the reason on the tile at once, instead of `working` for up to two minutes; Claude's `/compact` ending shows `idle` (ADR-205)
