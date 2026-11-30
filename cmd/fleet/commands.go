@@ -157,8 +157,9 @@ var usage = `usage:
   fleet retro promote                       write the trial's variant into ~/.fleet/worker.md, only
                                             when the verdict is not worse; human only
   fleet send [--force] [--resume] [--now|--queue] <name> ["text"]
-                                            refused while the user is typing in that pane (keys
-                                            there in the last 30 s, unsubmitted text in its box);
+                                            refused while the user is composing in that pane
+                                            (unsubmitted text in its box; keys in the last 30 s
+                                            only when the box can't be read);
                                             --force types it anyway; --resume brings back an agent
                                             closed in the last 24 h (its last session and card);
                                             text to a working ACP agent steers its running turn

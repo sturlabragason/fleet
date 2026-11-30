@@ -99,6 +99,13 @@ func newView(out io.Writer, size func() (int, int), p colorprofile.Profile, name
 		name: name, profile: profile, tools: map[string]*block{}, asks: map[string]*block{}}
 }
 
+// draft is the user's unsent text in the box, trimmed ("" = empty).
+func (v *view) draft() string {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return strings.TrimSpace(v.ed.text())
+}
+
 // add puts an entry into the conversation, or updates the block it belongs
 // to (a tool call's status, a question's answer), and draws the screen.
 func (v *view) add(e Entry) {

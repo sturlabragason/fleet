@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sturlabragason/fleet/internal/acphost"
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/sessions"
@@ -96,11 +97,18 @@ func (f *Fleet) userBlocker(a *board.Agent) string {
 }
 
 // SendBlocker returns why typing into name now could land in the user's own
-// input ("" = fleet may type): the user pressed a key in its pane within
-// board.UserTyping, it is interactive and open in a client, or — when submit (the
-// send pastes text or presses Enter) — its input box already holds text
-// that is not fleet's own pending paste. fleet_send, `fleet send` and a team
-// send refuse on it unless forced (ADR-61).
+// input ("" = fleet may type). What decides is the input box (ADR-232): an
+// ACP agent's box is its host's editor, read over the socket; a tmux agent's
+// box is read off the screen with the profile's input pattern. Text there
+// the user left unsent blocks a send that pastes text or presses Enter
+// (submit); a key press in the pane within board.UserTyping blocks only
+// while that text is there. A focused pane, or one the user just switched
+// to or scrolled, does not block while its box shows empty. When the box
+// can't be read (no input pattern, a dialog over it, a pending-paste marker,
+// an ACP host that doesn't answer or predates ADR-232), any key press within
+// board.UserTyping blocks, and so does an interactive agent with its pane
+// open. fleet_send, `fleet send` and a team send refuse on it unless forced
+// (ADR-61).
 func (f *Fleet) SendBlocker(name string, submit bool) string {
 	why, _ := f.SendBlock(name, submit)
 	return why
@@ -115,38 +123,53 @@ func (f *Fleet) SendBlock(name string, submit bool) (why, code string) {
 	if !ok || pane == "" {
 		return "", "" // Send itself says what is wrong
 	}
+	var in string
+	var readable bool
+	if a.ACP() {
+		// Fleet's prompt goes over the socket and never into the editor;
+		// only text the user is writing there is at stake.
+		r, err := f.acpCall(name, acphost.Request{Op: acphost.OpState})
+		in, readable = r.Draft, err == nil && r.Editor
+		if readable && in == "" {
+			return "", ""
+		}
+	} else {
+		in, readable = f.draftIn(name, pane)
+		if readable && in == "" {
+			return "", ""
+		}
+	}
 	open, last := userOn(f.clients(), pane)
 	if a.UserAt.After(last) {
 		last = a.UserAt
 	}
 	switch {
+	case submit && in != "":
+		return fmt.Sprintf("%s's input box holds unsubmitted text (%q)", name, status.Cut(in, 40)), "draft"
 	case !last.IsZero() && time.Since(last) < board.UserTyping:
 		return fmt.Sprintf("the user typed in %s's pane %s ago", name, sessions.Age(time.Since(last))), "user_typing"
-	case open && a.Interactive:
+	case !readable && open && a.Interactive:
 		return fmt.Sprintf("%s is interactive and the user has its pane open", name), "interactive_open"
-	}
-	if submit && !a.ACP() {
-		if in := f.draftIn(name, pane); in != "" {
-			return fmt.Sprintf("%s's input box holds unsubmitted text (%q)", name, status.Cut(in, 40)), "draft"
-		}
 	}
 	return "", ""
 }
 
-// draftIn returns the user's unsubmitted text in agent name's input box ("" =
-// empty or unreadable). A pending-paste marker is fleet's own unsubmitted
-// send, which keys=["Enter"] is meant to submit.
-func (f *Fleet) draftIn(name, pane string) string {
+// draftIn returns the user's unsubmitted text in agent name's input box
+// ("" = empty) and whether the box could be read at all. A pending-paste
+// marker is taken for fleet's own unsubmitted send, which keys=["Enter"] is
+// meant to submit, so it is no draft; but a tool may draw the user's own
+// paste the same way, so the box counts as unreadable.
+func (f *Fleet) draftIn(name, pane string) (string, bool) {
 	set := f.setOf(name)
 	screen, err := f.T.Capture(pane, 0)
 	if err != nil {
-		return ""
+		return "", false
 	}
 	if _, ours := set.Unsubmitted(screen); ours {
-		return ""
+		return "", false
 	}
-	in, _ := set.InputBox(screen)
-	return strings.TrimSpace(in)
+	in, ok := set.InputBox(screen)
+	return strings.TrimSpace(in), ok
 }
 
 // AdmiralDraft returns the text the user left unsubmitted in admiral name's

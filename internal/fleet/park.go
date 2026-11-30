@@ -104,7 +104,7 @@ func (f *Fleet) park(name, reason string, force bool) error {
 		return fmt.Errorf("can't park %s: it is on a prompt (%s)", name, status.Cut(w, 60))
 	}
 	if !force && pane != "" && !a.ACP() {
-		if d := f.draftIn(name, pane); d != "" {
+		if d, _ := f.draftIn(name, pane); d != "" {
 			return fmt.Errorf("can't park %s: its input box holds unsubmitted text (%q)", name, status.Cut(d, 40))
 		}
 	}

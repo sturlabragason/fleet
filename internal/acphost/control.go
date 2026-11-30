@@ -92,6 +92,11 @@ type Response struct {
 	Question  *Question `json:"question,omitempty"` // the open permission request
 	Queued    []string  `json:"queued,omitempty"`   // OpTake: the prompts taken, oldest first
 	Delivery  string    `json:"delivery,omitempty"` // OpPrompt, OpSteer: one of the Delivery values
+	// Editor is set when the host reads keys into an input box; Draft is
+	// the text the user has typed there and not sent, pastes expanded.
+	// A host from before ADR-232 sets neither.
+	Editor bool   `json:"editor,omitempty"`
+	Draft  string `json:"draft,omitempty"`
 }
 
 // Question is an open permission request as fleet shows it.

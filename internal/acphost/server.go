@@ -120,6 +120,9 @@ func (h *host) handle(req Request) Response {
 	}
 	resp := h.snapshot()
 	resp.Delivery = delivery
+	if h.con != nil {
+		resp.Editor, resp.Draft = true, h.con.draft()
+	}
 	if req.Op == OpTake {
 		resp.Queued = h.take()
 	}

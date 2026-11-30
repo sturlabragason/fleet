@@ -197,3 +197,62 @@ func TestNoteUserBursts(t *testing.T) {
 		}
 	}
 }
+
+// A pane the user has open or just switched to is not typing: with the
+// input box readable and empty, fleet may send.
+func TestSendBlockerFocusedEmptyBox(t *testing.T) {
+	f, _ := mailFleet(t)
+	pane, err := f.T.Spawn(Session, WindowPrefix+"u1", f.Home, nil, "sh -c 'printf \"> \"; cat'")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.T.SetPaneOption(pane, "@fleet_agent", "u1")
+	f.Store.Update(func(b *board.Board) error {
+		b.Agents["u1"] = &board.Agent{Name: "u1", Profile: "cat", Patterns: "fake", PaneID: pane, Interactive: true}
+		return nil
+	})
+	userIn(f, pane, time.Now())
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		screen, _ := f.T.Capture(pane, 0)
+		if strings.Contains(screen, ">") || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	for _, submit := range []bool{true, false} {
+		if r := f.SendBlocker("u1", submit); r != "" {
+			t.Fatalf("submit=%v: focused pane with an empty box blocked: %q", submit, r)
+		}
+	}
+}
+
+// An ACP agent's input box is the host's editor: only text in it blocks a
+// send, not a focused pane or a key press there.
+func TestSendBlockerACPDraft(t *testing.T) {
+	f, _ := mailFleet(t)
+	pane := f.paneOf("a")
+	f.Store.Update(func(b *board.Board) error {
+		a := b.Agents["a"]
+		a.Driver, a.Interactive, a.UserAt = board.DriverACP, true, time.Now()
+		return nil
+	})
+	userIn(f, pane, time.Now())
+	stub := &stubHost{}
+	stub.serve(t, f.Home, "a")
+	if r := f.SendBlocker("a", true); r != "" {
+		t.Fatalf("empty editor, focused pane: %q", r)
+	}
+	stub.mu.Lock()
+	stub.draft = "half a thought"
+	stub.mu.Unlock()
+	if r := f.SendBlocker("a", true); !strings.Contains(r, "unsubmitted") || !strings.Contains(r, "half a thought") {
+		t.Fatalf("draft in the editor: %q", r)
+	}
+	stub.mu.Lock()
+	stub.draft, stub.noEditor = "", true
+	stub.mu.Unlock()
+	if r := f.SendBlocker("a", true); !strings.Contains(r, "the user typed in a's pane") {
+		t.Fatalf("an old host can't show its box: keys must still block: %q", r)
+	}
+}

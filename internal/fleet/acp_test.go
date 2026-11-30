@@ -167,6 +167,8 @@ type stubHost struct {
 	mu       sync.Mutex
 	reqs     []acphost.Request
 	question *acphost.Question
+	draft    string // what the pane's input box holds
+	noEditor bool   // a host from before ADR-232: no editor field
 	// exitAfter > 0: a stop closes the socket that long after answering,
 	// as the real host does once session/close and its child are done.
 	exitAfter time.Duration
@@ -191,7 +193,7 @@ func (s *stubHost) serve(t *testing.T, home, name string) {
 			json.Unmarshal(line, &req)
 			s.mu.Lock()
 			s.reqs = append(s.reqs, req)
-			resp := acphost.Response{OK: true, Status: "idle", Question: s.question}
+			resp := acphost.Response{OK: true, Status: "idle", Question: s.question, Editor: !s.noEditor, Draft: s.draft}
 			if req.Op == acphost.OpAnswer {
 				s.question = nil
 			}
