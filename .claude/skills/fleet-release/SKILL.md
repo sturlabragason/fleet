@@ -31,12 +31,22 @@ Read `PUBLISHING.md` once before your first release; the day-to-day flow is belo
 Two publishers once pushed and tagged over each other. Before anything else, from the main checkout:
 
 ```sh
-scripts/release-lock.sh acquire <your-agent-name>   # exit 1: someone else is publishing; stop and ask them
+scripts/release-lock.sh acquire <your-agent-name>   # exit 1: someone else is publishing
 ```
+
+**Lock taken: hand off, don't wait.** Agents lost over an hour across five runs sitting idle until
+another publisher finished, when that publisher's release of main's head covered their commits anyway.
+Once your change is on local main, run `scripts/release-lock.sh handoff <your-agent-name>` (it records
+local main's head; pass a commit to name another) and report `done`, naming the holder. Don't poll,
+sleep or message the holder to wait for it.
+
+**Holding the lock:** `acquire` lists the commits handed to you. Pin `REL` to a main that contains
+them when their CI is green; otherwise release what you have. `release` names any hand-off still
+not on origin/main; the next publisher's `acquire` shows it again, so say it in your report.
 
 The lock lives in the shared git dir (`.git/fleet-release.lock`, every worktree sees it) and holds
 your name, pid and the time; it goes stale after two hours. Drop it when the release is checked:
-`scripts/release-lock.sh release <your-agent-name>`. `status` shows who holds it. The release
+`scripts/release-lock.sh release <your-agent-name>`. `status` shows who holds it and the open hand-offs. The release
 workflow also refuses a commit that already has a version tag.
 
 ## Before you push

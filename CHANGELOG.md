@@ -12,6 +12,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 - `fleet merge` no longer refuses because of unrelated uncommitted files in the `main` checkout; it stops only when one of them is a file the branch changes, and names it (ADR-48)
 - An agent that does the queued tweaks a refused done listed and reports done again in the same turn is no longer refused over them and bounced to the admiral as blocked (ADR-164)
 - An agent whose ADR number its lead claimed (even under the lead's own name) runs `fleet adr claim --take N` to take it over, and `fleet merge` then accepts it; no more release and reclaim. Anyone else's claim is refused with the holder named (ADR-50)
+- Contributors: a publisher that finds the release lock taken hands its merged commit to the holder with `scripts/release-lock.sh handoff <agent>` and reports done instead of waiting; the holder sees the hand-offs on `acquire`, `status` and `release` (ADR-73)
 - `fleet burn`: an agy model group nobody has used yet (100% left, no reset time) is now planned for burning instead of being skipped as "reset time unknown" (ADR-190)
 - `fleet burn`: `[burn.<profile>] group` takes a list, such as `["gemini", "claude"]`, and burns each agy model group on its own reset window. `group_models = { claude = "claude-opus-5-5-high" }` sets the model each group's agents run (ADR-190)
 - `fleet burn`: `[burn.<profile>] group = "claude"` makes the planner follow one agy model group instead of whichever group resets first (ADR-190)

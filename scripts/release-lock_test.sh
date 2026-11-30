@@ -39,5 +39,18 @@ sed -i 's/^host=.*/host=elsewhere/' "$(git -C "$d" rev-parse --path-format=absol
 printf '' >"$tmp/live"
 no "a lock from another host is not taken as gone" at "$d" acquire a
 
+# Hand-off: b leaves its commit for the holder, who sees it until origin/main has it.
+rm -f "$(git -C "$d" rev-parse --path-format=absolute --git-common-dir)/fleet-release.lock"
+git -C "$d" commit -q --allow-empty -m "feat: b's change"
+git -C "$d" update-ref refs/remotes/origin/main HEAD~1
+ok "a acquires for hand-off" at "$d" acquire a
+ok "b hands off" at "$tmp/wt" handoff b
+at "$d" status | grep "feat: b's change (from b)" >/dev/null || { echo "FAIL: status lists the hand-off"; failed=1; }
+at "$d" release a 2>&1 | grep "feat: b's change" >/dev/null || { echo "FAIL: release warns about an unreleased hand-off"; failed=1; }
+at "$d" acquire a | grep "handed off to you" >/dev/null || { echo "FAIL: next acquire shows the hand-off"; failed=1; }
+git -C "$d" update-ref refs/remotes/origin/main main
+at "$d" release a 2>&1 | grep "b's change" >/dev/null && { echo "FAIL: a released hand-off is dropped"; failed=1; }
+no "handoff of a bad commit fails" at "$d" handoff b nosuchcommit
+
 [[ $failed == 0 ]] && echo "release-lock: ok"
 exit $failed
