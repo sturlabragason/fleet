@@ -49,7 +49,7 @@ func (f *Fleet) Report(me, state, summary string) (note string, err error) {
 	reply := ""
 	var left []todo.Item
 	if state == "done" {
-		left = f.queueClose(me)
+		left = f.queueClose(me, summary)
 		if g := f.doneGate(me, summary, left); g.state != "" {
 			state, summary, reply = g.state, g.summary, g.reply
 		}

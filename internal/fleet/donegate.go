@@ -85,6 +85,9 @@ func (f *Fleet) doneGate(me, summary string, left []todo.Item) gateVerdict {
 		if a := b.Agents[me]; a != nil {
 			if over = a.DoneBounces >= MaxDoneBounces; !over {
 				a.DoneBounces++
+				if code == "open_queue" {
+					a.TweaksShown = uuids(left) // the reply below lists them
+				}
 			}
 			n = a.DoneBounces
 		}
@@ -133,11 +136,20 @@ func queueException(summary string) bool {
 	return false
 }
 
+// uuids are the items' UUIDs.
+func uuids(is []todo.Item) []string {
+	out := make([]string, len(is))
+	for n, i := range is {
+		out[n] = i.UUID
+	}
+	return out
+}
+
 // queueText is fleet's reply to a done refused for open tweaks.
 func queueText(left []todo.Item) string {
 	var b strings.Builder
-	b.WriteString(DoneRefused + "your queue still has tweaks you have not had yet; they reach you when this turn ends," +
-		" so end this turn now instead of reporting done again:")
+	b.WriteString(DoneRefused + "your queue still has tweaks that had not reached you; here they are, and they count as" +
+		" delivered now:")
 	for _, i := range left {
 		b.WriteString("\n- " + i.Line())
 	}

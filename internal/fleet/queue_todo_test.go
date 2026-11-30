@@ -76,10 +76,12 @@ func TestQueueGateAndSession(t *testing.T) {
 }
 
 // A finished agent's done goes through once its held tweak reached it
-// (fleet 2026-11-26): fleet's refusal, sent back the way `fleet send
-// --queue` does, is no new tweak, so repeated dones in one turn list the
-// same one item; and the held prompt the ACP host sent at turn end counts
-// as had though the board never saw the agent go idle.
+// (fleet 2026-11-26, 2026-11-30): fleet's refusal, sent back the way `fleet
+// send --queue` does, is no new tweak; it lists the tweak's text, so the
+// agent has had it and its next done in the same turn passes instead of
+// bouncing to the admiral. A tweak queued after the refusal still refuses
+// until the held prompt the ACP host sent at turn end shows it had,
+// though the board never saw the agent go idle.
 func TestRefusedDoneDoesNotGrowQueue(t *testing.T) {
 	memTodo = todotest.New()
 	t.Cleanup(func() { memTodo = nil })
@@ -91,22 +93,22 @@ func TestRefusedDoneDoesNotGrowQueue(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	const fyi = "FYI: write the result file"
-	f.Tweak("w", todo.Queued, fyi)
-	for i := range MaxDoneBounces {
+	const fyi, late = "FYI: write the result file", "also link the page"
+	for _, want := range []string{fyi, late} {
+		f.Tweak("w", todo.Queued, want)
 		note, err := f.Report("w", "done", "finished")
-		if err != nil || !Refused(note) || strings.Count(note, "\n- ") != 1 || !strings.Contains(note, fyi) {
-			t.Fatalf("done %d: err %v note %q", i+1, err, note)
+		if err != nil || !Refused(note) || strings.Count(note, "\n- ") != 1 || !strings.Contains(note, want) {
+			t.Fatalf("done with %q open: err %v note %q", want, err, note)
 		}
-		if is, _ := memTodo.Queue(t.Context(), "w"); len(is) != 1 || is[0].Description != fyi {
-			t.Fatalf("done %d: queue grew: %+v", i+1, is)
+		if is, _ := memTodo.Queue(t.Context(), "w"); len(is) != 1 || is[0].Description != want {
+			t.Fatalf("done with %q open: queue %+v", want, is)
 		}
 	}
 	tx := acphost.TranscriptPath(f.Home, "w")
 	if err := os.MkdirAll(filepath.Dir(tx), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	line, _ := json.Marshal(acphost.Entry{At: time.Now(), Kind: acphost.KindUser, Text: fyi + "\n\n[fleet] Your done report was not accepted: ..."})
+	line, _ := json.Marshal(acphost.Entry{At: time.Now(), Kind: acphost.KindUser, Text: late + "\n\n[fleet] Your done report was not accepted: ..."})
 	if err := os.WriteFile(tx, append(line, '\n'), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -115,6 +117,32 @@ func TestRefusedDoneDoesNotGrowQueue(t *testing.T) {
 	}
 	if is, _ := memTodo.Queue(t.Context(), "w"); len(is) != 0 {
 		t.Fatalf("queue after accepted done: %+v", is)
+	}
+}
+
+// The real flow of 2026-11-30: a queued tweak arrives while the agent works,
+// its done is refused with the tweak listed, it does the tweak in the same
+// turn and reports done again: that done passes and closes the tweak.
+func TestRefusedTweakCountsAsHad(t *testing.T) {
+	memTodo = todotest.New()
+	t.Cleanup(func() { memTodo = nil })
+	f, _, _, _ := gateFleet(t, "pro")
+	f.Tell = func(string, string) error { return nil } // the ACP host holds it until the turn ends
+	if err := f.Store.Update(func(b *board.Board) error {
+		b.Agents["w"].Status, b.Agents["w"].StatusSince = "working", time.Now()
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	f.Tweak("w", todo.Queued, "put one clear answer at the top")
+	if note, err := f.Report("w", "done", "sized all picks"); err != nil || !Refused(note) {
+		t.Fatalf("first done: err %v note %q", err, note)
+	}
+	if _, err := f.Report("w", "done", "top answer added"); err != nil || !strings.HasPrefix(lastReport(t, f), "done: ") {
+		t.Fatalf("second done: err %v report %q", err, lastReport(t, f))
+	}
+	if is, _ := memTodo.Queue(t.Context(), "w"); len(is) != 0 {
+		t.Fatalf("handled tweak still queued: %+v", is)
 	}
 }
 

@@ -3,6 +3,7 @@ package fleet
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -161,9 +162,11 @@ func tweakKind(d string) string {
 // its turn ends, so it has had those added before its previous report or
 // the start of this turn, whichever is later, and those its ACP host's
 // transcript shows sent (a held prompt starts the next turn at once, so
-// the board may never see the turn change). A refused done is no report
-// here: the agent is still in the turn the gate sent it back to.
-func (f *Fleet) queueClose(name string) (left []todo.Item) {
+// the board may never see the turn change), and those the gate's last
+// refusal listed, unless the summary's "queue:" line says the agent left
+// them open. A refused done is no report here: the agent is still in the
+// turn the gate sent it back to.
+func (f *Fleet) queueClose(name, summary string) (left []todo.Item) {
 	a, ok := f.Store.Load().Agents[name]
 	if !ok {
 		return nil
@@ -174,6 +177,10 @@ func (f *Fleet) queueClose(name string) (left []todo.Item) {
 	}
 	if a.Status == "working" && a.StatusSince.After(since) {
 		since = a.StatusSince
+	}
+	var shown []string
+	if !queueException(summary) {
+		shown = a.TweaksShown
 	}
 	now := time.Now()
 	by := f.sessions(name)
@@ -190,7 +197,7 @@ func (f *Fleet) queueClose(name string) (left []todo.Item) {
 			cut := now
 			if i.Kind == todo.Queued {
 				cut = since
-				if acphost.SentSince(tx, i.Entry, i.Description) {
+				if slices.Contains(shown, i.UUID) || acphost.SentSince(tx, i.Entry, i.Description) {
 					cut = now
 				}
 			}

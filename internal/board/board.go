@@ -90,6 +90,10 @@ type Agent struct {
 	// DoneBounces counts the done reports fleet sent back because the
 	// agent's own work was left behind (ADR-160).
 	DoneBounces int `json:"done_bounces,omitempty"`
+	// TweaksShown are the queued tweaks (item UUIDs) fleet's last refusal
+	// of a done listed: the refusal gives each one's text, so they have
+	// reached the agent (ADR-164).
+	TweaksShown []string `json:"tweaks_shown,omitempty"`
 	// Model is the model the agent runs (ADR-100). A queued agent keeps the
 	// model its spawn named, "" being none; once started it holds the model
 	// fleet launched it with, which wake reuses. "" on a started agent
