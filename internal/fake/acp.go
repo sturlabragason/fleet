@@ -17,6 +17,8 @@ package fake
 //	           then completed after the [slow] gap
 //	[rich]     a thought, a tool call pending then completed after the [slow]
 //	           gap, and a markdown reply, for looking at the pane (ADR-85)
+//	[plan]     a plan_update, a tool call with a diff, a notice, a compaction,
+//	           then the plan completed (ADR-229)
 //
 // While the file named by FAKE_ACP_NET exists, session/new, load, resume
 // and prompt fail with the error copilot gives without a network (the
@@ -668,6 +670,9 @@ func (s *server) work(ss *session, t *turn, text string) acp.StopReason {
 		s.update(id, acp.SessionUpdate{Kind: acp.UpdateToolCallUpdate, ToolCallID: call, Name: acp.SubagentTool,
 			RawInput: in, Status: "completed"})
 		return ""
+	}
+	if strings.Contains(text, "[plan]") {
+		return s.planTurn(id, call, pause)
 	}
 	if strings.Contains(text, "[rich]") {
 		s.update(id, acp.SessionUpdate{Kind: acp.UpdateAgentThought, Content: raw(acp.TextBlock(

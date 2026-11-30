@@ -283,7 +283,7 @@ func (f *Fleet) syncTeams(panes []tmux.PaneInfo) {
 
 func (f *Fleet) classify(a *board.Agent, alive, dead bool, pane, ck string, now time.Time) string {
 	if !alive {
-		a.Stuck = nil // nothing to grind on without a pane
+		a.Stuck, a.Plan = nil, "" // nothing to grind on without a pane
 		if pending(a.Status) {
 			return keepPending(a, now)
 		}

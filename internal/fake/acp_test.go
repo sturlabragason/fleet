@@ -350,6 +350,25 @@ func testMainWithoutACPIsTheTUIFake(t *testing.T) {
 	}
 }
 
+func TestACPPlan(t *testing.T) {
+	h := startACP(t, ACPOptions{})
+	newSession(h, plainInit)
+	h.send(prompt(3, "x [plan]"))
+	up := func(u string) string {
+		return `{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":` + u + `}}`
+	}
+	plan := func(a, b string) string {
+		return up(`{"sessionUpdate":"plan_update","plan":{"type":"items","planId":"p1","entries":[` +
+			`{"content":"Read notes","priority":"high","status":"` + a + `"},{"content":"Edit notes","priority":"medium","status":"` + b + `"}]}}`)
+	}
+	h.expect(msg("fake: x [plan]"), plan("in_progress", "pending"),
+		up(`{"sessionUpdate":"tool_call","content":[{"newText":"a\nb\n","oldText":"a\n","path":"notes.md","type":"diff"}],"toolCallId":"call_1","title":"Edit notes.md","kind":"edit","status":"completed"}`),
+		up(`{"sessionUpdate":"notice","title":"fake notice","severity":"info"}`),
+		up(`{"sessionUpdate":"compaction_update","status":"completed","compactionId":"c1"}`),
+		plan("completed", "completed"),
+		stop(3, "end_turn"))
+}
+
 func TestACPInvoke(t *testing.T) {
 	h := startACP(t, ACPOptions{})
 	newSession(h, plainInit)

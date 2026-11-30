@@ -149,6 +149,10 @@ func TestInitializeParams(t *testing.T) {
 			if got["protocolVersion"] != float64(1) || caps["terminal"] != false {
 				t.Errorf("params %s", m.Params)
 			}
+			sess, _ := caps["session"].(map[string]any)
+			if caps["plan"] == nil || sess["notices"] == nil || sess["compaction"] == nil {
+				t.Errorf("plan, notices and compaction not offered: %v", caps)
+			}
 			fs := caps["fs"].(map[string]any)
 			if fs["readTextFile"] != false || fs["writeTextFile"] != false {
 				t.Errorf("fs %v", fs)

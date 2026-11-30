@@ -23,7 +23,7 @@ func render(e Entry) string {
 		if e.Status != "" {
 			s += " (" + e.Status + ")"
 		}
-		return s
+		return s + diffText(e.Diffs)
 	case KindPermission:
 		var b strings.Builder
 		b.WriteString("? " + clip(e.Title))
@@ -44,6 +44,8 @@ func render(e Entry) string {
 		if e.Status == "error" {
 			return "! status error"
 		}
+	case KindPlan, KindNotice, KindCompaction:
+		return renderPlan(e)
 	}
 	return ""
 }

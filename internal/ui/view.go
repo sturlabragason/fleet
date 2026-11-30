@@ -372,6 +372,9 @@ func (m *Model) tile(a *board.Agent, tw int) string {
 	if a.Asking() {
 		st += " · question"
 	}
+	if a.Plan != "" {
+		st += " · plan " + a.Plan
+	}
 	if noReport != "" {
 		st += " · no report"
 	}

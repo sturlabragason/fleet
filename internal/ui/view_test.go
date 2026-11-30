@@ -406,6 +406,17 @@ func TestCardSaysNoReport(t *testing.T) {
 	}
 }
 
+// An ACP agent's plan progress shows on its tile's state line (ADR-229).
+func TestCardShowsPlanProgress(t *testing.T) {
+	zone.NewGlobal()
+	m, _ := overview(120, 30, 1)
+	m.agents[0].Status, m.agents[0].Plan = "working", "3/7"
+	m.setAgents(m.agents)
+	if v := ansi.Strip(m.View().Content); !strings.Contains(v, "working · plan 3/7") {
+		t.Fatalf("card should say working · plan 3/7:\n%s", v)
+	}
+}
+
 // The header counts open asks only, with the oldest one's age (ADR-130).
 func TestWaitBadge(t *testing.T) {
 	now := time.Now()

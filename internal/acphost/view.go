@@ -11,6 +11,7 @@ import (
 
 	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/sturlabragason/fleet/internal/acp"
 )
 
 // The pane when it is a terminal (ADR-82, ADR-85, ADR-121): a header with
@@ -49,7 +50,8 @@ type block struct {
 	text, title, status string
 	sub, answer         string
 	options             []string
-	w                   int // width lines was drawn for; 0 means draw again
+	diffs               []acp.DiffStat // a tool call's file changes (ADR-229)
+	w                   int            // width lines was drawn for; 0 means draw again
 	lines               []segLine
 }
 
@@ -66,6 +68,7 @@ type view struct {
 	tools                 map[string]*block // tool call id → its line
 	asks                  map[string]*block // tool call id → its open question
 	queued                []string          // prompts held until the turn ends
+	plan                  []acp.PlanEntry   // the agent's current plan (ADR-229)
 	ed                    editor
 	dirty                 bool  // the box changed since the last draw
 	inTop                 int   // first box row shown, when it is taller than its room
@@ -123,14 +126,31 @@ func (v *view) add(e Entry) {
 			if e.Sub != "" {
 				b.sub = e.Sub
 			}
+			if len(e.Diffs) > 0 {
+				b.diffs = e.Diffs
+			}
 			b.w = 0
 			break
 		}
-		b := &block{kind: KindTool, title: e.Title, status: e.Status, sub: e.Sub}
+		b := &block{kind: KindTool, title: e.Title, status: e.Status, sub: e.Sub, diffs: e.Diffs}
 		v.push(b)
 		if e.ToolID != "" {
 			v.tools[e.ToolID] = b
 		}
+	case KindPlan:
+		v.setPlan(e.Plan)
+	case KindNotice:
+		v.push(&block{kind: KindNotice, title: e.Title, text: e.Text, status: e.Status})
+	case KindCompaction:
+		// A compaction's line changes in place, like a tool call's.
+		key := "compaction:" + e.ToolID
+		if b := v.tools[key]; b != nil {
+			b.status, b.text, b.w = e.Status, e.Text, 0
+			break
+		}
+		b := &block{kind: KindCompaction, status: e.Status, text: e.Text}
+		v.push(b)
+		v.tools[key] = b
 	case KindPermission:
 		b := &block{kind: KindPermission, title: e.Title}
 		for _, o := range e.Options {
@@ -421,6 +441,7 @@ func (v *view) frame(w, h int) (rows []string, cx, cy int) {
 		bottom = append(bottom, "") // drawn once the scroll is known
 	}
 	if h >= 8 {
+		bottom = append(bottom, v.planRows(w, h)...)
 		bottom = append(bottom, v.queue(w)...)
 	}
 	bottom = append(bottom, input...)
@@ -504,7 +525,7 @@ func (v *view) body(w, n int) ([]string, int) {
 // compact kinds sit on consecutive lines; anything else gets a blank line.
 func compact(kind string) bool {
 	switch kind {
-	case KindTool, KindAnswer, KindCancel, KindSession, "note":
+	case KindTool, KindAnswer, KindCancel, KindSession, "note", KindPlan, KindNotice, KindCompaction:
 		return true
 	}
 	return false
@@ -578,6 +599,7 @@ func (v *view) lines(b *block, w int) []segLine {
 		if b.status == "failed" {
 			segs = append(segs, seg{" failed", sty{fg: pl.err}})
 		}
+		segs = append(segs, v.diffSegs(b.diffs)...)
 		ls := wrap(segs, w-1, append(ind(2), seg{g + " ", sty{fg: c, bold: true}}), ind(4))
 		if len(ls) > 2 {
 			ls = ls[:2]
@@ -603,6 +625,12 @@ func (v *view) lines(b *block, w int) []segLine {
 		add(wrap([]seg{{"⊘ cancel sent", sty{fg: pl.dim}}}, w, ind(2), ind(4)), "")
 	case KindSession:
 		add(wrap([]seg{{glyphNote + " session " + b.title + " " + b.text, sty{fg: pl.faint}}}, w, ind(2), ind(4)), "")
+	case KindNotice:
+		add([][]seg{clipSegs(v.noticeSegs(b), w)}, "")
+	case KindCompaction:
+		add([][]seg{clipSegs(v.compactionSegs(b), w)}, "")
+	case KindPlan:
+		add([][]seg{clipSegs([]seg{{"  " + glyphDone + " ", sty{fg: pl.dim, bold: true}}, {b.text, sty{fg: pl.dim}}}, w)}, "")
 	case KindError:
 		v.errorLines(b, w, strings.TrimRight(b.text, "\n "), add)
 	case "note":

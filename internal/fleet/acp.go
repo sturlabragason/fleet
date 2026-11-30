@@ -546,6 +546,7 @@ func (f *Fleet) classifyACP(a *board.Agent, dead bool, pane string, now time.Tim
 	// before it kills the pane. Reading the stopping host's state now would
 	// undo the park and put the pane back, and the agent would go gone.
 	if a.Status == string(status.Parked) && a.PaneID == "" && now.Sub(a.StatusSince) < ACPStopWait+parkSettle {
+		a.Plan = ""
 		return a.Status
 	}
 	a.PaneID = pane
@@ -559,7 +560,7 @@ func (f *Fleet) classifyACP(a *board.Agent, dead bool, pane string, now time.Tim
 		a.UserAt = tr.UserAt
 	}
 	if dead {
-		a.Stuck = nil
+		a.Stuck, a.Plan = nil, ""
 		a.LastLine = "process exited"
 		if tr.Error != "" {
 			a.LastLine = status.Cut(tr.Error, 200)
@@ -570,6 +571,7 @@ func (f *Fleet) classifyACP(a *board.Agent, dead bool, pane string, now time.Tim
 		a.LastLine = tr.Line
 	}
 	s, ok := status.ReadState(status.StateDir(f.Home), a.Name)
+	a.Plan = s.Plan
 	h := fnv.New64a()
 	fmt.Fprint(h, tr.Size, s.At.UnixNano(), s.Status)
 	sum := h.Sum64()

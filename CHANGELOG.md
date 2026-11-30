@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-11-30
 
+- An ACP agent's pane shows its plan above the input (`plan 3/7 · ▸ current step`), notices and context compaction as one line each, and `path +N −M` for each file a tool call edits; its tile reads `working · plan 3/7` (ADR-229)
 - The admiral can run over ACP: put `driver = "acp"` under `[admiral]` in config.toml and run `fleet admiral restart`; reports then wait until its turn ends instead of being typed into the input box, and never land as plan-mode prompts (ADR-227)
 - Workers and the release skill now wait for CI with `gh run watch --interval 30` instead of the 3-second default, so several agents waiting at once no longer use up the shared GitHub API rate limit
 - `fleet merge` no longer refuses because of unrelated uncommitted files in the `main` checkout; it stops only when one of them is a file the branch changes, and names it (ADR-48)

@@ -120,6 +120,9 @@ const (
 	KindSession    = "session"    // session started/loaded/resumed: SessionID
 	KindUsage      = "usage"      // a turn's token use, when the agent reports it: Usage
 	KindCancel     = "cancel"     // a cancel of the running turn, from the pane
+	KindPlan       = "plan"       // the agent's current plan, all entries: Plan (none: no plan)
+	KindNotice     = "notice"     // a notice: Status is its severity, Title, Text its detail
+	KindCompaction = "compaction" // a context compaction: ToolID is its id, Status, Text its error
 )
 
 // ByPane marks an entry the user made by typing in the agent's pane
@@ -139,6 +142,9 @@ type Entry struct {
 	// Sub names the subagent a tool call starts (agy's invoke_subagent).
 	Sub   string     `json:"sub,omitempty"`
 	Usage *acp.Usage `json:"usage,omitempty"`
+	// Plan is a KindPlan's entries, Diffs a tool call's file changes.
+	Plan  []acp.PlanEntry `json:"plan,omitempty"`
+	Diffs []acp.DiffStat  `json:"diffs,omitempty"`
 	// By is ByPane for a prompt, answer or cancel typed in the pane;
 	// empty for fleet's own (control socket).
 	By string `json:"by,omitempty"`

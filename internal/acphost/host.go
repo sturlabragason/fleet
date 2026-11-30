@@ -20,7 +20,6 @@ import (
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/proc"
 	"github.com/sturlabragason/fleet/internal/spend"
-	"github.com/sturlabragason/fleet/internal/status"
 )
 
 // Config is one host's agent: who it is, what to start and where.
@@ -175,6 +174,7 @@ type host struct {
 	inflight  int               // prompts sent and not yet answered
 	titles    map[string]string // tool call id → title
 	subs      map[string]string // tool call id → the subagent it starts
+	plans     planBook          // plans and compactions seen (ADR-229)
 	buf       struct {
 		kind   string
 		replay bool
@@ -396,11 +396,7 @@ func (h *host) apply(s trackState) {
 		h.flush()
 	}
 	h.state = s
-	if err := status.WriteState(status.StateDir(h.home), h.cfg.Name, status.State{
-		Status: status.Status(s.Status), WaitingFor: s.WaitingFor, Event: s.Event, At: time.Now(),
-	}); err != nil {
-		logx.For("acphost").Warn("write state", "agent", h.cfg.Name, "err", err)
-	}
+	h.writeState()
 	h.emit(Entry{Kind: KindStatus, Status: s.Status, Text: s.Event}, true)
 }
 
@@ -482,12 +478,19 @@ func (h *host) SessionUpdate(n acp.SessionNotification) {
 			sub = s
 			h.subs[u.ToolCallID] = s
 		}
-		if u.Kind == acp.UpdateToolCall || u.Status != "" || u.Title != "" {
+		diffs := h.diffs(u)
+		if u.Kind == acp.UpdateToolCall || u.Status != "" || u.Title != "" || len(diffs) > 0 {
 			if title == "" {
 				title = u.ToolCallID
 			}
-			h.emit(Entry{Kind: KindTool, Title: title, Status: u.Status, ToolID: u.ToolCallID, Sub: sub}, !h.replaying)
+			h.emit(Entry{Kind: KindTool, Title: title, Status: u.Status, ToolID: u.ToolCallID, Sub: sub, Diffs: diffs}, !h.replaying)
 		}
+	case acp.UpdatePlan, acp.UpdatePlanUpdate, acp.UpdatePlanRemoved:
+		h.planUpdate(u)
+	case acp.UpdateNotice:
+		h.notice(u)
+	case acp.UpdateCompaction, acp.UpdateCompactionSummary:
+		h.compaction(u)
 	}
 	if !h.replaying {
 		h.apply(h.tr.Update(u))

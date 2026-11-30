@@ -37,6 +37,9 @@ type Agent struct {
 	Hash        uint64    `json:"hash"`
 	LastChange  time.Time `json:"last_change"`
 	Created     time.Time `json:"created"`
+	// Plan is an ACP agent's plan progress, "3/7", from its state file
+	// while it has an unfinished plan (ADR-229).
+	Plan string `json:"plan,omitempty"`
 	// Subagents come from the tool's session event log (DESIGN.md §4
 	// Subagents); SubLogOffset is how far that log has been read.
 	Subagents    []status.Subagent `json:"subagents,omitempty"`

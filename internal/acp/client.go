@@ -149,6 +149,10 @@ func (cl *Client) Initialize(ctx context.Context, copilotEvents bool) (Initializ
 	p := InitializeParams{
 		ProtocolVersion: ProtocolVersion,
 		ClientInfo:      &Implementation{Name: "fleet"},
+		ClientCapabilities: ClientCapabilities{
+			Plan:    &struct{}{},
+			Session: &SessionCaps{Notices: &struct{}{}, Compaction: &struct{}{}},
+		},
 	}
 	if copilotEvents {
 		p.ClientCapabilities.Meta = map[string]any{

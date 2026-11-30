@@ -76,11 +76,22 @@ type InitializeParams struct {
 }
 
 // ClientCapabilities: fleet offers no file system and no terminal, so the
-// agent uses its own tools. Meta carries Copilot's event opt-in.
+// agent uses its own tools. Meta carries Copilot's event opt-in. Plan and
+// Session say fleet draws plan_update/plan_removed, notices and compaction
+// (ADR-229).
 type ClientCapabilities struct {
 	FS       FSCapability   `json:"fs"`
 	Terminal bool           `json:"terminal"`
+	Plan     *struct{}      `json:"plan,omitempty"`
+	Session  *SessionCaps   `json:"session,omitempty"`
 	Meta     map[string]any `json:"_meta,omitempty"`
+}
+
+// SessionCaps is the client's session capabilities: each present object
+// opts in to its session updates.
+type SessionCaps struct {
+	Notices    *struct{} `json:"notices,omitempty"`
+	Compaction *struct{} `json:"compaction,omitempty"`
 }
 
 // FSCapability says which fs/* methods the client serves.
@@ -353,6 +364,16 @@ type SessionUpdate struct {
 	Meta json.RawMessage `json:"_meta,omitempty"`
 	// ConfigOptions is a config_option_update's full list of options.
 	ConfigOptions []ConfigOption `json:"configOptions,omitempty"`
+	// Plan is a plan_update's plan, PlanID a plan_removed's plan (ADR-229).
+	Plan   json.RawMessage `json:"plan,omitempty"`
+	PlanID string          `json:"planId,omitempty"`
+	// Severity and Description are a notice's; its text is Title.
+	Severity    string `json:"severity,omitempty"`
+	Description string `json:"description,omitempty"`
+	// CompactionID names a compaction_update or compaction_summary_chunk;
+	// Error is a failed compaction's reason.
+	CompactionID string `json:"compactionId,omitempty"`
+	Error        string `json:"error,omitempty"`
 }
 
 // Cost is a usage_update's cumulative session cost.

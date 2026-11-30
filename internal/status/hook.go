@@ -28,6 +28,9 @@ type State struct {
 	Background    []string `json:"background,omitempty"`
 	Transcript    string   `json:"transcript,omitempty"`
 	TranscriptOff int64    `json:"transcript_off,omitempty"`
+	// Plan is an ACP agent's plan progress, "3/7", while it has an
+	// unfinished plan (ADR-229).
+	Plan string `json:"plan,omitempty"`
 }
 
 // hookEvents maps a tool hook name to the status it implies. Claude Code's
