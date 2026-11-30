@@ -81,6 +81,7 @@ type view struct {
 	menu  cmdMenu // the slash-command menu (ADR-230)
 
 	bordered bool // tmux's pane border names the agent: no header row
+	steers   bool // Enter steers a running turn, Ctrl-Q holds (the admiral, ADR-233)
 	focus    int  // 1 focused, -1 not, 0 not reported (hints shown)
 
 	shown    []string  // rows on screen, to write only what changed
@@ -786,10 +787,17 @@ func (v *view) queue(w int) []string {
 func (v *view) hint(w int) string {
 	pl := v.pal
 	enter := "send"
-	if v.status == "working" || v.status == "waiting" {
+	busy := v.status == "working" || v.status == "waiting"
+	if busy {
 		enter = "queue"
+		if v.steers {
+			enter = "steer"
+		}
 	}
 	items := [][2]string{{"Enter", enter}, {"Esc", "cancel turn"}, {"Ctrl-T", "take over"}, {"Ctrl-V", "image"}, {"PgUp/PgDn", "scroll"}, {"Alt-Enter", "newline"}}
+	if busy && v.steers {
+		items = slices.Insert(items, 1, [2]string{"Ctrl-Q", "queue"})
+	}
 	if len(v.queued) > 0 {
 		items = append(items[:1], append([][2]string{{"↑", "edit queued"}}, items[1:]...)...)
 	}

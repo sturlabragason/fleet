@@ -134,3 +134,29 @@ func TestStopAdmiralHost(t *testing.T) {
 	}
 	(&Fleet{Home: t.TempDir()}).StopAdmiralHost("main") // no host: returns at once
 }
+
+// An ACP admiral's fleet_wait polls its host for held prompts, as an ACP
+// agent's does; a tmux admiral has nothing to poll (ADR-233).
+func TestQueuedTakerACPAdmiral(t *testing.T) {
+	for _, driver := range []string{board.DriverACP, ""} {
+		t.Run("driver="+driver, func(t *testing.T) {
+			f := squadFleet(t)
+			if err := supervisor.Save(f.Home, supervisor.Session{SessionID: "S1", Driver: driver}); err != nil {
+				t.Fatal(err)
+			}
+			h := &stubHost{}
+			h.serve(t, f.Home, "admiral")
+			take := f.QueuedTaker("admiral")
+			if (take != nil) != (driver == board.DriverACP) {
+				t.Fatalf("taker set = %v for driver %q", take != nil, driver)
+			}
+			if take == nil {
+				return
+			}
+			take()
+			if !slices.Contains(h.ops(), acphost.OpTake) {
+				t.Fatalf("ops %q, want a take", h.ops())
+			}
+		})
+	}
+}

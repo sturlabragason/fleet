@@ -2,6 +2,7 @@ package acphost
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -172,6 +174,7 @@ type host struct {
 	pending   []string          // prompts that came before the session was ready
 	queued    []queuedPrompt    // prompts that came while a turn ran (ADR-118)
 	inflight  int               // prompts sent and not yet answered
+	tookAt    time.Time         // last OpTake: the agent's fleet_wait is polling (ADR-233)
 	titles    map[string]string // tool call id → title
 	subs      map[string]string // tool call id → the subagent it starts
 	plans     planBook          // plans and compactions seen (ADR-229)
@@ -221,6 +224,7 @@ func run(ctx context.Context, cfg Config, start starter, tr stateTracker) error 
 			prof = filepath.Base(cfg.Argv[0])
 		}
 		h.con = newView(h.out, cfg.Size, cfg.Color, cfg.Name, prof)
+		h.con.steers = cfg.Admiral
 		if cfg.Bordered {
 			// fleet's tmux reports focus changes but not the focus a pane
 			// starts with: hints wait for the first focus in.
@@ -611,8 +615,12 @@ func (h *host) answer(n int, id, by string) error {
 	return nil
 }
 
-// queuedPrompt is a prompt held until the running turn ends.
-type queuedPrompt struct{ text, by string }
+// queuedPrompt is a prompt held until the running turn ends. steer marks
+// a line the admiral's pane held only for its fleet_wait to take (ADR-233).
+type queuedPrompt struct {
+	text, by string
+	steer    bool
+}
 
 // prompt sends text as a prompt and says how (a Delivery value). Before
 // the session is ready it is queued and sent once it is; during a turn it
@@ -635,7 +643,7 @@ func (h *host) prompt(text, by string) (string, error) {
 		return DeliveryQueued, nil
 	}
 	if h.inflight > 0 {
-		h.queued = append(h.queued, queuedPrompt{text, by})
+		h.queued = append(h.queued, queuedPrompt{text: text, by: by})
 		if h.con == nil {
 			h.emit(Entry{Kind: KindUser, Text: shown(text) + "  (queued until the turn ends)"}, false)
 		}
@@ -667,11 +675,16 @@ func (h *host) sendQueued() {
 }
 
 // drainQueued empties the queue and returns what it held and who typed it
-// all ("" when not one typist). Caller holds mu.
+// all ("" when not one typist). What the user typed in the pane comes
+// first, then the rest in order: the user is ahead of fleet's notices
+// (ADR-233). Caller holds mu.
 func (h *host) drainQueued() (texts []string, by string) {
 	if len(h.queued) == 0 {
 		return nil, ""
 	}
+	slices.SortStableFunc(h.queued, func(a, b queuedPrompt) int {
+		return cmp.Compare(paneRank(a.by), paneRank(b.by))
+	})
 	by = h.queued[0].by
 	for _, q := range h.queued {
 		texts = append(texts, q.text)
@@ -689,6 +702,7 @@ func (h *host) drainQueued() (texts []string, by string) {
 func (h *host) take() []string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.tookAt = time.Now()
 	texts, by := h.drainQueued()
 	if len(texts) == 0 {
 		return nil
@@ -792,7 +806,7 @@ func (h *host) sendNow(text, by string) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if text != "" { // queued only now, so a failed cancel sends nothing
-		h.queued = append(h.queued, queuedPrompt{text, by})
+		h.queued = append(h.queued, queuedPrompt{text: text, by: by})
 	}
 	h.sendQueued() // the held ones may already be gone with the cancelled turn's return
 	return nil
@@ -959,7 +973,7 @@ func (h *host) input(r io.Reader) {
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 64<<10), 1<<20)
 	for sc.Scan() {
-		h.submit(sc.Text())
+		h.submit(sc.Text(), false)
 	}
 }
 

@@ -111,8 +111,10 @@ func (h *host) keys(r io.Reader) {
 			paste = append(paste, b)
 		case b == '\r':
 			if !con.menuComplete(true) {
-				h.submit(con.take())
+				h.submit(con.take(), false)
 			}
+		case b == 0x11: // Ctrl-Q: hold the line until the turn ends, as Copilot CLI's enqueue
+			h.submit(con.take(), true)
 		case b == '\n': // Ctrl-J
 			con.edit(func(e *editor) { e.insert('\n') })
 		case b == 0x03: // Ctrl-C clears the box, else cancels; never stops the agent
@@ -363,8 +365,9 @@ func csi(next func() (byte, bool)) string {
 }
 
 // submit sends a typed line: a number answers the open question, anything
-// else is a prompt.
-func (h *host) submit(line string) {
+// else is a prompt. During a turn the admiral's pane steers it unless hold
+// is set (Ctrl-Q, ADR-233); every other pane holds it until the turn ends.
+func (h *host) submit(line string, hold bool) {
 	line = strings.TrimSpace(line)
 	if line == "" {
 		return
@@ -377,7 +380,11 @@ func (h *host) submit(line string) {
 		err = h.answer(n, "", ByPane)
 	} else {
 		var d string
-		if d, err = h.prompt(line, ByPane); err == nil {
+		send := h.prompt
+		if h.cfg.Admiral && !hold {
+			send = func(text, _ string) (string, error) { return h.paneSteer(text) }
+		}
+		if d, err = send(line, ByPane); err == nil {
 			h.userPrompt(line, d == DeliveryQueued)
 		}
 	}

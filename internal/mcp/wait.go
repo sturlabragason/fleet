@@ -158,7 +158,7 @@ func RenderWait(r WaitResult, waited time.Duration, readWith string) string {
 	}
 	var b strings.Builder
 	if len(r.Prompts) > 0 {
-		fmt.Fprintf(&b, "a prompt for you arrived after %s (from the user or the admiral, sent to your pane while you waited; it is delivered here and will not come again, so act on it now):\n\n%s\n", waited, strings.Join(r.Prompts, "\n\n"))
+		fmt.Fprintf(&b, "a prompt for you arrived after %s (from the user, the admiral or fleet, sent to your pane while you waited; it is delivered here and will not come again, so act on it now):\n\n%s\n", waited, strings.Join(r.Prompts, "\n\n"))
 	}
 	ms := r.Msgs
 	if len(ms) == 0 {
@@ -183,8 +183,12 @@ func RenderWait(r WaitResult, waited time.Duration, readWith string) string {
 }
 
 // wait is fleet_wait on box for the admiral, a leader or an agent.
-// prompts is the agent's fleet.QueuedTaker, nil for the admiral.
+// prompts is the agent's fleet.QueuedTaker; nil takes the box's own, which
+// an admiral on ACP has (ADR-233).
 func (s *Server) wait(box, readWith string, a args, prompts func() []string) (string, error) {
+	if prompts == nil {
+		prompts = s.F.QueuedTaker(box)
+	}
 	d, err := WaitTimeout(time.Duration(a.TimeoutS) * time.Second)
 	if err != nil {
 		return "", err

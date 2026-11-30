@@ -417,11 +417,12 @@ func (f *Fleet) SendNow(name, text string) error {
 	return nil
 }
 
-// QueuedTaker is what an agent's fleet_wait polls for prompts held by its
-// ACP host while its turn stays open in the wait: each call takes them out
-// of the host's queue. nil for an agent that does not run over ACP.
+// QueuedTaker is what an agent's or an ACP admiral's fleet_wait polls for
+// prompts held by its ACP host while its turn stays open in the wait: each
+// call takes them out of the host's queue (ADR-233 for the admiral, name
+// its mailbox). nil for one that does not run over ACP.
 func (f *Fleet) QueuedTaker(name string) func() []string {
-	if !f.isACP(name) {
+	if !f.isACP(name) && !f.admiralOnACP(name) {
 		return nil
 	}
 	return func() []string {
