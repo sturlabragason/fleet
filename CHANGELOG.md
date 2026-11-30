@@ -9,6 +9,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 ## 2026-11-30
 
 - Workers and the release skill now wait for CI with `gh run watch --interval 30` instead of the 3-second default, so several agents waiting at once no longer use up the shared GitHub API rate limit
+- `fleet merge` no longer refuses because of unrelated uncommitted files in the `main` checkout; it stops only when one of them is a file the branch changes, and names it (ADR-48)
 - `fleet burn`: an agy model group nobody has used yet (100% left, no reset time) is now planned for burning instead of being skipped as "reset time unknown" (ADR-190)
 - `fleet burn`: `[burn.<profile>] group` takes a list, such as `["gemini", "claude"]`, and burns each agy model group on its own reset window. `group_models = { claude = "claude-opus-5-5-high" }` sets the model each group's agents run (ADR-190)
 - `fleet burn`: `[burn.<profile>] group = "claude"` makes the planner follow one agy model group instead of whichever group resets first (ADR-190)

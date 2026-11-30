@@ -236,6 +236,55 @@ func TestMergeRefusesDirtyOrMain(t *testing.T) {
 	}
 }
 
+// Uncommitted files in the main checkout refuse the merge only when the branch
+// changes them too, untracked ones included; anything else is left alone.
+func TestMergeDirtyMainOnlyOnOverlap(t *testing.T) {
+	cases := []struct {
+		name, file, body string
+		refuse           bool
+	}{
+		{name: "unrelated tracked", file: "CHANGELOG.md", body: "# local\n"},
+		{name: "unrelated untracked", file: "scratch.txt", body: "x\n"},
+		{name: "same tracked", file: "code.go", body: "package code\n\nconst A = 7\n", refuse: true},
+		{name: "same untracked", file: "a.go", body: "package local\n", refuse: true},
+		// Untracked in both checkouts: the merge never writes it.
+		{name: "untracked in both", file: "notes.txt", body: "mine\n"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			repo, wts := mergeRepo(t, "a")
+			write(t, wts["a"], "code.go", "package code\n\nconst A = 2\n")
+			write(t, wts["a"], "a.go", "package a\n")
+			run(t, wts["a"], "add", ".")
+			run(t, wts["a"], "commit", "-q", "-m", "feat: a")
+			write(t, wts["a"], "notes.txt", "agent scratch\n")
+			write(t, repo, c.file, c.body)
+
+			p, err := NewPlan(wts["a"])
+			if err != nil {
+				t.Fatal(err)
+			}
+			steps := strings.Join(p.Steps(), "\n")
+			_, err = Merge(Options{Dir: wts["a"]})
+			if !c.refuse {
+				if err != nil || len(p.BaseDirty) != 0 {
+					t.Fatalf("unrelated dirty file refused the merge: %v %v", err, p.BaseDirty)
+				}
+				if got := read(t, repo, c.file); got != c.body {
+					t.Fatalf("local change lost: %q", got)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), c.file) {
+				t.Fatalf("want a refusal naming %s, got %v", c.file, err)
+			}
+			if !strings.Contains(steps, "uncommitted changes to "+c.file) {
+				t.Fatalf("dry run does not show the refusal:\n%s", steps)
+			}
+		})
+	}
+}
+
 // A failing check stops the merge before main is touched.
 func TestMergeFailedCheckDoesNotTouchMain(t *testing.T) {
 	repo, wts := mergeRepo(t, "a")

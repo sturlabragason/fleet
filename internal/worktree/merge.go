@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -30,6 +31,10 @@ type Plan struct {
 	// Conflicts are the files the rebase onto Base would stop on.
 	Predicted bool     `json:"predicted,omitempty"`
 	Conflicts []string `json:"conflicts,omitempty"`
+	// BaseDirty are the base checkout's uncommitted files, untracked ones
+	// included, that the branch also changes: the merge would overwrite
+	// them, so it refuses. Other uncommitted files there don't matter.
+	BaseDirty []string `json:"base_dirty,omitempty"`
 	ignore    []string
 }
 
@@ -77,6 +82,13 @@ func NewPlan(dir string, ignore ...string) (*Plan, error) {
 	if p.Files, err = Changes(top, ignore...); err != nil {
 		return nil, err
 	}
+	writes, err := mergeWrites(top, base)
+	if err != nil {
+		return nil, err
+	}
+	if p.BaseDirty, err = dirtyOverlap(baseDir, writes); err != nil {
+		return nil, err
+	}
 	if p.Ahead, p.Behind, err = aheadBehind(top, base); err != nil {
 		return nil, err
 	}
@@ -113,6 +125,9 @@ func NewPlan(dir string, ignore ...string) (*Plan, error) {
 // Steps renders the plan as the ordered lines --dry-run prints.
 func (p *Plan) Steps() []string {
 	var s []string
+	if len(p.BaseDirty) > 0 {
+		s = append(s, "stop: "+p.baseDirtyMsg()+"; commit or stash them first")
+	}
 	for _, o := range p.Neighbours {
 		if o.First {
 			s = append(s, fmt.Sprintf("wait for %s (%s): %s — overlaps %s%s",
@@ -185,10 +200,8 @@ func Merge(o Options) (*Plan, error) {
 	} else if len(dirty) > 0 {
 		return p, fmt.Errorf("%s has uncommitted changes: %s", p.Dir, strings.Join(dirty, ", "))
 	}
-	if dirty, err := dirtyFiles(p.BaseDir); err != nil {
-		return p, err
-	} else if len(dirty) > 0 {
-		return p, fmt.Errorf("%s has uncommitted changes: %s", p.BaseDir, strings.Join(dirty, ", "))
+	if len(p.BaseDirty) > 0 {
+		return p, fmt.Errorf("%s", p.baseDirtyMsg())
 	}
 	tries := o.Retries
 	if tries <= 0 {
@@ -244,8 +257,8 @@ func Merge(o Options) (*Plan, error) {
 			logf("checks on " + p.Base)
 			if err := o.Check(p.BaseDir); err != nil {
 				head, _ := revParse(p.BaseDir, p.Base)
-				return p, fmt.Errorf("checks failed on %s after the merge: %w; %s now contains the merge at %s — fix forward, fleet does not reset your %s (ADR-29)",
-					p.Base, err, p.Base, shortSHA(head), p.Base)
+				return p, fmt.Errorf("checks failed on %s after the merge: %w; %s now contains the merge at %s — fix forward, fleet does not reset your %s (ADR-29)%s",
+					p.Base, err, p.Base, shortSHA(head), p.Base, dirtyNote(p.BaseDir))
 			}
 		}
 		return p, nil
@@ -418,6 +431,62 @@ func dirtyFiles(dir string) ([]string, error) {
 		return nil, err
 	}
 	return ParseStatus(out), nil
+}
+
+// mergeWrites are the files merging the worktree's branch into base writes:
+// those committed since the merge base, plus tracked uncommitted ones, which
+// must be committed before the merge. Untracked files never reach base.
+func mergeWrites(top, base string) ([]string, error) {
+	out, err := git(top, "diff", "--name-only", "--no-renames", base+"...HEAD")
+	if err != nil {
+		return nil, err
+	}
+	files, err := dirtyFiles(top)
+	if err != nil {
+		return nil, err
+	}
+	for f := range strings.SplitSeq(out, "\n") {
+		if f = strings.TrimSpace(f); f != "" {
+			files = append(files, f)
+		}
+	}
+	return files, nil
+}
+
+// dirtyOverlap returns the files in want that are uncommitted in dir,
+// untracked ones included.
+func dirtyOverlap(dir string, want []string) ([]string, error) {
+	out, err := git(dir, "status", "--porcelain", "-z", "--untracked-files=all")
+	if err != nil {
+		return nil, err
+	}
+	set := map[string]bool{}
+	for _, f := range want {
+		set[f] = true
+	}
+	var files []string
+	for _, f := range ParseStatus(out) {
+		if set[f] {
+			files = append(files, f)
+		}
+	}
+	sort.Strings(files)
+	return slices.Compact(files), nil
+}
+
+// dirtyNote names the base checkout's uncommitted files, which a failed
+// check there also saw; the same commit passed on the clean branch.
+func dirtyNote(dir string) string {
+	dirty, err := dirtyFiles(dir)
+	if err != nil || len(dirty) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("; %s also has uncommitted changes the check saw: %s", dir, strings.Join(dirty, ", "))
+}
+
+func (p *Plan) baseDirtyMsg() string {
+	return fmt.Sprintf("%s has uncommitted changes to %s, which %s also changes",
+		p.BaseDir, strings.Join(p.BaseDirty, ", "), p.Branch)
 }
 
 func currentBranch(dir string) (string, error) {
