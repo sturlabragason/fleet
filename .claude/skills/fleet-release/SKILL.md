@@ -73,7 +73,7 @@ For a second opinion before the push, dispatch the **fleet-publish-check** agent
 ```sh
 git push origin main                        # the pre-push hook re-runs the check
 run=$(gh run list -R sturlabragason/fleet -b main -L1 --json databaseId -q '.[0].databaseId')
-gh run watch -R sturlabragason/fleet "$run" --exit-status
+gh run watch -R sturlabragason/fleet "$run" --exit-status --interval 30
 ```
 
 `gh run watch` needs a run id: without one it fails in a non-interactive shell, and the CI gate is
@@ -93,7 +93,7 @@ Dry-run first; it is the default and publishes nothing:
 ```sh
 gh workflow run release.yml -R sturlabragason/fleet
 run=$(gh run list -R sturlabragason/fleet -w release.yml -L1 --json databaseId -q '.[0].databaseId')
-gh run watch -R sturlabragason/fleet "$run" --exit-status
+gh run watch -R sturlabragason/fleet "$run" --exit-status --interval 30
 gh run view -R sturlabragason/fleet "$run"          # the summary shows the version and notes
 ```
 
