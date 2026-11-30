@@ -65,6 +65,9 @@ type Config struct {
 	// tool's own screen (fleet takeover). It must not block.
 	// say prints a line in the pane, for an outcome that comes later.
 	Takeover func(say func(string)) error
+	// Admiral marks the admiral's host (ADR-227): only a key typed in this
+	// pane answers a permission request, never the control socket.
+	Admiral bool
 	// Bordered is set when tmux's pane border already names the agent and
 	// its status: the pane then has no header row of its own.
 	Bordered bool

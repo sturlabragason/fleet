@@ -325,10 +325,13 @@ func swapAdmiralOf(f *fleet.Fleet, adm, name string) (string, error) {
 		return "", err
 	}
 	// After /clear the tool writes a new session: resume that one (ADR-101).
-	if from, to, err := supervisor.FollowOf(f.Home, adm, f.Profiles); err != nil {
-		log.Warn("follow session", "admiral", adm, "err", err)
-	} else if to != "" {
-		log.Info("session moved", "admiral", adm, "from", from, "to", to)
+	// An ACP admiral's host transcript names it instead (ADR-227).
+	if !f.SyncACPAdmiralSession(adm) {
+		if from, to, err := supervisor.FollowOf(f.Home, adm, f.Profiles); err != nil {
+			log.Warn("follow session", "admiral", adm, "err", err)
+		} else if to != "" {
+			log.Info("session moved", "admiral", adm, "from", from, "to", to)
+		}
 	}
 	old := supervisor.CurrentOf(f.Home, f.T, mainTarget(), adm)
 	oldName := runningAdmiralOf(f, adm, old)
@@ -348,7 +351,7 @@ func swapAdmiralOf(f *fleet.Fleet, adm, name string) (string, error) {
 			return "", err
 		}
 		ns := old
-		ns.PaneID, ns.Profile = pane, name
+		ns.PaneID, ns.Profile, ns.Driver = pane, name, sl.Driver
 		if ns.Generation == 0 {
 			ns.Generation = 1
 		}
@@ -387,7 +390,7 @@ func swapAdmiralOf(f *fleet.Fleet, adm, name string) (string, error) {
 	if gen < 2 {
 		gen = 2
 	}
-	ns := supervisor.Session{SessionID: sl.ID, Profile: name, PaneID: pane, Started: time.Now(), Dir: sl.Dir, Generation: gen, Previous: old.SessionID}
+	ns := supervisor.Session{SessionID: sl.ID, Profile: name, PaneID: pane, Started: time.Now(), Dir: sl.Dir, Generation: gen, Previous: old.SessionID, Driver: sl.Driver}
 	if err := supervisor.SaveOf(f.Home, adm, ns); err != nil {
 		return "", err
 	}
@@ -428,7 +431,7 @@ func capturedTail(f *fleet.Fleet, pane string) string {
 // tried; it is false when sl itself was that resume. fallback, if set, is
 // written as the handoff before a fresh old-profile admiral starts.
 func startAdmiralOf(f *fleet.Fleet, adm, pane string, sl supLaunch, old supervisor.Session, oldName string, resumeOK bool, fallback string) error {
-	if err := respawnAdmiral(f, pane, sl); err != nil {
+	if err := respawnAdmiral(f, adm, pane, sl); err != nil {
 		return err
 	}
 	setAdmiralPaneOptsOf(f, adm, pane, sl.Profile)
@@ -463,11 +466,16 @@ func restoreAdmiralOf(f *fleet.Fleet, adm, pane string, old supervisor.Session, 
 		if err != nil {
 			return err
 		}
-		if err := respawnAdmiral(f, pane, sl); err != nil {
+		if err := respawnAdmiral(f, adm, pane, sl); err != nil {
 			return err
 		}
 		setAdmiralPaneOptsOf(f, adm, pane, oldName)
 		if !paneDied(f, pane, startWait()) {
+			if old.Driver != sl.Driver {
+				ns := old
+				ns.Driver = sl.Driver
+				return supervisor.SaveOf(f.Home, adm, ns)
+			}
 			return nil
 		}
 		log.Error("resume restore died; starting fresh", "profile", oldName, "session_id", old.SessionID)
@@ -481,7 +489,7 @@ func restoreAdmiralOf(f *fleet.Fleet, adm, pane string, old supervisor.Session, 
 	if err != nil {
 		return err
 	}
-	if err := respawnAdmiral(f, pane, sl); err != nil {
+	if err := respawnAdmiral(f, adm, pane, sl); err != nil {
 		return err
 	}
 	setAdmiralPaneOptsOf(f, adm, pane, oldName)
@@ -489,7 +497,7 @@ func restoreAdmiralOf(f *fleet.Fleet, adm, pane string, old supervisor.Session, 
 	if gen < 2 {
 		gen = 2
 	}
-	ns := supervisor.Session{SessionID: sl.ID, Profile: oldName, PaneID: pane, Started: time.Now(), Dir: sl.Dir, Generation: gen, Previous: old.SessionID}
+	ns := supervisor.Session{SessionID: sl.ID, Profile: oldName, PaneID: pane, Started: time.Now(), Dir: sl.Dir, Generation: gen, Previous: old.SessionID, Driver: sl.Driver}
 	if err := supervisor.SaveOf(f.Home, adm, ns); err != nil {
 		return err
 	}
@@ -501,8 +509,11 @@ func restoreAdmiralOf(f *fleet.Fleet, adm, pane string, old supervisor.Session, 
 	return nil
 }
 
-// respawnAdmiral replaces the admiral pane's process with sl.
-func respawnAdmiral(f *fleet.Fleet, pane string, sl supLaunch) error {
+// respawnAdmiral replaces the admiral pane's process with sl. An admiral
+// host from an ACP start is stopped first, as for an agent, so it closes its
+// session and frees the socket the new host needs (ADR-227).
+func respawnAdmiral(f *fleet.Fleet, adm, pane string, sl supLaunch) error {
+	f.StopAdmiralHost(adm)
 	a := []string{"respawn-pane", "-k", "-c", sl.Dir}
 	for _, e := range sl.Env {
 		a = append(a, "-e", e)

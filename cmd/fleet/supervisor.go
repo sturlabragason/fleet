@@ -208,6 +208,7 @@ func resetSupervisorOf(f *fleet.Fleet, adm string, handoff bool) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	f.SyncACPAdmiralSession(adm)
 	old := supervisor.CurrentOf(f.Home, f.T, mainTarget(), adm)
 	d = withUnanswered(f, adm, old.SessionID, d)
 	_, hTime, hOK := supervisor.ReadHandoffOf(f.Home, adm)
@@ -231,7 +232,7 @@ func resetSupervisorOf(f *fleet.Fleet, adm string, handoff bool) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	if err := respawnAdmiral(f, pane, sl); err != nil {
+	if err := respawnAdmiral(f, adm, pane, sl); err != nil {
 		return 0, err
 	}
 	setAdmiralPaneOptsOf(f, adm, pane, sl.Profile)
@@ -239,7 +240,7 @@ func resetSupervisorOf(f *fleet.Fleet, adm string, handoff bool) (int, error) {
 	if gen < 2 {
 		gen = 2 // an admiral existed before this one
 	}
-	ns := supervisor.Session{SessionID: sl.ID, Profile: sl.Profile, PaneID: pane, Started: time.Now(), Dir: sl.Dir, Generation: gen, Previous: old.SessionID}
+	ns := supervisor.Session{SessionID: sl.ID, Profile: sl.Profile, PaneID: pane, Started: time.Now(), Dir: sl.Dir, Generation: gen, Previous: old.SessionID, Driver: sl.Driver}
 	if err := supervisor.SaveOf(f.Home, adm, ns); err != nil {
 		return 0, err
 	}

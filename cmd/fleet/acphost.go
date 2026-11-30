@@ -26,7 +26,7 @@ import (
 	"golang.org/x/term"
 )
 
-const acpHostUsage = "usage: fleet acp-host <name> [--dir D] [--session ID] [--prompt-file F] [--copilot-events] [--mode M] [--mcp JSON] [--meta JSON] [--unset-env A,B] [--profile P] [--model M] -- <argv...>"
+const acpHostUsage = "usage: fleet acp-host <name> [--dir D] [--session ID] [--prompt-file F] [--copilot-events] [--mode M] [--mcp JSON] [--meta JSON] [--unset-env A,B] [--profile P] [--model M] [--admiral] -- <argv...>"
 
 // cmdACPHost runs one ACP agent in this terminal (its tmux window) until it
 // is stopped or its child exits (DESIGN §7d, ADR-74).
@@ -46,6 +46,7 @@ func cmdACPHost(args []string) error {
 	unset := fs.String("unset-env", "", "comma-separated variables the agent must not inherit")
 	profile := fs.String("profile", "", "the fleet profile, shown in the pane's header")
 	model := fs.String("model", "", "the model the session must run, switched over ACP when the agent names another (ADR-112)")
+	admiral := fs.Bool("admiral", false, "the admiral's host: its permission requests are answered only in this pane (ADR-227)")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
@@ -95,7 +96,7 @@ func cmdACPHost(args []string) error {
 	cfg := acphost.Config{
 		Home: logx.Home(), Name: name, Dir: *dir, Argv: argv, Env: acphost.FilterEnv(os.Environ(), drop),
 		SessionID: *session, Prompt: prompt, OnPromptSent: sent, CopilotEvents: *copilotEvents,
-		Mode: *mode, Model: *model, MCP: mcp, Meta: meta, Profile: *profile,
+		Mode: *mode, Model: *model, MCP: mcp, Meta: meta, Profile: *profile, Admiral: *admiral,
 		Out: os.Stdout, In: os.Stdin,
 	}
 	// The usage footer reads spend as fleet spend does (ADR-151); the
@@ -141,7 +142,8 @@ func cmdACPHost(args []string) error {
 			sysx.NotifyResize(winch)
 			defer signal.Stop(winch)
 			cfg.Resized = winch
-			if exe, err := os.Executable(); err == nil {
+			// The admiral is not an agent: there is nothing to take over.
+			if exe, err := os.Executable(); err == nil && !*admiral {
 				cfg.Takeover = func(say func(string)) error { return paneTakeover(exe, logx.Home(), name, say) }
 			}
 		}

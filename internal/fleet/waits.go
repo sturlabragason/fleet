@@ -171,7 +171,7 @@ func (f *Fleet) waitToAgent(it waits.Item, name string) (string, error) {
 // An ACP admiral gets it as a prompt.
 func (f *Fleet) PromptAdmiral(name, line string) error {
 	box := mail.BoxOf(name)
-	if f.isACP(box) {
+	if f.isACP(box) || f.admiralOnACP(box) {
 		_, err := f.acpCall(box, acphost.Request{Op: acphost.OpPrompt, Text: line})
 		return err
 	}

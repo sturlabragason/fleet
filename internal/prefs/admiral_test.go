@@ -18,3 +18,19 @@ func TestAdmiralMaxClamped(t *testing.T) {
 		}
 	}
 }
+
+func TestAdmiralDriver(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{"", ""},
+		{"driver = \"acp\"\n", DriverACP},
+		{"driver = \"ACP\"\n", DriverACP},
+		{"driver = \"tmux\"\n", ""},
+		{"driver = \"apc\"\n", ""},
+	} {
+		write(t, "[admiral]\n"+c.in)
+		p, err := Load()
+		if err != nil || p.AdmiralDriver() != c.want {
+			t.Errorf("%q: %q %v, want %q", c.in, p.AdmiralDriver(), err, c.want)
+		}
+	}
+}

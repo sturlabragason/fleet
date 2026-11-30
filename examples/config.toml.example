@@ -267,6 +267,7 @@ mode_args = { autopilot = "--allow-all --autopilot", plan = "--plan" }
 # [admiral]
 # profile = "claude-personal"
 # max = 3                # admirals on one fleet, main included; at most 3 (DESIGN §6.12)
+# driver = "acp"        # copilot admiral under fleet acp-host: wakes wait for its turn (ADR-227); default tmux
 
 # `fleet spend --today` (DESIGN §7b, ADR-97): $ spent today per profile at
 # list price, and the share of the monthly Copilot AI-credit allowance used.

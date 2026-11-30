@@ -16,10 +16,12 @@ import (
 
 	"golang.org/x/term"
 
+	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/keys"
 	"github.com/sturlabragason/fleet/internal/logo"
 	"github.com/sturlabragason/fleet/internal/logx"
+	"github.com/sturlabragason/fleet/internal/prefs"
 	"github.com/sturlabragason/fleet/internal/supervisor"
 	"github.com/sturlabragason/fleet/internal/sysx"
 	"github.com/sturlabragason/fleet/internal/theme"
@@ -35,6 +37,7 @@ type supLaunch struct {
 	ID       string // session id, "" if the profile can't set one
 	Profile  string
 	Paste    string // boot prompt to paste once ready (profile has no prompt_args)
+	Driver   string // board.DriverACP: the pane runs `fleet acp-host` (ADR-227)
 }
 
 // supervisorCmd builds the admiral command for profile ("": resolved by
@@ -114,18 +117,28 @@ func admiralLaunchOf(f *fleet.Fleet, adm, prof, resumeID, boot string) (supLaunc
 	}
 	// The admiral is a tool too: pre-answer its trust dialog for its dir.
 	f.TrustDir(prof, p, dir)
+	driver := admiralDriver(f, prof, p)
 	id := resumeID
-	if id == "" && len(p.LaunchID) > 0 {
+	if id == "" && len(p.LaunchID) > 0 && driver != board.DriverACP {
 		id = tools.NewUUID()
 	}
 	name := "admiral"
 	if adm != supervisor.Main {
 		name += "-" + adm
 	}
-	argv, embedded := p.Argv(tools.Vars{Fleet: f.Exe, Name: name, ID: id},
-		tools.Launch{Resume: resumeID != "", Mode: admiralMode(p), Extra: admiralMCPArgsOf(p, f.Exe, f.Home, adm), Prompt: boot})
-	logx.For("up").Info("admiral", "profile", prof, "dir", dir, "argv", argv, "resume", resumeID != "")
-	sl := supLaunch{Cmd: tools.ShellCommand(argv), Dir: dir, Env: p.EnvList(), ID: id, Profile: prof}
+	extra := admiralMCPArgsOf(p, f.Exe, f.Home, adm)
+	var argv []string
+	embedded := true // under ACP the host sends the boot prompt itself
+	if driver == board.DriverACP {
+		if argv, err = f.AdmiralACPArgv(adm, prof, p, tools.Vars{Fleet: f.Exe, Name: name}, dir, resumeID, boot, extra); err != nil {
+			return supLaunch{}, fmt.Errorf("admiral %s: %w", adm, err)
+		}
+	} else {
+		argv, embedded = p.Argv(tools.Vars{Fleet: f.Exe, Name: name, ID: id},
+			tools.Launch{Resume: resumeID != "", Mode: admiralMode(p), Extra: extra, Prompt: boot})
+	}
+	logx.For("up").Info("admiral", "profile", prof, "dir", dir, "argv", argv, "resume", resumeID != "", "driver", driver)
+	sl := supLaunch{Cmd: tools.ShellCommand(argv), Dir: dir, Env: p.EnvList(), ID: id, Profile: prof, Driver: driver}
 	if p.Family() == tools.FamilyClaude {
 		sl.Env = append(sl.Env, claudeAdmiralEnv...)
 	}
@@ -136,6 +149,20 @@ func admiralLaunchOf(f *fleet.Fleet, adm, prof, resumeID, boot string) (supLaunc
 		sl.Paste = boot
 	}
 	return sl, nil
+}
+
+// admiralDriver is board.DriverACP when [admiral] driver = "acp" and the
+// profile can run an admiral under `fleet acp-host` (ADR-227), else "": the
+// tool's own screen in the pane, as always.
+func admiralDriver(f *fleet.Fleet, prof string, p tools.Profile) string {
+	if f.Prefs.AdmiralDriver() != prefs.DriverACP {
+		return ""
+	}
+	if !fleet.AdmiralACPCapable(p) {
+		logx.For("up").Warn("[admiral] driver = acp needs a copilot profile; this admiral runs in tmux", "profile", prof)
+		return ""
+	}
+	return board.DriverACP
 }
 
 // claudeResumeDir is where a claude admiral resumes resumeID: Claude finds a
@@ -249,7 +276,7 @@ func cmdUp(f *fleet.Fleet, args []string) error {
 		if explicit != "" {
 			saveChoice(f, explicit)
 		}
-		if err := supervisor.Save(f.Home, supervisor.Session{SessionID: sl.ID, Profile: sl.Profile, PaneID: sup, Started: time.Now(), Dir: sl.Dir, Generation: 1}); err != nil {
+		if err := supervisor.Save(f.Home, supervisor.Session{SessionID: sl.ID, Profile: sl.Profile, PaneID: sup, Started: time.Now(), Dir: sl.Dir, Generation: 1, Driver: sl.Driver}); err != nil {
 			log.Error("save admiral session", "err", err)
 		}
 		log.Info("created main window", "sup", sup)

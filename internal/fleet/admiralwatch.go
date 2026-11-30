@@ -74,6 +74,9 @@ func (f *Fleet) followAdmiral(name string) {
 		return // a reset or restart is running; it reads the session itself
 	}
 	defer unlock()
+	if f.SyncACPAdmiralSession(name) {
+		return // its host's transcript names the session, not the tool's store
+	}
 	from, to, err := supervisor.FollowOf(f.Home, name, f.Profiles)
 	log := logx.For("admiral")
 	if err != nil {

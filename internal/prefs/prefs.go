@@ -128,6 +128,7 @@ type Prefs struct {
 	profile      string
 	admiral      string
 	admiralMax   int
+	admiralDrv   string
 	agentMail    string
 	summary      Summary
 	memory       Memory
@@ -150,6 +151,16 @@ func (p *Prefs) AdmiralProfile() string {
 		return ""
 	}
 	return p.admiral
+}
+
+// AdmiralDriver is [admiral] driver: DriverACP runs the admiral's tool
+// under `fleet acp-host` (ADR-227); "" (unset, "tmux" or a typo) keeps the
+// tool's own screen in the pane.
+func (p *Prefs) AdmiralDriver() string {
+	if p == nil {
+		return ""
+	}
+	return p.admiralDrv
 }
 
 // DefaultAdmiralMax is [admiral] max: how many admirals one fleet may run,
@@ -261,6 +272,9 @@ func Load() (*Prefs, error) {
 	}
 	if sec, ok := d["admiral"]; ok {
 		p.admiral = strings.TrimSpace(conf.Str(sec, "profile"))
+		if ParseDriver(conf.Str(sec, "driver")) == DriverACP {
+			p.admiralDrv = DriverACP
+		}
 		if v := strings.TrimSpace(conf.Str(sec, "max")); v != "" {
 			n, err := strconv.Atoi(v)
 			if err != nil || n < 1 {

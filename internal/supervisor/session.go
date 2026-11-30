@@ -31,6 +31,9 @@ type Session struct {
 	// Dir is the dir the session started in. Claude finds a session to
 	// resume by its project dir, so a resume runs there (ADR-93).
 	Dir string `json:"dir,omitempty"`
+	// Driver is "acp" when the admiral runs under `fleet acp-host` (ADR-227):
+	// wakes go to its host as prompts, never typed into the pane.
+	Driver string `json:"driver,omitempty"`
 
 	// extra keeps keys this build does not know (ADR-62).
 	extra jsonx.Extra

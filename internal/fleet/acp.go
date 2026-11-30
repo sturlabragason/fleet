@@ -122,6 +122,7 @@ type ACPHostOpts struct {
 	UnsetEnv      []string // variables the tool must not inherit (ADR-76)
 	Profile       string   // shown in the pane's header (ADR-85)
 	Model         string   // the session's model, set over ACP (ADR-112)
+	Admiral       bool     // the admiral's host: answers only in the pane (ADR-227)
 }
 
 // ACPHostArgv is the command an acp agent's window runs: the host, its
@@ -154,6 +155,9 @@ func ACPHostArgv(exe, name, dir string, o ACPHostOpts, tool []string) []string {
 	}
 	if o.Model != "" {
 		argv = append(argv, "--model", o.Model)
+	}
+	if o.Admiral {
+		argv = append(argv, "--admiral")
 	}
 	return append(append(argv, "--"), tool...)
 }

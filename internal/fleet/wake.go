@@ -393,7 +393,7 @@ func (f *Fleet) deliverWakeTo(box string, snap *tmux.Snapshot) {
 		return
 	}
 	line := wakeLineTo(box, es)
-	if f.isACP(box) {
+	if f.isACP(box) || f.admiralOnACP(box) {
 		if _, err := f.acpCall(box, acphost.Request{Op: acphost.OpPrompt, Text: line}); err != nil {
 			f.undelivered(box, es, prev, "acp prompt failed: "+err.Error())
 			return

@@ -83,6 +83,10 @@ func (h *host) serveConn(c net.Conn) {
 	}
 }
 
+// ErrAdmiralAnswer refuses an answer sent to the admiral's host: its
+// permission requests are the user's to answer in the pane (ADR-227).
+var ErrAdmiralAnswer = errors.New("the admiral's permission requests are answered only in its pane")
+
 // handle runs one control request.
 func (h *host) handle(req Request) Response {
 	var err error
@@ -95,7 +99,11 @@ func (h *host) handle(req Request) Response {
 			delivery, err = h.prompt(req.Text, "")
 		}
 	case OpAnswer:
-		err = h.answer(req.Option, req.OptionID, "")
+		if h.cfg.Admiral {
+			err = ErrAdmiralAnswer
+		} else {
+			err = h.answer(req.Option, req.OptionID, "")
+		}
 	case OpCancel:
 		err = h.cancel("")
 	case OpSendNow:

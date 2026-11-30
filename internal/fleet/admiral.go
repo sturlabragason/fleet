@@ -336,6 +336,9 @@ func (f *Fleet) admiralView(name string) AdmiralView {
 	if err != nil {
 		return AdmiralView{}
 	}
+	if box := mail.BoxOf(name); f.admiralOnACP(box) {
+		return f.acpAdmiralView(box, pane)
+	}
 	prof := supervisor.CurrentOf(f.Home, f.T, Session+":main", name).Profile
 	if prof == "" {
 		prof = "copilot"
