@@ -243,8 +243,8 @@ func TestInjectedPlaybookCarriesSubagentModelRule(t *testing.T) {
 
 // The playbook is paid for on every spawn, so DESIGN §4 pins its size.
 func TestDefaultStaysShort(t *testing.T) {
-	if n := strings.Count(strings.TrimSpace(Default()), "\n") + 1; n > 40 {
-		t.Errorf("playbook grew to %d lines; DESIGN §4 budgets about 40", n)
+	if n := strings.Count(strings.TrimSpace(Default()), "\n") + 1; n > 42 {
+		t.Errorf("playbook grew to %d lines; DESIGN §4 budgets about 42", n)
 	}
 }
 
@@ -359,7 +359,7 @@ func TestLightAndStandardStayShort(t *testing.T) {
 	for _, c := range []struct {
 		level Level
 		max   int
-	}{{Light, 12}, {Standard, 24}} {
+	}{{Light, 13}, {Standard, 24}} {
 		if n := strings.Count(strings.TrimSpace(Text(c.level)), "\n") + 1; n > c.max {
 			t.Errorf("%s playbook grew to %d lines; DESIGN §4 budgets about %d", c.level, n, c.max)
 		}
@@ -438,6 +438,20 @@ func TestFamilyLayers(t *testing.T) {
 		}
 		if n := strings.Count(got, "\n") + 1; n > 20 {
 			t.Errorf("Family(%q) is %d lines, keep it under 20", c.family, n)
+		}
+	}
+}
+
+// ADR-234: every level carries the one ask policy, from ask.md, in place of
+// its own ask wording.
+func TestEveryLevelCarriesTheAskPolicy(t *testing.T) {
+	for _, l := range Levels {
+		txt := Text(l)
+		if !strings.Contains(txt, AskPolicy()) || strings.Contains(txt, AskMarker) {
+			t.Errorf("%s playbook does not carry the ask policy in place of its marker", l)
+		}
+		if strings.Contains(txt, "Decide, don't wait") {
+			t.Errorf("%s playbook kept its own ask rule beside the policy", l)
 		}
 	}
 }

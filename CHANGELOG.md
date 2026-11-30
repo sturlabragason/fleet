@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-11-30
 
+- The admiral and agents now act on anything they can undo (formats, cleanups, board tweaks, recycles, handovers, merges your card allows) and ask you only for a short list: irreversible deletes, production or infrastructure applies, money, sending as you or filing in shared trackers, secrets and access, security changes, and business calls with no sensible default. `fleet playbook` shows the list (ADR-234)
 - In the ACP admiral's pane, Enter during a turn now reaches the admiral at once, as in Copilot CLI's own window: inside `fleet_wait` the wait returns with your line, otherwise the turn is steered; Ctrl-Q holds a line until the turn ends. Your lines go out ahead of fleet's notices, and a held wake ends the admiral's `fleet_wait` at once (ADR-233)
 - `fleet_send` and `fleet send` no longer refuse an agent just because you have its pane open, switched to it or scrolled it: only text you have typed in its input box and not sent blocks a send. For an ACP agent fleet reads the box from its host (ADR-232)
 - An admiral restart no longer loses what you sent or what the old admiral was doing: it waits (up to 2 minutes) for the old admiral to finish its turn, and the new admiral is told which agent each unanswered message was about and which of the old admiral's last sends or spawns finished and which were cut off (ADR-231)

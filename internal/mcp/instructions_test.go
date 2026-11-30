@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/sturlabragason/fleet/internal/fleet"
+	"github.com/sturlabragason/fleet/internal/playbook"
 	"github.com/sturlabragason/fleet/internal/tmux"
 )
 
@@ -132,5 +133,15 @@ func TestInstructionsGatesMergeOnCI(t *testing.T) {
 		if !strings.Contains(Instructions, want) {
 			t.Errorf("admiral instructions lack %q", want)
 		}
+	}
+}
+
+// ADR-234: the admiral rules carry the same ask policy as the playbook.
+func TestInstructionsCarryTheAskPolicy(t *testing.T) {
+	if !strings.Contains(Instructions, playbook.AskPolicy()) || strings.Contains(Instructions, playbook.AskMarker) {
+		t.Fatal("admiral instructions don't carry the ask policy in place of its marker")
+	}
+	if strings.Index(Instructions, "## When to ask the user") > strings.Index(Instructions, "\n## Tools\n") {
+		t.Error("ask policy must come before the Tools section")
 	}
 }

@@ -22,16 +22,21 @@ import (
 	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/mail"
+	"github.com/sturlabragason/fleet/internal/playbook"
 	"github.com/sturlabragason/fleet/internal/supervisor"
 	"github.com/sturlabragason/fleet/internal/tools"
 	"github.com/sturlabragason/fleet/internal/update"
 	"github.com/sturlabragason/fleet/internal/wall"
 )
 
-// Instructions are the admiral rules, sent as MCP server instructions.
+// instructionsSrc is the admiral rules as written; the ask policy goes in
+// at its marker (ADR-234).
 //
 //go:embed instructions.md
-var Instructions string
+var instructionsSrc string
+
+// Instructions are the admiral rules, sent as MCP server instructions.
+var Instructions = playbook.WithAskPolicy(instructionsSrc)
 
 // ProtocolVersion is the latest MCP revision we speak; legacyVersions are
 // all the ones initialize accepts. Fleet is tools-only, and nothing it sends

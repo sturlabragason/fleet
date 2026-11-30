@@ -66,14 +66,30 @@ const ReplaceMarker = "<!-- fleet:replace -->"
 // level to it.
 const BuiltIn = "built-in"
 
-//go:embed worker.md
-var worker string
+//go:embed ask.md
+var askPolicy string
 
-//go:embed light.md
-var light string
+// AskMarker in a playbook or the admiral rules is where AskPolicy goes, so
+// the one "when to ask the user" list lives in ask.md alone (ADR-234).
+const AskMarker = "{{ask-policy}}"
 
-//go:embed standard.md
-var standard string
+// AskPolicy is the act-don't-ask rule and the short list of what still goes
+// to the user (ADR-234).
+func AskPolicy() string { return strings.TrimSpace(askPolicy) }
+
+// WithAskPolicy replaces AskMarker in text with AskPolicy.
+func WithAskPolicy(text string) string { return strings.Replace(text, AskMarker, AskPolicy(), 1) }
+
+var (
+	//go:embed worker.md
+	workerSrc string
+	//go:embed light.md
+	lightSrc string
+	//go:embed standard.md
+	standardSrc string
+
+	worker, light, standard = WithAskPolicy(workerSrc), WithAskPolicy(lightSrc), WithAskPolicy(standardSrc)
+)
 
 //go:embed leader.md
 var leader string
