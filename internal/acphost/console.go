@@ -103,12 +103,16 @@ func (h *host) keys(r io.Reader) {
 					h.altKey(nb)
 				}
 			case <-time.After(escWait):
-				h.paneCancel()
+				if !con.menuClose() {
+					h.paneCancel()
+				}
 			}
 		case paste != nil:
 			paste = append(paste, b)
 		case b == '\r':
-			h.submit(con.take())
+			if !con.menuComplete(true) {
+				h.submit(con.take())
+			}
 		case b == '\n': // Ctrl-J
 			con.edit(func(e *editor) { e.insert('\n') })
 		case b == 0x03: // Ctrl-C clears the box, else cancels; never stops the agent
@@ -122,7 +126,10 @@ func (h *host) keys(r io.Reader) {
 		case b == 0x16: // Ctrl-V: attach the clipboard's image
 			h.clipImage()
 		case b == '\t':
-			con.edit(func(e *editor) { e.insert(' ') })
+			if !con.menuComplete(false) {
+				con.edit(func(e *editor) { e.insert(' ') })
+			}
+		case b == 0x10 && con.menuMove(-1), b == 0x0e && con.menuMove(1): // Ctrl-P/N choose a command
 		case b == 0x10 && h.editQueued(): // Ctrl-P, like Up
 		case b < 0x20 || b == 0x7f:
 			if fn := ctrlKeys[b]; fn != nil {
@@ -215,11 +222,14 @@ func (h *host) csiKey(seq string) {
 	var fn func(*editor)
 	switch final {
 	case 'A':
-		if h.editQueued() {
+		if con.menuMove(-1) || h.editQueued() {
 			return
 		}
 		fn = (*editor).up
 	case 'B':
+		if con.menuMove(1) {
+			return
+		}
 		fn = (*editor).down
 	case 'C':
 		fn = (*editor).right

@@ -122,8 +122,11 @@ func newSession(h *acpHarness, init string) {
 	h.send(init)
 	h.expect(initOK)
 	h.send(`{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"/w","mcpServers":[]}}`)
-	h.expect(`{"jsonrpc":"2.0","id":2,"result":{"sessionId":"s1"}}`)
+	h.expect(`{"jsonrpc":"2.0","id":2,"result":{"sessionId":"s1"}}`, cmds)
 }
+
+// cmds is the slash-command list the fake sends after a session opens.
+const cmds = `{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"available_commands_update","availableCommands":[{"name":"compact","description":"Summarize the conversation"},{"name":"context","description":"Show context usage"},{"name":"add-dir","description":"Add a directory","input":{"hint":"<path>"}}]}}}`
 
 func prompt(id int, text string) string {
 	b, _ := json.Marshal(text)
@@ -302,7 +305,7 @@ func TestACPLoadReplaysResumeDoesNot(t *testing.T) {
 	h2.send(plainInit)
 	h2.expect(initOK)
 	h2.send(load)
-	h2.expect(chunk("user_message_chunk", "hello"), msg("fake: hello"), `{"jsonrpc":"2.0","id":2,"result":{}}`)
+	h2.expect(chunk("user_message_chunk", "hello"), msg("fake: hello"), `{"jsonrpc":"2.0","id":2,"result":{}}`, cmds)
 	h2.send(strings.Replace(resume, `"id":2`, `"id":3`, 1))
 	h2.expect(`{"jsonrpc":"2.0","id":3,"error":{"code":-32601,"message":"method not found: session/resume"}}`)
 
@@ -310,7 +313,7 @@ func TestACPLoadReplaysResumeDoesNot(t *testing.T) {
 	h3.send(plainInit)
 	h3.expect(`{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":false,"sessionCapabilities":{"close":{},"resume":{}}},"agentInfo":{"name":"fakeagent","version":"1"}}}`)
 	h3.send(resume)
-	h3.expect(`{"jsonrpc":"2.0","id":2,"result":{}}`)
+	h3.expect(`{"jsonrpc":"2.0","id":2,"result":{}}`, cmds)
 	h3.send(prompt(3, "again"))
 	h3.expect(msg("fake: again"), tool(1), stop(3, "end_turn"))
 	h3.send(strings.Replace(load, `"id":2`, `"id":4`, 1))

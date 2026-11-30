@@ -465,6 +465,10 @@ func (h *host) SessionUpdate(n acp.SessionNotification) {
 		if h.con != nil {
 			h.con.setMeter(func(m *meter) { m.config(u.ConfigOptions) })
 		}
+	case acp.UpdateCommands:
+		if h.con != nil {
+			h.con.setCommands(u.AvailableCommands)
+		}
 	case acp.UpdateToolCall, acp.UpdateToolCallUpdate:
 		h.flush()
 		title := u.Title

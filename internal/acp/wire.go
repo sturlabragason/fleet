@@ -337,6 +337,7 @@ const (
 	UpdateModeChange     = "current_mode_update"
 	UpdateUsage          = "usage_update" // context fill and cost (ACP unstable)
 	UpdateConfigOption   = "config_option_update"
+	UpdateCommands       = "available_commands_update" // the agent's slash commands (ADR-230)
 )
 
 // SessionUpdate is one update, flattened over its kinds. Content is a single
@@ -374,6 +375,8 @@ type SessionUpdate struct {
 	// Error is a failed compaction's reason.
 	CompactionID string `json:"compactionId,omitempty"`
 	Error        string `json:"error,omitempty"`
+	// AvailableCommands is an available_commands_update's full list.
+	AvailableCommands []Command `json:"availableCommands,omitempty"`
 }
 
 // Cost is a usage_update's cumulative session cost.

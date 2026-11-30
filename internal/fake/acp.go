@@ -282,6 +282,7 @@ func (s *server) handle(b []byte) {
 		s.mu.Unlock()
 		s.save(f)
 		s.reply(m.ID, s.withModels(map[string]any{"sessionId": id}, f.Model))
+		s.commands(id)
 	case acp.MethodSessionLoad:
 		if s.opt.NoLoad {
 			s.fail(m.ID, acp.CodeMethodNotFound, "method not found: "+m.Method)
@@ -405,6 +406,7 @@ func (s *server) open(m acp.Message, replay bool) {
 		}
 	}
 	s.reply(m.ID, s.withModels(map[string]any{}, f.Model))
+	s.commands(f.ID)
 }
 
 // launchModel is the model a new process starts on: --model when offered,
@@ -484,6 +486,16 @@ func (s *server) save(f sessionFile) {
 		return
 	}
 	_ = os.WriteFile(s.path(f.ID), raw(f), 0o600)
+}
+
+// commands sends the session's slash commands after it opens, as copilot,
+// agy and claude-agent-acp do (ADR-230).
+func (s *server) commands(id string) {
+	s.update(id, acp.SessionUpdate{Kind: acp.UpdateCommands, AvailableCommands: []acp.Command{
+		{Name: "compact", Description: "Summarize the conversation"},
+		{Name: "context", Description: "Show context usage"},
+		{Name: "add-dir", Description: "Add a directory", Input: &acp.CommandInput{Hint: "<path>"}},
+	}})
 }
 
 func (s *server) update(id string, u acp.SessionUpdate) {

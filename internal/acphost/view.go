@@ -77,7 +77,8 @@ type view struct {
 	scroll                int   // lines scrolled back from the bottom
 	page                  int   // body height at the last draw, for PgUp
 
-	meter meter // the usage footer (ADR-151)
+	meter meter   // the usage footer (ADR-151)
+	menu  cmdMenu // the slash-command menu (ADR-230)
 
 	bordered bool // tmux's pane border names the agent: no header row
 	focus    int  // 1 focused, -1 not, 0 not reported (hints shown)
@@ -427,6 +428,7 @@ func (v *view) frame(w, h int) (rows []string, cx, cy int) {
 	if h >= 3 && !v.bordered {
 		top = append(top, v.header(w))
 	}
+	menu := v.menuRows(w, h)
 	var hint, foot string
 	if h >= 8 && v.focus >= 0 {
 		hint = v.hint(w)
@@ -444,6 +446,7 @@ func (v *view) frame(w, h int) (rows []string, cx, cy int) {
 		bottom = append(bottom, v.planRows(w, h)...)
 		bottom = append(bottom, v.queue(w)...)
 	}
+	bottom = append(bottom, menu...)
 	bottom = append(bottom, input...)
 	if hint != "" {
 		bottom = append(bottom, hint)
@@ -785,6 +788,9 @@ func (v *view) hint(w int) string {
 	}
 	if len(v.asks) > 0 {
 		items = append([][2]string{{"1-9", "answer"}}, items...)
+	}
+	if v.menu.shown {
+		items = [][2]string{{"Tab/Enter", "complete"}, {"↑↓", "choose"}, {"Esc", "close"}}
 	}
 	for len(items) > 0 {
 		segs := []seg{{" ", sty{}}}
