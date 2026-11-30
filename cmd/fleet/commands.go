@@ -279,6 +279,9 @@ var usage = `usage:
   fleet adr claim [--for AGENT] [-C dir]    take the next free ADR number (DESIGN.md §14, or [adr] in
                                             .fleet/repo.toml) and print it;
                                             atomic, so parallel agents never pick the same one
+  fleet adr claim --take N [--for AGENT]    take over ADR N when it is claimed for you or by your lead
+                                            (squad leader or admiral), so fleet merge accepts it; refused,
+                                            naming the holder, when anyone else has it
   fleet adr ls [--json] [-C dir]            ADR numbers claimed but not yet on main
   fleet adr release <N> [-C dir]            give a number back (a claim also frees itself once its ADR is on main)
   fleet design [-C dir] <ADR-N | §x | words>
@@ -298,7 +301,8 @@ var usage = `usage:
                                             file's order; any other conflict aborts the rebase and
                                             exits 1, naming the files and the other worktree.
                                             Stops first if the branch's new ADR number is on main or
-                                            another agent's claim: renumber via fleet adr claim.
+                                            another agent's claim: renumber via fleet adr claim, or
+                                            fleet adr claim --take N when your lead claimed it for you.
                                             The check and the docs come from .fleet/repo.toml, else
                                             make build && go vet, CHANGELOG.md and DESIGN.md.
                                             --dry-run prints the order it would take, with the files

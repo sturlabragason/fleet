@@ -30,21 +30,32 @@ func currentAgent() string {
 	return ""
 }
 
+// agentLeads are the names whose claims agent may take over: its squad
+// leader and its admiral, from the board.
+func agentLeads(agent string) []string {
+	a := board.NewStore(logx.Home()).Load().Agents[agent]
+	if a == nil {
+		return nil
+	}
+	return []string{a.LeadBy, a.Admiral}
+}
+
 // cmdADR runs "fleet adr claim|ls|release". It needs no tmux and no board, so
 // an agent can take a number from any shell (DESIGN.md §14, ADR-50).
 func cmdADR(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: fleet adr claim [--for AGENT] | fleet adr ls [--json] | fleet adr release N")
+		return fmt.Errorf("usage: fleet adr claim [--for AGENT] [--take N] | fleet adr ls [--json] | fleet adr release N")
 	}
 	sub, rest := args[0], args[1:]
 	fs := flag.NewFlagSet("adr "+sub, flag.ContinueOnError)
 	dir := fs.String("C", ".", "directory inside the repo whose ADR file (DESIGN.md, or [adr] in .fleet/repo.toml) holds the ADRs")
 	// Each subcommand takes only its own flags, so "adr release 51 --for x"
 	// fails instead of quietly ignoring half of what was typed.
-	forAgent, asJSON := new(string), new(bool)
+	forAgent, asJSON, take := new(string), new(bool), new(int)
 	switch sub {
 	case "claim":
 		forAgent = fs.String("for", "", "the agent the number is for (default: this pane's agent)")
+		take = fs.Int("take", 0, "take over ADR N, claimed for this agent or by its lead, instead of a new number")
 	case "ls", "list":
 		asJSON = fs.Bool("json", false, "JSON output")
 	}
@@ -56,7 +67,7 @@ func cmdADR(args []string) error {
 	switch sub {
 	case "claim":
 		if len(pos) != 0 {
-			return fmt.Errorf("usage: fleet adr claim [--for AGENT] [-C dir]")
+			return fmt.Errorf("usage: fleet adr claim [--for AGENT] [--take N] [-C dir]")
 		}
 		onMain, err := adr.OnMain(*dir)
 		if err != nil {
@@ -65,6 +76,17 @@ func cmdADR(args []string) error {
 		who := *forAgent
 		if who == "" {
 			who = currentAgent()
+		}
+		if *take != 0 {
+			from, err := s.Take(*take, who, agentLeads(who), onMain)
+			if err != nil {
+				return err
+			}
+			if from != "" {
+				fmt.Fprintf(os.Stderr, "took ADR-%d from %s\n", *take, from)
+			}
+			fmt.Println(*take)
+			return nil
 		}
 		n, err := s.Claim(who, onMain)
 		if err != nil {

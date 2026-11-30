@@ -210,8 +210,15 @@ func adrFix(taken []adr.Collision) string {
 	for _, c := range taken {
 		parts = append(parts, c.String())
 	}
-	return strings.Join(parts, "; ") + ": run `fleet adr claim` and renumber your ADR to the number it prints " +
-		"(the §14 entry, the CHANGELOG bracket and the commit), then fleet merge again"
+	var fix strings.Builder
+	fix.WriteString(strings.Join(parts, "; ") + ": run `fleet adr claim` and renumber your ADR to the number it prints " +
+		"(the §14 entry, the CHANGELOG bracket and the commit), then fleet merge again")
+	for _, c := range taken {
+		if c.Holder != "main" {
+			fmt.Fprintf(&fix, ". If %s is your lead and ADR-%d was meant for you, `fleet adr claim --take %d` keeps the number instead", c.Holder, c.N, c.N)
+		}
+	}
+	return fix.String()
 }
 
 // checkRunnable refuses fleet's own default check in a repo without a

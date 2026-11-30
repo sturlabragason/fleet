@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"time"
 
@@ -158,6 +159,51 @@ func (s *Store) Claim(agent string, onMain map[int]bool) (int, error) {
 		return 0, err
 	}
 	return n, nil
+}
+
+// Take moves live claim n to agent and returns who held it ("" when it was
+// already agent's). It succeeds only
+// when n is already agent's or is held by one of leads (the agent's squad
+// leader or admiral), so a lead can claim a number and hand it over without a
+// release and a fresh claim. Anything else is refused, naming the holder.
+func (s *Store) Take(n int, agent string, leads []string, onMain map[int]bool) (string, error) {
+	if agent == "" {
+		return "", errors.New("no agent to take the number for: run it in an agent's pane or pass --for")
+	}
+	if onMain[n] {
+		return "", fmt.Errorf("ADR-%d is already on main: run `fleet adr claim` for a new number", n)
+	}
+	from := ""
+	err := s.update(func(f *File) error {
+		if seeds := f.pendingSeed(onMain); len(seeds) > 0 {
+			f.Seeded, f.Claims = true, append(f.Claims, seeds...)
+		}
+		found := false
+		for i, c := range f.Claims {
+			if c.N != n {
+				continue
+			}
+			if c.For != agent && (c.For == "" || !slices.Contains(leads, c.For)) {
+				holder := c.For
+				if holder == "" {
+					holder = "nobody"
+				}
+				return fmt.Errorf("ADR-%d is claimed by %s, not by %s or its lead: ask %s to release it, or run `fleet adr claim` for a new number", n, holder, agent, holder)
+			}
+			if c.For != agent {
+				from = c.For
+			}
+			f.Claims[i].For, found = agent, true
+		}
+		if !found {
+			return fmt.Errorf("ADR-%d is not claimed: run `fleet adr claim` for a new number", n)
+		}
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	return from, nil
 }
 
 // List returns the live claims, lowest number first.

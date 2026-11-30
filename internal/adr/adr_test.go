@@ -336,3 +336,51 @@ func TestBranchAddsCountsNewEntriesNotAmendments(t *testing.T) {
 		t.Fatalf("BranchAdds = %v, want [43]", got)
 	}
 }
+
+// A lead claims a number under its own name (or for an old name) and hands it
+// to the worker; the worker takes it instead of release-and-reclaim.
+func TestTakeMovesAClaimForMeOrMyLead(t *testing.T) {
+	onMain := map[int]bool{5: true}
+	for _, tc := range []struct {
+		name, holder string
+		n            int
+		wantErr      string // "" = taken
+	}{
+		{"lead's claim", "lead", 7, ""},
+		{"already mine", "me", 7, ""},
+		{"someone else's", "other", 7, "claimed by other"},
+		{"nobody's", "", 7, "claimed by nobody"},
+		{"not claimed", "lead", 8, "ADR-8 is not claimed"},
+		{"on main", "lead", 5, "already on main"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := NewStore(t.TempDir())
+			if err := s.update(func(f *File) error {
+				f.Claims = []Claim{{N: 7, For: tc.holder}}
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			_, err := s.Take(tc.n, "me", []string{"lead", ""}, onMain)
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("Take err = %v, want %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			cs, _ := s.List(onMain)
+			if len(cs) != 1 || cs[0].N != 7 || cs[0].For != "me" {
+				t.Fatalf("claims after Take = %+v, want ADR-7 for me", cs)
+			}
+			if got := Taken([]int{7}, onMain, cs, "me"); len(got) != 0 {
+				t.Fatalf("merge check still sees %v after Take", got)
+			}
+		})
+	}
+	if _, err := NewStore(t.TempDir()).Take(7, "", nil, onMain); err == nil {
+		t.Error("Take with no agent should fail")
+	}
+}
