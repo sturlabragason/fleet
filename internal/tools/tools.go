@@ -339,6 +339,7 @@ user_mcp_config = "~/.copilot/mcp-config.json"
 user_mcp_off = ["--disable-mcp-server", "{server}"]
 acp = ["--acp"]
 acp_mode_args = { auto = "--allow-all", autopilot = "--allow-all" }
+acp_modes = { auto = "#autopilot", autopilot = "#autopilot", interactive = "#agent" }  # mode config option values by suffix (ADR-228)
 driver = "acp"
 prompt_note = "` + copilotNote + `"
 readonly_args = ["--deny-tool=shell", "--deny-tool=write"]
@@ -363,6 +364,7 @@ user_mcp_config = "~/.copilot/mcp-config.json"
 user_mcp_off = ["--disable-mcp-server", "{server}"]
 acp = ["--acp"]
 acp_mode_args = { auto = "--allow-all", autopilot = "--allow-all" }
+acp_modes = { auto = "#autopilot", autopilot = "#autopilot", interactive = "#agent" }  # mode config option values by suffix (ADR-228)
 prompt_note = "` + copilotNote + `"
 readonly_args = ["--deny-tool=shell", "--deny-tool=write"]
 ` + copilotContext + `

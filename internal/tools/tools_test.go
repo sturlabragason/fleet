@@ -629,6 +629,15 @@ func TestACPArgv(t *testing.T) {
 	if m := ps["vibe"].ACPSessionMode(AutoMode); m != "auto-approve" {
 		t.Errorf("vibe auto session mode %q want auto-approve", m)
 	}
+	// Copilot's autopilot is a mode config option value (ADR-228).
+	for _, n := range []string{"copilot", "claude-copilot"} {
+		if m := ps[n].ACPSessionMode(AutoMode); m != "#autopilot" {
+			t.Errorf("%s auto session mode %q want #autopilot", n, m)
+		}
+		if m := ps[n].ACPSessionMode(""); m != "" {
+			t.Errorf("%s default session mode %q want none", n, m)
+		}
+	}
 	for _, c := range cases {
 		p := ps[c.profile]
 		if !p.HasACP() || !p.HasACPMode(c.mode) {

@@ -36,6 +36,8 @@ type Client struct {
 
 	mu     sync.Mutex
 	models Models // from the last session/new, load or resume (ADR-112)
+	// opts are that result's config options (UseMode, ADR-228).
+	opts []ConfigOption
 }
 
 // SetSessionMeta sets the _meta object the client sends with session/new,

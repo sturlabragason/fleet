@@ -86,7 +86,7 @@ type agentConn interface {
 	NewSession(ctx context.Context, cwd string, mcp []acp.MCPServer) (string, error)
 	LoadSession(ctx context.Context, id, cwd string, mcp []acp.MCPServer) error
 	ResumeSession(ctx context.Context, id, cwd string, mcp []acp.MCPServer) error
-	SetMode(ctx context.Context, id, mode string) error
+	UseMode(ctx context.Context, id, mode string) error
 	UseModel(ctx context.Context, id, model string) error
 	PromptBlocks(ctx context.Context, id string, blocks []acp.ContentBlock) (acp.PromptResult, error)
 	Steer(ctx context.Context, id string, blocks []acp.ContentBlock) (string, error)
@@ -347,7 +347,7 @@ func (h *host) setup() error {
 	// Before any prompt: the agent must never run a turn in a mode it
 	// wasn't given (ADR-76), so a failure ends the host.
 	if h.cfg.Mode != "" {
-		if err := c.SetMode(h.bg, id, h.cfg.Mode); err != nil {
+		if err := c.UseMode(h.bg, id, h.cfg.Mode); err != nil {
 			return fmt.Errorf("session mode %s: %w", h.cfg.Mode, err)
 		}
 	}

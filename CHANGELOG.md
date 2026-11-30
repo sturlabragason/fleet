@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-11-30
 
+- **Changed default:** a `copilot` or `claude-copilot` agent started in `auto` or `autopilot` mode under the ACP driver now runs in Copilot's autopilot mode, which works to the end of the task without stopping for input, as `--autopilot` does on tmux. Models are also switched through the agent's model option when it offers one. To keep the old agent mode, set `acp_modes = { auto = "", autopilot = "" }` under `[copilot]` in `~/.fleet/tools.toml` (ADR-228)
 - An ACP agent's pane shows its plan above the input (`plan 3/7 · ▸ current step`), notices and context compaction as one line each, and `path +N −M` for each file a tool call edits; its tile reads `working · plan 3/7` (ADR-229)
 - The admiral can run over ACP: put `driver = "acp"` under `[admiral]` in config.toml and run `fleet admiral restart`; reports then wait until its turn ends instead of being typed into the input box, and never land as plan-mode prompts (ADR-227)
 - Typing `/` in an ACP agent's pane lists the agent's slash commands with their descriptions; Up/Down choose, Tab or Enter complete, Esc closes, and the command is sent as typed (ADR-230)

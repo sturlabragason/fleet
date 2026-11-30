@@ -180,7 +180,7 @@ func (c *stubConn) PromptBlocks(ctx context.Context, id string, blocks []acp.Con
 		return acp.PromptResult{}, errors.New("closed")
 	}
 }
-func (c *stubConn) SetMode(ctx context.Context, id, mode string) error {
+func (c *stubConn) UseMode(ctx context.Context, id, mode string) error {
 	c.call("mode " + id + " " + mode)
 	return c.modeErr
 }

@@ -52,8 +52,8 @@ func (m Models) IDs() []string {
 	return out
 }
 
-// models reads a session result: the "models" object when the agent sends
-// one, else a select config option of category "model", and the effort.
+// models reads a session result: a select config option of category
+// "model", else the "models" object, and the effort.
 func (st SessionModelState) models() Models {
 	m := st.pickModels()
 	m.Effort = Effort(st.ConfigOptions)
@@ -74,11 +74,11 @@ func Effort(opts []ConfigOption) string {
 	return ""
 }
 
-// pickModels reads the "models" object, else the model config option.
+// pickModels reads the model config option, else the "models" object: the
+// ACP spec stabilised session/set_config_option and dropped the unstable
+// session/set_model (ADR-228), so an agent offering both is switched with
+// the config option.
 func (st SessionModelState) pickModels() Models {
-	if st.Models != nil {
-		return Models{Current: st.Models.CurrentModelID, Available: st.Models.AvailableModels, via: MethodSessionSetModel}
-	}
 	for _, o := range st.ConfigOptions {
 		if o.Category != "model" && o.ID != "model" {
 			continue
@@ -91,6 +91,9 @@ func (st SessionModelState) pickModels() Models {
 			m.Available = append(m.Available, ModelInfo{ModelID: c.Value, Name: c.Name, Description: c.Description})
 		}
 		return m
+	}
+	if st.Models != nil {
+		return Models{Current: st.Models.CurrentModelID, Available: st.Models.AvailableModels, via: MethodSessionSetModel}
 	}
 	return Models{}
 }
@@ -114,12 +117,13 @@ func (cl *Client) setModels(raw json.RawMessage) {
 	}
 	cl.mu.Lock()
 	cl.models = st.models()
+	cl.opts = st.ConfigOptions
 	cl.mu.Unlock()
 }
 
 // UseModel makes model the session's model (ADR-112). Already current: no
-// call. Otherwise it asks the agent to switch, with session/set_model or the
-// model config option, and returns the agent's refusal as an error naming
+// call. Otherwise it asks the agent to switch, with the model config option
+// or, when the agent offers only the "models" object, session/set_model, and returns the agent's refusal as an error naming
 // the models it offers, so a wrong id never silently runs another model.
 // An agent that says nothing about models keeps what its launch flag or
 // environment chose, and UseModel returns nil.

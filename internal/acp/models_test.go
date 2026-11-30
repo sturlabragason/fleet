@@ -23,6 +23,8 @@ func TestUseModel(t *testing.T) {
 			MethodSessionSetModel, `{"sessionId":"s1","modelId":"zz"}`, true},
 		{"config option", `{"sessionId":"s1","configOptions":[{"id":"mode","category":"mode","type":"select","currentValue":"x","options":[{"value":"x"}]},{"id":"model","category":"model","type":"select","currentValue":"opus","options":[{"value":"opus"},{"value":"sonnet"}]}]}`, "sonnet",
 			MethodSessionSetConfig, `{"sessionId":"s1","configId":"model","value":"sonnet"}`, false},
+		{"both offered: the config option", `{"sessionId":"s1","models":{"currentModelId":"a","availableModels":[{"modelId":"a"},{"modelId":"b"}]},"configOptions":[{"id":"model","category":"model","type":"select","currentValue":"a","options":[{"value":"a"},{"value":"b"}]}]}`, "b",
+			MethodSessionSetConfig, `{"sessionId":"s1","configId":"model","value":"b"}`, false},
 		{"says nothing", `{"sessionId":"s1"}`, "whatever", "", "", false},
 		{"odd shapes never fail the session", `{"sessionId":"s1","configOptions":[{"id":"fast","type":"boolean","currentValue":true,"options":[true,false]}]}`, "x", "", "", false},
 	}
