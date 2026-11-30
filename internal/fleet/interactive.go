@@ -153,11 +153,18 @@ func (f *Fleet) draftIn(name, pane string) string {
 // input box ("" = none): what replacing the admiral would lose. A fleet wake
 // line not yet submitted is fleet's own.
 func (f *Fleet) AdmiralDraft(name string) string {
-	in := strings.TrimSpace(f.admiralView(name).Input)
-	if strings.HasPrefix(in, "[fleet]") {
-		return ""
-	}
+	in, _ := f.AdmiralInput(name)
 	return in
+}
+
+// AdmiralInput is AdmiralDraft and AdmiralWorking from one look at the pane.
+func (f *Fleet) AdmiralInput(name string) (text string, working bool) {
+	v := f.admiralView(name)
+	in := strings.TrimSpace(v.Input)
+	if strings.HasPrefix(in, "[fleet]") {
+		in = ""
+	}
+	return in, v.Pane != "" && v.Working
 }
 
 // AdmiralBusy reports whether admiral name's pane shows it working: found,
@@ -165,6 +172,13 @@ func (f *Fleet) AdmiralDraft(name string) string {
 func (f *Fleet) AdmiralBusy(name string) bool {
 	v := f.admiralView(name)
 	return v.Pane != "" && !v.Idle
+}
+
+// AdmiralWorking reports whether admiral name's pane shows it mid-turn.
+// Unlike AdmiralBusy, an unknown screen such as a dialog is not working.
+func (f *Fleet) AdmiralWorking(name string) bool {
+	v := f.admiralView(name)
+	return v.Pane != "" && v.Working
 }
 
 // RestoreAdmiralDraft types text, without Enter, into admiral name's input

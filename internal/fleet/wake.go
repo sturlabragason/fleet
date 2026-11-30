@@ -27,10 +27,11 @@ import (
 
 // AdmiralView is what fleet reads from the admiral pane before typing.
 type AdmiralView struct {
-	Pane  string
-	Idle  bool
-	Box   bool   // the input box was found on screen
-	Input string // text in the input box ("" = empty)
+	Pane    string
+	Idle    bool
+	Working bool   // detected mid-turn; false when idle or unknown, e.g. a dialog
+	Box     bool   // the input box was found on screen
+	Input   string // text in the input box ("" = empty)
 }
 
 // Quiet is how long after the user's last key press in the fleet session

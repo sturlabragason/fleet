@@ -55,8 +55,55 @@ func TestUnanswered(t *testing.T) {
 			if err := os.WriteFile(file, []byte(strings.Join(tt.lines, "\n")+"\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if got := Unanswered(path); !slices.Equal(got, tt.want) {
+			if got := Unanswered(Steps(path)); !slices.Equal(got, tt.want) {
 				t.Errorf("Unanswered = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestStepsToolCalls(t *testing.T) {
+	tests := []struct {
+		name   string
+		claude bool
+		lines  []string
+		want   []Step
+	}{
+		{"copilot: a send returned, a spawn cut off by the restart", false, []string{
+			`{"type":"user.message","data":{"content":"give me a plan first"}}`,
+			`{"type":"assistant.message","data":{"content":"","toolRequests":[{"name":"fleet-fleet_send"}]}}`,
+			`{"type":"tool.execution_start","data":{"toolCallId":"t1","toolName":"fleet-fleet_send","arguments":{"name":"db","text":"urgent: STOP"}}}`,
+			`{"type":"tool.execution_complete","data":{"toolCallId":"t1","success":true}}`,
+			`{"type":"tool.execution_start","data":{"toolCallId":"t2","toolName":"fleet-fleet_spawn","arguments":{"name":"web","task":"build it"}}}`,
+			`{"type":"tool.execution_complete","data":{"toolCallId":"t3","success":false}}`,
+			`{"type":"user.message","data":{"content":"and test it"}}`,
+		}, []Step{
+			{User: "give me a plan first", Seen: true},
+			{Tool: "fleet-fleet_send", Target: "db", Text: "urgent: STOP", Done: true, id: "t1"},
+			{Tool: "fleet-fleet_spawn", Target: "web", Text: "build it", id: "t2"},
+			{User: "and test it"},
+		}},
+		{"claude: tool_use and a failed tool_result", true, []string{
+			`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"u1","name":"mcp__fleet__fleet_send","input":{"name":"db","text":"hi"}}]}}`,
+			`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"u1","is_error":true}]}}`,
+			`{"type":"user","message":{"content":"next"}}`,
+		}, []Step{
+			{Tool: "mcp__fleet__fleet_send", Target: "db", Text: "hi", Done: true, Failed: true, id: "u1"},
+			{User: "next"},
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			path, file := dir, filepath.Join(dir, "events.jsonl")
+			if tt.claude {
+				path, file = filepath.Join(dir, "s.jsonl"), filepath.Join(dir, "s.jsonl")
+			}
+			if err := os.WriteFile(file, []byte(strings.Join(tt.lines, "\n")+"\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if got := Steps(path); !slices.Equal(got, tt.want) {
+				t.Errorf("Steps =\n%+v\nwant\n%+v", got, tt.want)
 			}
 		})
 	}

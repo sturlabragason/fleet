@@ -362,9 +362,9 @@ func swapAdmiralOf(f *fleet.Fleet, adm, name string) (string, error) {
 			return "", err
 		}
 		saveChoiceOf(f, adm, name)
-		if m := sentMessage(d); m != "" {
+		if m := resumeNote(withUnanswered(f, adm, old.SessionID, d)); m != "" {
 			pasteBoot(f, pane, supLaunch{Profile: name, Paste: m})
-			d.Carried = true
+			d.Carried = d.Sent
 		}
 		log.Info("restart", "profile", name, "session_id", old.SessionID, "pane", pane)
 		return fmt.Sprintf("admiral restarted on %s (resumed %s)", name, shortID(old.SessionID)), nil

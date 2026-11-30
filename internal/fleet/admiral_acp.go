@@ -80,7 +80,7 @@ func (f *Fleet) admiralOnACP(box string) bool {
 // (ADR-74, ADR-118); idle comes from the host's state file.
 func (f *Fleet) acpAdmiralView(box, pane string) AdmiralView {
 	s, ok := status.ReadState(status.StateDir(f.Home), box)
-	return AdmiralView{Pane: pane, Idle: ok && s.Status == status.Idle, Box: true}
+	return AdmiralView{Pane: pane, Idle: ok && s.Status == status.Idle, Working: ok && s.Status == status.Working, Box: true}
 }
 
 // SyncACPAdmiralSession keeps an ACP admiral's session.json on the session

@@ -354,7 +354,7 @@ func (f *Fleet) admiralView(name string) AdmiralView {
 	ps := f.Patterns[set]
 	st, ok := ps.Detect(text)
 	in, box := ps.InputBox(text)
-	return AdmiralView{Pane: pane, Idle: ok && st == status.Idle, Box: box, Input: in}
+	return AdmiralView{Pane: pane, Idle: ok && st == status.Idle, Working: ok && st == status.Working, Box: box, Input: in}
 }
 
 // AdmiralMsgLine is the wake line for mail from another admiral.
