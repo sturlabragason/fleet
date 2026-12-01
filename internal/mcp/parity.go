@@ -37,6 +37,7 @@ var CLIParity = map[string]string{
 	"mail":            "agent: agent-to-agent mail (peer tools); the admiral reads it with fleet_access limit=N",
 	"access":          "fleet_access_decide",
 	"report":          "agent: an agent's report (peer tool fleet_report)",
+	"trix":            "fleet_query",
 	"reports":         "fleet_reports",
 	"wait":            "fleet_wait",
 	"admiral":         "fleet_admirals",

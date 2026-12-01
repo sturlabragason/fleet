@@ -23,8 +23,8 @@ import (
 // reading whole fleet_status or fleet_reports replies. No code runs: select
 // names the sources, where filters rows, fields picks the columns.
 
-var queryToolDef = tool{"fleet_query", "Read-only search, one compact table per source: select agents, reports, notes, todos or threads; where has free words (all must appear) and field=value, field~substring or since=2h/1d terms; fields picks columns, limit caps rows (default 20). Marks nothing read and changes nothing.", obj([]string{"select"}, map[string]any{
-	"select": strList("agents|reports|notes|todos|threads, or another registered source; several give one table each (a comma list in one string works too)"),
+var queryToolDef = tool{"fleet_query", "Read-only search, one compact table per source: select agents, reports, notes, todos, threads or tricks (proven techniques: where=task words, repo=DIR); where has free words (all must appear) and field=value, field~substring or since=2h/1d terms; fields picks columns, limit caps rows (default 20). Marks nothing read and changes nothing.", obj([]string{"select"}, map[string]any{
+	"select": strList("agents|reports|notes|todos|threads|tricks, or another registered source; several give one table each (a comma list in one string works too)"),
 	"where":  str("e.g. \"status=waiting\", \"agent~cm since=1d\", \"kind=risk pinned=yes\", \"state=blocked key\"; fields: agents name team status profile dir owner report; reports agent state text; notes agent admiral kind pinned text; todos id kind state ctx text"),
 	"fields": strList("columns to return, in order (default: each source's main ones)"),
 	"limit":  map[string]any{"type": "integer", "description": "rows per source (default 20, max 500), newest first"}})}
@@ -112,10 +112,11 @@ func (f *routeFieldsArg) UnmarshalJSON(b []byte) error {
 }
 
 // qterm is one where term: a free word (key ""), key=value, key~substring
-// or since=<duration>.
+// or since=<duration>. raw is the value as written, for a source whose
+// value is a path (tricks' repo=DIR).
 type qterm struct {
-	key, op, val string
-	since        time.Duration
+	key, op, val, raw string
+	since             time.Duration
 }
 
 func parseWhere(where string) ([]qterm, error) {
@@ -126,7 +127,7 @@ func parseWhere(where string) ([]qterm, error) {
 			out = append(out, qterm{val: strings.ToLower(w)})
 			continue
 		}
-		t := qterm{key: strings.ToLower(w[:i]), op: w[i : i+1], val: strings.ToLower(w[i+1:])}
+		t := qterm{key: strings.ToLower(w[:i]), op: w[i : i+1], val: strings.ToLower(w[i+1:]), raw: w[i+1:]}
 		if t.key == "since" {
 			d, err := parseSince(t.val)
 			if err != nil {

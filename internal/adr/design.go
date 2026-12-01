@@ -1,6 +1,7 @@
 package adr
 
 import (
+	"context"
 	"fmt"
 	"os/exec"
 	"regexp"
@@ -31,19 +32,30 @@ var mainRefs = []string{"main", "origin/main"}
 // .fleet/repo.toml names another) on main, read from the repo containing dir
 // (worktrees share the ref, so a fleet worktree works).
 func OnMain(dir string) (map[int]bool, error) {
-	c, err := worktree.LoadRepoConfig(dir)
+	// Its callers predate ctx; a git show is local and quick.
+	text, c, err := MainText(context.Background(), dir)
 	if err != nil {
 		return nil, err
 	}
+	return Numbers(text, c.ADREntry), nil
+}
+
+// MainText returns the repo's ADR file as main has it, and the repo config
+// that names the file and its entry pattern.
+func MainText(ctx context.Context, dir string) (string, worktree.RepoConfig, error) {
+	c, err := worktree.LoadRepoConfig(dir)
+	if err != nil {
+		return "", c, err
+	}
 	var last error
 	for _, ref := range mainRefs {
-		out, err := exec.Command("git", "-C", dir, "show", ref+":"+c.ADRFile).Output()
+		out, err := exec.CommandContext(ctx, "git", "-C", dir, "show", ref+":"+c.ADRFile).Output()
 		if err == nil {
-			return Numbers(string(out), c.ADREntry), nil
+			return string(out), c, nil
 		}
 		last = err
 	}
-	return nil, fmt.Errorf("read %s from %s in %s: %w", c.ADRFile, strings.Join(mainRefs, " or "), dir, last)
+	return "", c, fmt.Errorf("read %s from %s in %s: %w", c.ADRFile, strings.Join(mainRefs, " or "), dir, last)
 }
 
 // numbersAt returns the ADR numbers the ADR file declares at rev; a rev

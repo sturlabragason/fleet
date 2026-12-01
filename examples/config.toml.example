@@ -261,6 +261,14 @@ mode_args = { autopilot = "--allow-all --autopilot", plan = "--plan" }
 # [ext.example]
 # dir = "~/notes"
 
+# bag-o-trix (ADR-240): where `fleet trix` and fleet_query select=tricks mine
+# their catalog. Lists of paths; ~/ is your home. Only skills has a default
+# (~/.claude/skills, ~/.copilot/skills, ~/.agents/skills).
+# [trix]
+# adr = ["~/src/myrepo"]               # repos whose ADR file on main is read
+# ingest = ["~/notes/ingests"]         # dirs of result-ingest-*.md records
+# playbooks = ["~/notes/PLAYBOOK.md"]  # one entry per ## section
+
 # The admiral's tool profile when nothing else picks one (DESIGN §6.10).
 # Order: fleet --admiral-profile > $FLEET_ADMIRAL_PROFILE > last choice
 # (Alt-P / fleet admiral profile NAME) > this > copilot.

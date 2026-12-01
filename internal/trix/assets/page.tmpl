@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>bag-o-trix</title>
+<style>{{.CSS}}
+body{max-width:64rem}
+#q{width:100%;font:inherit;font-size:1.05rem;padding:.5rem .7rem;border:1px solid var(--line-strong);margin:.5rem 0}
+.chips{display:flex;flex-wrap:wrap;gap:.35rem;margin:.4rem 0 1rem}
+.chip{font-size:.8rem;padding:.1rem .55rem;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.trick{border-top:1px solid var(--line);padding:.55rem 0}
+.trick summary{font-weight:500;list-style:none}
+.trick summary::-webkit-details-marker{display:none}
+.trick summary .k{font:500 .7rem var(--mono);text-transform:uppercase;color:var(--muted);margin-right:.5rem}
+.trick .p{color:var(--muted);font-size:.9rem;margin:.15rem 0 0}
+.trick dl{display:grid;grid-template-columns:7rem 1fr;gap:.25rem .8rem;font-size:.92rem;margin:.6rem 0}
+.trick dt{color:var(--muted)} .trick dd{margin:0}
+.tags span{font-size:.75rem;border:1px solid var(--line);padding:0 .35rem;margin-right:.25rem}
+.cur{color:var(--ok);font-size:.75rem}
+#count{color:var(--muted);font-size:.9rem}
+</style>
+</head>
+<body>
+<p class="meta">bag-o-trix · built {{.Built}} · private</p>
+<h1>What we have already solved</h1>
+<div class="answer-first"><p>{{.Total}} reusable tricks: {{range $i, $k := .Kinds}}{{if $i}}, {{end}}{{$k.N}} from {{$k.Label}}{{end}}. Search, or pick a tag. Agents get the best three for a task with <code>fleet trix &lt;task words&gt;</code>.</p></div>
+<input id="q" type="search" placeholder="Search: e.g. tool descriptions too long, CI on branches, worktree per agent" autofocus>
+<div class="chips">{{range .Tags}}<button class="chip" data-tag="{{.}}">{{.}}</button>{{end}}</div>
+<p id="count"></p>
+{{range .Tricks}}<details class="trick" data-tags="{{join .Tags "|"}}" data-text="{{lower .Name}} {{lower .Problem}} {{lower .How}} {{lower .When}} {{lower .WhenNot}} {{lower .ID}}">
+<summary><span class="k">{{.Kind}}</span>{{.Name}}{{if .Curated}} <span class="cur">curated</span>{{end}}<p class="p">{{.Problem}}</p></summary>
+<dl>
+{{if .When}}<dt>Use when</dt><dd>{{.When}}</dd>{{end}}
+{{if .WhenNot}}<dt>Not when</dt><dd>{{.WhenNot}}</dd>{{end}}
+{{if .How}}<dt>How</dt><dd>{{.How}}</dd>{{end}}
+<dt>Proven</dt><dd>{{range .Proven}}{{.Label}}{{if .Commit}} · <code>{{.Commit}}</code>{{end}}{{range .Files}} · <code>{{.}}</code>{{end}}{{if .URL}} · <a href="{{.URL}}">page</a>{{end}}<br>{{end}}</dd>
+<dt>Tags</dt><dd class="tags">{{range .Tags}}<span>{{.}}</span>{{end}}</dd>
+<dt>Id</dt><dd><code>{{.ID}}</code></dd>
+</dl>
+</details>
+{{end}}
+<footer>Generated from ADRs, ingest records, skills and playbook sections; rebuilt when a source changes. Hand edits: <code>fleet trix set &lt;id&gt; &lt;field&gt; &lt;value&gt;</code> (kept on rebuild).</footer>
+<script>
+(function(){
+var q=document.getElementById('q'),cards=[].slice.call(document.querySelectorAll('.trick')),chips=[].slice.call(document.querySelectorAll('.chip')),count=document.getElementById('count'),tags={};
+function run(){var ws=q.value.toLowerCase().split(/\s+/).filter(Boolean),on=Object.keys(tags).filter(function(t){return tags[t]}),n=0;
+cards.forEach(function(c){var tx=c.dataset.text,tg=c.dataset.tags.split('|');var ok=ws.every(function(w){return tx.indexOf(w)>=0})&&on.every(function(t){return tg.indexOf(t)>=0});c.hidden=!ok;if(ok)n++});
+count.textContent=n+' of '+cards.length+' shown';}
+q.addEventListener('input',run);
+chips.forEach(function(b){b.addEventListener('click',function(){var t=b.dataset.tag;tags[t]=!tags[t];b.classList.toggle('on',tags[t]);run()})});
+run();})();
+</script>
+</body>
+</html>

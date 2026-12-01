@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-01
 
+- `fleet trix <task words>` (and `fleet_query select=tricks`) finds the 3 best tricks we already proved in ADRs, ingests, skills and the playbook, with how to apply each and where it is proven; set the sources under `[trix]` in config.toml, curate entries with `fleet trix set`, and `fleet trix page --publish` publishes the whole catalog (ADR-240)
 - `fleet reports`, `fleet info`, `fleet rule ls` and `fleet admiral ls` take `--json`, so an agent can read fleet state in bulk with one `fleet <cmd> --json | jq` (ADR-239).
 - Progress bars and ETAs now come only from the agents' own `progress:` lines: fleet no longer shows its own p50/p90 at spawn or guessed `≈` bars, and every progress line an agent sends is kept in the run ledger so its ETAs can be checked later (ADR-243).
 - A pin can name a route and an end date (`fleet_note pin=true topic=billing until=2026-12-05`, `fleet note --pin --topic ... --until ...`): it shows with `fleet_route show billing` and the brief only counts it, and after its end date it moves to `~/.fleet/pinned.archive.log` by itself. (ADR-241)

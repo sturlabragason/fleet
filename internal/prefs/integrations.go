@@ -21,7 +21,11 @@ type Integration struct {
 
 // Value is one of the adapter's keys, with a leading ~/ expanded.
 func (i Integration) Value(key string) string {
-	v := i.Values[key]
+	return ExpandHome(i.Values[key])
+}
+
+// ExpandHome resolves a leading ~/ in a path from the config file.
+func ExpandHome(v string) string {
 	if rest, ok := strings.CutPrefix(v, "~/"); ok {
 		if home, err := os.UserHomeDir(); err == nil {
 			return filepath.Join(home, rest)

@@ -153,11 +153,11 @@ func TestQueryThreadsThroughExtension(t *testing.T) {
 
 // Another file of the package adds a source from its init() (ADR-239 seam).
 func TestQueryRegisteredSource(t *testing.T) {
-	querySources["tricks"] = querySource{Fields: []string{"name", "use"}, Defaults: []string{"name"}, Rows: func(*Server) ([]qrow, error) {
+	querySources["registered-test"] = querySource{Fields: []string{"name", "use"}, Defaults: []string{"name"}, Rows: func(*Server) ([]qrow, error) {
 		return []qrow{{cells: map[string]string{"name": "grep", "use": "search"}}, {cells: map[string]string{"name": "jq", "use": "json"}}}, nil
 	}}
-	t.Cleanup(func() { delete(querySources, "tricks") })
-	if out := queryOf(t, New(mailHome(t), nil), map[string]any{"select": "tricks", "where": "use=json"}); out != "tricks: 1\nname\njq\n" {
+	t.Cleanup(func() { delete(querySources, "registered-test") })
+	if out := queryOf(t, New(mailHome(t), nil), map[string]any{"select": "registered-test", "where": "use=json"}); out != "registered-test: 1\nname\njq\n" {
 		t.Errorf("registered source: %q", out)
 	}
 }

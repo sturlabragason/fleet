@@ -25,6 +25,9 @@ var (
 	sendJS string
 )
 
+// CSS is the page stylesheet, for another page in the same brand (ADR-240).
+func CSS() string { return pageCSS }
+
 // SendToken is the placeholder the artifact host swaps for a per-version
 // token when it serves a page that has an answer.json (ADR-163).
 const SendToken = "__ARTIFACT_SEND_TOKEN__"

@@ -343,3 +343,23 @@ func TestExtSections(t *testing.T) {
 		t.Errorf("unset ext or leak into integrations: %+v %v", e, p.IntegrationNames())
 	}
 }
+
+func TestLoadTrix(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(p, []byte("[trix]\nadr = [\"~/repo\", \"/abs\"]\nskills = []\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FLEET_CONFIG", p)
+	t.Setenv("HOME", "/h")
+	got, err := LoadTrix()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(got.ADR, ",") != "/h/repo,/abs" || len(got.Skills) != 0 || len(got.Ingest) != 0 {
+		t.Errorf("got %+v", got)
+	}
+	t.Setenv("FLEET_CONFIG", filepath.Join(t.TempDir(), "nope.toml"))
+	if got, err := LoadTrix(); err != nil || len(got.Skills) != 3 || got.Skills[0] != "/h/.claude/skills" {
+		t.Errorf("default: %+v %v", got, err)
+	}
+}
