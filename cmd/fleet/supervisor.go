@@ -84,7 +84,7 @@ func cmdSupervisor(f *fleet.Fleet, args []string) error {
 		case "add":
 			return cmdAdmiralAdd(f, args[1:])
 		case "ls":
-			return cmdAdmiralLs(f)
+			return cmdAdmiralLs(f, args[1:])
 		case "close":
 			return cmdAdmiralClose(f, args[1:])
 		case "give":

@@ -147,7 +147,7 @@ func cmdReport(f *fleet.Fleet, args []string) error {
 	return nil
 }
 
-const reportsUsage = `usage: fleet reports [--all] [--limit N] [--as NAME]`
+const reportsUsage = `usage: fleet reports [--all] [--limit N] [--as NAME] [--json]`
 
 // cmdReports is fleet_reports for agents and the user without MCP
 // (DESIGN §6.7): the same mailbox and rendering.
@@ -157,6 +157,7 @@ func cmdReports(f *fleet.Fleet, args []string) error {
 	limit := 20
 	fs.IntVar(&limit, "limit", limit, "N for --all")
 	fs.IntVar(&limit, "n", limit, "alias for --limit")
+	asJSON := fs.Bool("json", false, "print the reports as a JSON array")
 	as := fs.String("as", "", "read as this agent (default: the fleet pane you run in, else the admiral)")
 	adm := fs.String("admiral", "", "read this admiral's reports (default main)")
 	if err := fs.Parse(args); err != nil {
@@ -170,6 +171,16 @@ func cmdReports(f *fleet.Fleet, args []string) error {
 		return fmt.Errorf("%s", reportsUsage)
 	}
 	defer func() { admBox = mail.Admiral }()
+	if *asJSON {
+		ms, err := reportMsgs(f, *as, *all, limit)
+		if err != nil {
+			return err
+		}
+		if ms == nil {
+			ms = []mail.Msg{}
+		}
+		return printJSON(os.Stdout, ms)
+	}
 	return writeReports(os.Stdout, f, *as, *all, limit)
 }
 
@@ -182,12 +193,23 @@ var admBox = mail.Admiral
 // reading the history must not empty the admiral's unread queue, so it
 // peeks. --all never marks anything.
 func writeReports(w io.Writer, f *fleet.Fleet, as string, all bool, limit int) error {
+	ms, err := reportMsgs(f, as, all, limit)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(w, mcp.RenderReports(ms, all))
+	return err
+}
+
+// reportMsgs reads the reports writeReports shows, marking them read under
+// the same rule.
+func reportMsgs(f *fleet.Fleet, as string, all bool, limit int) ([]mail.Msg, error) {
 	me, err := f.Identity("")
 	if as != "" {
 		me, err = f.Me(as) // validates the name against the board
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
 	// A leader's squad reports land in its own mailbox, so that is the box
 	// it reads; everyone else reads the admiral's (ADR-53).
@@ -198,15 +220,14 @@ func writeReports(w io.Writer, f *fleet.Fleet, as string, all bool, limit int) e
 	var ms []mail.Msg
 	if all || me == "" {
 		if ms, err = f.Mail().Inbox(box, all, limit); err != nil {
-			return err
+			return nil, fmt.Errorf("read reports: %w", err)
 		}
 	} else if box == me {
 		ms = reportsOnly(f.Mail().Peek(box))
 	} else {
 		ms = f.Mail().Peek(box)
 	}
-	_, err = fmt.Fprintln(w, mcp.RenderReports(ms, all))
-	return err
+	return ms, nil
 }
 
 // reportsOnly keeps the report messages of a mailbox: a leader's inbox

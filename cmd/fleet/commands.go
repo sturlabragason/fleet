@@ -111,7 +111,7 @@ var usage = `usage:
   fleet ls [--json]                         the agents; DRIVER is acp or tmux, WHERE (shown once
                                             an agent runs off this machine) local or cluster:CTX
                                             (--json: an array, each agent with "schema": 1)
-  fleet info <name>                         one agent's facts, as fleet_info: driver (and ACP server),
+  fleet info [--json] <name>                one agent's facts, as fleet_info: driver (and ACP server),
                                             the fleet version that started it, status, git, session, spend
   fleet spend [--today|--since D] [--json]  what each agent has cost so far and the fleet total, read from
                                             the agents' own session files (AI credits for copilot, tokens
@@ -222,11 +222,12 @@ var usage = `usage:
                                             list, read or decide agent-to-agent access
   fleet report [--as NAME] <done|blocked|question|progress> "summary"
                                             report to the admiral (for agents without MCP)
-  fleet reports [--all] [--limit N] [--as NAME] [--admiral NAME]
+  fleet reports [--all] [--limit N] [--as NAME] [--admiral NAME] [--json]
                                             read agent reports (what fleet_reports gives the admiral):
                                             unread ones, oldest first; --all shows the last N instead.
                                             Only the admiral (a shell in no agent pane, no --as) marks
-                                            them read; an agent reads the history without taking them
+                                            them read; an agent reads the history without taking them;
+                                            --json: an array of {id, from, kind, text, t}
   fleet wait [--agents a,b] [--timeout 300s] [--as NAME] [--admiral NAME]
                                             block until a new report or message arrives (an agent: its
                                             own mailbox; else the admiral's), max 10m; prints the
@@ -234,7 +235,7 @@ var usage = `usage:
   fleet admiral [--name N] [--json]         admiral session, context fill, generation, uptime
   fleet admiral add NAME [--profile P]      start another admiral beside main (DESIGN §6.12);
                                             --external registers one with no pane, for an MCP client (ADR-159)
-  fleet admiral ls                          admirals with their agents and unread reports
+  fleet admiral ls [--json]                 admirals with their agents and unread reports
   fleet admiral close NAME                  close one; its agents and unread reports go back to main
   fleet admiral min NAME                    minimize an admiral pane (main or another), or restore it
   fleet admiral give AGENT [--to NAME] [--note TEXT]
@@ -253,7 +254,7 @@ var usage = `usage:
                                             (built-in + ~/.fleet/worker.md + the repo's .fleet/worker.md;
                                             --effort light|standard|pro, default pro; --profile adds that
                                             profile's tool guide and prompt_note)
-  fleet rule add|ls|rm [--repo DIR] ["text" | N]
+  fleet rule add|ls|rm [--repo DIR] [--json] ["text" | N]
                                             standing rules every new spawn's playbook carries: bullets in
                                             ~/.fleet/worker.md, or with --repo the repo's .fleet/worker.md
   fleet touching [-C dir] [--json] [--all] [--graph] [file...]
@@ -532,14 +533,43 @@ func cmdHelp(*fleet.Fleet, []string) error {
 }
 
 func cmdInfo(f *fleet.Fleet, rest []string) error {
+	asJSON := len(rest) > 0 && rest[0] == "--json"
+	if asJSON {
+		rest = rest[1:]
+	}
 	if len(rest) != 1 {
-		return fmt.Errorf("usage: fleet info <name>")
+		return fmt.Errorf("usage: fleet info [--json] <name>")
 	}
 	out, err := f.Info(rest[0])
 	if err != nil {
 		return err
 	}
+	if asJSON {
+		return printJSON(os.Stdout, infoFields(out))
+	}
 	fmt.Println(out)
+	return nil
+}
+
+// infoFields turns fleet info's "key: value" lines into an object, the key
+// in snake case ("git ahead of main" -> git_ahead_of_main).
+func infoFields(out string) map[string]string {
+	m := map[string]string{}
+	for line := range strings.SplitSeq(out, "\n") {
+		k, v, _ := strings.Cut(line, ":")
+		m[strings.ReplaceAll(k, " ", "_")] = strings.TrimSpace(v)
+	}
+	return m
+}
+
+// printJSON writes v indented, the shape every --json flag prints.
+func printJSON(w io.Writer, v any) error {
+	e := json.NewEncoder(w)
+	e.SetIndent("", "  ")
+	e.SetEscapeHTML(false)
+	if err := e.Encode(v); err != nil {
+		return fmt.Errorf("encode json: %w", err)
+	}
 	return nil
 }
 

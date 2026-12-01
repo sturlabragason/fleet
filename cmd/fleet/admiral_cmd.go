@@ -177,7 +177,19 @@ func reorderFlags(args []string) []string {
 	return append(flags, pos...)
 }
 
-func cmdAdmiralLs(f *fleet.Fleet) error {
+func cmdAdmiralLs(f *fleet.Fleet, args []string) error {
+	asJSON := len(args) == 1 && args[0] == "--json"
+	if len(args) > 0 && !asJSON {
+		return fmt.Errorf("usage: fleet admiral ls [--json]")
+	}
+	type row struct {
+		Name    string `json:"name"`
+		Profile string `json:"profile"`
+		Pane    string `json:"pane"`
+		Agents  int    `json:"agents"`
+		Unread  int    `json:"unread"`
+	}
+	rows := []row{}
 	by := f.UnreadBy()
 	owned := map[string]int{}
 	for _, a := range f.Store.Load().Agents {
@@ -195,7 +207,13 @@ func cmdAdmiralLs(f *fleet.Fleet) error {
 		if supervisor.IsExternal(f.Home, n) {
 			prof, pane = "external", "-"
 		}
-		fmt.Printf("%-16s %-18s %-5s %d agents · %d unread\n", n, prof, pane, owned[n], by[n])
+		rows = append(rows, row{n, prof, pane, owned[n], by[n]})
+	}
+	if asJSON {
+		return printJSON(os.Stdout, rows)
+	}
+	for _, r := range rows {
+		fmt.Printf("%-16s %-18s %-5s %d agents · %d unread\n", r.Name, r.Profile, r.Pane, r.Agents, r.Unread)
 	}
 	return nil
 }

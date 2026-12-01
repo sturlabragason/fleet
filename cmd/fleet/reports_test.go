@@ -135,3 +135,11 @@ func TestCmdReportRefusesFlagOrEmptyText(t *testing.T) {
 		t.Fatalf("real report: %v", err)
 	}
 }
+
+func TestInfoFields(t *testing.T) {
+	got := infoFields("name: a1\nteam: \ndriver: acp via copilot: --acp\ngit ahead of main: 3")
+	want := map[string]string{"name": "a1", "team": "", "driver": "acp via copilot: --acp", "git_ahead_of_main": "3"}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("infoFields = %v, want %v", got, want)
+	}
+}

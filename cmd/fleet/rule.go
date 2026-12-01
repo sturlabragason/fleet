@@ -4,6 +4,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 
@@ -12,7 +13,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/supervisor"
 )
 
-const ruleUsage = `usage: fleet rule add|ls|rm [--repo DIR] ["text" | N]`
+const ruleUsage = `usage: fleet rule add|ls|rm [--repo DIR] [--json] ["text" | N]`
 
 // cmdRule edits the standing rules every spawn's playbook carries: the
 // user's layer, or with --repo the repo's .fleet/worker.md (ADR-131).
@@ -22,6 +23,7 @@ func cmdRule(args []string) error {
 	}
 	fs := flag.NewFlagSet("rule", flag.ContinueOnError)
 	repo := fs.String("repo", "", "a rule for one repo: its .fleet/worker.md")
+	asJSON := fs.Bool("json", false, "ls: print the rules as a JSON array of {n, rule}")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
@@ -51,6 +53,17 @@ func cmdRule(args []string) error {
 		rs, err := rules.List(path)
 		if err != nil {
 			return err
+		}
+		if *asJSON {
+			type row struct {
+				N    int    `json:"n"`
+				Rule string `json:"rule"`
+			}
+			rows := []row{}
+			for i, r := range rs {
+				rows = append(rows, row{i + 1, r})
+			}
+			return printJSON(os.Stdout, rows)
 		}
 		if len(rs) == 0 {
 			fmt.Printf("no rules in %s\n", path)
