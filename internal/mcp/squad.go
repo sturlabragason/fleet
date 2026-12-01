@@ -66,7 +66,7 @@ func (s *Server) isLeader() bool {
 
 // readOnlyTools are all a read-only agent (an Ask box answerer, ADR-209)
 // sees and may call: no messages, access changes or squad tools.
-var readOnlyTools = map[string]bool{"fleet_report": true, "fleet_inbox": true, "fleet_instructions": true, "fleet_wait": true}
+var readOnlyTools = map[string]bool{"fleet_report": true, "fleet_inbox": true, "fleet_instructions": true, "fleet_wait": true, "fleet_help": true}
 
 // readOnly reports whether the agent this server acts for has a read-only card.
 func (s *Server) readOnly() bool {

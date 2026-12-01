@@ -29,7 +29,7 @@ Each tool's description says when to use it. ✱ = ask the user one line first, 
 
 | Job | Tools |
 |---|---|
-| Orient | `fleet_brief`, `fleet_status`, `fleet_info`, `fleet_peek`, `fleet_recall`, `fleet_changes`, `fleet_instructions`, `fleet_query` |
+| Orient | `fleet_brief`, `fleet_status`, `fleet_info`, `fleet_peek`, `fleet_recall`, `fleet_changes`, `fleet_instructions`, `fleet_query`, `fleet_help` |
 | Several reads in one call | `fleet_batch` |
 | Run agents | `fleet_spawn`, `fleet_route`, `fleet_profiles`, `fleet_send`, `fleet_answer` ✱, `fleet_close` ✱, `fleet_park`, `fleet_takeover`, `fleet_sessions`, `fleet_adopt` |
 | Reports and memory | `fleet_reports`, `fleet_wait`, `fleet_note`, `fleet_handoff` |

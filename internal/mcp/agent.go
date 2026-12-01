@@ -57,6 +57,7 @@ var agentToolDefs = []tool{
 		"all": map[string]any{"type": "boolean", "description": "show the last N messages, read or not"}, "limit": map[string]any{"type": "integer", "description": "N for all=true (default 20)"}})},
 	reportToolDef,
 	instructionsToolDef,
+	helpToolDef,
 }
 
 // unreadSuffix is appended to every agent-mode result.
@@ -131,6 +132,8 @@ func (s *Server) agentCall(name string, raw json.RawMessage) (string, error) {
 		return s.report(me, a)
 	case "fleet_wait":
 		return s.agentWait(me, a)
+	case "fleet_help":
+		return s.helpCall(raw)
 	default: // fleet_inbox
 		ms, err := m.Inbox(me, a.All, a.Limit)
 		if err != nil {

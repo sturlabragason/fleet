@@ -54,7 +54,7 @@ func modelParamDesc(profilesTool string) string {
 // toolDefs are the admiral's tools. The built-in ones are all in this
 // initializer, which runs before any init(), so an extension's Register sees
 // every one of them; extension tools follow.
-var toolDefs = slices.Concat(baseToolDefs, cliToolDefs, []tool{instructionsToolDef, routeToolDef}, admiralToolDefs, []tool{waitToolDef, batchToolDef, queryToolDef})
+var toolDefs = slices.Concat(baseToolDefs, cliToolDefs, []tool{instructionsToolDef, routeToolDef}, admiralToolDefs, []tool{waitToolDef, batchToolDef, queryToolDef, helpToolDef})
 
 var baseToolDefs = []tool{
 	{"fleet_status", "List all agents: name, team, profile, driver (acp or tmux), status, progress (a 10-cell bar, percent and ETA: the agent's own progress line, or ≈ a guess from the run ledger; Σ a leader's squad roll-up, ADR-237), running subagents, on_wall, age, spend so far, what it waits for, and where it runs (a where column, local or cluster:<context>, once an agent runs off this machine). Ends with the fleet-wide spend. Start here. plan=NAME shows that plan's tasks instead (\"*\": every plan, ADR-203).", obj(nil, map[string]any{
@@ -291,6 +291,7 @@ var toolHandlers = map[string]toolHandler{
 	"fleet_access_decide":   on((*Server).accessDecideCall),
 	"fleet_handoff":         on((*Server).handoffCall),
 	"fleet_query":           (*Server).queryCall,
+	"fleet_help":            func(s *Server, _ string, _ args, raw json.RawMessage) (string, error) { return s.helpCall(raw) },
 }
 
 func init() {

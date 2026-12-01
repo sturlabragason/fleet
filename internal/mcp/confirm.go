@@ -184,28 +184,46 @@ func (n nativeTool) MarshalJSON() ([]byte, error) {
 	return json.Marshal(m)
 }
 
-// listTools is the admiral's tools/list: for a nativePrompt client the
-// nativeGated tools carry requiresUserInteraction, say so, and don't
-// require confirmed.
-func (s *Server) listTools() any {
-	defs, asks := toolDefs, prefs.Confirm("close")
+// listTools is the admiral's tools/list: servedDefs, shortened (ADR-239),
+// with the nativeGated tools of a nativePrompt client carrying
+// requiresUserInteraction.
+func (s *Server) listTools() []any {
+	asks := prefs.Confirm("close")
 	// The client keeps this list: a fleet_close listed unmarked is no
 	// longer gated by its prompt, even after close confirmation is back on.
 	s.unmarked = map[string]bool{"fleet_close": !asks}
+	defs, marked := s.servedDefs(asks)
+	out := make([]any, len(defs))
+	for i, t := range defs {
+		if t = shortTool(t); marked[t.Name] {
+			out[i] = nativeTool{t}
+		} else {
+			out[i] = t
+		}
+	}
+	return out
+}
+
+// servedDefs are the admiral's tools with their full text as this client
+// and the user's [confirm] settings get them, and the tools to mark: for a
+// nativePrompt client the nativeGated tools say the client asks, and don't
+// require confirmed. fleet_help answers from the same text.
+func (s *Server) servedDefs(asks bool) ([]tool, map[string]bool) {
+	defs := toolDefs
 	if !asks {
 		defs = closeFree(defs)
 	}
 	defs = askFree(defs)
 	if s.elicits() {
-		return dialogTools(defs)
+		return dialogTools(defs), nil
 	}
 	if !s.nativePrompt() {
-		return defs
+		return defs, nil
 	}
-	out := make([]any, len(defs))
+	defs = slices.Clone(defs)
+	marked := map[string]bool{}
 	for i, t := range defs {
 		if !nativeGated[t.Name] || t.Name == "fleet_close" && !asks {
-			out[i] = t
 			continue
 		}
 		t.Description = strings.Replace(t.Description, askInChat, nativeNote, 1)
@@ -213,9 +231,10 @@ func (s *Server) listTools() any {
 		if req, ok := t.InputSchema["required"].([]string); ok {
 			t.InputSchema["required"] = slices.DeleteFunc(slices.Clone(req), func(r string) bool { return r == "confirmed" })
 		}
-		out[i] = nativeTool{t}
+		defs[i] = t
+		marked[t.Name] = true
 	}
-	return out
+	return defs, marked
 }
 
 // dialogNotes rewrite every ask-in-chat sentence for a client that gets

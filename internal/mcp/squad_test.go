@@ -94,7 +94,7 @@ func TestReadOnlyAgentTools(t *testing.T) {
 		got = append(got, tl.(map[string]any)["name"].(string))
 	}
 	sort.Strings(got)
-	if g := strings.Join(got, " "); g != "fleet_inbox fleet_instructions fleet_report fleet_wait" {
+	if g := strings.Join(got, " "); g != "fleet_help fleet_inbox fleet_instructions fleet_report fleet_wait" {
 		t.Errorf("read-only tools = %s", g)
 	}
 	for _, name := range []string{"fleet_msg_send", "fleet_access_request", "fleet_agents", "fleet_squad_spawn"} {
