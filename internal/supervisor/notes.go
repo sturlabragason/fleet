@@ -20,7 +20,7 @@ func AppendNote(home, agent, text string) error { return AppendNoteBy(home, Main
 // AppendNoteBy is AppendNote written by one admiral: a line of any admiral
 // but main reads `2026-11-07T21:40 @print [agent] text` (DESIGN §6.12).
 func AppendNoteBy(home, admiral, agent, text string) error {
-	line, err := noteLine(admiral, agent, text)
+	line, err := noteLine(admiral, agent, text, "")
 	if err != nil {
 		return err
 	}
@@ -36,17 +36,26 @@ func AppendPinned(home, agent, text string) error { return AppendPinnedBy(home, 
 
 // AppendPinnedBy is AppendPinned written by one admiral.
 func AppendPinnedBy(home, admiral, agent, text string) error {
-	line, err := noteLine(admiral, agent, text)
+	return AppendPinnedScoped(home, admiral, agent, text, PinScope{})
+}
+
+// AppendPinnedScoped is AppendPinnedBy for a pin with a topic (a route)
+// and/or an end date (ADR-241).
+func AppendPinnedScoped(home, admiral, agent, text string, sc PinScope) error {
+	if err := sc.check(); err != nil {
+		return err
+	}
+	line, err := noteLine(admiral, agent, text, sc.marker())
 	if err != nil {
 		return err
 	}
 	if err := appendLine(home, notesPath(home), line); err != nil {
 		return err
 	}
-	return appendLine(home, pinnedPath(home), line)
+	return withPinsLock(home, func() error { return appendLine(home, pinnedPath(home), line) })
 }
 
-func noteLine(admiral, agent, text string) (string, error) {
+func noteLine(admiral, agent, text, marker string) (string, error) {
 	text = strings.Join(strings.Fields(text), " ")
 	if text == "" {
 		return "", fmt.Errorf("note text is empty")
@@ -55,6 +64,7 @@ func noteLine(admiral, agent, text string) (string, error) {
 	if !isMain(admiral) {
 		line += "@" + admiral + " "
 	}
+	line += marker
 	if agent = strings.TrimSpace(agent); agent != "" {
 		line += "[" + agent + "] "
 	}
@@ -83,8 +93,15 @@ func TailNotes(home string, n int) []string {
 	return lines
 }
 
-// Pinned returns every line of pinned.log, oldest first (nil if none).
-func Pinned(home string) []string { return readLines(pinnedPath(home)) }
+// Pinned returns every live line of pinned.log, oldest first (nil if
+// none); expired pins are archived first (see Pins).
+func Pinned(home string) []string {
+	var out []string
+	for _, p := range Pins(home) {
+		out = append(out, p.Line)
+	}
+	return out
+}
 
 func readLines(path string) []string {
 	b, err := os.ReadFile(path)

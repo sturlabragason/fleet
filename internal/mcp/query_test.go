@@ -54,6 +54,7 @@ func TestNoteRow(t *testing.T) {
 		{"2026-11-04T21:40 [a] risk: CI flakes", "main", "a", "risk", "risk: CI flakes"},
 		{"2026-11-04T21:40 @print [b] Decision: go", "print", "b", "decision", "Decision: go"},
 		{"2026-11-04T21:40 plain note", "main", "", "", "plain note"},
+		{"2026-11-04T21:40 @print [topic:gear until:2026-12-05] [b] decision: go", "print", "b", "decision", "decision: go"},
 		{"not a timestamp", "main", "", "", "not a timestamp"},
 	} {
 		r := noteRow(tc.line)

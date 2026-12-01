@@ -245,7 +245,7 @@ var usage = `usage:
   fleet admiral reply [--name N]            pick an earlier admiral reply and paste it as a "> quote"
                                             into the admiral's input box, unsent (Alt-r, ADR-189)
                                             ("fleet supervisor ..." still works: deprecated alias)
-  fleet note [--agent NAME] [--admiral N] [--pin] [--open KIND [--ctx C]] "text"  append a note to ~/.fleet/decisions.log; --pin keeps it in every brief; --open promise|ask|request also files it as an open item (ADR-164)
+  fleet note [--agent NAME] [--admiral N] [--pin [--topic ROUTE] [--until DATE]] [--open KIND [--ctx C]] "text"  append a note to ~/.fleet/decisions.log; --pin keeps it in every brief (--topic: with that route instead; --until: archived after DATE); --open promise|ask|request also files it as an open item (ADR-164)
   fleet note --done ID ["outcome"]  close an open item and log it
   fleet note --archived | --restore ID  list the archived (stale or superseded) open items, or open one again (ADR-241)
   fleet playbook [--effort LEVEL] [--profile NAME] [dir]

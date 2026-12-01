@@ -110,13 +110,15 @@ var baseToolDefs = []tool{
 		"action": map[string]any{"type": "string", "enum": []string{"list", "create", "delete", "add", "remove", "color", "send", "show", "hide", "close"}},
 		"team":   str("team name"), "agents": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "agent names for add/remove"},
 		"color": str("team colour name of the theme (lane: purple, teal, cyan, lilac, aqua, slate) or #rrggbb"), "text": str("text for send"), "confirmed": confirmedProp})},
-	{"fleet_note", "Save one line to the decisions log: a user decision, preference or promise, or a RAID entry starting risk:, assumption:, issue: or decision:. Survives an admiral reset. pin=true for a standing user rule: fleet_brief always shows pinned notes, not just the last 30. rule=true also adds it to every new spawn's playbook. open=promise|ask|request (or text starting \"promise:\", \"ask:\", \"request:\") also makes it an open task (if the build has a todo store), listed in fleet_brief until done=<id> closes it.", obj(nil, map[string]any{
+	{"fleet_note", "Save one line to the decisions log: a user decision, preference or promise, or a RAID entry starting risk:, assumption:, issue: or decision:. Survives an admiral reset. pin=true for a standing user rule: fleet_brief always shows pinned notes, not just the last 30; topic=<route> shows the pin with that route (fleet_route show) instead of in every brief, until=YYYY-MM-DD archives it after that day. rule=true also adds it to every new spawn's playbook. open=promise|ask|request (or text starting \"promise:\", \"ask:\", \"request:\") also makes it an open task (if the build has a todo store), listed in fleet_brief until done=<id> closes it.", obj(nil, map[string]any{
 		"text": str("the note, one line; with done, the outcome (optional)"), "agent": str("optional agent the note is about"), "restore": str("id of an archived task to open again (fleet_brief file=archived lists them)"),
-		"open": map[string]any{"type": "string", "enum": []string{"promise", "ask", "request"}, "description": "also an open task: your promise, your ask waiting on the user, or the user's request or question in flight"},
-		"done": str("id of an open task or queue item to close (the 8 characters in [ ])"),
-		"ctx":  str("the user's context for the task; default: from the agent's dir, else the configured default"),
-		"pin":  map[string]any{"type": "boolean", "description": "a standing rule, always shown in fleet_brief"},
-		"rule": map[string]any{"type": "boolean", "description": "a rule every agent follows: added to the user's worker playbook layer (fleet rule)"}})},
+		"open":  map[string]any{"type": "string", "enum": []string{"promise", "ask", "request"}, "description": "also an open task: your promise, your ask waiting on the user, or the user's request or question in flight"},
+		"done":  str("id of an open task or queue item to close (the 8 characters in [ ])"),
+		"ctx":   str("the user's context for the task; default: from the agent's dir, else the configured default"),
+		"pin":   map[string]any{"type": "boolean", "description": "a standing rule, always shown in fleet_brief"},
+		"topic": str("with pin: the route the pin is about; shown by fleet_route show, counted in fleet_brief"),
+		"until": str("with pin: last day the pin applies (YYYY-MM-DD); then it moves to pinned.archive.log"),
+		"rule":  map[string]any{"type": "boolean", "description": "a rule every agent follows: added to the user's worker playbook layer (fleet rule)"}})},
 	{"fleet_brief", "Start-of-session brief, kept under 12 KB: the last handoff, the pinned notes, unread report headlines, the agents, the request routes and the recent notes that fit. Each cut section names the tool with the rest. Call first in a fresh session, then fleet_status. file= reads instead of briefing: a tool reply your client saved to a file (\"saved to /…copilot-tool-output…\"; you have no other tool to read it) file=pinned for every pinned note, file=todo for every open item ranked, file=archived for the stale and superseded ones, or file=rules for the standing user rules every worker gets, in 8 KB pages from offset (each page names the next offset), or only the lines matching query.", obj(nil, map[string]any{
 		"file":   str("the saved tool reply's full path, or pinned, todo, archived or rules"),
 		"offset": map[string]any{"type": "integer", "description": "byte offset of the page to read (default 0)"},
@@ -157,6 +159,8 @@ type args struct {
 	// squad with it (ADR-53).
 	Leader, Squad bool
 	Pin           bool
+	// Topic and Until scope a pinned fleet_note to a route and an end date (ADR-241).
+	Topic, Until string
 	// Rule makes a fleet_note a standing rule in every spawn (ADR-131).
 	Rule bool
 	// Resume brings a closed agent back for a fleet_send (ADR-95).
@@ -496,9 +500,16 @@ func (s *Server) noteCall(a args) (string, error) {
 	if err := checkRule(a.Rule, a.Text); err != nil {
 		return "", err // refused before anything is logged
 	}
+	sc := supervisor.PinScope{Topic: strings.TrimSpace(a.Topic), Until: strings.TrimSpace(a.Until)}
+	if !a.Pin && sc != (supervisor.PinScope{}) {
+		return "", fmt.Errorf("topic and until need pin=true")
+	}
 	out, add := "noted", supervisor.AppendNoteBy
 	if a.Pin {
-		out, add = "pinned", supervisor.AppendPinnedBy
+		out = "pinned"
+		add = func(home, adm, agent, text string) error {
+			return supervisor.AppendPinnedScoped(home, adm, agent, text, sc)
+		}
 	}
 	if err := add(s.F.Home, s.Me(), a.Agent, a.Text); err != nil {
 		return out, err

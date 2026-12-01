@@ -16,6 +16,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/sturlabragason/fleet/internal/supervisor"
 )
 
 // Hit is one match: a report, a note or a session.
@@ -191,6 +193,7 @@ func notes(home string) []Hit {
 			if !ok || err != nil {
 				continue
 			}
+			rest = supervisor.CutScope(rest)
 			h := Hit{Kind: "note", At: t, Text: rest}
 			if strings.HasPrefix(rest, "[") {
 				if i := strings.Index(rest, "] "); i > 0 {

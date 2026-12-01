@@ -2,6 +2,8 @@ package mcp
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -49,8 +51,9 @@ func (s *Server) brief() (string, error) {
 	}
 	head.WriteString(s.handoverBrief())
 	head.WriteString(s.todoBrief())
-	pinned := supervisor.Pinned(s.F.Home)
-	head.WriteString(pinnedBrief(pinned, briefBudget-briefNotices-briefReserve-briefNotesFloor-head.Len()))
+	pins := supervisor.Pins(s.F.Home)
+	pinned, topics := splitPins(pins)
+	head.WriteString(pinnedBrief(pinned, topics, briefBudget-briefNotices-briefReserve-briefNotesFloor-head.Len()))
 	head.WriteString(s.rulesBrief())
 	left := briefBudget - briefNotices - briefNotesFloor - head.Len()
 	take := func(full, short string) string {
@@ -72,7 +75,11 @@ func (s *Server) brief() (string, error) {
 	agents = take(agents, "## Agents\nnot shown here: call fleet_status for the table\n")
 	rs := s.routesBrief(left)
 	left -= len(rs)
-	notes := s.notesBrief(pinned, max(left, 0)+briefNotesFloor)
+	all := make([]string, 0, len(pins))
+	for _, p := range pins {
+		all = append(all, p.Line) // topic pins stay out of the recent notes too
+	}
+	notes := s.notesBrief(all, max(left, 0)+briefNotesFloor)
 
 	return head.String() + rs + notes + reports + ext + agents, nil
 }
@@ -172,9 +179,13 @@ func (s *Server) rulesBrief() string {
 // pinnedBrief is the newest pinned notes that fit in room, in file order:
 // a new rule must not be the first one cut (ADR-188). The cut older ones
 // are at the start of fleet_brief file=pinned.
-func pinnedBrief(pinned []string, room int) string {
+// Topic pins (ADR-241) show with their route; the brief only counts them.
+func pinnedBrief(pinned []string, topics string, room int) string {
 	if len(pinned) == 0 {
-		return ""
+		if topics == "" {
+			return ""
+		}
+		return "## Pinned\n" + topics + "\n"
 	}
 	size := 0
 	for _, p := range pinned {
@@ -185,7 +196,7 @@ func pinnedBrief(pinned []string, room int) string {
 		warn = fmt.Sprintf("(pinned notes are %.1f KB, crowding the rest of this brief out: ask the user which rules to retire; unpin by deleting the line from ~/.fleet/pinned.log)\n", float64(size)/1024)
 	}
 	const h = "## Pinned\n"
-	room -= len(h) + len(warn) + 120
+	room -= len(h) + len(warn) + len(topics) + 120
 	n, used := 0, 0
 	for n < len(pinned) && used+len(pinned[len(pinned)-1-n])+1 <= room {
 		used += len(pinned[len(pinned)-1-n]) + 1
@@ -199,6 +210,23 @@ func pinnedBrief(pinned []string, room int) string {
 	for _, p := range pinned[len(pinned)-n:] {
 		b.WriteString(p + "\n")
 	}
-	b.WriteString(warn + "\n")
+	b.WriteString(topics + warn + "\n")
 	return b.String()
+}
+
+// splitPins is the global pins' lines and one count line per topic.
+func splitPins(ps []supervisor.Pin) (global []string, topics string) {
+	n := map[string]int{}
+	for _, p := range ps {
+		if p.Topic == "" {
+			global = append(global, p.Line)
+		} else {
+			n[p.Topic]++
+		}
+	}
+	var b strings.Builder
+	for _, t := range slices.Sorted(maps.Keys(n)) {
+		fmt.Fprintf(&b, "%d %s for %s: fleet_route show %s\n", n[t], map[bool]string{true: "pin", false: "pins"}[n[t] == 1], t, t)
+	}
+	return global, b.String()
 }

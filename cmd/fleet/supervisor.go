@@ -255,6 +255,8 @@ func cmdNote(f *fleet.Fleet, args []string) error {
 	agent := fs.String("agent", "", "agent the note is about")
 	adm := fs.String("admiral", supervisor.Main, "admiral the note is from")
 	pin := fs.Bool("pin", false, "a standing rule: fleet_brief always shows it (unpin by deleting its line from ~/.fleet/pinned.log)")
+	topic := fs.String("topic", "", "with --pin: the route the pin is about; shown with that route, counted in fleet_brief")
+	until := fs.String("until", "", "with --pin: last day the pin applies (YYYY-MM-DD); then it moves to pinned.archive.log")
 	open := fs.String("open", "", "also an open item in the todo store: "+strings.Join(todo.AdmiralKinds, ", "))
 	itemCtx := fs.String("ctx", "", "the open item's context (default: the agent's dir, else the configured one)")
 	done := fs.String("done", "", "close the open item with this id; the text, if any, is the outcome")
@@ -276,14 +278,20 @@ func cmdNote(f *fleet.Fleet, args []string) error {
 		return nil
 	}
 	if strings.TrimSpace(text) == "" {
-		return errors.New(`usage: fleet note [--agent NAME] [--pin] [--open KIND [--ctx CTX]] "text" | fleet note --done ID ["outcome"] | fleet note --archived | fleet note --restore ID`)
+		return errors.New(`usage: fleet note [--agent NAME] [--pin [--topic ROUTE] [--until YYYY-MM-DD]] [--open KIND [--ctx CTX]] "text" | fleet note --done ID ["outcome"] | fleet note --archived | fleet note --restore ID`)
 	}
 	if err := todo.CheckOpen(*open); err != nil {
 		return err
 	}
+	sc := supervisor.PinScope{Topic: *topic, Until: *until}
+	if !*pin && sc != (supervisor.PinScope{}) {
+		return errors.New("--topic and --until need --pin")
+	}
 	add := supervisor.AppendNoteBy
 	if *pin {
-		add = supervisor.AppendPinnedBy
+		add = func(home, adm, agent, text string) error {
+			return supervisor.AppendPinnedScoped(home, adm, agent, text, sc)
+		}
 	}
 	if err := add(f.Home, *adm, *agent, text); err != nil {
 		return err

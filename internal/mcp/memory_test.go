@@ -245,3 +245,34 @@ func TestBriefStaysUnderBudget(t *testing.T) {
 		t.Errorf("file=pinned misses the oldest note:\n%s", more)
 	}
 }
+
+// A topic pin shows with its route, the brief only counts it; topic and
+// until need pin (ADR-241).
+func TestBriefCountsTopicPins(t *testing.T) {
+	s, _, _ := memServer(t)
+	callText(t, s, "fleet_route", map[string]any{"action": "set", "name": "billing", "fields": map[string]any{"dir": s.F.Home}})
+	for _, c := range []struct {
+		args  map[string]any
+		isErr bool
+	}{
+		{map[string]any{"text": "GLOBAL rule", "pin": true}, false},
+		{map[string]any{"text": "BILLING one", "pin": true, "topic": "billing"}, false},
+		{map[string]any{"text": "BILLING two", "pin": true, "topic": "billing", "until": "2999-01-01"}, false},
+		{map[string]any{"text": "unpinned topic", "topic": "billing"}, true},
+		{map[string]any{"text": "bad date", "pin": true, "until": "soon"}, true},
+	} {
+		if _, isErr := callText(t, s, "fleet_note", c.args); isErr != c.isErr {
+			t.Fatalf("%v: isErr=%v", c.args, isErr)
+		}
+	}
+	out, _ := callText(t, s, "fleet_brief", nil)
+	if !strings.Contains(out, "GLOBAL rule") || strings.Contains(out, "BILLING") ||
+		!strings.Contains(out, "2 pins for billing: fleet_route show billing") {
+		t.Fatalf("brief:\n%s", out)
+	}
+	out, _ = callText(t, s, "fleet_route", map[string]any{"action": "show", "name": "billing"})
+	if !strings.Contains(out, "## Pinned for billing") || !strings.Contains(out, "BILLING one") ||
+		!strings.Contains(out, "BILLING two") || strings.Contains(out, "GLOBAL") {
+		t.Fatalf("route show:\n%s", out)
+	}
+}

@@ -40,7 +40,7 @@ func (s *Server) route(a args) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		return r.Show(), nil
+		return r.Show() + routePins(home, r.Name), nil
 	case "set":
 		if a.Name == "" {
 			return "", fmt.Errorf("name is required")
@@ -141,7 +141,20 @@ func (s *Server) applyRoute(a *args) (string, error) {
 	if sp.Interactive != nil {
 		a.Interactive = *sp.Interactive
 	}
-	return " — route " + r.Name + steered, nil
+	hint := ""
+	if n := len(supervisor.TopicPins(s.F.Home, r.Name)); n > 0 {
+		hint = fmt.Sprintf(" (%d pinned for it: fleet_route show %s)", n, r.Name)
+	}
+	return " — route " + r.Name + steered + hint, nil
+}
+
+// routePins is the route's topic pins (ADR-241) for fleet_route show.
+func routePins(home, name string) string {
+	ps := supervisor.TopicPins(home, name)
+	if len(ps) == 0 {
+		return ""
+	}
+	return "\n\n## Pinned for " + name + "\n" + strings.Join(ps, "\n")
 }
 
 // short is a changed value for the log line: (none) when unset, cut to 60.

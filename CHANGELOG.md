@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-01
 
+- A pin can name a route and an end date (`fleet_note pin=true topic=billing until=2026-12-05`, `fleet note --pin --topic ... --until ...`): it shows with `fleet_route show billing` and the brief only counts it, and after its end date it moves to `~/.fleet/pinned.archive.log` by itself. (ADR-241)
 - **Changed default:** the admiral's open items tidy themselves: a followup leaves the list after 7 days, a promise or request after 14, and an item that a newer one cites by its `[id]` or repeats is replaced by it. Asks wait for the user. Nothing is deleted: `fleet note --archived` (or `fleet_brief file=archived`) lists them and `fleet note --restore ID` opens one again (ADR-241).
 - A route card's open question with a "Drafted default:" settles itself 7 days after the card was last updated: the default becomes the decision, the question leaves `unresolved`, and decisions.log gets one line with how to undo it (ADR-241).
 - The admiral's big replies are small by default: `fleet_status`, `fleet_reports`, `fleet_brief`, `fleet_recall` and `fleet_thread action=list` take `limit`, `query` and `detail=name|summary|full` (and `fields` for `fleet_status`), always say what they left out and how to get it, and never cut waiting, blocked or question agents or unread reports; `fleet_instructions` answers one line when nothing changed (`full=true` for the text).

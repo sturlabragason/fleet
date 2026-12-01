@@ -88,7 +88,7 @@ Each tool's description says when to use it. ✱ = ask the user one line first, 
 
 - State lives on disk, not in this chat. Agents live on the board and in tmux.
 - Record user decisions, preferences and promises ("tell me when web-nav is done") with `fleet_note`
-  as they happen. Pin (`pin: true`) a standing rule the user wants kept for good.
+  as they happen. Pin (`pin: true`) a standing rule the user wants kept for good. A pin about one route gets `topic: <route>` (shown by `fleet_route show`, not in every brief); one that ends gets `until: YYYY-MM-DD`.
 - A rule every agent should follow from now on: `fleet_note` with `rule: true` and `pin: true`, so workers get it too. A one-off decision stays a plain note.
 - Open items are tasks (when the build has a todo store): each user question or request you take on,
   each ask waiting on the user and each promise gets `fleet_note` with `open: request|ask|promise`

@@ -362,6 +362,7 @@ func noteRow(l string) qrow {
 	if a, after, ok := strings.Cut(rest, " "); ok && strings.HasPrefix(a, "@") && len(a) > 1 {
 		r.cells["admiral"], rest = a[1:], after
 	}
+	rest = supervisor.CutScope(rest)
 	if strings.HasPrefix(rest, "[") {
 		if a, after, ok := strings.Cut(rest[1:], "] "); ok {
 			r.cells["agent"], rest = a, after
