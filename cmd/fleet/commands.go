@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"text/tabwriter"
@@ -551,13 +552,25 @@ func cmdInfo(f *fleet.Fleet, rest []string) error {
 	return nil
 }
 
+// infoKey matches the start of one fleet info field; any other line (the
+// queue's indented items) continues the field before it.
+var infoKey = regexp.MustCompile(`^[a-z][a-z0-9 _-]*:`)
+
 // infoFields turns fleet info's "key: value" lines into an object, the key
 // in snake case ("git ahead of main" -> git_ahead_of_main).
 func infoFields(out string) map[string]string {
 	m := map[string]string{}
+	last := ""
 	for line := range strings.SplitSeq(out, "\n") {
+		if !infoKey.MatchString(line) {
+			if last != "" {
+				m[last] += "\n" + line
+			}
+			continue
+		}
 		k, v, _ := strings.Cut(line, ":")
-		m[strings.ReplaceAll(k, " ", "_")] = strings.TrimSpace(v)
+		last = strings.ReplaceAll(k, " ", "_")
+		m[last] = strings.TrimSpace(v)
 	}
 	return m
 }
