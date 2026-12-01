@@ -509,7 +509,7 @@ func TestAdmiralMCPConfigCarriesName(t *testing.T) {
 		t.Fatalf("copilot args layer a second fleet server: %v", got)
 	}
 	b, err := os.ReadFile(path)
-	if err != nil || !regexp.MustCompile(`"--admiral",\s*"print"`).Match(b) {
+	if err != nil || !regexp.MustCompile(`"--admiral",\s*"print"`).Match(b) || !strings.Contains(string(b), `"deferTools": "never"`) {
 		t.Errorf("copilot config: %s %v", b, err)
 	}
 }

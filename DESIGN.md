@@ -3301,3 +3301,13 @@ Risks: an agent may now decide something the user would have wanted to see; the 
 **Rejected.** One dense line per agent like a process table: more agents per screen, but goal and report shrink to a few words, and tier rows already give that view when the cards don't fit. Moving fields up to close blank rows: the eye loses the row it scans across.
 
 **Trade-offs.** Fewer agents fit on one screen as cards grow; past that the grid falls back to small cards. Context % and spend are not on the board, so the tile cannot show them yet.
+
+**ADR-241: a leaner admiral context: tools loaded, stale items folded, pins scoped, route defaults settle** (§6.9 admiral MCP, §6.7 brief, routes ADR-120; with ADR-239) — accepted 2026-12-01.
+
+**Context.** Measured on 1 Dec (one copilot admiral session): 9 of 32 tool calls were `tool_search_tool`, because copilot defers MCP tools by default and the admiral's `.mcp.json` said nothing. The todo store held 693 open items, 566 older than 3 days and 110 near-copies (`todo.Same` folds only exact text). `pinned.log` held 30 lines, 6.8 KB, shown whole in every brief, some for one topic, some past their date. Route cards carried `unresolved` questions that already had a drafted default and never settled. Tool results should be short by default with filtering and truncation (Anthropic, "Writing effective tools for agents"), and the tools used most should not be deferred (Anthropic, tool search docs).
+
+**Decision.** (a) A copilot admiral's `.mcp.json` sets `"deferTools": "never"` on the fleet server, the match of a claude admiral's `ENABLE_TOOL_SEARCH=false`; it takes effect on the next admiral start. (b) Todo hygiene: a follow-up older than its age limit leaves the brief and is archived, never deleted; a re-raised ask replaces the item it cites; archived items can be listed and restored. (c) A pin may name a topic (a route) and an end date: a topic pin shows with its route, not in every brief, and a pin past its end date moves to `pinned.archive.log`. (d) A route `unresolved` question whose text carries "Drafted default:" settles itself 7 days after the card was last updated: the default becomes the decision, logged in `decisions.log` with how to undo it. The limits (age, 7 days) are PROPOSED by us.
+
+**Rejected.** Deferring all but a few fleet tools: copilot defers per server, not per tool. Hard-deleting stale items: an item the user still wanted would be gone.
+
+**Trade-offs.** Loading every fleet tool costs schema bytes on each turn; ADR-239 shortens the descriptions and ADR-242 merges tools to pay that back.

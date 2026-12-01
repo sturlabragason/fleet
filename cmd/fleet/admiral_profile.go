@@ -155,14 +155,17 @@ var claudeAdmiralEnv = []string{"ENABLE_TOOL_SEARCH=false", "ENABLE_CLAUDEAI_MCP
 	"CLAUDE_CODE_DISABLE_CLAUDE_MDS=1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY=1"}
 
 // writeAdmiralMCP writes <admiral dir>/.mcp.json for a copilot admiral and
-// returns its path.
+// returns its path. deferTools "never" keeps the fleet tools in the initial
+// tool list, copilot's match of claudeAdmiralEnv's ENABLE_TOOL_SEARCH=false:
+// deferred, a quarter of admiral calls were tool lookups (ADR-241).
 func writeAdmiralMCP(home, exe, adm string) (string, error) {
 	dir := supervisor.DirOf(home, adm)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
 	cfg, _ := json.MarshalIndent(map[string]any{"mcpServers": map[string]any{"fleet": map[string]any{
-		"type": "local", "command": exe, "args": []string{"mcp", "--admiral", adm}, "tools": []string{"*"}}}}, "", "  ")
+		"type": "local", "command": exe, "args": []string{"mcp", "--admiral", adm}, "tools": []string{"*"},
+		"deferTools": "never"}}}, "", "  ")
 	path := filepath.Join(dir, ".mcp.json")
 	return path, os.WriteFile(path, append(cfg, '\n'), 0o600)
 }
