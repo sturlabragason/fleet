@@ -33,7 +33,7 @@ func (s *Server) status(sa shapeArgs) (string, error) {
 		hdr = append(hdr, "where") // local or cluster:<context>, once an agent runs off this machine (ADR-150)
 	}
 	var total spend.Spend
-	r := statusRows{on: s.W.OnWall(), teams: s.F.Teams.ByAgent(), queues: fleet.QueueCounts(), bars: board.Bars(as, time.Now())}
+	r := statusRows{on: s.W.OnWall(), teams: s.F.Teams.ByAgent(), queues: fleet.QueueCounts(), bars: board.Bars(as)}
 	rows := make([][]string, 0, len(as))
 	for _, a := range as {
 		row := s.statusRow(a, r, &total)

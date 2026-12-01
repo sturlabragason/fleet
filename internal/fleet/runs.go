@@ -73,7 +73,7 @@ func (f *Fleet) trialArm(name, dir string) (layer, arm string) {
 func (f *Fleet) recordRun(a board.Agent, box string, now time.Time) {
 	rec := runs.Record{Name: a.Name, Profile: a.Profile, Model: a.Model, Effort: a.Effort, Driver: a.DriverName(),
 		FleetVersion: a.FleetVersion, Interactive: a.Interactive, Leader: a.Leader, Created: a.Created, Closed: now,
-		Config: a.Config, Estimate: a.Estimate, Check: a.Card != nil && a.Card.Check != "", Exit: exitClass(a.Exit)}
+		Config: a.Config, Progress: a.ProgressLog, Check: a.Card != nil && a.Card.Check != "", Exit: exitClass(a.Exit)}
 	if a.Card != nil {
 		rec.Stage = a.Card.Stage
 	}
@@ -142,20 +142,6 @@ func oldestOwn(log, name string) time.Time {
 		return own
 	}
 	return all
-}
-
-// estimate forecasts a new agent at effort from the run ledger (ADR-208);
-// nil when there is nothing to go on. A ledger that does not read is logged
-// and estimated from what was read.
-func (f *Fleet) estimate(effort string) *board.Estimate {
-	past, err := runs.Read(f.Home, time.Time{})
-	if err != nil {
-		logx.For("fleet").Warn("estimate: run ledger", "err", err)
-	}
-	if e, ok := runs.Estimate(past, effort); ok {
-		return &e
-	}
-	return nil
 }
 
 // exitClass is how the run ended: clean (its process exited 0), crash (any

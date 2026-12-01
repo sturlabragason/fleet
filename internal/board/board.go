@@ -133,12 +133,12 @@ type Agent struct {
 	// idle is a boundary inside one turn). It is what the user's agents are
 	// judged by, since what the user types sets no PromptAt (ADR-68).
 	TurnAt time.Time `json:"turn_at"`
-	// Estimate is the wall-clock forecast made at its start (ADR-208); the
-	// run ledger keeps it next to the actual.
-	Estimate *Estimate `json:"estimate,omitempty"`
 	// Progress is the agent's own latest "progress: NN% eta HH:MM" line
-	// (ADR-237); BarAt guesses from Estimate when it is older than the task.
+	// (ADR-237); BarAt draws nothing when it is older than the task.
 	Progress *Progress `json:"progress,omitempty"`
+	// ProgressLog is every progress line it reported, oldest first; the run
+	// ledger keeps it so the agents' own ETAs can be scored (ADR-243).
+	ProgressLog []Progress `json:"progress_log,omitempty"`
 	// TaskAt is when its current task began: the first prompt after a done
 	// report; zero means the task it was created with (ADR-237). PromptAt
 	// moves on every send, so it can't tell a new task from a nudge.

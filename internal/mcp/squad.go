@@ -172,7 +172,7 @@ func (s *Server) squadStatus(me string) string {
 	}
 	var b strings.Builder
 	b.WriteString("name | profile | status | progress | age | waiting_for | report\n")
-	bars := board.Bars(ms, time.Now())
+	bars := board.Bars(ms)
 	for _, a := range ms {
 		wf := ""
 		if a.Status == "waiting" || a.Status == "error" || a.Status == "stuck" {

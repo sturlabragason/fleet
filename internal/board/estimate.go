@@ -2,8 +2,8 @@ package board
 
 import "fmt"
 
-// Estimate is the wall-clock forecast fleet makes for an agent at spawn
-// (ADR-208): minutes from spawn to its first done report, as quantiles of the
+// Estimate is the wall-clock forecast `fleet estimate` prints for an effort
+// level (ADR-208, no longer shown at spawn since ADR-243): minutes from spawn to its first done report, as quantiles of the
 // reference class of past runs that Basis names.
 type Estimate struct {
 	Basis string  `json:"basis"`       // the effort level whose runs it used, "all" (every level) or "table" (the pinned cold start)
@@ -13,7 +13,7 @@ type Estimate struct {
 	P90   float64 `json:"p90"`
 }
 
-// String is the estimate as a spawn reply shows it.
+// String is the estimate as `fleet estimate` prints it.
 func (e Estimate) String() string {
 	from := "pinned table, too few past runs"
 	switch e.Basis {

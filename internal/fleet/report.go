@@ -72,7 +72,7 @@ func (f *Fleet) Report(me, state, summary string) (note string, err error) {
 		if a, ok := b.Agents[me]; ok {
 			a.Report = &board.Report{State: state, Summary: sum, At: time.Now()}
 			if hasProg {
-				a.Progress = &prog
+				a.SetProgress(prog)
 			}
 		}
 		return nil
@@ -145,7 +145,7 @@ func ReportReply(state, to, note string) string {
 func (f *Fleet) setProgress(me string, p board.Progress) error {
 	err := f.Store.Update(func(b *board.Board) error {
 		if a, ok := b.Agents[me]; ok {
-			a.Progress = &p
+			a.SetProgress(p)
 		}
 		return nil
 	})

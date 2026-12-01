@@ -2996,7 +2996,7 @@ Amended 2026-11-30: `[burn.<profile>] group` narrows a reader's windows to one m
 
 **Rejected.** Testing each branch on `main` separately before batching: it is the n-check cost the queue exists to avoid. Merging on a temp branch with `--no-ff` merges: rebased history is what `fleet merge` already lands.
 
-**ADR-208: fleet times every run and estimates a spawn from the runs like it** (§3, §4; extends ADR-170 and ADR-169) — accepted 2026-11-26.
+**ADR-208: fleet times every run and estimates a spawn from the runs like it** (§3, §4; extends ADR-170 and ADR-169) — accepted 2026-11-26. Parts (b) and (d) superseded by ADR-243.
 
 **Context.** Estimates were the admiral's guess from a pinned table (light 0.5–2 min, standard 3–8, pro 20–35), and calibration was "estimate:" and "actual:" notes it logged by hand. Those notes showed read-only runs at 0.2–0.4x of the guess and pro runs at 0.6–1.0x, but nothing in fleet kept score, and the run ledger (ADR-170) had only spawn, first done and close.
 
@@ -3282,7 +3282,7 @@ Risks: an agent may now decide something the user would have wanted to see; the 
 
 **Trade-offs.** A tool whose agents are always mid-turn (often copilot, which the admiral runs) is updated less often; copilot also updates itself. npm and uv replace files a running agent may load later; their bundles load at start, so this has not mattered. `claude update` follows the user's channel, so "latest" on the stable channel can trail npm's latest.
 
-**ADR-237: a progress bar per agent, self-reported or guessed** (§6.7 reports, §5 overview; uses ADR-208's estimate) — accepted 2026-12-01.
+**ADR-237: a progress bar per agent, self-reported or guessed** (§6.7 reports, §5 overview; uses ADR-208's estimate) — accepted 2026-12-01. The guess in (b), (d) and (e) superseded by ADR-243.
 
 **Context.** The overview says what each agent is doing (working, idle, waiting) but not how far along it is. The user wanted a guesstimate he can read at a glance, `law-process ▓▓▓▓░░░░░░ 40% ~13:15`, that moves as the agent works, with agents reporting their own numbers as part of the playbook.
 
@@ -3311,3 +3311,13 @@ Risks: an agent may now decide something the user would have wanted to see; the 
 **Rejected.** Deferring all but a few fleet tools: copilot defers per server, not per tool. Hard-deleting stale items: an item the user still wanted would be gone.
 
 **Trade-offs.** Loading every fleet tool costs schema bytes on each turn; ADR-239 shortens the descriptions and ADR-242 merges tools to pay that back.
+
+**ADR-243: fleet shows only the agents' own ETAs and logs them** (§6.7 reports, §5 overview; supersedes ADR-208 (b)(d) and ADR-237's guess) — accepted 2026-12-01.
+
+**Context.** On the ledger of 1 Dec (705 usable runs), the spawn estimate was calibrated but not sharp: 78% of runs fell inside p10–p90, but only 49% within 2x of p50, and the p90/p10 band was 19x wide for standard runs. Steering explains the tail (38% of runs are steered, which is not known at spawn), and no predictor available at spawn (leader, worktree, route, repo, profile, prompt size, a regression) improved held-out pinball loss by more than about 3%. The guessed bar sat at 95% for most long runs: after 30 minutes, 76% of runs still going were past p90. The agents' own `progress:` ETAs could not be scored, because fleet kept only the latest one. The user chose to drop the prior and score the agents instead.
+
+**Decision.** (a) Fleet makes no estimate at spawn: the spawn reply has no p50/p90, the agent record and its ledger line no `estimate`. (b) A bar comes only from the agent's own word: its latest `progress:` line for the current task, or `100% done`; with neither there is no bar. `▒` and `≈` are gone; a squad roll-up (`Σ`) and a plan bar count a part with no bar as 0%. This holds in `fleet_status`, `fleet_squad_status`, the overview tiles and the wall border. (c) Every progress line an agent reports (percent, ETA, time) is appended to `Agent.ProgressLog` (a park and wake keep it, with the latest line and `TaskAt`), and the run ledger keeps it as `progress` on the agent's line in runs.jsonl, so the agents' ETAs can be scored later. (d) The admiral instructions and the playbooks drop the estimate numbers; "how long?" is answered with the agent's own ETA, still in agent wall-clock time (ADR-169), and nobody logs estimate or actual notes. (e) `fleet estimate`, `--backtest` and the doctor line stay: they describe past runs and need no spawn-time record.
+
+**Rejected.** A sharper reference class (the predictors above gain about 3%), and conditioning the guess on elapsed time (better coverage, but still a guess shown as if it were progress).
+
+**Trade-offs.** An agent that reports no progress line shows no bar and no ETA until it is done. The progress log grows with each line; agents send a handful per task.

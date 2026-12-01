@@ -12,6 +12,9 @@ import (
 
 func TestCloseAppendsRunToLedger(t *testing.T) {
 	f, _ := mailFleet(t)
+	if _, err := f.Report("a", "progress", "progress: 40% eta 25m"); err != nil {
+		t.Fatal(err)
+	}
 	for _, st := range []string{"progress", "done", "done"} {
 		if _, err := f.Report("a", st, "step"); err != nil {
 			t.Fatal(err)
@@ -36,6 +39,9 @@ func TestCloseAppendsRunToLedger(t *testing.T) {
 	}
 	if r.Config == nil {
 		t.Fatal("no config fingerprint recorded at spawn")
+	}
+	if len(r.Progress) != 1 || r.Progress[0].Pct != 40 || r.Progress[0].ETA.IsZero() || r.Progress[0].At.IsZero() {
+		t.Fatalf("progress lines not in the ledger (ADR-243): %+v", r.Progress)
 	}
 }
 

@@ -52,6 +52,13 @@ func ParseProgress(text string, now time.Time) (Progress, bool) {
 	return Progress{}, false
 }
 
+// SetProgress makes p the agent's latest progress line and adds it to its
+// log for the run ledger (ADR-243).
+func (a *Agent) SetProgress(p Progress) {
+	a.Progress = &p
+	a.ProgressLog = append(a.ProgressLog, p)
+}
+
 // OnlyProgress reports whether a summary is nothing but a progress line:
 // such a report updates the bar and wakes nobody (ADR-237).
 func OnlyProgress(text string) bool {
@@ -62,22 +69,17 @@ func OnlyProgress(text string) bool {
 // Bar is what the progress column draws for one agent, a leader's squad or
 // a plan (ADR-237).
 type Bar struct {
-	Known bool      // false: nothing to draw (no report and no estimate)
+	Known bool      // false: nothing to draw (no done or progress report for the task)
 	Pct   int       // 0-100
 	ETA   time.Time // zero: none
-	Guess bool      // from the run ledger's estimate, not the agent's word
 	State string    // "done", "blocked" or "question" when that is where it stands
 	Squad bool      // a leader's roll-up over its squad
 }
 
-// guessCap keeps a guessed bar below 100% until the agent reports done.
-const guessCap = 95
-
 // BarAt is the agent's bar: done is 100%; else its own latest progress line
-// for the current task; else a guess from the task's elapsed time against
-// the spawn estimate's p50 and p90 (ADR-208): 0-60% up to p50, 60-90% up to
-// p90, then 95% with no ETA. An open blocked or question report sets State.
-func (a *Agent) BarAt(now time.Time) Bar {
+// for the current task; else nothing, since fleet makes no guess of its own
+// (ADR-243). An open blocked or question report sets State.
+func (a *Agent) BarAt() Bar {
 	r := a.Report
 	start := a.taskStart()
 	current := func(t time.Time) bool { return !t.Before(start) }
@@ -85,11 +87,8 @@ func (a *Agent) BarAt(now time.Time) Bar {
 		return Bar{Known: true, Pct: 100, State: "done"}
 	}
 	var b Bar
-	switch p := a.Progress; {
-	case p != nil && current(p.At):
+	if p := a.Progress; p != nil && current(p.At) {
 		b = Bar{Known: true, Pct: p.Pct, ETA: p.ETA}
-	case a.Estimate != nil && a.Status != "queued":
-		b = guess(*a.Estimate, start, now)
 	}
 	if a.OpenAsk() {
 		b.State = r.State // kept on an unknown bar too, for a leader's roll-up
@@ -105,25 +104,9 @@ func (a *Agent) taskStart() time.Time {
 	return a.TaskAt
 }
 
-func guess(e Estimate, start, now time.Time) Bar {
-	el := now.Sub(start).Minutes()
-	p50, p90 := e.P50, max(e.P90, e.P50)
-	switch {
-	case el < 0 || p50 <= 0:
-		return Bar{Known: true, Guess: true}
-	case el < p50:
-		return Bar{Known: true, Guess: true, Pct: int(60 * el / p50), ETA: start.Add(minutes(p50))}
-	case el < p90:
-		return Bar{Known: true, Guess: true, Pct: 60 + int(30*(el-p50)/(p90-p50)), ETA: start.Add(minutes(p90))}
-	}
-	return Bar{Known: true, Guess: true, Pct: guessCap}
-}
-
-func minutes(m float64) time.Duration { return time.Duration(m * float64(time.Minute)) }
-
-// Rollup is the mean of bars, each unknown one counting as a guessed 0%,
-// with the latest ETA. It is done only when every bar is, and a guess when
-// any part is; an open ask in any part shows (blocked before question).
+// Rollup is the mean of bars, each unknown one counting as 0%, with the
+// latest ETA. It is done only when every bar is; an open ask in any part
+// shows (blocked before question).
 func Rollup(bs []Bar) Bar {
 	if len(bs) == 0 {
 		return Bar{}
@@ -132,7 +115,6 @@ func Rollup(bs []Bar) Bar {
 	sum := 0
 	for _, b := range bs {
 		sum += b.Pct
-		r.Guess = r.Guess || b.Guess || !b.Known
 		if b.ETA.After(r.ETA) {
 			r.ETA = b.ETA
 		}
@@ -159,11 +141,11 @@ func outranks(s, cur string) bool {
 // Bars is every agent's bar, a leader's being the roll-up of its squad
 // unless it reported progress or done itself for the current task; its own
 // open ask shows on the roll-up.
-func Bars(as []*Agent, now time.Time) map[string]Bar {
+func Bars(as []*Agent) map[string]Bar {
 	out := make(map[string]Bar, len(as))
 	squad := map[string][]Bar{}
 	for _, a := range as {
-		b := a.BarAt(now)
+		b := a.BarAt()
 		out[a.Name] = b
 		if a.LeadBy != "" {
 			squad[a.LeadBy] = append(squad[a.LeadBy], b)
@@ -171,7 +153,7 @@ func Bars(as []*Agent, now time.Time) map[string]Bar {
 	}
 	for _, a := range as {
 		ms, own := squad[a.Name], out[a.Name]
-		if !a.Leader || len(ms) == 0 || (own.Known && !own.Guess) {
+		if !a.Leader || len(ms) == 0 || own.Known {
 			continue
 		}
 		r := Rollup(ms)
@@ -187,27 +169,20 @@ func Bars(as []*Agent, now time.Time) map[string]Bar {
 // BarCells is the width of the bar itself.
 const BarCells = 10
 
-// Cells is the bar drawn in BarCells cells: ▓ for a self-reported part, ▒
-// for a guessed one, ░ for what is left.
+// Cells is the bar drawn in BarCells cells: ▓ for what is done, ░ for what
+// is left.
 func (b Bar) Cells() string {
-	fill := "▓"
-	if b.Guess {
-		fill = "▒"
-	}
 	n := min(max(b.Pct, 0), 100) * BarCells / 100
-	return strings.Repeat(fill, n) + strings.Repeat("░", BarCells-n)
+	return strings.Repeat("▓", n) + strings.Repeat("░", BarCells-n)
 }
 
-// Label is what follows the cells: "40% ~13:15", "≈30% ~13:15" for a guess,
-// "Σ" before a squad's roll-up, the state of an open ask, or "done".
+// Label is what follows the cells: "40% ~13:15", "Σ" before a squad's
+// roll-up, the state of an open ask, or "done".
 func (b Bar) Label() string {
 	if !b.Known {
 		return ""
 	}
 	s := strconv.Itoa(b.Pct) + "%"
-	if b.Guess {
-		s = "≈" + s
-	}
 	if b.Squad {
 		s = "Σ" + s
 	}

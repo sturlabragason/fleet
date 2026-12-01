@@ -129,9 +129,9 @@ func TestRichTileBarRowFits(t *testing.T) {
 	a := richAgent(m.now())
 	a.Subagents = []status.Subagent{{State: status.SubRunning}, {State: status.SubRunning}}
 	m.setAgents([]*board.Agent{a})
-	m.bars = map[string]board.Bar{a.Name: {Known: true, Squad: true, Guess: true, Pct: 40, State: "question"}}
+	m.bars = map[string]board.Bar{a.Name: {Known: true, Squad: true, Pct: 40, State: "question"}}
 	v := ansi.Strip(m.tileSized(a, 34, 9))
-	if strings.Count(v, "\n") != 8 || !strings.Contains(v, "Σ≈40% question") {
+	if strings.Count(v, "\n") != 8 || !strings.Contains(v, "Σ40% question") {
 		t.Fatalf("narrow medium card:\n%s", v)
 	}
 }

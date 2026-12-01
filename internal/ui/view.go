@@ -68,7 +68,7 @@ func (m *Model) body() []string {
 
 // tiles is the splash, the tiers, or the card grid and its overflow line.
 func (m *Model) tiles() []string {
-	m.bars = board.Bars(m.agents, m.now())
+	m.bars = board.Bars(m.agents)
 	if len(m.agents) == 0 {
 		if m.bgOnEmpty() { // the moving mark fills the pane instead (ADR-176)
 			return nil
@@ -302,17 +302,14 @@ func (m *Model) barOf(a *board.Agent) board.Bar {
 	if b, ok := m.bars[a.Name]; ok {
 		return b
 	}
-	return a.BarAt(m.now())
+	return a.BarAt()
 }
 
-// barCell draws a progress bar on a tile: the agent's own word in its status
-// colour, a guess dim (ADR-237). "" when unknown or under BarCells+4 cells.
+// barCell draws a progress bar on a tile in its status colour (ADR-237).
+// "" when unknown or under BarCells+4 cells.
 func barCell(b board.Bar, col color.Color, w int) string {
 	if !b.Known || w < board.BarCells+4 {
 		return ""
-	}
-	if b.Guess {
-		col = colIdle
 	}
 	return lipgloss.NewStyle().Foreground(col).Render(ansi.Truncate(b.String(), w, ""))
 }

@@ -166,7 +166,7 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 		out = b.Sorted()
 		return nil
 	})
-	f.tagBars(out, ids, taggedBar, now)
+	f.tagBars(out, ids, taggedBar)
 	if claimed != nil {
 		if f.DrainSync {
 			f.startQueued(claimed)
@@ -414,8 +414,8 @@ func (f *Fleet) tagNoReport(pane, tag string) {
 
 // tagBars sets @fleet_progress, the wall border's progress bar (ADR-237),
 // on each agent pane whose bar changed since it was last set.
-func (f *Fleet) tagBars(as []*board.Agent, ids, tagged map[string]string, now time.Time) {
-	for name, b := range board.Bars(as, now) {
+func (f *Fleet) tagBars(as []*board.Agent, ids, tagged map[string]string) {
+	for name, b := range board.Bars(as) {
 		id, bar := ids[name], b.String()
 		switch {
 		case id == "" || bar == tagged[name]: // no pane, or unchanged

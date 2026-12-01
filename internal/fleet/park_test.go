@@ -113,6 +113,12 @@ func TestParkKeepsSessionAndWakeResumesIt(t *testing.T) {
 	}
 	pane := waitPane(t, f, "p1")
 	setState(t, f, "p1", "idle", time.Now())
+	if err := f.Store.Update(func(b *board.Board) error {
+		b.Agents["p1"].SetProgress(board.Progress{Pct: 30, At: time.Now()})
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 
 	if err := f.Park("p1", ""); err != nil {
 		t.Fatal(err)
@@ -147,6 +153,9 @@ func TestParkKeepsSessionAndWakeResumesIt(t *testing.T) {
 	}
 	if woke.SessionID != id || woke.Status == "parked" || !woke.Created.Equal(created) {
 		t.Fatalf("woke agent: %+v", woke)
+	}
+	if len(woke.ProgressLog) != 1 || woke.Progress == nil {
+		t.Fatalf("wake dropped the progress lines the run ledger keeps (ADR-243): %+v", woke.ProgressLog)
 	}
 	pane = waitPane(t, f, "p1")
 	var out string

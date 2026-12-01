@@ -316,6 +316,7 @@ func (f *Fleet) Wake(name string, force bool) (*board.Agent, error) {
 			cur.PromptAt, cur.NoReportTold, cur.TurnAt = old.PromptAt, old.NoReportTold, old.TurnAt
 			cur.RecycleTold, cur.DoneBounces = old.RecycleTold, old.DoneBounces
 			cur.SubLogOffset, cur.SubKnown = old.SubLogOffset, old.SubKnown
+			cur.Progress, cur.ProgressLog, cur.TaskAt = old.Progress, old.ProgressLog, old.TaskAt
 			a = cur
 		}
 		return nil
