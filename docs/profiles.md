@@ -123,6 +123,21 @@ The argv is the same for every agent of one profile, in one order under both dri
 
 Shell aliases and functions are not available in that shell. If you use `alias cw='CLAUDE_CONFIG_DIR=… claude'`, make it a profile instead.
 
+## Keeping the tools up to date (ADR-236)
+
+`fleet harness` lists the tools behind your profiles (plus `cass`) with their version and how each was installed. `fleet harness update` updates each one the way it was installed: `npm install -g <pkg>@latest` for a global npm package, `uv tool upgrade <tool>` for a uv tool, otherwise the tool's own updater (`claude update`, which keeps your release channel, `copilot update`, `agy update`, `cass upgrade --yes`). A tool fleet cannot place is skipped with a note. fleet itself updates through `fleet update`, and the pinned `claude-agent-acp` adapter (ADR-76) is not touched.
+
+A tool is skipped while an agent or admiral running it is mid-turn, or an agent on it is starting, and tried again next time. Running agents keep the version they started with until they are restarted. Every run appends the version before and after each tool to `~/.fleet/logs/harness.jsonl`; `--dry-run` shows the commands and what is busy.
+
+To run it daily, install the timer from `examples/systemd/` (06:30, catches up after sleep):
+
+```sh
+cp examples/systemd/fleet-harness.service examples/systemd/fleet-harness.timer ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now fleet-harness.timer
+```
+
+The timer runs `fleet harness update --tick`: when a tool changed or an update failed, the admiral gets a note with the old and new version and the command that rolls it back (for example `npm install -g @github/copilot@1.0.114`); a failure also becomes an open item. Turn it off with `systemctl --user disable --now fleet-harness.timer`.
+
 ## Folder trust (ADR-47)
 
 Tools ask "do you trust this folder?" the first time they run somewhere new. Nobody is watching a spawn, so fleet answers that question before the tool can ask it: just before launch it writes the agent's dir (the worktree, when there is one) into the tool's own trust store. Which store depends on the profile's `command` and `env`, not its name — `claude-copilot` runs `copilot`, so it is trusted the Copilot way.

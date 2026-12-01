@@ -1,0 +1,22 @@
+# fleet agent CLI updates (ADR-236, docs/profiles.md "Keeping the tools up to date").
+# Install:
+#   mkdir -p ~/.config/systemd/user
+#   cp examples/systemd/fleet-harness.service examples/systemd/fleet-harness.timer ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now fleet-harness.timer
+# Undo:
+#   systemctl --user disable --now fleet-harness.timer
+#   rm ~/.config/systemd/user/fleet-harness.{service,timer} && systemctl --user daemon-reload
+
+[Unit]
+Description=fleet harness update --tick
+After=network-online.target
+
+[Service]
+Type=oneshot
+# A login shell gives npm, uv and the tools the user's PATH.
+ExecStart=/bin/bash -lc 'exec fleet harness update --tick'
+Nice=10
+IOSchedulingClass=idle
+StandardOutput=journal
+StandardError=journal

@@ -135,6 +135,13 @@ var usage = `usage:
                                             open scheduled agents or on low burn quota; every firing goes
                                             to schedule.jsonl and a skip or failure becomes an admiral
                                             open item; ls shows next and last run and its result
+  fleet harness [ls [--json] | update [--dry-run] [--tick]]
+                                            the agent CLIs the profiles run (and cass): version and how
+                                            each was installed (npm, uv or its own updater); update runs
+                                            that updater for each tool no agent or admiral on it is
+                                            mid-turn, logs before/after to logs/harness.jsonl; --tick
+                                            (fleet-harness.timer) tells the admiral what changed, with a
+                                            rollback command (ADR-236)
   fleet stats [--since D] [--by kind|profile|model] [--json]
                                             how often fleet's own policy acted on agents (stop blocks,
                                             wakes, refused sends, done-checks, hook/screen disagreements),
@@ -482,6 +489,7 @@ var fleetCmds = map[string]func(f *fleet.Fleet, args []string) error{
 	"spend":     cmdSpend,
 	"burn":      cmdBurn,
 	"schedule":  cmdSchedule,
+	"harness":   cmdHarness,
 	"worktrees": cmdWorktrees,
 	"branches":  cmdBranches,
 	"info":      cmdInfo,

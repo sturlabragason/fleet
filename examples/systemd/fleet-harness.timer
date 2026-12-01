@@ -1,0 +1,13 @@
+# fleet agent CLI update timer (ADR-236). Daily, before the working day;
+# Persistent catches up once after the laptop was asleep.
+
+[Unit]
+Description=Run fleet harness update --tick daily
+
+[Timer]
+OnCalendar=*-*-* 06:30
+RandomizedDelaySec=15m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-01
 
+- `fleet harness` lists the agent CLIs your profiles run with their versions, and `fleet harness update` updates each one the way it was installed (npm, uv or its own updater), skipping a tool while an agent on it is mid-turn; the `fleet-harness.timer` example runs it daily and tells the admiral what changed, with a rollback command (ADR-236)
 - `fleet burn`: each burn window now ends with a report page published to your artifacts and a link sent to the admiral: what ran on which profile, each task's result (report, branch, merge, pull request, result file), quota before and after, the spend of each run, and what waits on you. `fleet burn --report [--since 3d]` publishes one by hand (ADR-235)
 
 ## 2026-11-30
