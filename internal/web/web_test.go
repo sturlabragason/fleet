@@ -250,3 +250,47 @@ func TestIndexStateRules(t *testing.T) {
 		}
 	}
 }
+
+func TestPhoneListsAndAnswersPrompts(t *testing.T) {
+	s, hs := testServer(t)
+	hdr := map[string]string{"Authorization": "Bearer " + tok, "Content-Type": "application/json", "Origin": hs.URL}
+	waitScreen(t, s.F, "m1", "2. No")
+	if err := s.F.Store.Update(func(b *board.Board) error {
+		b.Agents["m1"].Status = "waiting"
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	do := func(method, path, in string) (int, string) {
+		t.Helper()
+		r := req(t, hs, method, path, in, hdr)
+		defer r.Body.Close()
+		var b strings.Builder
+		sc := bufio.NewScanner(r.Body)
+		for sc.Scan() {
+			b.WriteString(sc.Text())
+		}
+		return r.StatusCode, b.String()
+	}
+	if code, page := do("GET", "/phone", ""); code != 200 || !strings.Contains(page, "Waiting on you") {
+		t.Fatalf("phone page: %d", code)
+	}
+	_, got := do("GET", "/api/pending", "")
+	// Only m1 waits; c1 is not listed.
+	if !strings.Contains(got, `"name":"m1"`) || strings.Contains(got, `"name":"c1"`) || !strings.Contains(got, `"expect":"Do you want to? | 1. Yes | 2. No"`) {
+		t.Fatalf("pending: %s", got)
+	}
+	for _, c := range []struct {
+		name, body string
+		want       int
+	}{
+		{"stale prompt", `{"name":"m1","yn":"n","expect":"Delete everything?"}`, 409},
+		{"bad yn", `{"name":"m1","yn":"maybe","expect":"Do you want to? | 1. Yes | 2. No"}`, 409},
+		{"deny", `{"name":"m1","yn":"n","expect":"Do you want to? | 1. Yes | 2. No"}`, 200},
+	} {
+		if code, out := do("POST", "/api/reply", c.body); code != c.want {
+			t.Errorf("%s: %d %s", c.name, code, out)
+		}
+	}
+	waitScreen(t, s.F, "m1", "^[")
+}

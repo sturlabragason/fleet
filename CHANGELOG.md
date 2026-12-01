@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-01
 
+- `fleet web` has a phone page at `/phone` that lists only the agents waiting on you and lets you approve, deny, pick an option or answer with text using large buttons. An answer to a prompt that has changed since you saw it is refused (ADR-253).
 - A long first prompt (the pro playbook plus your own and the repo's layers and a task card) now reaches the agent as its launch argument through a file instead of being typed into the pane once the tool is ready, so pro spawns start faster and more reliably; the built-in pro playbook is also about 2.5 KB shorter (ADR-251).
 - `fleet deck` shows every agent's open questions and unanswered decision-page cards as one queue, one card at a time: `y`/`n` (or `1`-`5`), `s` to skip to the back, `t` to type; the answer goes straight to the asking agent. `fleet deck publish` puts the same cards on one `decide-deck` page (ADR-245).
 - When an agent's work lands (fleet merge or a passed done-check), its overview card flashes green for about 3 s with `✔ landed`, and the header counts `N landed today`. Set `landing_sound = true` under `[defaults]` for a short chime too; `animation = false` keeps the card still (ADR-247).

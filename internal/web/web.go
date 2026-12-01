@@ -147,29 +147,38 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "fleet web: open the URL `fleet web` printed; it carries the token", http.StatusUnauthorized)
 		return
 	}
-	switch {
-	case r.URL.Path == "/" && r.Method == http.MethodGet:
-		s.index(w)
-	case r.URL.Path == "/events" && r.Method == http.MethodGet:
-		s.events(w, r)
-	case r.URL.Path == "/api/peek" && r.Method == http.MethodGet:
-		s.peek(w, r)
-	case r.URL.Path == "/api/waits" && r.Method == http.MethodGet:
-		writeJSON(w, http.StatusOK, waits.Only(s.F.Waits(time.Now()), waits.Waiting))
-	case r.URL.Path == "/api/send" && r.Method == http.MethodPost:
-		s.act(w, r, s.send)
-	case r.URL.Path == "/api/keys" && r.Method == http.MethodPost:
-		s.act(w, r, s.keys)
-	case r.URL.Path == "/api/choose" && r.Method == http.MethodPost:
-		s.act(w, r, s.choose)
-	case strings.HasPrefix(r.URL.Path, "/x/") && (r.Method == http.MethodGet || r.Method == http.MethodHead):
+	if h, ok := s.routes()[r.Method+" "+r.URL.Path]; ok {
+		h(w, r)
+		return
+	}
+	if strings.HasPrefix(r.URL.Path, "/x/") && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
 		s.extPage(w, r)
-	default:
-		http.NotFound(w, r)
+		return
+	}
+	http.NotFound(w, r)
+}
+
+// routes is the handler table, keyed "METHOD /path".
+func (s *Server) routes() map[string]http.HandlerFunc {
+	return map[string]http.HandlerFunc{
+		"GET /":            func(w http.ResponseWriter, _ *http.Request) { s.index(w) },
+		"GET /phone":       func(w http.ResponseWriter, _ *http.Request) { s.phone(w) },
+		"GET /events":      s.events,
+		"GET /api/peek":    s.peek,
+		"GET /api/pending": func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, s.pending()) },
+		"GET /api/waits": func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, http.StatusOK, waits.Only(s.F.Waits(time.Now()), waits.Waiting))
+		},
+		"POST /api/send":   func(w http.ResponseWriter, r *http.Request) { s.act(w, r, s.send) },
+		"POST /api/keys":   func(w http.ResponseWriter, r *http.Request) { s.act(w, r, s.keys) },
+		"POST /api/choose": func(w http.ResponseWriter, r *http.Request) { s.act(w, r, s.choose) },
+		"POST /api/reply":  func(w http.ResponseWriter, r *http.Request) { s.act(w, r, s.reply) },
 	}
 }
 
-func (s *Server) index(w http.ResponseWriter) {
+// palette is the active theme as CSS variables and one border rule per
+// status, for the page templates.
+func (s *Server) palette() (vars, states template.CSS) {
 	s.themeMu.Lock()
 	p := theme.Active()
 	s.themeMu.Unlock()
@@ -186,9 +195,16 @@ func (s *Server) index(w http.ResponseWriter) {
 	for _, name := range slices.Sorted(maps.Keys(theme.States())) {
 		st.WriteString(".st-" + name + "{border-left-color:var(--" + theme.StateOf(name).Role + ")}\n")
 	}
+	return template.CSS(b.String()), template.CSS(st.String())
+}
+
+func (s *Server) index(w http.ResponseWriter) { s.render(w, page) }
+
+func (s *Server) render(w http.ResponseWriter, t *template.Template) {
+	vars, states := s.palette()
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
-	if err := page.Execute(w, struct{ Vars, States template.CSS }{template.CSS(b.String()), template.CSS(st.String())}); err != nil {
+	if err := t.Execute(w, struct{ Vars, States template.CSS }{vars, states}); err != nil {
 		logx.For("web").Error("render", "err", err)
 	}
 }
@@ -295,6 +311,8 @@ type Action struct {
 	Keys   []string `json:"keys,omitempty"`
 	Option int      `json:"option,omitempty"`
 	Expect string   `json:"expect,omitempty"`
+	// YN is "y" or "n" for /api/reply (approve or deny).
+	YN string `json:"yn,omitempty"`
 }
 
 func (s *Server) act(w http.ResponseWriter, r *http.Request, do func(Action) (string, error)) {
