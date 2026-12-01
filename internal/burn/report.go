@@ -183,10 +183,10 @@ func (t TickResult) window(profile, group string) *Window {
 	return nil
 }
 
-// Report is one published burn report: the windows it covers, what became
-// of every spawn in them and the quota they used.
+// Report is one published burn report: the window it covers, what became
+// of every spawn in it and the quota they used.
 type Report struct {
-	Spans    []Span
+	Span     Span
 	Outcomes []Outcome
 	Quota    []QuotaUse
 	Now      time.Time
@@ -195,12 +195,12 @@ type Report struct {
 // PageName is the artifact the report publishes as: one per window, named
 // after its first spawn, so a later window never replaces an earlier page.
 func (r Report) PageName() string {
-	return "burn-report-" + r.Spans[0].Start.Format("20060102-1504")
+	return "burn-report-" + r.Span.Start.Format("20060102-1504")
 }
 
 // Period is the time the report covers, such as "30 Nov 00:00-01:01".
 func (r Report) Period() string {
-	a, b := r.Spans[0].Start, r.Spans[len(r.Spans)-1].End
+	a, b := r.Span.Start, r.Span.End
 	switch {
 	case a.Equal(b):
 		return a.Format("2 Jan 15:04")
@@ -264,13 +264,7 @@ func (r Report) Brief() page.Brief {
 			{Value: spendText(tokens, aic), Label: "spend of closed runs"},
 		},
 	}
-	for i, s := range r.Spans {
-		if i == 4 {
-			b.Summary.Points = append(b.Summary.Points, fmt.Sprintf("and %d more window(s), in the table below.", len(r.Spans)-i))
-			break
-		}
-		b.Summary.Points = append(b.Summary.Points, words(fmt.Sprintf("%s: %d agent(s) on %s.", Report{Spans: []Span{s}}.Period(), len(s.Spawns), strings.Join(spanProfiles(s), ", ")), 30))
-	}
+	b.Summary.Points = append(b.Summary.Points, words(fmt.Sprintf("%s: %d agent(s) on %s.", r.Period(), len(r.Span.Spawns), strings.Join(spanProfiles(r.Span), ", ")), 30))
 	if waiting > 0 {
 		b.Summary.Ask = "Look at the rows under Status: each says what it needs from you."
 	}

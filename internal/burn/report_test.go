@@ -48,8 +48,8 @@ func TestReportBriefMeetsPageFormat(t *testing.T) {
 		return Spawn{At: t0, SpawnPlan: SpawnPlan{Agent: agent, Profile: "pi", Task: Task{Description: strings.Repeat("long task text ", 30)}}}
 	}
 	r := Report{
-		Spans: []Span{{Start: t0, End: t0}},
-		Now:   t0.Add(time.Hour),
+		Span: Span{Start: t0, End: t0},
+		Now:  t0.Add(time.Hour),
 		Outcomes: []Outcome{
 			{Spawn: sp("burn-a"), State: "done", Report: "done: fixed it, see [2]\nmore", Branch: "fleet/burn-a", Ahead: 2, Merged: true},
 			{Spawn: sp("burn-b"), State: "question", Report: "question: " + strings.Repeat("which way? ", 40), Branch: "fleet/burn-b"},

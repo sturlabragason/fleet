@@ -56,10 +56,10 @@ type burnReportOpts struct {
 	outPath string    // write the page here instead of publishing ("-": stdout)
 }
 
-// runBurnReport publishes one page for the burn windows since the last
-// report and tells the admiral its link. From a tick it waits until the
-// newest window has closed: the tick spawned nothing and none of the
-// window's agents still works (or the window is SpanStale old).
+// runBurnReport publishes one page per burn window since the last report
+// and tells the admiral each link. From a tick it waits until the newest
+// window has closed: more than SpanGap since its last spawn and none of its
+// agents still works (or the window is SpanStale old).
 func runBurnReport(ctx context.Context, f *fleet.Fleet, o burnReportOpts, agents []*board.Agent, history []runs.Record, now time.Time, stdout io.Writer) error {
 	ticks, err := burn.ReadLog(f.Home)
 	if err != nil {
@@ -86,43 +86,68 @@ func runBurnReport(ctx context.Context, f *fleet.Fleet, o burnReportOpts, agents
 		}
 		return nil
 	}
-	rep := burn.Report{Spans: spans, Now: now}
 	events, _ := f.Store.ReadEvents(spans[0].Start)
 	g := newOutcomeGatherer(ctx, f, ticks, agents, history, events)
-	for _, s := range spans {
-		closeAt := s.End
-		for _, sp := range s.Spawns {
-			out := g.outcome(sp)
-			rep.Outcomes = append(rep.Outcomes, out)
-			switch {
-			case out.Working || out.Finished.IsZero():
-				closeAt = now
-			case out.Finished.After(closeAt):
-				closeAt = out.Finished
-			}
+	for i, s := range spans {
+		rep := g.report(ticks, s, now)
+		if o.auto && i == len(spans)-1 && !windowClosed(rep, s, now) {
+			return nil // a later tick reports it
 		}
-		if closeAt.After(now) {
+		if err := publishBurnReport(ctx, f, rep, o.outPath, len(spans) > 1, stdout); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// report gathers one window's outcomes and the quota its profiles used.
+func (g *outcomeGatherer) report(ticks []burn.TickResult, s burn.Span, now time.Time) burn.Report {
+	rep := burn.Report{Span: s, Now: now}
+	closeAt := s.End
+	for _, sp := range s.Spawns {
+		out := g.outcome(sp)
+		rep.Outcomes = append(rep.Outcomes, out)
+		switch {
+		case out.Working || out.Finished.IsZero():
 			closeAt = now
-		}
-		rep.Quota = append(rep.Quota, burn.QuotaUses(ticks, s, closeAt)...)
-	}
-	if o.auto {
-		last := spans[len(spans)-1]
-		if now.Sub(last.End) <= burn.SpanGap {
-			return nil // a spawn within SpanGap would extend the window and republish it
-		}
-		for _, out := range rep.Outcomes {
-			if out.Working && out.At.After(last.Start.Add(-time.Minute)) && now.Sub(last.End) < burn.SpanStale {
-				return nil // the window's agents still work; a later tick reports it
-			}
+		case out.Finished.After(closeAt):
+			closeAt = out.Finished
 		}
 	}
+	if closeAt.After(now) {
+		closeAt = now
+	}
+	rep.Quota = burn.QuotaUses(ticks, s, closeAt)
+	return rep
+}
+
+// windowClosed: no spawn within SpanGap can extend s and republish it, and
+// none of its agents still works unless s is SpanStale old.
+func windowClosed(rep burn.Report, s burn.Span, now time.Time) bool {
+	if now.Sub(s.End) <= burn.SpanGap {
+		return false
+	}
+	for _, out := range rep.Outcomes {
+		if out.Working && now.Sub(s.End) < burn.SpanStale {
+			return false
+		}
+	}
+	return true
+}
+
+// publishBurnReport publishes one window's page (or writes it to outPath,
+// with the page name added when several windows share the flag), records
+// the window as reported and tells the admiral the link.
+func publishBurnReport(ctx context.Context, f *fleet.Fleet, rep burn.Report, outPath string, several bool, stdout io.Writer) error {
 	b := rep.Brief()
 	if p := page.Check(b); len(p) > 0 {
 		return fmt.Errorf("burn report does not meet the page format (ADR-197):\n  %s", strings.Join(p, "\n  "))
 	}
-	if o.outPath != "" {
-		return writeBurnReportHTML(b, o.outPath, stdout)
+	if outPath != "" {
+		if several && outPath != "-" {
+			outPath = strings.TrimSuffix(outPath, ".html") + "-" + b.Page + ".html"
+		}
+		return writeBurnReportHTML(b, outPath, stdout)
 	}
 	out, err := publishPage(ctx, b, true)
 	if err != nil {
@@ -132,7 +157,7 @@ func runBurnReport(ctx context.Context, f *fleet.Fleet, o burnReportOpts, agents
 	if url == "" {
 		url = "artifact " + b.Page
 	}
-	if err := writeBurnReportState(f.Home, burnReportState{Through: spans[len(spans)-1].End}); err != nil {
+	if err := writeBurnReportState(f.Home, burnReportState{Through: rep.Span.End}); err != nil {
 		fmt.Fprintf(os.Stderr, "fleet burn: warning: save report state: %v\n", err)
 	}
 	ran, merged, waiting, working := rep.Counts()
