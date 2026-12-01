@@ -68,7 +68,7 @@ func TestRoundTrip(t *testing.T) {
 	for _, tl := range list["result"].(map[string]any)["tools"].([]any) {
 		names.WriteString(tl.(map[string]any)["name"].(string) + " ")
 	}
-	for _, want := range []string{"fleet_status", "fleet_peek", "fleet_send", "fleet_answer", "fleet_spawn", "fleet_sessions", "fleet_adopt", "fleet_profiles", "fleet_close", "fleet_wall", "fleet_note", "fleet_brief", "fleet_handoff", "fleet_team", "fleet_info"} {
+	for _, want := range []string{"fleet_status", "fleet_peek", "fleet_send", "fleet_answer", "fleet_spawn", "fleet_sessions", "fleet_adopt", "fleet_profiles", "fleet_close", "fleet_wall", "fleet_note", "fleet_brief", "fleet_admiral", "fleet_team", "fleet_info"} {
 		if !strings.Contains(names.String(), want) {
 			t.Errorf("missing tool %s", want)
 		}
