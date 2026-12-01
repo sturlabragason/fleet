@@ -13,6 +13,7 @@ import (
 
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/fleet"
+	"github.com/sturlabragason/fleet/internal/keys"
 	"github.com/sturlabragason/fleet/internal/layout"
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/team"
@@ -39,11 +40,10 @@ type Model struct {
 	sel       string
 	w, h      int
 	msg       string
-	msgAt     time.Time // when msg was set; it clears after msgTTL
-	target    string    // agent in the ▶ target slot, "" if none (DESIGN.md §5e)
-	help      bool      // ? overlay with every hotkey replaces the tiles
-	helpOff   int       // first overlay line shown when it is taller than the pane
-	rightDown bool      // right button pressed, the menu opens on its release
+	msgAt     time.Time    // when msg was set; it clears after msgTTL
+	target    string       // agent in the ▶ target slot, "" if none (DESIGN.md §5e)
+	help      *keys.Viewer // ? overlay with the keys replaces the tiles; nil = closed
+	rightDown bool         // right button pressed, the menu opens on its release
 	stateDir  string
 	cfg       layout.Config
 	now       func() time.Time
@@ -283,8 +283,8 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 		if step == 0 {
 			return nil
 		}
-		if m.help {
-			m.scrollHelp(step)
+		if m.help != nil {
+			m.help.Scroll(step)
 		} else if tv, ok := m.tiers(); ok && ms.Y > tv.g.Top { // over the row area (below the header and cards)
 			m.scrollRows(tv, step)
 		}
@@ -292,12 +292,12 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 	case tea.MouseClickMsg:
 		// The menu opens on the right button's release: opened on the press,
 		// the release that follows would land outside its items and close it.
-		if !m.help && msg.Button == tea.MouseRight {
+		if m.help == nil && msg.Button == tea.MouseRight {
 			m.rightDown = true
 		}
 		return nil
 	case tea.MouseReleaseMsg:
-		if m.help {
+		if m.help != nil {
 			return nil
 		}
 		// SGR mouse reports the released button; X10 says none, so a release
@@ -395,20 +395,12 @@ func (m *Model) key(k string) tea.Cmd {
 	if v := extView(m); v != nil {
 		return v.Key(m, k)
 	}
-	if m.help {
-		switch k {
-		case "q", "esc", "?": // q closes the overlay, it doesn't quit
-			m.help, m.helpOff = false, 0
-		case "up", "k":
-			m.scrollHelp(-1)
-		case "down", "j":
-			m.scrollHelp(1)
-		case "pgup":
-			m.scrollHelp(-max(m.h-2, 1))
-		case "pgdown":
-			m.scrollHelp(max(m.h-2, 1))
-		case "ctrl+c":
+	if m.help != nil {
+		if k == "ctrl+c" {
 			return tea.Quit
+		}
+		if m.help.Key(k) {
+			m.help = nil
 		}
 		return nil
 	}
@@ -431,7 +423,12 @@ func (m *Model) key(k string) tea.Cmd {
 	case "q", "ctrl+c":
 		return tea.Quit
 	case "?":
-		m.help = true
+		m.help = &keys.Viewer{View: keys.View{Overview: true, Tmux: m.be.WallEnabled()}}
+		// The backdrop goes off under the help, and a tick patch (bgpatch.go)
+		// may hold cells Bubble Tea's buffer doesn't know: repaint them all.
+		return tea.ClearScreen
+	case "X":
+		return m.toggleAll()
 	case "w":
 		return m.openWaits()
 	case "T":

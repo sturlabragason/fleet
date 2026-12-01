@@ -37,12 +37,12 @@ func TestMenuArgs(t *testing.T) {
 		st   menuState
 		want string
 	}{
-		{menuState{onWall: true, hasTarget: true}, "Put in ▶ pane,Add as a new pane,Preview,-,Pin,Take off the wall"},
-		{menuState{onWall: false, hasTarget: true}, "Put in ▶ pane,Add as a new pane,Preview,-,Pin"},
-		{menuState{onWall: true, hasTarget: false, pinned: true}, "Add to wall,Add as a new pane,Preview,-,Unpin,Take off the wall"},
-		{menuState{}, "Add to wall,Add as a new pane,Preview,-,Pin"},
+		{menuState{onWall: true, hasTarget: true}, "Put in ▶ pane,Add as a new pane,Preview,-,Pin,Take off the wall,-,Hide all panes / show again"},
+		{menuState{onWall: false, hasTarget: true}, "Put in ▶ pane,Add as a new pane,Preview,-,Pin,-,Hide all panes / show again"},
+		{menuState{onWall: true, hasTarget: false, pinned: true}, "Add to wall,Add as a new pane,Preview,-,Unpin,Take off the wall,-,Hide all panes / show again"},
+		{menuState{}, "Add to wall,Add as a new pane,Preview,-,Pin,-,Hide all panes / show again"},
 		// A pinned ▶ pane is never replaced: the card goes onto the wall.
-		{menuState{onWall: false, hasTarget: true, targetPinned: true}, "Add to wall,Add as a new pane,Preview,-,Pin"},
+		{menuState{onWall: false, hasTarget: true, targetPinned: true}, "Add to wall,Add as a new pane,Preview,-,Pin,-,Hide all panes / show again"},
 	}
 	for _, c := range cases {
 		args := menuArgs("'/usr/bin/fleet'", "bravo", 10, 5, c.st)
@@ -68,6 +68,7 @@ func TestMenuArgs(t *testing.T) {
 		`'run-shell' '-b' "'/usr/bin/fleet' wall add --keep-focus --notify bravo >/dev/null 2>&1 || true"`,
 		`'run-shell' '-b' "'/usr/bin/fleet' wall pin --notify bravo >/dev/null 2>&1 || true"`,
 		`'run-shell' '-b' "'/usr/bin/fleet' wall hide --notify bravo >/dev/null 2>&1 || true"`,
+		`'run-shell' '-b' "'/usr/bin/fleet' wall toggle-all --notify >/dev/null 2>&1 || true"`,
 		`'display-popup' '-E'`,
 		`"'/usr/bin/fleet' peek --live bravo"`,
 	} {

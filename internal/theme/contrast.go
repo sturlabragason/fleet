@@ -37,3 +37,14 @@ func luminance(hex string) float64 {
 // Mix is the colour t of the way from a to b in sRGB, for a shade between
 // two palette roles (the overview's flowing mark, ADR-176).
 func Mix(a, b string, t float64) string { return mix(a, b, t) }
+
+// MinContrast is the WCAG 2.2 AA minimum for normal text (SC 1.4.3).
+const MinContrast = 4.5
+
+// Readable is fg when it reaches MinContrast on p's Base, else p's Text.
+func (p Palette) Readable(fg string) string {
+	if Contrast(fg, p.Base) >= MinContrast {
+		return fg
+	}
+	return p.Text
+}

@@ -251,6 +251,10 @@ func (b *backend) Hide(name string) error {
 	}
 	return b.w.Hide(p)
 }
+func (b *backend) ToggleAll() (string, error) {
+	defer b.acted()
+	return b.w.ToggleAll()
+}
 func (b *backend) Preset(p string) error {
 	defer b.acted()
 	if !b.enabled {

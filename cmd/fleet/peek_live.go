@@ -67,6 +67,8 @@ func menuArgs(exe, name string, x, y int, st menuState) []string {
 	if st.onWall {
 		items = append(items, [3]string{"Take off the wall", "x", run("hide")})
 	}
+	items = append(items, [3]string{"", "", ""},
+		[3]string{"Hide all panes / show again", "X", tmuxCmdString([]string{"run-shell", "-b", tools.Silent(exe + " wall toggle-all --notify")})})
 	if st.multi {
 		items = append(items, [3]string{"Hand to ▸", "o", tmuxCmdString([]string{"run-shell", "-b", tools.Silent(exe + " admiral give " + tools.Quote(name))})})
 	}

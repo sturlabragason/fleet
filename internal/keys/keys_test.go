@@ -87,45 +87,6 @@ func TestRowWithoutTmuxKey(t *testing.T) {
 	}
 }
 
-func TestHelpGroupsAndRows(t *testing.T) {
-	for _, w := range []int{0, PopupWidth() - 4} {
-		h := Help(w)
-		var heads []string
-		for l := range strings.SplitSeq(h, "\n") {
-			for _, g := range Groups {
-				if l == string(g) {
-					heads = append(heads, l)
-				}
-			}
-		}
-		if got := strings.Join(heads, ","); got != "Panes,Wall,Review,Admiral,Overview" {
-			t.Errorf("width %d: groups %s", w, got)
-		}
-		flat := strings.Join(strings.Fields(h), " ")
-		for _, b := range Bindings {
-			if !strings.Contains(h, b.Key) || !strings.Contains(flat, b.Desc) {
-				t.Errorf("width %d: missing %s %q", w, b.Key, b.Desc)
-			}
-		}
-		if !strings.HasSuffix(h, Footer) {
-			t.Errorf("width %d: footer missing", w)
-		}
-		if w > 0 {
-			for l := range strings.SplitSeq(h, "\n") {
-				if ansi.StringWidth(l) > w {
-					t.Errorf("line wider than %d: %q", w, l)
-				}
-			}
-		}
-		if strings.Contains(h, "\x1b") {
-			t.Error("plain Help contains ANSI")
-		}
-	}
-	if PopupHeight() != strings.Count(Help(0), "\n")+3 {
-		t.Error("popup height")
-	}
-}
-
 func TestTmuxKeys(t *testing.T) {
 	k := TmuxKeys()
 	for _, want := range []string{"M-?", "M-n", "M-Left", "M-z", "M-x", "M-X", "M-o", "M-1", "M-9", "M-m", "M-s", "M-S", "M-c", "M-w", "M-g"} {
@@ -138,54 +99,11 @@ func TestTmuxKeys(t *testing.T) {
 	}
 }
 
-// TestPopupFitsHelp: at the popup's inner width (border and margins off) the
-// help wraps nothing, so the popup shows every line as written.
-func TestPopupFitsHelp(t *testing.T) {
-	inner := PopupWidth() - 2 - 2*PopupMargin
-	if got, want := Help(inner), Help(0); got != want {
-		t.Errorf("Help wraps at popup inner width %d:\n%s", inner, got)
-	}
-	if Help(inner-1) == Help(0) {
-		t.Errorf("popup width %d is wider than the longest line needs", PopupWidth())
-	}
-	if PopupHeight() != len(strings.Split(Help(inner), "\n"))+2 {
-		t.Error("popup height must be the help lines plus the border")
-	}
-}
-
-func TestChordRowFirstInWall(t *testing.T) {
-	for _, b := range Bindings {
-		if b.Group == Wall {
-			if b.Key != "Alt-w 1/2/4/6/9/m" || len(b.Tmux) != 1 || b.Tmux[0] != "M-w" {
-				t.Errorf("first Wall row %+v", b)
-			}
-			break
-		}
-	}
+func TestChordKeys(t *testing.T) {
 	c := ChordKeys()
 	for _, k := range []string{"1", "2", "4", "6", "9", "m"} {
 		if !c[k] {
 			t.Errorf("chord key %s missing", k)
-		}
-	}
-	h := Help(0)
-	if !strings.Contains(h, "\n  Alt-w 1/2/4/6/9/m\n                same as Alt-1") {
-		t.Errorf("long key should sit on its own line above its description:\n%s", h)
-	}
-}
-
-func TestHelpColumns(t *testing.T) {
-	h := ansi.Strip(HelpColumns(120))
-	lines := strings.Split(h, "\n")
-	if !strings.HasPrefix(lines[0], "Panes") || !strings.Contains(lines[0], "Admiral") {
-		t.Errorf("first line should head both columns: %q", lines[0])
-	}
-	if lines[len(lines)-1] != Footer {
-		t.Errorf("footer last: %q", lines[len(lines)-1])
-	}
-	for _, l := range lines {
-		if ansi.StringWidth(l) > 120 {
-			t.Errorf("line wider than 120: %q", l)
 		}
 	}
 }
@@ -219,7 +137,7 @@ func TestEveryBindingDocumented(t *testing.T) {
 		if bind.Ext {
 			continue
 		}
-		row := "| " + string(bind.Group) + " | `" + bind.Key + "` | " + bind.Desc + " |"
+		row := mdRow(bind)
 		if !strings.Contains(doc, row+"\n") {
 			t.Errorf("docs/keys.md has no line for %s %q; expected row:\n%s", bind.Group, bind.Key, row)
 		}

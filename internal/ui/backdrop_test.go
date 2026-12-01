@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/sturlabragason/fleet/internal/keys"
 	"github.com/sturlabragason/fleet/internal/logo"
 )
 
@@ -344,10 +345,11 @@ func TestBackdropShown(t *testing.T) {
 			}
 		}
 	}
-	m.help = true
-	if _, fullGlass, ok := m.bgShown(); !ok || !fullGlass {
-		t.Errorf("help panel bgShown = (fullGlass=%v, ok=%v), want (true, true)", fullGlass, ok)
+	m.help = &keys.Viewer{}
+	if _, _, ok := m.bgShown(); ok {
+		t.Error("the key list must have no moving backdrop behind it")
 	}
+	m.help = nil
 	m.SetBackdrop(false)
 	if _, _, ok := m.bgShown(); ok {
 		t.Error("backdrop shown after SetBackdrop(false)")

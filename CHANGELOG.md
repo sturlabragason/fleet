@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-01
 
+- The key help (`Alt-?`, `?`) is easier to read: an Essentials block first, aligned keys in groups, `/` to filter and the wheel to scroll. `Alt-X` / `X` (hide all agent panes, again to bring them back) is up front and in the right-click menu, and every popup and menu now uses your fleet theme instead of tmux's grey (ADR-244).
 - `fleet trix <task words>` (and `fleet_query select=tricks`) finds the 3 best tricks we already proved in ADRs, ingests, skills and the playbook, with how to apply each and where it is proven; set the sources under `[trix]` in config.toml, curate entries with `fleet trix set`, and `fleet trix page --publish` publishes the whole catalog (ADR-240)
 - `fleet reports`, `fleet info`, `fleet rule ls` and `fleet admiral ls` take `--json`, so an agent can read fleet state in bulk with one `fleet <cmd> --json | jq` (ADR-239).
 - Progress bars and ETAs now come only from the agents' own `progress:` lines: fleet no longer shows its own p50/p90 at spawn or guessed `≈` bars, and every progress line an agent sends is kept in the run ledger so its ETAs can be checked later (ADR-243).

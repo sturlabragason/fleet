@@ -9,7 +9,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/sturlabragason/fleet/internal/keys"
-	"github.com/sturlabragason/fleet/internal/logo"
 	"github.com/sturlabragason/fleet/internal/theme"
 )
 
@@ -22,11 +21,11 @@ func cmdKeys(args []string) error {
 	}
 	switch mode {
 	case "":
-		fmt.Println(keys.Help(0))
+		fmt.Println(keys.Help())
 	case "--markdown":
 		fmt.Print(keys.Markdown())
 	case "--popup":
-		_, err := newProgram(popup{}).Run()
+		_, err := newProgram(&popup{v: keys.Viewer{View: keys.Popup}}).Run()
 		return err
 	default:
 		return fmt.Errorf("usage: fleet keys [--markdown|--popup]")
@@ -34,10 +33,12 @@ func cmdKeys(args []string) error {
 	return nil
 }
 
-// popup renders the styled help list and quits on any key. It draws nothing
-// until it knows the client size; a client smaller than the popup cuts the
-// bottom and right, never the top.
-type popup struct{ w, h int }
+// popup is the tmux Alt-? help: the tmux keys in the shared viewer, which
+// scrolls and filters (/). It draws nothing until it knows the client size.
+type popup struct {
+	w, h int
+	v    keys.Viewer
+}
 
 // newProgram is tea.NewProgram with the colour profile fleet's panes can
 // show (theme.Profile), so a TUI in tmux keeps true colour.
@@ -45,29 +46,35 @@ func newProgram(m tea.Model, opts ...tea.ProgramOption) *tea.Program {
 	return tea.NewProgram(m, append([]tea.ProgramOption{tea.WithColorProfile(theme.Profile(os.Environ()))}, opts...)...)
 }
 
-func (p popup) Init() tea.Cmd { return nil }
+func (p *popup) Init() tea.Cmd { return nil }
 
-func (p popup) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (p *popup) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		p.w, p.h = msg.Width, msg.Height
 	case tea.KeyPressMsg:
-		return p, tea.Quit
+		if p.v.Key(msg.String()) {
+			return p, tea.Quit
+		}
+	case tea.MouseWheelMsg:
+		switch msg.Button {
+		case tea.MouseWheelUp:
+			p.v.Scroll(-1)
+		case tea.MouseWheelDown:
+			p.v.Scroll(1)
+		}
 	}
 	return p, nil
 }
 
-func (p popup) View() tea.View { return screenView(p.draw(), false) }
+func (p *popup) View() tea.View { return screenView(p.draw(), true) }
 
-func (p popup) draw() string {
+func (p *popup) draw() string {
 	if p.w <= 0 || p.h <= 0 {
 		return ""
 	}
 	margin := strings.Repeat(" ", keys.PopupMargin)
-	lines := logo.Head(strings.Split(keys.HelpStyled(0), "\n"), p.w-keys.PopupMargin, p.h)
-	if len(lines) > p.h {
-		lines = lines[:p.h]
-	}
+	lines := p.v.Render(p.w-2*keys.PopupMargin, p.h, keys.Themed())
 	for i, l := range lines {
 		lines[i] = ansi.Truncate(margin+l, p.w, "")
 	}

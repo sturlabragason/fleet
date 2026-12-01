@@ -414,52 +414,74 @@ Planned, not built. Nothing below is bound yet, and each has to find a free key:
 
 The bottom tmux status line and the overview header show a short hint in plain words, written with `Alt-` instead of tmux's `M-`. The full list is one keypress away:
 
-- **`Alt-?`** anywhere in the fleet tmux server opens a popup (`tmux display-popup`) with every hotkey, grouped by area (panes, wall, review, admiral, overview), one line each. Any key closes it. `fleet keys` prints the same list in a terminal.
-- **`?`** in the overview opens the same list as an overlay; `q`, `Esc` or `?` closes it.
+- **`Alt-?`** anywhere in the fleet tmux server opens a popup (`tmux display-popup`) with every hotkey: an Essentials block first, then one group per area (Panes, Wall, Admiral, Overview, Waits list, Help), keys aligned, in two columns when the popup is wide. `/` filters, `↑↓`, `PgUp/PgDn` and the wheel scroll, `q` or `Esc` closes. A key that has an overview twin shows once (`Alt-g / g`). `fleet keys` prints the same list in a terminal (ADR-244).
+- **`?`** in the overview opens the same list as an overlay with the same viewer; outside `fleet up` it leaves out the tmux-only keys.
+- **`Alt-X`** (`X` in the overview, "Hide all panes" in the right-click menu) hides every agent pane and brings them back: an Essentials key, not a footnote (ADR-67, ADR-244).
+- Popups and menus use the theme: Text on Base, the panes' own ground, with a border at least 4.5:1, never tmux's default grey (ADR-244).
 - One registry (`internal/keys`) is the single source of truth: the status hint, the overview hint, the popup, the overlay, `fleet keys` and the generated table below come from it. Tests fail if a tmux `M-*` or `fleetwall` chord binding in `fleet up` is missing from the registry (or the reverse), or if the table below is out of date (`fleet keys --markdown` regenerates it).
 
 <!-- keys:begin -->
 | Group | Key | Description |
 |---|---|---|
-| Panes | `Alt-←↑↓→` | move to the pane in that direction |
-| Panes | `Alt-n` | put the next waiting agent into the ▶ pane |
-| Panes | `Alt-z` | zoom this pane; press again to restore |
-| Panes | `Alt-x` | hide this pane (the agent keeps running) |
+| Panes | **`Alt-←↑↓→`** | move to the pane in that direction |
+| Panes | **`Alt-n`** | next waiting agent into the ▶ pane |
+| Panes | **`Alt-z`** | zoom this pane; again: restore |
+| Panes | **`Alt-x`** | hide this pane (the agent keeps running) |
+| Panes | **`Alt-X / X`** | hide all agent panes; again: show them |
 | Panes | `Alt-o` | jump to the marked pane (right-click → Mark) |
-| Panes | `click a pane` | make it the ▶ pane (the next card goes there) |
-| Wall | `Alt-w 1/2/4/6/9/m` | same as Alt-1…9/m: Alt-w, let go, then the key |
-| Wall | `Alt-1/2/4/6/9` | wall: show up to N panes |
-| Wall | `Alt-m` | wall: one main pane + stack |
-| Wall | `Alt-X` | wall: hide all agent panes; again: put them back |
-| Review | `Alt-g` | what's new in fleet: its latest features, unseen ones marked |
-| Admiral | `Alt-s` | show/hide the admiral |
-| Admiral | `Alt-S` | move the admiral left/right |
-| Admiral | `Alt-R` | reset the admiral to a fresh chat (asks y/n) |
-| Admiral | `Alt-P` | pick the admiral's profile (copilot, claude, …) |
-| Admiral | `Alt-r` | reply to an earlier admiral message: pick it, ⏎ quotes it into the input box |
-| Overview | `Alt-c` | overview: tiles ↔ compact chips |
-| Overview | `⏎ / click` | put the selected agent into the ▶ pane (or onto the wall if no pane is ▶) |
-| Overview | `a / + / Shift-⏎` | add the selected agent as a new pane (more slots if full) |
-| Overview | `Space` | preview the selected agent in a popup (⏎ there puts it in ▶) |
-| Overview | `Tab / Shift-Tab` | put the next/previous waiting agent into the ▶ pane (or onto the wall) |
-| Overview | `w` | waits on you, as a tree of section, context and agent or thread: ⏎ act on the row through its owner (answer an agent, peek a report, resume a thread, send work to its agent, waking or resuming it, or to the admiral), o put in ▶, > send to the agent in ▶, Space peek, r answer or resume, d done, D clear stale, p pause, l let go, x/L mark and let go, 1-4 section, / filter, PgUp/PgDn page, Home/End top/bottom, c context, s sort (newest first, oldest, context, source), T flat, G by context; click folds and acts |
-| Overview | `r` | answer the selected agent's prompt or question: pick 1-9, y/n or t to type; confirm, refused if the prompt changed |
+| Panes | `click a pane` | make it the ▶ pane |
+| Wall | `Alt-w 1/2/4/6/9/m` | Alt-w, let go, then the key: as Alt-1…9/m |
+| Wall | `(Alt-)1/2/4/6/9` | show up to N panes |
+| Wall | `Alt-m / m` | one main pane and a stack |
+| Wall | `Alt-c` | overview: tiles ↔ compact chips |
+| Admiral | **`Alt-s`** | show or hide the admiral |
+| Admiral | `Alt-S` | move the admiral left or right |
+| Admiral | `Alt-r` | quote an earlier admiral message into the input |
+| Admiral | `Alt-R / R` | reset the admiral to a fresh chat (asks y/n) |
+| Admiral | `Alt-P / P` | pick the admiral's profile (copilot, claude, …) |
+| Overview | **`⏎ / click`** | put the selected agent in the ▶ pane |
+| Overview | **`a / + / Shift-⏎`** | add the selected agent as a new pane |
+| Overview | **`Space`** | preview the selected agent in a popup |
+| Overview | **`Tab / Shift-Tab`** | next / previous waiting agent into ▶ |
+| Overview | `r` | answer the selected agent's prompt |
+| Overview | `w` | what waits on you (its keys: Waits list) |
 | Overview | `Esc` | clear the ▶ target |
-| Overview | `u` | undo the last replace (again: redo) |
-| Overview | `p` | pin/unpin: a pinned pane is never replaced or evicted |
-| Overview | `right-click` | menu: put in ▶, add, preview, take off, pin |
+| Overview | `u` | undo the last replace; again: redo |
+| Overview | `p` | pin or unpin: a pinned pane stays put |
+| Overview | `right-click` | menu: put in ▶, add, preview, pin, hide all |
 | Overview | `x` | take the selected agent off the wall |
 | Overview | `←↑↓→ / hjkl` | select a tile |
-| Overview | `g` | same as Alt-g: what's new in fleet |
-| Overview | `1/2/4/6/9/m` | same as Alt-1…9 / Alt-m |
-| Overview | `R` | same as Alt-R: reset the admiral (asks y/n) |
-| Overview | `O` | hand the selected agent to another admiral (several admirals only) |
-| Overview | `P` | same as Alt-P: pick the admiral's profile |
-| Overview | `T` | pick the colour theme: ↑↓ previews it live on the overview and tmux, ⏎ saves it to config.toml, Esc puts the old one back |
-| Overview | `z` | pause or resume the moving fleet mark behind the tiles; fleet remembers it |
-| Overview | `q` | quit the overview |
+| Overview | `O` | hand the selected agent to another admiral |
+| Overview | `T` | colour theme: ↑↓ previews, ⏎ saves, Esc undoes |
+| Overview | `z` | pause or resume the moving mark |
+| Overview | **`q`** | quit the overview |
+| Waits list (w) | `↑↓ / jk` | move |
+| Waits list (w) | `← / →` | fold / unfold a group |
+| Waits list (w) | `PgUp / PgDn` | page |
+| Waits list (w) | `Home / g` | top |
+| Waits list (w) | `End` | bottom |
+| Waits list (w) | `⏎ / click` | act on the row through its owner |
+| Waits list (w) | `o` | put the row's agent in ▶ |
+| Waits list (w) | `>` | send the row to the agent in ▶ |
+| Waits list (w) | `Space` | peek |
+| Waits list (w) | `r` | answer or resume |
+| Waits list (w) | `d` | mark done |
+| Waits list (w) | `D` | clear stale todos |
+| Waits list (w) | `p` | pause the thread |
+| Waits list (w) | `l` | let go (asks a reason) |
+| Waits list (w) | `x / L` | mark a row / let go of the marked |
+| Waits list (w) | `1/2/3/4` | jump to a section |
+| Waits list (w) | `/` | filter |
+| Waits list (w) | `c` | next context |
+| Waits list (w) | `s` | sort: newest, oldest, context, source |
+| Waits list (w) | `T` | flat list ↔ tree |
+| Waits list (w) | `G` | group by context |
+| Waits list (w) | `Esc` | clear the filter, then close |
+| Waits list (w) | `q / w` | close |
+| Help | `Alt-g / g` | what's new in fleet, unseen items marked |
+| Help | **`Alt-? / ?`** | this list: / filters, q closes |
 
-`Alt-?` (tmux) · `?` (overview): show this list.
+Keys in **bold** are in the Essentials block at the top of the help. `Alt-?` (tmux) · `?` (overview): show the list; `/` filters it.
 <!-- keys:end -->
 
 Out of scope: rebinding keys from config.
@@ -3349,3 +3371,17 @@ Risks: an agent may now decide something the user would have wanted to see; the 
 **Rejected.** A sharper reference class (the predictors above gain about 3%), and conditioning the guess on elapsed time (better coverage, but still a guess shown as if it were progress).
 
 **Trade-offs.** An agent that reports no progress line shows no bar and no ETA until it is done. The progress log grows with each line; agents send a handful per task.
+
+**ADR-244: an accessible key help, hide-all up front, popups in the theme** (§5 hotkey help; extends ADR-12, ADR-67) — accepted 2026-12-01.
+
+**Context.** The `Alt-?` popup and the `?` overlay were one long ungrouped wall of text, some rows wrapped mid-word, duplicates (`Alt-g` and `g`) took two rows, and the `w` list's keys were one dense sentence. `Alt-X` (hide all panes, ADR-67) sat at the bottom where nobody found it. Popups and menus took tmux's built-in `themedarkgrey`, so they did not follow the fleet theme.
+
+**Decision.** (a) The help is rendered from the registry by `keys.Lines`: an Essentials block (rows with `Top`), then the groups Panes, Wall, Admiral, Overview, Waits list (w), Help; key column aligned, two columns when wide, word-boundary wrap only when too narrow, every description at most 48 cells. An `Alias` folds the overview twin into its row. The view drops overview-only keys in the tmux popup and tmux-only keys on an overview outside `fleet up`. (b) One viewer (`keys.Viewer`) serves the popup and the overlay: scroll, wheel, `/` filter, `q`/`Esc` close. (c) Hide all is first-class: `Alt-X` is in Essentials, the overview takes `X`, and the right-click menu has "Hide all panes / show again". The admiral and the overview stay, because the overview is what brings the panes back (wall.HideAll is unchanged). (d) `fleet up` sets popup-style, popup-border-style, menu-style, menu-selected-style and menu-border-style from the active theme: Text on Base, border `Readable(Overlay2)`, the selected menu item inverted and bold. (e) Headings and keys are bold and every help colour passes 4.5:1 on Base (`Palette.Readable`); NO_COLOR keeps the bold. (f) A test in `internal/ui` fails when the help and the overview's or the `w` list's key handlers disagree.
+
+**Why.** WCAG 2.2 SC 1.4.3 asks for 4.5:1 on text; SC 1.4.11 asks for 3:1 on the cues that identify a component (the popup border); SC 1.4.1 says colour must not be the only cue, so headings and the selected item are bold or inverted as well. lazygit lists its keys grouped by context with one action per row; we follow that and add the Essentials block (PROPOSED by us). Base as the popup ground is PROPOSED by us: tmux draws popups opaque (it has no popup transparency), so the nearest thing to "transparent" is the same ground as the panes beneath.
+
+**Rejected.** `bg=default` for popups (the terminal's own black, which is what looked off); a second help just for hide-all; hiding the admiral too on `Alt-X`.
+
+**Trade-offs.** The menu-* options need tmux 3.4 or later; on older tmux they fail harmlessly. Every new overview key needs a registry row or the drift test fails.
+
+Basis: WCAG 2.2 (W3C Recommendation), read 2026-12-01. Sources: https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html ("a contrast ratio of at least 4.5:1"); https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html ("a contrast ratio of at least 3:1 against adjacent color(s)"); https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html ("Color is not used as the only visual means of conveying information"); lazygit key docs https://github.com/jesseduffield/lazygit/blob/master/docs/keybindings/Keybindings_en.md (one table per context, "Key | Action").

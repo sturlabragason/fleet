@@ -7,26 +7,27 @@ import (
 	"slices"
 	"strings"
 
-	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-
-	"github.com/sturlabragason/fleet/internal/theme"
 )
 
-// Group is the area a binding belongs to.
+// Group is the task a binding belongs to.
 type Group string
 
-// Groups, in display order.
+// Groups, in display order (after the Essentials block).
 const (
 	Panes      Group = "Panes"
 	Wall       Group = "Wall"
-	Review     Group = "Review"
 	Supervisor Group = "Admiral"
 	Overview   Group = "Overview"
+	Waits      Group = "Waits list (w)"
+	Info       Group = "Help"
 )
 
 // Groups lists the groups in display order.
-var Groups = []Group{Panes, Wall, Review, Supervisor, Overview}
+var Groups = []Group{Panes, Wall, Supervisor, Overview, Waits, Info}
+
+// overviewOnly reports whether g's keys work only inside the overview.
+func overviewOnly(g Group) bool { return g == Overview || g == Waits }
 
 // Scope is where a short hint line is shown.
 type Scope int
@@ -42,97 +43,144 @@ const (
 // Binding is one row of the registry.
 type Binding struct {
 	Group Group
-	Key   string           // display key, e.g. "Alt-s"
-	Tmux  []string         // tmux root-table keys it binds ("M-s"); none for overview-only keys
-	Chord []string         // keys it binds in the ChordTable tmux key table
-	Desc  string           // one-line explanation
+	Key   string   // display key, e.g. "Alt-s"
+	Alias string   // the overview's own key for the same action, e.g. "g" for Alt-g
+	Tmux  []string // tmux root-table keys it binds ("M-s"); none for overview-only keys
+	Chord []string // keys it binds in the ChordTable tmux key table
+	Desc  string   // one short line: what it does
+	// Top is the row's place in the Essentials block at the top of the
+	// help (1 first); 0 keeps it in its group.
+	Top   int
 	Hints map[Scope]string // optional short hint item per scope, e.g. "Alt-z zoom"
 	Ext   bool             // added by a build-tagged extension, which documents it itself
 }
 
-// Bindings is the ordered registry.
+// Bindings is the ordered registry. Hint items come out in this order, so
+// rows sit where their hint belongs; the help orders rows by Groups.
 var Bindings = []Binding{
-	{Group: Panes, Key: "Alt-←↑↓→", Tmux: []string{"M-Left", "M-Right", "M-Up", "M-Down"},
+	{Group: Panes, Key: "Alt-←↑↓→", Tmux: []string{"M-Left", "M-Right", "M-Up", "M-Down"}, Top: 1,
 		Desc: "move to the pane in that direction", Hints: map[Scope]string{ScopeTmux: "Alt-←↑↓→ switch pane"}},
-	{Group: Panes, Key: "Alt-n", Tmux: []string{"M-n"},
-		Desc: "put the next waiting agent into the ▶ pane", Hints: map[Scope]string{ScopeTmux: "Alt-n next waiting"}},
-	{Group: Panes, Key: "Alt-z", Tmux: []string{"M-z"},
-		Desc: "zoom this pane; press again to restore", Hints: map[Scope]string{ScopeTmux: "Alt-z zoom"}},
-	{Group: Panes, Key: "Alt-x", Tmux: []string{"M-x"},
+	{Group: Panes, Key: "Alt-n", Tmux: []string{"M-n"}, Top: 2,
+		Desc: "next waiting agent into the ▶ pane", Hints: map[Scope]string{ScopeTmux: "Alt-n next waiting"}},
+	{Group: Panes, Key: "Alt-z", Tmux: []string{"M-z"}, Top: 3,
+		Desc: "zoom this pane; again: restore", Hints: map[Scope]string{ScopeTmux: "Alt-z zoom"}},
+	{Group: Panes, Key: "Alt-x", Tmux: []string{"M-x"}, Top: 4,
 		Desc: "hide this pane (the agent keeps running)", Hints: map[Scope]string{ScopeTmux: "Alt-x hide"}},
+	{Group: Panes, Key: "Alt-X", Alias: "X", Tmux: []string{"M-X"}, Top: 5,
+		Desc: "hide all agent panes; again: show them"},
 	{Group: Panes, Key: "Alt-o", Tmux: []string{"M-o"},
 		Desc: "jump to the marked pane (right-click → Mark)"},
 	{Group: Panes, Key: "click a pane",
-		Desc: "make it the ▶ pane (the next card goes there)"},
+		Desc: "make it the ▶ pane"},
 	{Group: Wall, Key: "Alt-w 1/2/4/6/9/m", Tmux: []string{"M-w"}, Chord: []string{"1", "2", "4", "6", "9", "m"},
-		Desc: "same as Alt-1…9/m: Alt-w, let go, then the key"},
-	{Group: Wall, Key: "Alt-1/2/4/6/9", Tmux: []string{"M-1", "M-2", "M-4", "M-6", "M-9"},
-		Desc: "wall: show up to N panes"},
-	{Group: Wall, Key: "Alt-m", Tmux: []string{"M-m"},
-		Desc: "wall: one main pane + stack"},
-	{Group: Wall, Key: "Alt-X", Tmux: []string{"M-X"},
-		Desc: "wall: hide all agent panes; again: put them back"},
-	{Group: Supervisor, Key: "Alt-s", Tmux: []string{"M-s"},
-		Desc: "show/hide the admiral", Hints: map[Scope]string{ScopeTmux: "Alt-s admiral"}},
-	{Group: Supervisor, Key: "Alt-S", Tmux: []string{"M-S"},
-		Desc: "move the admiral left/right"},
-	{Group: Supervisor, Key: "Alt-R", Tmux: []string{"M-R"},
-		Desc: "reset the admiral to a fresh chat (asks y/n)"},
-	{Group: Supervisor, Key: "Alt-P", Tmux: []string{"M-P"},
-		Desc: "pick the admiral's profile (copilot, claude, …)"},
-	{Group: Supervisor, Key: "Alt-r", Tmux: []string{"M-r"},
-		Desc: "reply to an earlier admiral message: pick it, ⏎ quotes it into the input box"},
-	// After the Admiral rows so its hint comes after "Alt-s admiral"
-	// (the first hint item dropped when the status line is narrow).
-	{Group: Review, Key: "Alt-g", Tmux: []string{ChangesTmuxKey},
-		Desc: "what's new in fleet: its latest features, unseen ones marked", Hints: map[Scope]string{ScopeTmux: ChangesHint}},
-	{Group: Overview, Key: "Alt-c", Tmux: []string{"M-c"},
+		Desc: "Alt-w, let go, then the key: as Alt-1…9/m"},
+	{Group: Wall, Key: "Alt-1/2/4/6/9", Alias: "1/2/4/6/9", Tmux: []string{"M-1", "M-2", "M-4", "M-6", "M-9"},
+		Desc: "show up to N panes"},
+	{Group: Wall, Key: "Alt-m", Alias: "m", Tmux: []string{"M-m"},
+		Desc: "one main pane and a stack"},
+	{Group: Wall, Key: "Alt-c", Tmux: []string{"M-c"},
 		Desc: "overview: tiles ↔ compact chips"},
+	{Group: Supervisor, Key: "Alt-s", Tmux: []string{"M-s"}, Top: 6,
+		Desc: "show or hide the admiral", Hints: map[Scope]string{ScopeTmux: "Alt-s admiral"}},
+	{Group: Supervisor, Key: "Alt-S", Tmux: []string{"M-S"},
+		Desc: "move the admiral left or right"},
+	{Group: Supervisor, Key: "Alt-r", Tmux: []string{"M-r"},
+		Desc: "quote an earlier admiral message into the input"},
+	{Group: Supervisor, Key: "Alt-R", Alias: "R", Tmux: []string{"M-R"},
+		Desc: "reset the admiral to a fresh chat (asks y/n)"},
+	{Group: Supervisor, Key: "Alt-P", Alias: "P", Tmux: []string{"M-P"},
+		Desc: "pick the admiral's profile (copilot, claude, …)"},
 	// Overview rows are in hint order: ⏎, a, Space, Tab, x, ←↑↓→, g (ADR-31).
-	{Group: Overview, Key: "⏎ / click",
-		Desc:  "put the selected agent into the ▶ pane (or onto the wall if no pane is ▶)",
+	{Group: Overview, Key: "⏎ / click", Top: 1,
+		Desc:  "put the selected agent in the ▶ pane",
 		Hints: map[Scope]string{ScopeOverview: "⏎ replace ▶", ScopeNoTarget: "⏎ add/evict"}},
-	{Group: Overview, Key: "a / + / Shift-⏎",
-		Desc:  "add the selected agent as a new pane (more slots if full)",
+	{Group: Overview, Key: "a / + / Shift-⏎", Top: 2,
+		Desc:  "add the selected agent as a new pane",
 		Hints: map[Scope]string{ScopeOverview: "a add", ScopeTarget: "a add"}},
-	{Group: Overview, Key: "Space",
-		Desc:  "preview the selected agent in a popup (⏎ there puts it in ▶)",
+	{Group: Overview, Key: "Space", Top: 3,
+		Desc:  "preview the selected agent in a popup",
 		Hints: map[Scope]string{ScopeOverview: "Space preview", ScopeTarget: "Space preview", ScopeNoTarget: "Space preview"}},
-	{Group: Overview, Key: "Tab / Shift-Tab",
-		Desc:  "put the next/previous waiting agent into the ▶ pane (or onto the wall)",
+	{Group: Overview, Key: "Tab / Shift-Tab", Top: 4,
+		Desc:  "next / previous waiting agent into ▶",
 		Hints: map[Scope]string{ScopeOverview: "Tab next waiting", ScopeTarget: "Tab next waiting"}},
-	{Group: Overview, Key: "w",
-		Desc: "waits on you, as a tree of section, context and agent or thread: ⏎ act on the row through its owner (answer an agent, peek a report, resume a thread, send work to its agent, waking or resuming it, or to the admiral), o put in ▶, > send to the agent in ▶, Space peek, r answer or resume, d done, D clear stale, p pause, l let go, x/L mark and let go, 1-4 section, / filter, PgUp/PgDn page, Home/End top/bottom, c context, s sort (newest first, oldest, context, source), T flat, G by context; click folds and acts"},
 	{Group: Overview, Key: "r",
-		Desc: "answer the selected agent's prompt or question: pick 1-9, y/n or t to type; confirm, refused if the prompt changed"},
+		Desc: "answer the selected agent's prompt"},
+	{Group: Overview, Key: "w",
+		Desc: "what waits on you (its keys: Waits list)"},
 	{Group: Overview, Key: "Esc",
 		Desc: "clear the ▶ target", Hints: map[Scope]string{ScopeTarget: "Esc clear"}},
 	{Group: Overview, Key: "u",
-		Desc: "undo the last replace (again: redo)"},
+		Desc: "undo the last replace; again: redo"},
 	{Group: Overview, Key: "p",
-		Desc: "pin/unpin: a pinned pane is never replaced or evicted"},
+		Desc: "pin or unpin: a pinned pane stays put"},
 	{Group: Overview, Key: "right-click",
-		Desc: "menu: put in ▶, add, preview, take off, pin"},
+		Desc: "menu: put in ▶, add, preview, pin, hide all"},
 	{Group: Overview, Key: "x",
 		Desc: "take the selected agent off the wall", Hints: map[Scope]string{ScopeOverview: "x take off wall"}},
 	{Group: Overview, Key: "←↑↓→ / hjkl",
 		Desc: "select a tile", Hints: map[Scope]string{ScopeOverview: "←↑↓→ select"}},
-	{Group: Overview, Key: "g",
-		Desc: "same as Alt-g: what's new in fleet", Hints: map[Scope]string{ScopeOverview: "g what's new"}},
-	{Group: Overview, Key: "1/2/4/6/9/m",
-		Desc: "same as Alt-1…9 / Alt-m"},
-	{Group: Overview, Key: "R",
-		Desc: "same as Alt-R: reset the admiral (asks y/n)"},
+	// After the Admiral rows, so its tmux hint comes after "Alt-s admiral"
+	// (the first item dropped when the status line is narrow), and after
+	// ←↑↓→, so its overview hint comes before the extensions'.
+	{Group: Info, Key: "Alt-g", Alias: "g", Tmux: []string{ChangesTmuxKey},
+		Desc:  "what's new in fleet, unseen items marked",
+		Hints: map[Scope]string{ScopeTmux: ChangesHint, ScopeOverview: "g what's new"}},
 	{Group: Overview, Key: "O",
-		Desc: "hand the selected agent to another admiral (several admirals only)"},
-	{Group: Overview, Key: "P",
-		Desc: "same as Alt-P: pick the admiral's profile"},
+		Desc: "hand the selected agent to another admiral"},
 	{Group: Overview, Key: "T",
-		Desc: "pick the colour theme: ↑↓ previews it live on the overview and tmux, ⏎ saves it to config.toml, Esc puts the old one back"},
+		Desc: "colour theme: ↑↓ previews, ⏎ saves, Esc undoes"},
 	{Group: Overview, Key: "z",
-		Desc: "pause or resume the moving fleet mark behind the tiles; fleet remembers it"},
-	{Group: Overview, Key: "q",
+		Desc: "pause or resume the moving mark"},
+	{Group: Overview, Key: "q", Top: 9,
 		Desc: "quit the overview"},
+	{Group: Waits, Key: "↑↓ / jk",
+		Desc: "move"},
+	{Group: Waits, Key: "← / →",
+		Desc: "fold / unfold a group"},
+	{Group: Waits, Key: "PgUp / PgDn",
+		Desc: "page"},
+	{Group: Waits, Key: "Home / g",
+		Desc: "top"},
+	{Group: Waits, Key: "End",
+		Desc: "bottom"},
+	{Group: Waits, Key: "⏎ / click",
+		Desc: "act on the row through its owner"},
+	{Group: Waits, Key: "o",
+		Desc: "put the row's agent in ▶"},
+	{Group: Waits, Key: ">",
+		Desc: "send the row to the agent in ▶"},
+	{Group: Waits, Key: "Space",
+		Desc: "peek"},
+	{Group: Waits, Key: "r",
+		Desc: "answer or resume"},
+	{Group: Waits, Key: "d",
+		Desc: "mark done"},
+	{Group: Waits, Key: "D",
+		Desc: "clear stale todos"},
+	{Group: Waits, Key: "p",
+		Desc: "pause the thread"},
+	{Group: Waits, Key: "l",
+		Desc: "let go (asks a reason)"},
+	{Group: Waits, Key: "x / L",
+		Desc: "mark a row / let go of the marked"},
+	{Group: Waits, Key: "1/2/3/4",
+		Desc: "jump to a section"},
+	{Group: Waits, Key: "/",
+		Desc: "filter"},
+	{Group: Waits, Key: "c",
+		Desc: "next context"},
+	{Group: Waits, Key: "s",
+		Desc: "sort: newest, oldest, context, source"},
+	{Group: Waits, Key: "T",
+		Desc: "flat list ↔ tree"},
+	{Group: Waits, Key: "G",
+		Desc: "group by context"},
+	{Group: Waits, Key: "Esc",
+		Desc: "clear the filter, then close"},
+	{Group: Waits, Key: "q / w",
+		Desc: "close"},
+	{Group: Info, Key: "Alt-?", Alias: "?", Tmux: []string{HelpTmuxKey}, Top: 10,
+		Desc: "this list: / filters, q closes"},
 }
 
 // ChangesTmuxKey opens the what's new popup; ChangesHint is its status
@@ -145,39 +193,14 @@ const (
 // ChordTable is the tmux key table Alt-w switches to for the wall chord.
 const ChordTable = "fleetwall"
 
-// HelpTmuxKey is the tmux key that opens the help popup. It is shown as the
-// footer of the help, not as a row.
+// HelpTmuxKey is the tmux key that opens the help popup.
 const HelpTmuxKey = "M-?"
-
-// Footer is the last line of the help list.
-const Footer = "Alt-? (tmux) · ? (overview)  show this list"
 
 // allKeys is the final hint item per scope; Hint never drops it.
 var allKeys = map[Scope]string{ScopeTmux: "Alt-? all keys", ScopeOverview: "? all keys",
 	ScopeTarget: "? all keys", ScopeNoTarget: "? all keys"}
 
 const sep = " · "
-
-// KeyCol is the width of the key column in the help list.
-const KeyCol = 14
-
-const indent = "  "
-
-// PopupMargin is the blank column on each side of the help inside the popup.
-const PopupMargin = 1
-
-// PopupWidth is the tmux popup width: the longest unwrapped help line plus
-// the border and a 1-col margin on each side.
-func PopupWidth() int {
-	w := 0
-	for l := range strings.SplitSeq(Help(0), "\n") {
-		w = max(w, ansi.StringWidth(l))
-	}
-	return w + 2 + 2*PopupMargin
-}
-
-// PopupHeight is the tmux popup height: the help lines plus the border.
-func PopupHeight() int { return strings.Count(Help(0), "\n") + 1 + 2 }
 
 // Hint returns the short hint line for scope, at most width cells wide. Items
 // are dropped from the end of the middle when it is too long; the final
@@ -216,140 +239,13 @@ func ChordKeys() map[string]bool {
 
 // TmuxKeys returns the set of tmux root-table keys the registry claims.
 func TmuxKeys() map[string]bool {
-	m := map[string]bool{HelpTmuxKey: true}
+	m := map[string]bool{}
 	for _, b := range Bindings {
 		for _, k := range b.Tmux {
 			m[k] = true
 		}
 	}
 	return m
-}
-
-// Help returns the grouped list as plain text, wrapped to width cells
-// (width <= 0 means no wrapping).
-func Help(width int) string {
-	id := func(s string) string { return s }
-	return help(width, id, id, id)
-}
-
-// HelpStyled is Help with theme colours: bold Mauve group headings, a bold
-// key column and Subtext0 descriptions.
-func HelpStyled(width int) string {
-	head := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(theme.Supervisor))
-	key := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(theme.Text))
-	desc := lipgloss.NewStyle().Foreground(lipgloss.Color(theme.Subtext0))
-	r := func(st lipgloss.Style) func(string) string { return func(s string) string { return st.Render(s) } }
-	return help(width, r(head), r(key), r(desc))
-}
-
-// HelpColumns is HelpStyled laid out in two columns side by side (Panes,
-// Wall and Review | Admiral and Overview) with the footer below, for places too short
-// for the single list. width is the total width; each column wraps to half.
-func HelpColumns(width int) string {
-	head := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(theme.Supervisor))
-	key := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(theme.Text))
-	desc := lipgloss.NewStyle().Foreground(lipgloss.Color(theme.Subtext0))
-	r := func(st lipgloss.Style) func(string) string { return func(s string) string { return st.Render(s) } }
-	const gap = 2
-	cw := max(minCol, (width-gap)/2)
-	left := groupLines(Groups[:3], cw, r(head), r(key), r(desc))
-	right := groupLines(Groups[3:], cw, r(head), r(key), r(desc))
-	var lines []string
-	for i := 0; i < max(len(left), len(right)); i++ {
-		l, rt := "", ""
-		if i < len(left) {
-			l = left[i]
-		}
-		if i < len(right) {
-			rt = right[i]
-		}
-		lines = append(lines, l+strings.Repeat(" ", max(0, cw+gap-ansi.StringWidth(l)))+rt)
-	}
-	return strings.Join(append(lines, desc.Render(Footer)), "\n")
-}
-
-const minCol = len(indent) + KeyCol + 8 // narrowest useful help column
-
-func help(width int, head, key, desc func(string) string) string {
-	lines := groupLines(Groups, width, head, key, desc)
-	lines = append(lines, "", desc(Footer))
-	return strings.Join(lines, "\n")
-}
-
-// groupLines renders groups as heading + rows, wrapping descriptions to
-// width (<= 0: no wrap). A key wider than the key column gets its own line.
-func groupLines(groups []Group, width int, head, key, desc func(string) string) []string {
-	var lines []string
-	for gi, g := range groups {
-		if gi > 0 {
-			lines = append(lines, "")
-		}
-		lines = append(lines, head(string(g)))
-		for _, b := range Bindings {
-			if b.Group != g {
-				continue
-			}
-			pad := indent + strings.Repeat(" ", KeyCol)
-			dw := 0
-			if width > 0 {
-				dw = max(1, width-ansi.StringWidth(pad))
-			}
-			own := ansi.StringWidth(b.Key) >= KeyCol // too wide: key on its own line
-			if own {
-				lines = append(lines, indent+key(b.Key))
-			}
-			k := b.Key + strings.Repeat(" ", max(0, KeyCol-ansi.StringWidth(b.Key)))
-			for i, l := range wrap(b.Desc, dw) {
-				if i == 0 && !own {
-					lines = append(lines, indent+key(k)+desc(l))
-				} else {
-					lines = append(lines, pad+desc(l))
-				}
-			}
-		}
-	}
-	return lines
-}
-
-// wrap splits s into lines of at most w cells on word boundaries (w <= 0: no wrap).
-func wrap(s string, w int) []string {
-	if w <= 0 || ansi.StringWidth(s) <= w {
-		return []string{s}
-	}
-	var out []string
-	cur := ""
-	for word := range strings.FieldsSeq(s) {
-		switch {
-		case cur == "":
-			cur = word
-		case ansi.StringWidth(cur+" "+word) > w:
-			out = append(out, cur)
-			cur = word
-		default:
-			cur += " " + word
-		}
-	}
-	return append(out, cur)
-}
-
-// Markdown returns the registry as a Markdown table plus the footer line:
-// the content of the DESIGN.md keys block.
-func Markdown() string { return markdown(false) }
-
-// markdown is Markdown, without the extensions' keys when noExt is set:
-// what the public docs hold.
-func markdown(noExt bool) string {
-	var b strings.Builder
-	b.WriteString("| Group | Key | Description |\n|---|---|---|\n")
-	for _, g := range Groups {
-		for _, r := range Bindings {
-			if r.Group == g && !(noExt && r.Ext) {
-				b.WriteString("| " + string(g) + " | `" + r.Key + "` | " + r.Desc + " |\n")
-			}
-		}
-	}
-	b.WriteString("\n`Alt-?` (tmux) · `?` (overview): show this list.\n")
-	return b.String()
 }
 
 // ExtOverviewHint is what registered extensions add to the overview hint
@@ -378,6 +274,9 @@ func keyTokens(k string) []string {
 			chord, body = body[:i+1], body[i+1:]
 		}
 		items := strings.Split(body, "/")
+		if body == "/" {
+			items = []string{"/"}
+		}
 		mod := ""
 		if i := strings.LastIndex(items[0], "-"); i > 0 && len(items) > 1 {
 			mod = items[0][:i+1]
@@ -392,15 +291,28 @@ func keyTokens(k string) []string {
 	return out
 }
 
-// Clash reports the Key of a binding in b's group that already names one of
-// b's keys.
+// tokensIn is the keys x names in group g: its own keys in its group, and
+// its overview alias in the Overview group.
+func tokensIn(x Binding, g Group) []string {
+	if x.Group == g {
+		return keyTokens(x.Key)
+	}
+	if g == Overview && x.Alias != "" {
+		return keyTokens(x.Alias)
+	}
+	return nil
+}
+
+// Clash reports the Key of a binding that already names one of b's keys in
+// b's group (an overview alias counts in the Overview group).
 func Clash(b Binding) (string, bool) {
+	mine := keyTokens(b.Key)
+	if b.Alias != "" {
+		mine = append(mine, keyTokens(b.Alias)...)
+	}
 	for _, x := range Bindings {
-		if x.Group != b.Group {
-			continue
-		}
-		for _, t := range keyTokens(b.Key) {
-			if slices.Contains(keyTokens(x.Key), t) {
+		for _, t := range tokensIn(x, b.Group) {
+			if slices.Contains(mine, t) {
 				return x.Key, true
 			}
 		}

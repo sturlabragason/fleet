@@ -136,7 +136,7 @@ func (m *Model) togglePause() tea.Cmd {
 // (the pane below the header), false when the grid doesn't show it.
 func (m *Model) selRow() (float64, bool) {
 	g := m.grid()
-	if _, tiered := m.tiers(); tiered || m.help || g.Cols == 0 {
+	if _, tiered := m.tiers(); tiered || m.help != nil || g.Cols == 0 {
 		return 0, false
 	}
 	for j, a := range m.agents[:min(g.Cards, len(m.agents))] {
@@ -259,7 +259,10 @@ func (m *Model) bgShown() (dim float64, fullGlass, ok bool) {
 	if m.bg.off {
 		return 0, false, false
 	}
-	if m.ans != nil || m.wv != nil || m.help || m.tp != nil || extView(m) != nil {
+	if m.help != nil { // the key list reads on a plain ground, nothing moving behind it
+		return 0, false, false
+	}
+	if m.ans != nil || m.wv != nil || m.tp != nil || extView(m) != nil {
 		return bgDim, true, true
 	}
 	if len(m.agents) == 0 {

@@ -57,7 +57,7 @@ func (m *Model) body() []string {
 	if v := extView(m); v != nil {
 		return v.Lines(m)
 	}
-	if m.help {
+	if m.help != nil {
 		return strings.Split(m.helpOverlay(), "\n")
 	}
 	if m.tp != nil { // the tiles stay below the picker: they are the preview
@@ -115,51 +115,12 @@ func (m *Model) fitPane(blocks []string) string {
 	return strings.Join(lines[:max(min(len(lines), m.h), 1)], "\n")
 }
 
-// helpLines is the hotkey list for the overlay and the rows it has (the
-// pane minus the header). Too tall for the pane: two columns. With rows to
-// spare the 3-row mark heads it (ADR-166).
-func (m *Model) helpLines() (lines []string, avail int) {
-	avail = max(m.h-1, 1)
-	h := keys.HelpStyled(min(m.w, keys.PopupWidth()-2*keys.PopupMargin-2))
-	if strings.Count(h, "\n")+1 > avail {
-		h = keys.HelpColumns(m.w)
-	}
-	return logo.Head(strings.Split(h, "\n"), m.w, avail), avail
-}
-
-// helpMaxOff is the last scroll offset: the window of avail-1 rows (one is
-// kept for the "more" row) then ends on the last line.
-func (m *Model) helpMaxOff() int {
-	lines, avail := m.helpLines()
-	if len(lines) <= avail {
-		return 0
-	}
-	return len(lines) - max(avail-1, 1)
-}
-
-// scrollHelp moves the overlay by d lines, clamped.
-func (m *Model) scrollHelp(d int) {
-	m.helpOff = min(max(m.helpOff+d, 0), m.helpMaxOff())
-}
-
-// helpOverlay is the hotkey list centred below the header. Still too tall
-// for the pane in two columns: it scrolls (↑↓, PgUp/PgDn, wheel) and the
-// last row says which way more keys are, so every key can be reached.
+// helpOverlay is the key list centred below the header, from the shared
+// viewer (keys.Viewer): two columns when the pane is wide, scrolling (↑↓,
+// PgUp/PgDn, wheel) when it is still too tall, / to filter.
 func (m *Model) helpOverlay() string {
-	lines, avail := m.helpLines()
-	if len(lines) > avail {
-		off := min(max(m.helpOff, 0), m.helpMaxOff())
-		end := min(off+max(avail-1, 1), len(lines))
-		var more []string
-		if off > 0 {
-			more = append(more, "↑ more")
-		}
-		if end < len(lines) {
-			more = append(more, "↓ more")
-		}
-		more = append(more, "↑↓ scroll")
-		lines = append(lines[off:end:end], lipgloss.NewStyle().Foreground(colIdle).Render(strings.Join(more, " · ")))
-	}
+	avail := max(m.h-1, 1)
+	lines := m.help.Render(m.w, avail, keys.Themed())
 	bw := 0
 	for i, l := range lines {
 		lines[i] = ansi.Truncate(l, m.w, "")

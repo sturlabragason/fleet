@@ -586,6 +586,16 @@ func tmuxCommands(f *fleet.Fleet) [][]string {
 		{"set-option", "-g", "window-active-style", "fg=" + theme.Text + ",bg=" + theme.Base},
 		{"set-option", "-g", "status-style", "fg=" + theme.Text + ",bg=" + theme.Mantle},
 		{"set-option", "-g", "message-style", "fg=" + theme.Text + ",bg=" + theme.Surface0},
+		// Popups and menus (help, preview, pickers, right-click) in the
+		// theme, on the panes' ground rather than the terminal's default
+		// black; the border and title at least 4.5:1 (popupChrome).
+		{"set-option", "-g", "popup-style", popupChrome().text},
+		{"set-option", "-g", "popup-border-style", popupChrome().border},
+		{"set-option", "-g", "popup-border-lines", "rounded"},
+		{"set-option", "-g", "menu-style", popupChrome().text},
+		{"set-option", "-g", "menu-selected-style", popupChrome().selected},
+		{"set-option", "-g", "menu-border-style", popupChrome().border},
+		{"set-option", "-g", "menu-border-lines", "rounded"},
 		{"set-option", "-g", "message-command-style", "fg=" + theme.Text + ",bg=" + theme.Surface0},
 		{"set-option", "-g", "mode-style", "fg=" + theme.Base + ",bg=" + theme.Select},
 		{"set-option", "-g", "copy-mode-match-style", "fg=" + theme.Base + ",bg=" + theme.Waiting},
@@ -628,7 +638,7 @@ func tmuxCommands(f *fleet.Fleet) [][]string {
 		// A pane scrolled back is in copy mode, whose own M-r (middle-line) wins over root.
 		{"bind-key", "-T", "copy-mode", "M-r", "send-keys -X cancel ; " + wallCmdAct(f.Exe, "reply")},
 		append([]string{"bind-key", "-n", keys.HelpTmuxKey}, fitPopup(fitW(keys.PopupWidth()), fitH(keys.PopupHeight()+logo.HeadRows),
-			"-T", " fleet keys · any key closes ", exe+" keys --popup")...),
+			"-T", " fleet keys · / filter · q close ", exe+" keys --popup")...),
 		append([]string{"bind-key", "-n", keys.ChangesTmuxKey}, changesPopupArgs(exe)...),
 		changesStatusClick(exe),
 	}
@@ -647,6 +657,22 @@ func tmuxCommands(f *fleet.Fleet) [][]string {
 		set = append(set, []string{"set-option", "-s", "copy-command", cc})
 	}
 	return set
+}
+
+// chrome is the tmux styles of fleet's popups and menus.
+type chrome struct{ text, border, selected string }
+
+// popupChrome takes every popup and menu colour from the active theme:
+// Text on Base (the panes' ground), a border and title in Overlay2 (or Text
+// when Overlay2 is below 4.5:1, WCAG 2.2 SC 1.4.3), and the selected menu
+// item inverted, so it doesn't rest on colour alone.
+func popupChrome() chrome {
+	p := theme.Active()
+	return chrome{
+		text:     "fg=" + p.Text + ",bg=" + p.Base,
+		border:   "fg=" + p.Readable(p.Overlay2) + ",bg=" + p.Base,
+		selected: "fg=" + p.Base + ",bg=" + p.Text + ",bold",
+	}
 }
 
 // mouseSelectBindings makes a left-button drag select text for the clipboard

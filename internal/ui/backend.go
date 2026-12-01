@@ -53,6 +53,7 @@ type Backend interface {
 	Menu(name string, x, y int) error      // right-click menu for name at overview cell x,y
 	Preset(p string) error                 // wall layout 1/2/4/6/9/m
 	Hide(name string) error                // send back to its hidden window
+	ToggleAll() (string, error)            // hide every agent pane, or show them again; the message to show
 	WallEnabled() bool
 	Reports() int     // unread admiral reports: the header's ● badge, 0 = none (ADR-36)
 	ApplyWall() error // re-tile after a refresh (cheap; cached layout)

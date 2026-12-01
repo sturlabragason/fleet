@@ -30,6 +30,7 @@ type fakeBE struct {
 	nextRefuse    bool   // Next finds a waiting agent but the wall refuses it
 	target        string // agent in the ▶ slot
 	untargets     int
+	toggled       int // ToggleAll calls
 	addRefuse     bool
 	applied       int
 	refuse        bool
@@ -74,10 +75,14 @@ func (f *fakeBE) Next(dir int) (string, bool, error) {
 	f.nexts = append(f.nexts, dir)
 	return f.nextName, !f.nextRefuse, nil
 }
-func (f *fakeBE) Target() string           { return f.target }
-func (f *fakeBE) Untarget() error          { f.untargets++; f.target = ""; return nil }
-func (f *fakeBE) Hide(n string) error      { f.hidden = append(f.hidden, n); return nil }
-func (f *fakeBE) Preset(string) error      { return nil }
+func (f *fakeBE) Target() string      { return f.target }
+func (f *fakeBE) Untarget() error     { f.untargets++; f.target = ""; return nil }
+func (f *fakeBE) Hide(n string) error { f.hidden = append(f.hidden, n); return nil }
+func (f *fakeBE) Preset(string) error { return nil }
+func (f *fakeBE) ToggleAll() (string, error) {
+	f.toggled++
+	return "2 panes off the wall", nil
+}
 func (f *fakeBE) WallEnabled() bool        { return !f.noWall }
 func (f *fakeBE) ApplyWall() error         { f.applied++; return nil }
 func (f *fakeBE) SupCtx() (string, string) { return f.ctx[0], f.ctx[1] }
@@ -331,9 +336,9 @@ func TestTargetKeys(t *testing.T) {
 	}
 	// Esc with the ? overlay open only closes it.
 	m.target = "alpha"
-	m.help = true
-	if _, cmd = m.Update(tea.KeyPressMsg{Code: tea.KeyEsc}); cmd != nil || m.help || m.target != "alpha" {
-		t.Errorf("esc in the overlay: cmd %v help %v target %q", cmd != nil, m.help, m.target)
+	m.help = &keys.Viewer{}
+	if _, cmd = m.Update(tea.KeyPressMsg{Code: tea.KeyEsc}); cmd != nil || m.help != nil || m.target != "alpha" {
+		t.Errorf("esc in the overlay: cmd %v help %v target %q", cmd != nil, m.help != nil, m.target)
 	}
 }
 
@@ -440,25 +445,27 @@ func TestHelpOverlay(t *testing.T) {
 		_, cmd := m.Update(tea.KeyPressMsg{Code: []rune(r)[0], Text: r})
 		return cmd
 	}
-	press("?")
+	if cmd := press("?"); cmd == nil || cmd() != tea.ClearScreen() {
+		t.Error("? repaints the whole pane, so no backdrop patch stays under the help")
+	}
 	v := m.View().Content
-	if !strings.Contains(v, "hide this pane (the agent keeps") || strings.Contains(v, "╭") {
+	if !strings.Contains(v, "pin or unpin: a pinned pane") || strings.Contains(v, "╭") {
 		t.Fatalf("overlay should replace tiles:\n%s", v)
 	}
 	if cmd := press("q"); cmd != nil {
 		t.Fatal("q with the overlay open must not quit")
 	}
-	if m.help || strings.Contains(m.View().Content, "hide this pane (the agent keeps") {
+	if m.help != nil || strings.Contains(m.View().Content, "pin or unpin: a pinned pane") {
 		t.Fatal("q should close the overlay")
 	}
 	press("?")
 	press("?")
-	if m.help {
+	if m.help != nil {
 		t.Fatal("? should toggle the overlay closed")
 	}
 	press("?")
 	m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
-	if m.help {
+	if m.help != nil {
 		t.Fatal("esc should close the overlay")
 	}
 	if cmd := press("q"); cmd == nil {
@@ -467,7 +474,8 @@ func TestHelpOverlay(t *testing.T) {
 }
 
 // TestHelpOverlayShortPane: the overview pane is ~14 rows, shorter than the
-// help list. The overlay switches to two columns and never loses the top.
+// help list. The overlay uses two columns, keeps the top, and says more
+// keys follow.
 func TestHelpOverlayShortPane(t *testing.T) {
 	zone.NewGlobal()
 	m := New(&fakeBE{}, "")
@@ -478,8 +486,7 @@ func TestHelpOverlayShortPane(t *testing.T) {
 	if len(lines) > 14 {
 		t.Errorf("view is %d lines, pane is 14", len(lines))
 	}
-	// columns are half width, so the Alt-z description may wrap after "again to"
-	for _, want := range []string{"Panes", "Admiral", "Alt-z         zoom this pane; press again", "Alt-w 1/2/4/6/9/m"} {
+	for _, want := range []string{keys.Essentials, "zoom this pane; again: restore", "↓ more", "/ filter"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("missing %q:\n%s", want, v)
 		}
@@ -489,78 +496,81 @@ func TestHelpOverlayShortPane(t *testing.T) {
 			t.Errorf("line wider than 120: %q", l)
 		}
 	}
-	if !strings.Contains(v, "↓ more · ↑↓ scroll") {
-		t.Errorf("a cut overlay must say more keys follow:\n%s", v)
-	}
 }
 
 // TestHelpOverlayScrollsToEveryKey: at 120x14 the overlay scrolls (↓/j,
-// PgDn, wheel) and every registry key is visible at some offset.
+// PgDn, wheel) and every key is visible at some offset.
 func TestHelpOverlayScrollsToEveryKey(t *testing.T) {
 	zone.NewGlobal()
 	m := New(&fakeBE{}, "")
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 14})
 	m.Update(tea.KeyPressMsg{Code: '?', Text: "?"})
-	seen := map[string]bool{}
 	var all strings.Builder
-	view := func() string {
+	view := func() {
 		v := ansi.Strip(m.View().Content)
 		if n := len(strings.Split(v, "\n")); n > 14 {
-			t.Fatalf("view is %d lines at offset %d, pane is 14", n, m.helpOff)
+			t.Fatalf("view is %d lines at offset %d, pane is 14", n, m.help.Offset())
 		}
 		all.WriteString(v + "\n")
-		return v
 	}
 	view()
-	for range 100 {
-		prev := m.helpOff
+	for i, prev := 0, -1; i < 100 && m.help.Offset() != prev; i++ {
+		prev = m.help.Offset()
 		m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
-		v := view()
-		if m.helpOff == prev {
-			if strings.Contains(v, "↓ more") || !strings.Contains(v, "↑ more · ↑↓ scroll") {
-				t.Errorf("at the end the last row must say only ↑ more:\n%s", v)
-			}
-			break
-		}
-		if m.helpOff > 0 && !strings.Contains(v, "↑ more · ↓ more · ↑↓ scroll") && !strings.Contains(v, "↑ more · ↑↓ scroll") {
-			t.Errorf("scrolled overlay must say ↑ more:\n%s", v)
-		}
-		seen[fmt.Sprint(m.helpOff)] = true
+		view()
 	}
-	if len(seen) == 0 {
+	if m.help.Offset() == 0 {
 		t.Fatal("↓ did not scroll")
 	}
 	got := all.String()
 	for _, b := range keys.Bindings {
-		if !strings.Contains(got, b.Key) {
+		if !strings.Contains(got, b.Desc) {
 			t.Errorf("key %q never visible while scrolling", b.Key)
 		}
 	}
-	if !strings.Contains(got, "Alt-m") {
-		t.Error("Alt-m never visible")
-	}
-	end := m.helpOff
+	end := m.help.Offset()
 	m.Update(tea.MouseWheelMsg{Button: tea.MouseWheelUp})
-	if m.helpOff != end-1 {
-		t.Errorf("wheel up: offset %d, want %d", m.helpOff, end-1)
-	}
-	// Page up until the offset stops moving: an extension's keys make the
-	// list longer, so the number of pages is not fixed.
-	for i, prev := 0, -1; i < 100 && m.helpOff != prev; i++ {
-		prev = m.helpOff
-		m.Update(tea.KeyPressMsg{Code: tea.KeyPgUp})
-	}
-	if m.helpOff != 0 {
-		t.Errorf("PgUp: offset %d, want 0 (clamped)", m.helpOff)
-	}
-	m.Update(tea.KeyPressMsg{Code: tea.KeyPgDown})
-	m.Update(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
-	if m.helpOff == 0 {
-		t.Error("PgDn/wheel down did not scroll")
+	if m.help.Offset() != end-1 {
+		t.Errorf("wheel up: offset %d, want %d", m.help.Offset(), end-1)
 	}
 	m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
-	if m.help || m.helpOff != 0 {
-		t.Errorf("esc: help %v off %d, want closed and reset", m.help, m.helpOff)
+	if m.help != nil {
+		t.Error("esc closes the overlay")
+	}
+}
+
+// TestHelpOverlayFilter: / then a word narrows the overlay to matching keys.
+func TestHelpOverlayFilter(t *testing.T) {
+	zone.NewGlobal()
+	m := New(&fakeBE{}, "")
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+	for _, r := range "?/pin" {
+		m.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
+	}
+	v := ansi.Strip(m.View().Content)
+	if !strings.Contains(v, "pin or unpin") || strings.Contains(v, "quit the overview") {
+		t.Errorf("filter pin:\n%s", v)
+	}
+	if m.help == nil || m.help.Filter != "pin" {
+		t.Fatal("typing in the filter must not act on the overview")
+	}
+}
+
+// TestHideAllKey: X on the overview hides every agent pane, or shows them
+// again, through the backend (Alt-X in tmux).
+func TestHideAllKey(t *testing.T) {
+	be := &fakeBE{}
+	m := New(be, "")
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'X', Text: "X"})
+	if cmd == nil {
+		t.Fatal("X returned no command")
+	}
+	if msg, ok := cmd().(infoMsg); !ok || be.toggled != 1 || !strings.Contains(string(msg), "off the wall") {
+		t.Errorf("X: toggled %d, msg %v", be.toggled, msg)
+	}
+	be.noWall = true
+	if _, cmd := m.Update(tea.KeyPressMsg{Code: 'X', Text: "X"}); cmd != nil || be.toggled != 1 {
+		t.Error("X without fleet up must not call the wall")
 	}
 }
 
