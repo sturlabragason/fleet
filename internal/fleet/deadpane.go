@@ -214,9 +214,12 @@ func deadReport(name string, e *board.Exit, screen, work string, grace time.Dura
 	var note, wakeNote string
 	if work != "" {
 		note = "\nleft work behind: " + work + "; the session is kept, `fleet adopt` can resume it"
-		wakeNote = " Left work behind: " + work + "; the session is kept, fleet adopt can resume it."
+		wakeNote = " Left work behind: " + work + "; the session is kept, fleet adopt can resume it. Tell the user."
 	}
 	if e.Clean() {
+		if wakeNote == "" {
+			wakeNote = " No action needed."
+		}
 		return "done", "exited, closed" + note, "[fleet] " + name + " exited, closed." + wakeNote
 	}
 	head := "crashed (" + exitHow(e) + ")"

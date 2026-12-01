@@ -98,15 +98,22 @@ func TestSpawnPassesDriver(t *testing.T) {
 	}
 }
 
-// Every admiral tool is named in the prompt's Tools table, grouped by job;
-// when to use it lives in its own description (ADR-86, ADR-156).
-func TestEveryToolInPromptTable(t *testing.T) {
-	_, sec, _ := strings.Cut(Instructions, "## Tools\n")
-	sec, _, _ = strings.Cut(sec, "\n## ")
-	for _, name := range ToolNames() {
-		if !strings.Contains(sec, "`"+name+"`") {
-			t.Errorf("%s is not named in the Tools table of instructions.md", name)
+// ADR-242: the rulebook names no tool table; tool descriptions and
+// fleet_help carry when to use each, the rulebook keeps the ✱ rule and
+// the status-reply progress bars.
+func TestInstructionsLeanRules(t *testing.T) {
+	for _, want := range []string{
+		"`fleet_help tool=<name>` gives the full text",
+		"✱ tools (`fleet_answer`, `fleet_close`, `fleet_access_decide`",
+		"a status reply adds one progress bar line per workstream or agent",
+		"retiring stale pinned rules",
+	} {
+		if !strings.Contains(Instructions, want) {
+			t.Errorf("admiral instructions lost: %s", want)
 		}
+	}
+	if strings.Contains(Instructions, "| Job | Tools |") {
+		t.Error("the tool table is back: tool descriptions carry it (ADR-242)")
 	}
 }
 

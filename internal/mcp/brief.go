@@ -29,7 +29,7 @@ const briefNotices = 1 << 10
 const briefReserve = 2 << 10
 
 // pinnedWarn is when the pinned notes alone crowd out the rest of the
-// brief and the admiral should ask the user to retire rules.
+// brief and the admiral should retire stale rules itself.
 const pinnedWarn = briefBudget / 2
 
 // maxBriefNotes is the most recent notes the brief shows when they fit.
@@ -193,7 +193,7 @@ func pinnedBrief(pinned []string, topics string, room int) string {
 	}
 	var warn string
 	if size > pinnedWarn {
-		warn = fmt.Sprintf("(pinned notes are %.1f KB, crowding the rest of this brief out: ask the user which rules to retire; unpin by deleting the line from ~/.fleet/pinned.log)\n", float64(size)/1024)
+		warn = fmt.Sprintf("(pinned notes are %.1f KB, crowding the rest of this brief out: retire stale or superseded ones yourself by deleting the line from ~/.fleet/pinned.log, and fleet_note each as decision: with the line as its undo)\n", float64(size)/1024)
 	}
 	const h = "## Pinned\n"
 	room -= len(h) + len(warn) + len(topics) + 120

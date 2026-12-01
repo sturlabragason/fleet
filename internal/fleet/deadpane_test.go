@@ -99,7 +99,7 @@ func TestDeadPaneCleanExitCloses(t *testing.T) {
 	if len(closed) != 1 || closed[0] != "d1" {
 		t.Fatalf("closed %q", closed)
 	}
-	if len(pasted) != 1 || pasted[0] != "[fleet] d1 exited, closed." {
+	if len(pasted) != 1 || pasted[0] != "[fleet] d1 exited, closed. No action needed." {
 		t.Fatalf("wake %q", pasted)
 	}
 	ms := reports(t, f)
