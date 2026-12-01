@@ -3408,3 +3408,15 @@ Basis: WCAG 2.2 (W3C Recommendation), read 2026-12-01. Sources: https://www.w3.o
 **Rejected.** A popup on focus (a keypress to dismiss); a model summary of the scrollback (tokens, latency); the recap on every focus (noise while flicking between panes).
 
 **Trade-offs.** A look is a focus, not a read: a report that lands while the pane is focused shows on the next focus. Two focus hooks at once may lose one stamp; the next focus writes it again.
+
+**ADR-248: `fleet burst`, a count-up focus timer with a token-free summary** (§4 CLI, §5 overview header through the §15 `ui.Register` seam; reuses ADR-119's digest) — accepted 2026-12-01.
+
+**Context.** The user works in long, intense stretches and loses track of how long a stretch ran and what it got done. A fixed-length timer (Pomodoro) breaks flow at the wrong moment, and asking the admiral for a summary costs tokens.
+
+**Decision.** (a) `fleet burst` (or `fleet burst start`) records the start time in `~/.fleet/burst.json`; a second start only says how long the running one has gone. There is no length, alarm or prompt: the user stops at a natural break (the Flowtime technique). (b) `fleet burst status` prints the count-up. (c) `fleet burst stop` removes the file and prints one screen built from fleet's own records, no model call: time in burst, what landed (each agent's latest `done` report in the burst, by area, the same code as `fleet day`'s "Done since", now one function `doneByArea`), which `question`/`blocked` reports from the burst were answered (a later report from that agent, or the board no longer shows the ask open) and how many are still open, and the agents spawned in the burst. (d) While a burst runs the overview header shows `burst 23m`, through an extension badge registered from `cmd/fleet` (no overview code changed); the poll reads the one small file. (e) It is a user command: `CLIParity` marks it "user:", the admiral gets no tool.
+
+**Rejected.** A fixed or suggested break length (a gate, and the friction the user asked to avoid); a summary written by the admiral (tokens, and slower than reading the records); keeping a history of bursts (nothing reads it yet).
+
+**Trade-offs.** "Answered" is inferred from later reports, so an ask answered by a message the agent never reported on counts as open. The badge ticks only as often as the overview redraws, which is enough for minutes.
+
+Basis: Flowtime (Flowmodoro) as described by Zapier, read 2026-12-01: https://zapier.com/blog/flowtime-technique/ (a modified Pomodoro that has you "write when I'm in the zone and take breaks when I'm not"). Count-up with no fixed length is the technique's default; the summary sections are PROPOSED by us.

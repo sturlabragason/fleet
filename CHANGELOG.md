@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-01
 
+- `fleet burst` starts a focus burst that counts up in the overview header with no fixed length; `fleet burst stop` prints what landed, what was answered and who was spawned in it, read from fleet's records with no model call (ADR-248).
 - Focus an agent's pane and the status line tells you what happened while you were away: what landed, what waits on you and what is next, only when something is new; `fleet away` lists it for every agent (ADR-246).
 - The admiral sees 27 tools instead of 43: admiral lifecycle is `fleet_admiral action=…`, agent mail and access `fleet_mail action=…`, worktrees, branches, touching and ADR numbers `fleet_repo action=…`, and changes and instructions are `fleet_help topic=…`; the old names still work (ADR-242).
 - The admiral's rulebook is about half its size (24 KB to 14 KB, ADR-242), so each admiral turn costs less; status replies show a progress bar per workstream, the admiral retires stale pinned rules itself, and fleet's wake lines say what to do.

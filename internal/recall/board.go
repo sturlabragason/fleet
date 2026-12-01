@@ -15,20 +15,23 @@ import (
 type Board struct {
 	Agents   []Agent
 	Dirs     map[string]string
-	Sessions map[string]string // session id -> agent name
+	Sessions map[string]string    // session id -> agent name
+	Created  map[string]time.Time // agent name -> when it was spawned
 }
 
 // FromBoard reads b.
 func FromBoard(b *board.Board) Board {
-	out := Board{Dirs: map[string]string{}, Sessions: map[string]string{}}
+	out := Board{Dirs: map[string]string{}, Sessions: map[string]string{}, Created: map[string]time.Time{}}
 	for _, c := range b.ClosedRecords() {
 		out.Dirs[c.Agent.Name] = c.Agent.Dir
+		out.Created[c.Agent.Name] = c.Agent.Created
 		if c.Agent.SessionID != "" {
 			out.Sessions[c.Agent.SessionID] = c.Agent.Name
 		}
 	}
 	for _, a := range b.Agents {
 		out.Dirs[a.Name] = a.Dir
+		out.Created[a.Name] = a.Created
 		if a.SessionID != "" {
 			out.Sessions[a.SessionID] = a.Name
 		}

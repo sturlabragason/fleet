@@ -56,19 +56,7 @@ func Day(ctx context.Context, o DayOpts) string {
 	writeWaiting(&b, o)
 
 	fmt.Fprintf(&b, "\n## Done since %s\n", o.Since.Format("Mon 15:04"))
-	last := map[string]Msg{}
-	for _, m := range Reports(o.Home) {
-		if m.State() == "done" && !m.T.Before(o.Since) {
-			last[m.From] = m
-		}
-	}
-	byArea := map[string][]entry{}
-	for _, m := range last {
-		head := strings.TrimSpace(strings.TrimPrefix(firstLine(m.Text), "done:"))
-		a := Area(dirs[m.From])
-		byArea[a] = append(byArea[a], entry{m.T, fmt.Sprintf("%s %s: %s", stamp(m.T, o.Now), m.From, clip(head, 160))})
-	}
-	writeAreas(&b, byArea)
+	writeAreas(&b, doneByArea(Reports(o.Home), o.Since, o.Now, dirs))
 
 	b.WriteString("\n## Still on the board\n")
 	running := map[string][]entry{}
@@ -100,6 +88,24 @@ func Day(ctx context.Context, o DayOpts) string {
 	}
 	b.WriteString(extDay(ctx, o))
 	return b.String()
+}
+
+// doneByArea is each agent's latest done report from since to now, by the
+// area of its dir: the day digest's "Done since" and a burst's "Landed".
+func doneByArea(reports []Msg, since, now time.Time, dirs map[string]string) map[string][]entry {
+	last := map[string]Msg{}
+	for _, m := range reports {
+		if m.State() == "done" && !m.T.Before(since) && !m.T.After(now) {
+			last[m.From] = m
+		}
+	}
+	byArea := map[string][]entry{}
+	for _, m := range last {
+		head := strings.TrimSpace(strings.TrimPrefix(firstLine(m.Text), "done:"))
+		a := Area(dirs[m.From])
+		byArea[a] = append(byArea[a], entry{m.T, fmt.Sprintf("%s %s: %s", stamp(m.T, now), m.From, clip(head, 160))})
+	}
+	return byArea
 }
 
 // fleetNotices open the reports fleet files itself in an agent's name
