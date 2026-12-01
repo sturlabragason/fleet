@@ -46,7 +46,7 @@ var cliToolDefs = []tool{
 		"query": str("words to look for; empty for the day digest"),
 		"dir":   str("a repo (absolute): also answer what touched the code the query names"),
 		"days":  map[string]any{"type": "integer", "description": "only the last N days (digest: default 1)"},
-		"limit": map[string]any{"type": "integer", "description": "hits per section (default 10)"}})},
+		"limit": map[string]any{"type": "integer", "description": "hits per section (default 5)"}})},
 }
 
 // cliTimeout bounds one CLI-backed call; a git walk over many worktrees or a
