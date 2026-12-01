@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
+	"time"
 
 	"github.com/sturlabragason/fleet/internal/companion"
 )
@@ -78,4 +79,56 @@ func TakeAsk(ctx context.Context, page, id string) (bool, error) {
 func ReplyAsk(ctx context.Context, page, id, text string) error {
 	_, err := askCmd(ctx, "reply", page, id, text)
 	return err
+}
+
+// AnsweredSince reports whether anyone sent page an answer at or after
+// since, taken or not: `artifact answer <page> --peek --all`, exit 3 none.
+func AnsweredSince(ctx context.Context, page string, since time.Time) (bool, error) {
+	out, err := artifactCmd(ctx, "answer", page, "--peek", "--all")
+	if ee := (*exec.ExitError)(nil); errors.As(err, &ee) && ee.ExitCode() == 3 {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("answers of %s: %w", page, err)
+	}
+	for l := range strings.SplitSeq(string(out), "\n") {
+		at, _, _ := strings.Cut(l, "\t")
+		t, err := time.ParseInLocation(time.DateTime, at, time.UTC)
+		if err == nil && !t.Before(since.Truncate(time.Second)) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// Taken is a whole answer taken from a page: each card's pick and text.
+type Taken struct {
+	Page     string            `json:"page"`
+	Decision string            `json:"decision"`
+	Choices  map[string]string `json:"choices"`
+	Text     map[string]string `json:"text"`
+	Line     string            `json:"line"`
+}
+
+// Take takes page's newest answer, so no one acts on it twice; false when
+// there is none (exit 3).
+func Take(ctx context.Context, page string) (Taken, bool, error) {
+	out, err := artifactCmd(ctx, "answer", page)
+	if ee := (*exec.ExitError)(nil); errors.As(err, &ee) && ee.ExitCode() == 3 {
+		return Taken{}, false, nil
+	}
+	if err != nil {
+		return Taken{}, false, fmt.Errorf("take answer of %s: %w", page, err)
+	}
+	var a Taken
+	if err := json.Unmarshal(out, &a); err != nil {
+		return Taken{}, false, fmt.Errorf("take answer of %s: unreadable: %w", page, err)
+	}
+	return a, true, nil
+}
+
+// List is `artifact list`: name, visibility, updated and URL, a line each.
+func List(ctx context.Context) (string, error) {
+	out, err := artifactCmd(ctx, "list")
+	return string(out), err
 }

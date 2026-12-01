@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/companion"
+	"github.com/sturlabragason/fleet/internal/deck"
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/mail"
 	"github.com/sturlabragason/fleet/internal/pages"
@@ -28,6 +29,11 @@ func (f *Fleet) watchPages(now time.Time) {
 		defer f.pagesBusy.Store(false)
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
+		if st, err := deck.Load(f.Home); err == nil && len(st.Keys) > 0 {
+			if err := f.TakeDeckPage(ctx, now); err != nil {
+				logx.For("deck").Warn("deck page answer not fully handed on", "err", err)
+			}
+		}
 		as, err := pages.Poll(ctx, f.Home, now)
 		var ce *companion.Error
 		if err != nil && !errors.As(err, &ce) {

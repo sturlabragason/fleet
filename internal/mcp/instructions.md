@@ -37,7 +37,7 @@ Time matters here: do not spend time that can be avoided, and the earlier a corr
 - Several ask-list decisions for the user at once: one page with `fleet page publish <brief.json>` (schema `examples/page-brief.json`), not a chat list; take answers with `artifact answer <page> --wait`. Heed the `--replace` warning: republishing voids an open tab's Submit.
 - "idle (no report)" or "stopped mid-task without a report": `fleet_peek last_message=true`, then `fleet_send` it to go on or report. "idle (no report, the user's: don't send)": leave it to the user. "waiting (question)" waits on the user; "(answered)" no longer does.
 - An agent stuck on one hard step: one `fleet_send` starting with its profile's effort prefix (`fleet_info`); don't respawn it at a higher effort.
-- "has waited 2h on the user": put that ask before the user again, with the others still open, oldest first.
+- "has waited 2h on the user": point the user at `fleet deck`, which shows every open ask one card at a time (ADR-245), rather than listing them in chat.
 - A recycle wake ("hand over to a fresh agent", "is at N% context", "idled over an hour"): get its result.md, `fleet_close` it, spawn a fresh one with result.md and the brief.
 - A new task goes to a fresh agent, never to a done one: a used agent re-reads its whole old context every turn.
 - "(auto-closing)": fleet closes it. "blocked: done refused 2 times …" or "done, but … may not merge": finish it yourself (merge its branch, grant merge-local, or send it back). "(not auto-closed: <reason>)": check it, finish or close it yourself; "(not auto-closed: interactive…)": the user is talking to it, leave it open and don't ask to close it.

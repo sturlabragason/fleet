@@ -10,8 +10,11 @@ import (
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/companion"
+	"github.com/sturlabragason/fleet/internal/deck"
+	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/page"
 	"github.com/sturlabragason/fleet/internal/pages"
+	"github.com/sturlabragason/fleet/internal/sysx"
 )
 
 const pageUsage = "usage: fleet page check <brief.json> | fleet page render <brief.json> <dir> | fleet page publish [--replace] <brief.json>"
@@ -88,10 +91,25 @@ func publishPage(ctx context.Context, b page.Brief, replace bool) (string, error
 		return "", fmt.Errorf("publish %s: %w", b.Page, err)
 	}
 	res := string(out)
+	name, home := pageAuthor()
+	if err := deck.SavePage(home, b, name, time.Now()); err != nil {
+		fmt.Fprintf(os.Stderr, "warning: the page's cards are not in fleet deck: %v\n", err)
+	}
 	if page.Asks(b) {
 		res += "Submit stays open until this page is republished or deleted; there is no timer. An answer no agent takes within a minute goes to the admiral.\n"
 	}
 	return res, nil
+}
+
+// pageAuthor is the agent publishing, from its FLEET_OWNER tag
+// (NAME@HOME, ADR-122), and the fleet home whose deck gets its cards. Run
+// outside an agent it is no one, and the answer goes to the admiral.
+func pageAuthor() (name, home string) {
+	name, home, ok := strings.Cut(os.Getenv(sysx.OwnerEnv), "@")
+	if !ok || home == "" {
+		return "", logx.Home()
+	}
+	return name, home
 }
 
 // warnOpenTab tells the publisher when someone opened the live version of

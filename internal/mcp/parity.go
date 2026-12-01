@@ -27,6 +27,7 @@ var CLIParity = map[string]string{
 	"stats":           "user: counts fleet's own interventions for tuning its policy (ADR-154); the admiral needs no tool",
 	"retro":           "user: playbook trials are started and promoted by a human only, so no agent tool (ADR-204)",
 	"send":            "fleet_send",
+	"deck":            "user: the decision deck the user answers questions in (ADR-245); the admiral answers an agent with fleet_send",
 	"peek":            "fleet_peek",
 	"close":           "fleet_close",
 	"park":            "fleet_park",

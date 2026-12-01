@@ -1,0 +1,167 @@
+package fleet
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/sturlabragason/fleet/internal/board"
+	"github.com/sturlabragason/fleet/internal/companion"
+	"github.com/sturlabragason/fleet/internal/deck"
+	"github.com/sturlabragason/fleet/internal/logx"
+	"github.com/sturlabragason/fleet/internal/mail"
+	"github.com/sturlabragason/fleet/internal/pages"
+)
+
+// DeckCards is the decision deck (ADR-245): the agents' open questions and
+// blocks, and the cards of saved decide- pages nobody answered, in deck
+// order. A saved page that is gone from the host, or got an answer there,
+// is forgotten. Without the artifact companion the deck is the questions.
+func (f *Fleet) DeckCards(ctx context.Context, now time.Time) ([]deck.Card, error) {
+	cards := deck.Questions(f.Waits(now))
+	pc, err := f.deckPageCards(ctx)
+	cards = append(cards, pc...)
+	open := map[string]bool{}
+	for _, c := range cards {
+		open[c.ID] = true
+	}
+	// Prune only after a full read: a card missing for an error is not done.
+	var st deck.State
+	if uerr := deck.Update(f.Home, func(s *deck.State) {
+		if err == nil {
+			s.Prune(open)
+		}
+		st = *s
+	}); uerr != nil {
+		return nil, errors.Join(err, uerr)
+	}
+	return deck.Order(cards, st), err
+}
+
+func (f *Fleet) deckPageCards(ctx context.Context) ([]deck.Card, error) {
+	saved, err := deck.Pages(f.Home)
+	if len(saved) == 0 {
+		return nil, err
+	}
+	list, lerr := pages.List(ctx)
+	if ce := (*companion.Error)(nil); errors.As(lerr, &ce) {
+		return nil, err
+	}
+	if lerr != nil {
+		return nil, errors.Join(err, lerr)
+	}
+	errs := []error{err}
+	var out []deck.Card
+	for _, s := range saved {
+		_, live := pages.Published(list, s.Brief.Page)
+		answered := false
+		if live {
+			a, aerr := pages.AnsweredSince(ctx, s.Brief.Page, s.Published)
+			if aerr != nil {
+				errs = append(errs, aerr)
+				continue
+			}
+			answered = a
+		}
+		if !live || answered {
+			errs = append(errs, deck.DropPage(f.Home, s.Brief.Page))
+			continue
+		}
+		out = append(out, deck.PageCards(s)...)
+	}
+	return out, errors.Join(errs...)
+}
+
+// DeckAnswer hands the user's answer to the card's agent: steered in when it
+// runs and fleet may type, else reported to the admiral like an untaken page
+// answer (ADR-163). It returns where it went. Refused when the user is
+// typing in the agent or it shows a prompt, so a deck answer never answers
+// something else; the card stays.
+func (f *Fleet) DeckAnswer(c deck.Card, pick, text string, now time.Time) (string, error) {
+	msg := deck.Reply(c, pick, text)
+	to := c.Agent
+	if _, perr := f.Pane(to); to == "" || perr != nil {
+		if err := f.deckToAdmiral(c, msg); err != nil {
+			return "", err
+		}
+		to = "the admiral"
+	} else {
+		if why, code := f.SendBlock(to, true); why != "" {
+			f.Intervene(to, board.KindSendRefused, code)
+			return "", fmt.Errorf("not sent: %s", why)
+		}
+		if p, err := f.Prompting(to); err == nil && p != "" {
+			return "", fmt.Errorf("not sent: %s is on a prompt; answer it in its pane", to)
+		}
+		if _, err := f.Deliver(to, msg, false, false); err != nil {
+			return "", fmt.Errorf("deliver to %s: %w", to, err)
+		}
+	}
+	logx.For("deck").Info("answer delivered", "card", c.ID, "to", to)
+	return to, deck.Answered(f.Home, c.ID, now)
+}
+
+func (f *Fleet) deckToAdmiral(c deck.Card, msg string) error {
+	from := c.Agent
+	if from == "" {
+		from = c.Page
+	}
+	return f.reportDeck(from, msg+" The agent was not running, so it came to you; hand it on or act on it.")
+}
+
+// reportDeck puts a deck answer in the admiral's inbox and wakes it.
+func (f *Fleet) reportDeck(from, text string) error {
+	m, err := f.Mail().ReportTo(from, mail.Admiral, "question", text)
+	if err != nil {
+		return fmt.Errorf("report deck answer: %w", err)
+	}
+	f.wakeBox(mail.Admiral, m.ID, from, "question", ReportLine(from, "question", text))
+	return nil
+}
+
+// TakeDeckPage takes the decide-deck page's answer and hands each card's
+// pick on with DeckAnswer; "Decide later" skips the card. A card that is no
+// longer open (answered meanwhile) is left out; one that can't be delivered
+// is reported to the admiral so the answer is not lost.
+func (f *Fleet) TakeDeckPage(ctx context.Context, now time.Time) error {
+	a, ok, err := pages.Take(ctx, deck.PageName)
+	if err != nil || !ok {
+		return err
+	}
+	// The host takes one Send a publish, so the keys are spent.
+	var st deck.State
+	if err := deck.Update(f.Home, func(s *deck.State) { st = *s; s.Keys = nil }); err != nil {
+		return err
+	}
+	cards, cerr := f.DeckCards(ctx, now)
+	byID := map[string]deck.Card{}
+	for _, c := range cards {
+		byID[c.ID] = c
+	}
+	errs := []error{cerr}
+	for key, id := range st.Keys {
+		c, open := byID[id]
+		pick, text := a.Choices[key], a.Text[key]
+		if pick == "" && text == "" || !open && cerr == nil {
+			continue
+		}
+		if !open { // the deck could not be read: keep the answer with the admiral
+			errs = append(errs, f.reportDeck(deck.PageName, fmt.Sprintf(
+				"The user answered deck card %s on the %s page: %q %q, but fleet could not read the deck to hand it on. Give it to the agent the card belongs to.",
+				id, deck.PageName, pick, text)))
+			continue
+		}
+		if pick == deck.Later && text == "" {
+			errs = append(errs, deck.Skip(f.Home, id, now))
+			continue
+		}
+		if pick == deck.Later {
+			pick = ""
+		}
+		if _, err := f.DeckAnswer(c, pick, text, now); err != nil {
+			errs = append(errs, f.deckToAdmiral(c, deck.Reply(c, pick, text)), deck.Answered(f.Home, id, now))
+		}
+	}
+	return errors.Join(errs...)
+}

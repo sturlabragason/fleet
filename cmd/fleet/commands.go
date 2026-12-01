@@ -178,6 +178,16 @@ var usage = `usage:
                                             until the turn ends; --now (ACP): cancel the running turn
                                             and send the held prompts and text at once, without text
                                             just the held ones
+  fleet deck                                the decision deck (ADR-245): every open question, block and
+                                            unanswered decide- page card of every agent, one card at a time;
+                                            y yes (the recommended option), n no, 1-5 an option, s skip to
+                                            the back, t type an answer, q quit; keys or click. The answer
+                                            goes to the asking agent (else the admiral); the rest keep going
+  fleet deck ls [--json]                    the cards, in deck order
+  fleet deck answer <id> <y|n|1-5|option> ["text"]
+  fleet deck skip <id>
+  fleet deck publish                        the first 15 cards on one decide-deck page; its Send hands
+                                            each answer to its agent within a minute or two
   fleet peek <name> [--raw] [-n 200]
   fleet peek --summary <name>               about 5 lines from a cheap model: what it is doing, what it
                                             waits for, any error (cached per screen; [summary] in config.toml)
@@ -514,6 +524,7 @@ var fleetCmds = map[string]func(f *fleet.Fleet, args []string) error{
 	"branches":   cmdBranches,
 	"info":       cmdInfo,
 	"send":       cmdSend,
+	"deck":       cmdDeck,
 	"peek":       cmdPeek,
 	"close":      cmdClose,
 	"kill":       cmdClose, // hidden alias
