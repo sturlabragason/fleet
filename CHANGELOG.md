@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-01
 
+- A route card's open question with a "Drafted default:" settles itself 7 days after the card was last updated: the default becomes the decision, the question leaves `unresolved`, and decisions.log gets one line with how to undo it (ADR-241).
 - The admiral's big replies are small by default: `fleet_status`, `fleet_reports`, `fleet_brief`, `fleet_recall` and `fleet_thread action=list` take `limit`, `query` and `detail=name|summary|full` (and `fields` for `fleet_status`), always say what they left out and how to get it, and never cut waiting, blocked or question agents or unread reports; `fleet_instructions` answers one line when nothing changed (`full=true` for the text).
 - The tool list fleet sends admirals and agents is about a quarter smaller (admiral 41.6 KB to 31.8 KB of JSON): each tool lists its first sentence plus every sentence about asking the user, confirmation or untrusted text, and the new `fleet_help` tool returns a tool's full description and parameters, or a one-line index of all tools (ADR-239)
 - The admiral can ask `fleet_query` for just the rows it needs, e.g. `select=reports where="state=blocked since=1d"` or `select=agents where=status=waiting fields=name,status`: one short table per source (agents, reports, notes, todos, threads), read-only, nothing marked read.

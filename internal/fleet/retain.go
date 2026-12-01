@@ -9,6 +9,8 @@ import (
 	"github.com/sturlabragason/fleet/internal/acphost"
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/logx"
+	"github.com/sturlabragason/fleet/internal/routes"
+	"github.com/sturlabragason/fleet/internal/supervisor"
 )
 
 // ACPKeep is how long the acp-host files (transcript, stderr, queued
@@ -30,11 +32,29 @@ func (f *Fleet) retain(now time.Time) {
 	}
 	f.retainedAt = now
 	f.pruneACP(now)
+	f.settleRoutes(now)
 	if f.RotateEvents {
 		if ok, err := f.Store.RotateEvents(now.Add(-board.EventKeep)); err != nil {
 			logx.For("fleet").Warn("retention: events not rotated", "err", err)
 		} else if ok {
 			logx.For("fleet").Info("retention: rotated events.jsonl")
+		}
+	}
+}
+
+// settleRoutes turns due drafted defaults on route cards into decisions
+// and logs each with its undo (ADR-241). The line is untagged, like a
+// fleet_route set by the main admiral: the user approved the rule.
+func (f *Fleet) settleRoutes(now time.Time) {
+	log := logx.For("fleet")
+	done, err := routes.Settle(f.Home, now)
+	if err != nil {
+		log.Warn("retention: route defaults not settled", "err", err)
+		return
+	}
+	for _, s := range done {
+		if err := supervisor.AppendNote(f.Home, "", s.Note()); err != nil {
+			log.Warn("retention: settled route default not logged", "note", s.Note(), "err", err)
 		}
 	}
 }
