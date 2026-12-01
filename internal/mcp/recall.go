@@ -3,6 +3,7 @@ package mcp
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -36,5 +37,9 @@ func (s *Server) recall(ctx context.Context, a args) (string, error) {
 		o.Repo, o.Files, o.UsedBy = l.Root, l.Files, l.UsedBy
 	}
 	r := recall.Search(ctx, a.Query, o)
-	return r.Format(), nil
+	out := r.Format()
+	if len(r.Fleet) >= o.Limit || len(r.Sessions) >= o.Limit || len(r.Code) >= o.Limit {
+		out += fmt.Sprintf("(at most %d per section: there may be more; limit=N for more, query=MORE WORDS to narrow)\n", o.Limit)
+	}
+	return out, nil
 }

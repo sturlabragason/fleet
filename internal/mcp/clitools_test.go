@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -219,5 +220,30 @@ func TestRecallTool(t *testing.T) {
 	}
 	if len(*runs) != 0 {
 		t.Fatalf("recall forked: %v", *runs)
+	}
+}
+
+// fleet_recall gives the admiral 5 hits per section unless it asks for
+// more, and says when a section may have been cut (ADR-239).
+func TestRecallToolLimit(t *testing.T) {
+	t.Setenv("FLEET_CASS", "off")
+	s, _ := cliServer(t, "", 0)
+	for i := range 6 {
+		if _, isErr := callText(t, s, "fleet_note", map[string]any{"text": fmt.Sprintf("decision: zebra %d", i)}); isErr {
+			t.Fatal("note refused")
+		}
+	}
+	for _, c := range []struct {
+		args     map[string]any
+		hits     string
+		wantNote bool
+	}{
+		{map[string]any{"query": "zebra"}, "## fleet reports and notes: 5", true},
+		{map[string]any{"query": "zebra", "limit": 10}, "## fleet reports and notes: 6", false},
+	} {
+		msg, isErr := callText(t, s, "fleet_recall", c.args)
+		if isErr || !strings.Contains(msg, c.hits) || strings.Contains(msg, "at most ") != c.wantNote {
+			t.Errorf("recall %v: %q", c.args, msg)
+		}
 	}
 }
