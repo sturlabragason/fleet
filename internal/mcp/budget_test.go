@@ -7,7 +7,8 @@ import (
 
 // admiralToolBudget is the most built-in tools the admiral server may list
 // (ADR-126): every tool's schema rides on every admiral request.
-const admiralToolBudget = 40
+// ADR-239 added fleet_batch, fleet_help and fleet_query, which save calls and bytes; tools/list itself shrank.
+const admiralToolBudget = 43
 
 // The admiral's built-in tools stay at a fixed budget, and each extension
 // (one integration) adds at most one tool, grouped by an `action` enum, so a

@@ -87,6 +87,9 @@ var toolMetas = map[string]toolMeta{
 	"fleet_team":        destructive("Teams", false, true),
 	"fleet_branches":    destructive("Fleet branches", false, true),
 
+	// Runs only reads (ADR-239), but fleet_reports and fleet_inbox in it mark mail read.
+	"fleet_batch": {"Batch of reads", &toolHints{OpenWorld: true}},
+
 	// No hints: a parallel call ends a wait by design (ADR-72), so
 	// readOnlyHint would invite clients to run it beside other calls.
 	"fleet_wait": {title: "Wait for mail"},
