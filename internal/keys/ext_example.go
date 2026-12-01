@@ -6,5 +6,5 @@ package keys
 // internal/ui's example opens its view on it.
 func init() {
 	Register(Extension{Name: "example", Bindings: []Binding{{Group: Overview, Key: "e",
-		Desc: "the example extension's view (build tag extexample)", Hints: map[Scope]string{ScopeOverview: "e example"}}}})
+		Desc: "example view (build tag extexample)", Hints: map[Scope]string{ScopeOverview: "e example"}}}})
 }

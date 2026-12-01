@@ -45,7 +45,6 @@ func helpKeys(g keys.Group) []string {
 	}
 	for _, b := range keys.Bindings {
 		switch {
-		case b.Ext:
 		case b.Group == g:
 			add(b.Key)
 		case g == keys.Overview && b.Alias != "":
