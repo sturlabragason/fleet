@@ -47,48 +47,51 @@ func cmdPage(args []string) error {
 	case "render":
 		return page.Write(b, pos[1])
 	}
-	return publishPage(context.Background(), b, *replace)
+	out, err := publishPage(context.Background(), b, *replace)
+	fmt.Print(out)
+	return err
 }
 
 // publishPage renders b into a temp dir and publishes it with the artifact
 // companion, refusing to overwrite another page unless replace is set. It
 // warns when the replaced version is open unanswered, since the publish
 // voids that tab's Submit, and says how long Submit stays open (ADR-199).
-func publishPage(ctx context.Context, b page.Brief, replace bool) error {
+// It returns what the artifact CLI printed, the page's URL among it.
+func publishPage(ctx context.Context, b page.Brief, replace bool) (string, error) {
 	t, err := companion.Find(pages.Spec)
 	if err != nil {
-		return fmt.Errorf("find artifact: %w", err)
+		return "", fmt.Errorf("find artifact: %w", err)
 	}
 	list, err := t.Run(ctx, companion.Opts{}, "list")
 	switch {
 	case err != nil && !replace:
-		return fmt.Errorf("list artifacts: %w", err)
+		return "", fmt.Errorf("list artifacts: %w", err)
 	case err != nil:
 		fmt.Fprintf(os.Stderr, "warning: could not list artifacts (%v); not checking who has %s open\n", err, b.Page)
 	}
 	if published, ok := pages.Published(string(list), b.Page); ok {
 		if !replace {
-			return fmt.Errorf("artifact %s exists: pass --replace to publish over it, or bump round to ask again", b.Page)
+			return "", fmt.Errorf("artifact %s exists: pass --replace to publish over it, or bump round to ask again", b.Page)
 		}
 		warnOpenTab(ctx, t, b.Page, published)
 	}
 	dir, err := os.MkdirTemp("", "fleet-page-")
 	if err != nil {
-		return fmt.Errorf("make temp dir: %w", err)
+		return "", fmt.Errorf("make temp dir: %w", err)
 	}
 	defer os.RemoveAll(dir)
 	if err := page.Write(b, dir); err != nil {
-		return err
+		return "", err
 	}
 	out, err := t.Run(ctx, companion.Opts{Timeout: 2 * time.Minute}, "publish", b.Page, dir)
 	if err != nil {
-		return fmt.Errorf("publish %s: %w", b.Page, err)
+		return "", fmt.Errorf("publish %s: %w", b.Page, err)
 	}
-	fmt.Print(string(out))
+	res := string(out)
 	if page.Asks(b) {
-		fmt.Println("Submit stays open until this page is republished or deleted; there is no timer. An answer no agent takes within a minute goes to the admiral.")
+		res += "Submit stays open until this page is republished or deleted; there is no timer. An answer no agent takes within a minute goes to the admiral.\n"
 	}
-	return nil
+	return res, nil
 }
 
 // warnOpenTab tells the publisher when someone opened the live version of

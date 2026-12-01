@@ -6,6 +6,10 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
+## 2026-12-01
+
+- `fleet burn`: each burn window now ends with a report page published to your artifacts and a link sent to the admiral: what ran on which profile, each task's result (report, branch, merge, pull request, result file), quota before and after, the spend of each run, and what waits on you. `fleet burn --report [--since 3d]` publishes one by hand (ADR-235)
+
 ## 2026-11-30
 
 - The admiral and agents now act on anything they can undo (formats, cleanups, board tweaks, recycles, handovers, merges your card allows) and ask you only for a short list: irreversible deletes, production or infrastructure applies, money, sending as you or filing in shared trackers, secrets and access, security changes, and business calls with no sensible default. `fleet playbook` shows the list (ADR-234)

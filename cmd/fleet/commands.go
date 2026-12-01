@@ -119,10 +119,13 @@ var usage = `usage:
                                             profile since midnight and the Copilot month, raw units;
                                             --since 7d: the same summed over whole days (40 at most)
   fleet burn [--tick] [--live|--dry-run] [--json] [--profile P] [--review [--out FILE]]
+             [--report [--since 3d] [--out FILE]]
                                             read per-harness quotas for profiles in [burn] and plan or
                                             spawn worktree-only +burn agents before reset (dry-run by
-                                            default; --tick logs to logs/burn.jsonl; --review writes
-                                            the morning Accept/Reject HTML page; ADR-190)
+                                            default; --tick logs to logs/burn.jsonl and publishes the
+                                            report page when a burn window closes; --report publishes
+                                            it by hand; --review writes the morning Accept/Reject HTML
+                                            page; ADR-190, ADR-235)
   fleet schedule ls [--json] | add <route> "<calendar>" | rm <route> | run [--timer] [--force] <route>
                                             recurring routes (ADR-211): add stores a systemd calendar
                                             ("Mon 08:00") on the route and starts a fleet-sched-<route>

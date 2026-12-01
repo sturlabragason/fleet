@@ -23,6 +23,7 @@ On each tick (`fleet burn --tick`), fleet refreshes the board as `fleet ls` does
    - Caps `N` by `max_per_tick`, `max_concurrent` burn agents, and `[defaults] max_working`.
 5. **Select tasks**: queries the `task` companion (`task +burn status:pending export`, ordered by urgency), skips tasks already running as `burn-<id8>`, and maps the optional `effort` field (`light` or `standard`, default `standard`; `pro` runs as `standard` so a burn agent never merges itself).
 6. **Worktree-only isolation**: spawned burn agents work strictly in `<repo>.wt/burn-<id8>` on branch `fleet/burn-<id8>`. They never merge to `main`, push `main`, or write to external systems.
+7. **Report when the window closes** (ADR-235): a burn window is the live ticks that spawned agents, each within 2 hours of the one before. The first live tick that spawns nothing, more than 2 hours after the window's last spawn and once none of the window's agents is still working (or 6 hours after its last spawn), publishes one report page with the `artifact` companion, named `burn-report-<YYYYMMDD-HHMM>` after the window's first spawn, and sends the admiral a notice with its link. The page says what ran on which profile, each task's result (its last report, branch state, merge, pull request and result file), the quota each profile had left before and after, the spend of each closed run, and a Status row for everything that waits on you: a blocked or question report, a branch with commits nobody merged, a spawn that failed. A task that a later window ran again is not listed as waiting. `~/.fleet/burn-report.json` records the last window reported, so each window is published once; on a machine with no record the first report covers the last 24 hours.
 
 ## Configuration
 
@@ -78,6 +79,9 @@ fleet burn --json               # machine-readable plan
 fleet burn --profile agy        # check one profile
 fleet burn --review             # write morning Accept/Reject HTML review page for fleet/burn-* branches
                                 # in this repo and every +burn task's dir
+fleet burn --report             # publish the report for the burn windows since the last one and tell the admiral
+fleet burn --report --since 3d  # cover the windows that ended in the last 3 days (or --since 2026-11-29)
+fleet burn --report --out r.html  # write the report page to a file instead of publishing it
 ```
 
 ## Systemd user timer
@@ -98,3 +102,4 @@ Check logs with `journalctl --user -u fleet-burn.service -n 50` or `~/.fleet/log
 - Every tick appends one JSON line to `~/.fleet/logs/burn.jsonl`: `tail -n1 ~/.fleet/logs/burn.jsonl | jq '.profiles[] | {profile, skip_reason, planned_spawns}'`.
 - `journalctl --user -u fleet-burn.service -n 20` prints the same plan as `fleet burn`.
 - A live tick that spawns shows `burn-<id8>` agents on the board and `fleet/burn-<id8>` branches; `fleet burn --review` lists them.
+- When the window closes, the journal prints `burn report for … published: <url>`, the admiral gets the same line, and `~/.fleet/burn-report.json` records the end of the window it covered.

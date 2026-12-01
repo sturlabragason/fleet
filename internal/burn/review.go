@@ -8,6 +8,7 @@ import (
 	"html/template"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -95,6 +96,23 @@ func CollectBurnBranches(ctx context.Context, dir string) ([]BranchSummary, erro
 		})
 	}
 	return branches, nil
+}
+
+// BranchAhead counts branch's commits in dir's repo that none of bases
+// has; gone when the branch no longer exists.
+func BranchAhead(ctx context.Context, dir, branch string, bases []string) (ahead int, gone bool) {
+	if _, err := gitOut(ctx, dir, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch); err != nil {
+		return 0, true
+	}
+	if len(bases) == 0 {
+		return 0, false
+	}
+	out, err := gitOut(ctx, dir, append([]string{"rev-list", "--count", "--no-merges", branch, "--not"}, bases...)...)
+	if err != nil {
+		return 0, false
+	}
+	ahead, _ = strconv.Atoi(strings.TrimSpace(out))
+	return ahead, false
 }
 
 func gitOut(ctx context.Context, dir string, args ...string) (string, error) {

@@ -27,7 +27,9 @@ func cmdBurn(f *fleet.Fleet, args []string) error {
 	asJSON := fs.Bool("json", false, "output JSON")
 	profileFlag := fs.String("profile", "", "check only this profile")
 	review := fs.Bool("review", false, "generate morning Accept/Reject HTML review page for fleet/burn-* branches")
-	outPath := fs.String("out", "", "output path for --review HTML (default: <fleet home>/burn-review.html; - for stdout)")
+	outPath := fs.String("out", "", "output path for --review HTML (default: <fleet home>/burn-review.html; - for stdout); with --report, write the page there instead of publishing it")
+	report := fs.Bool("report", false, "publish the burn report artifact for the burn windows since the last report and tell the admiral its link (ADR-235)")
+	sinceFlag := fs.String("since", "", "with --report: cover the burn windows that end after this (24h, 3d or 2006-01-02); default: since the last report")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -37,6 +39,21 @@ func cmdBurn(f *fleet.Fleet, args []string) error {
 
 	if *review {
 		return runBurnReview(ctx, f.Home, f.Prefs.Burn().Tag, now, *outPath, os.Stdout)
+	}
+	if *report {
+		var since time.Time
+		if *sinceFlag != "" {
+			var err error
+			if since, err = parseSince(*sinceFlag, now); err != nil {
+				return err
+			}
+		}
+		agents, err := f.Refresh()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "fleet burn: warning: board refresh: %v\n", err)
+		}
+		history, _ := runs.Read(f.Home, now.AddDate(0, 0, -30))
+		return runBurnReport(ctx, f, burnReportOpts{since: since, outPath: *outPath}, agents, history, now, os.Stdout)
 	}
 
 	cfg := f.Prefs.Burn()
@@ -125,6 +142,17 @@ func cmdBurn(f *fleet.Fleet, args []string) error {
 	if *tick {
 		if err := burn.AppendLog(f.Home, res); err != nil {
 			fmt.Fprintf(os.Stderr, "fleet burn: warning: %v\n", err)
+		}
+		// A live tick that starts nothing may close a burn window: report it.
+		if len(burn.Spans([]burn.TickResult{res})) == 0 {
+			history, _ = runs.Read(f.Home, now.AddDate(0, 0, -30))
+			var w io.Writer = os.Stdout
+			if *asJSON {
+				w = os.Stderr // keep stdout valid JSON
+			}
+			if err := runBurnReport(ctx, f, burnReportOpts{auto: true}, agents, history, now, w); err != nil {
+				fmt.Fprintf(os.Stderr, "fleet burn: warning: burn report: %v\n", err)
+			}
 		}
 	}
 

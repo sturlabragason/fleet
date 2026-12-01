@@ -113,6 +113,10 @@ func (f *Fleet) parkIdle(as []*board.Agent, now time.Time, m prefs.Memory) {
 // guardName is the sender of the guard's reports to the admiral.
 const guardName = "fleet"
 
+// TellAdmiral is tellAdmiralBox for the main admiral: a notice from fleet
+// itself, such as a published burn report (ADR-235).
+func (f *Fleet) TellAdmiral(text string) { f.tellAdmiralBox(mail.Admiral, text) }
+
 // tellAdmiralBox posts a report from fleet itself to one admiral's inbox
 // and nudges the pane, so an auto-park is never silent (DESIGN §6.7, §6.12).
 func (f *Fleet) tellAdmiralBox(box, text string) {
