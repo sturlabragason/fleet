@@ -63,8 +63,8 @@ func TestRunDispatch(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"info"}, "usage: fleet info <name>"},
-		{[]string{"info", "a", "b"}, "usage: fleet info <name>"},
+		{[]string{"info"}, "usage: fleet info [--json] <name>"},
+		{[]string{"info", "a", "b"}, "usage: fleet info [--json] <name>"},
 		{[]string{"send"}, "usage: fleet send [--force] [--resume] [--now|--queue] <name> \"text\""},
 		{[]string{"send", "--force", "--resume", "a"}, "usage: fleet send [--force] [--resume] [--now|--queue] <name> \"text\""},
 		{[]string{"close"}, "usage: fleet close <name> [--squad]"},
