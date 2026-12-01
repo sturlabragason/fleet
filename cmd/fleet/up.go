@@ -618,7 +618,8 @@ func tmuxCommands(f *fleet.Fleet) [][]string {
 		// so no process runs per click; the overview and admiral leave it alone.
 		// The refresh fires on every pane switch, so it takes the cached path:
 		// an unchanged layout string costs one tmux round trip.
-		{"set-hook", "-g", "pane-focus-in", targetHook + " ; " + wallCmd("refresh")},
+		// An agent pane's focus also shows its while-you-were-away recap (ADR-246).
+		{"set-hook", "-g", "pane-focus-in", targetHook + " ; " + awayHook(f.Exe) + " ; " + wallCmd("refresh")},
 		{"bind-key", "-n", "M-Left", "select-pane", "-L"},
 		{"bind-key", "-n", "M-Right", "select-pane", "-R"},
 		{"bind-key", "-n", "M-Up", "select-pane", "-U"},
@@ -723,6 +724,13 @@ func statusBadge() string {
 // targetHook runs on pane-focus-in: a focused wall pane becomes the target
 // slot (@fleet_target on its window).
 const targetHook = `if-shell -F '#{==:#{@role},wall}' 'set-option -wF @fleet_target "#{pane_id}"'`
+
+// awayHook runs on pane-focus-in: a focused agent pane shows what changed
+// since the user last looked at it, and stamps the look (ADR-246).
+func awayHook(exe string) string {
+	return `if-shell -F '#{&&:#{==:#{@role},wall},#{@fleet_agent}}' "run-shell -b '` +
+		tools.Silent(exe+" away --seen #{@fleet_agent}") + `'"`
+}
 
 // The border-title marks carry palette colours, so they are rebuilt whenever
 // the active palette changes (ADR-55).

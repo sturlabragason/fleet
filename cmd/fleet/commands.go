@@ -361,6 +361,8 @@ var usage = `usage:
                                             set <id> <field> <value> | page [-o f.html] [--publish] (ADR-240)
   fleet day [--since 24h|3d|DATE]           token-free digest: what waits on you, what got done by area,
                                             what is on the board, sessions run outside fleet
+  fleet away [NAME] [--json]                while you were away: Landed, Waits on you, Next per agent since
+                                            you last focused its pane (a focus shows it too; ADR-246)
   fleet changes [--json]                    what's new in fleet: its latest features, newest first (Alt-g)
   fleet version                             the release tag and commit this binary was built from
   fleet logo [--no-anim]                    play the start-up banner again (ADR-171)
@@ -492,6 +494,7 @@ var fleetCmds = map[string]func(f *fleet.Fleet, args []string) error{
 	"trix":       cmdTrix,
 	"bag-o-trix": cmdTrix,
 	"day":        cmdDay,
+	"away":       cmdAway,
 	"adopt":      cmdAdopt,
 	"sessions":   cmdSessions,
 	"ls":         cmdLs,

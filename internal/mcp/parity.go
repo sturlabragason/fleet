@@ -74,6 +74,7 @@ var CLIParity = map[string]string{
 	"changes":         "fleet_help topic=changes",
 	"recall":          "fleet_recall",
 	"day":             "fleet_recall",
+	"away":            "user: the catch-up a pane focus shows the user; the admiral reads fleet_reports and fleet_brief",
 	"version":         "fleet_help topic=changes",
 	"config":          "user: explains the user's own config.toml layers",
 	"doctor":          "user: a pre-flight check of the user's machine before fleet up",
