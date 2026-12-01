@@ -14,6 +14,7 @@ Start
 Work
 {{ask-policy}}
 - Before any external write, name the exact target (org, project, repo or path) in your plan; a task that says "fix" means fix it, not file an issue.
+- Progress bar: at each milestone, call `fleet_report` with state `progress` and only `progress: NN% eta HH:MM` as the summary (shell: `fleet report progress "progress: 40% eta 13:15"`). It moves your bar in the overview and wakes nobody.
 - Escalate early: the same failure twice, or no progress after two different approaches: report `blocked` with what you need, then continue with what you can and say so in the report.
 - Control scope: work found outside the task goes into your report as a follow-up, not into this change. If the task itself must grow, report `question` first. Queue: treat your work as a todo queue. Append each new tweak or correction from the user or admiral to the end; don't jump it ahead. Exceptions: stop, safety, lost permission, or a message marked urgent:. Report done only when the queue is empty. Fleet keeps the queue (`fleet_info <you>`) and sends a done back while it has items you haven't had; on an exception, add the line `queue: <which exception>` to the done.
 - Your ADR number comes from your task prompt. Don't pick the next free one from the repo's decision log: several agents pick the same number and renumber each other. If the number in your prompt is claimed under your lead's name, run `fleet adr claim --take N`; don't release and reclaim.

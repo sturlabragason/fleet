@@ -41,6 +41,7 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 	var agentPanes []tmux.PaneInfo
 	tagged := map[string]string{}
 	taggedNR := map[string]string{}
+	taggedBar := map[string]string{}
 	deadPanes := map[string]tmux.PaneInfo{}
 	for _, p := range panes {
 		if p.Agent != "" {
@@ -55,6 +56,7 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 			agentPanes = append(agentPanes, p)
 			tagged[p.Agent] = p.Status
 			taggedNR[p.Agent] = p.NoReport
+			taggedBar[p.Agent] = p.Progress
 		}
 	}
 	if perr == nil {
@@ -164,6 +166,7 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 		out = b.Sorted()
 		return nil
 	})
+	f.tagBars(out, ids, taggedBar, now)
 	if claimed != nil {
 		if f.DrainSync {
 			f.startQueued(claimed)
@@ -407,6 +410,21 @@ func (f *Fleet) tagNoReport(pane, tag string) {
 		return
 	}
 	f.T.UnsetPaneOption(pane, "@fleet_noreport")
+}
+
+// tagBars sets @fleet_progress, the wall border's progress bar (ADR-237),
+// on each agent pane whose bar changed since it was last set.
+func (f *Fleet) tagBars(as []*board.Agent, ids, tagged map[string]string, now time.Time) {
+	for name, b := range board.Bars(as, now) {
+		id, bar := ids[name], b.String()
+		switch {
+		case id == "" || bar == tagged[name]: // no pane, or unchanged
+		case bar == "":
+			f.T.UnsetPaneOption(id, "@fleet_progress")
+		default:
+			f.T.SetPaneOption(id, "@fleet_progress", bar)
+		}
+	}
 }
 
 // tagPane stores the status on the pane so tmux border formats can show it and

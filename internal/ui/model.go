@@ -23,15 +23,16 @@ import (
 // Model is the overview state.
 type Model struct {
 	be        Backend
-	watch     loopWatch      // notices a stalled event loop (stall.go)
-	still     bool           // the header logo holds still (ADR-173)
-	tick      int            // housekeeping ticks seen, the header logo's frame
-	agents    []*board.Agent // display order: by tier, stable within a tier (tiers.go)
-	tierOf    map[string]int // agent -> tier at the last arrange
-	touched   time.Time      // last key, mouse event, wheel or fold toggle; the order holds still for freezeFor
-	rowOff    int            // first row line shown in tier mode
-	unfold    bool           // idle agents shown instead of behind the fold chip
-	queuePos  map[string]int // queued agent -> 1-based start position
+	watch     loopWatch            // notices a stalled event loop (stall.go)
+	still     bool                 // the header logo holds still (ADR-173)
+	tick      int                  // housekeeping ticks seen, the header logo's frame
+	agents    []*board.Agent       // display order: by tier, stable within a tier (tiers.go)
+	bars      map[string]board.Bar // this frame's progress bars, squads rolled up (ADR-237)
+	tierOf    map[string]int       // agent -> tier at the last arrange
+	touched   time.Time            // last key, mouse event, wheel or fold toggle; the order holds still for freezeFor
+	rowOff    int                  // first row line shown in tier mode
+	unfold    bool                 // idle agents shown instead of behind the fold chip
+	queuePos  map[string]int       // queued agent -> 1-based start position
 	onWall    map[string]bool
 	pinned    map[string]bool
 	teams     map[string]team.Info

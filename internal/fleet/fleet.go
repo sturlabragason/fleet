@@ -798,6 +798,9 @@ func (f *Fleet) notePrompt(name string) {
 	err := f.Store.Update(func(b *board.Board) error {
 		if a, ok := b.Agents[name]; ok {
 			a.PromptAt = now
+			if r := a.Report; r != nil && r.State == "done" && r.At.After(a.TaskAt) {
+				a.TaskAt = now // work after a done is a new task (ADR-237)
+			}
 		}
 		return nil
 	})

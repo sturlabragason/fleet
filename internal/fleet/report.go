@@ -38,10 +38,16 @@ func (f *Fleet) goPlanTick() {
 // auto_close_done, note is "auto-closing" or "not auto-closed: <reason>".
 // A done that leaves the agent's own work behind is refused first (ADR-160):
 // it is filed as progress and the note is fleet's reply to the agent, or as
-// blocked when the agent can't finish it itself.
+// blocked when the agent can't finish it itself. A "progress: NN% eta
+// HH:MM" line sets the agent's progress bar; a progress report that is only
+// that line sets the bar and does nothing else (ADR-237).
 func (f *Fleet) Report(me, state, summary string) (note string, err error) {
 	if err := f.onBoard(me); err != nil {
 		return "", err
+	}
+	prog, hasProg := board.ParseProgress(summary, time.Now())
+	if state == "progress" && board.OnlyProgress(summary) {
+		return ProgressNote, f.setProgress(me, prog) // the bar only: no mail, no wake (ADR-237)
 	}
 	if err := f.answerFromReport(context.Background(), me, state, summary); err != nil { // an Ask box agent's answer (ADR-209)
 		return "", err
@@ -65,6 +71,9 @@ func (f *Fleet) Report(me, state, summary string) (note string, err error) {
 	err = f.Store.Update(func(b *board.Board) error {
 		if a, ok := b.Agents[me]; ok {
 			a.Report = &board.Report{State: state, Summary: sum, At: time.Now()}
+			if hasProg {
+				a.Progress = &prog
+			}
 		}
 		return nil
 	})
@@ -115,6 +124,35 @@ func (f *Fleet) Report(me, state, summary string) (note string, err error) {
 		f.wakeBox(up, m.ID, me, state, line)
 	}
 	return note, nil
+}
+
+// ProgressNote is fleet_report's reply to a bare progress line.
+const ProgressNote = "progress bar updated; nobody woken"
+
+// ReportReply is what fleet_report and `fleet report` print: where the
+// report went, with fleet's note; a refusal or a bar update is the note alone.
+func ReportReply(state, to, note string) string {
+	switch {
+	case Refused(note), note == ProgressNote:
+		return note
+	case note != "":
+		return "reported " + state + " to " + to + " (" + note + ")"
+	}
+	return "reported " + state + " to " + to
+}
+
+// setProgress records an agent's own progress line on the board (ADR-237).
+func (f *Fleet) setProgress(me string, p board.Progress) error {
+	err := f.Store.Update(func(b *board.Board) error {
+		if a, ok := b.Agents[me]; ok {
+			a.Progress = &p
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("record progress: %w", err)
+	}
+	return nil
 }
 
 // staleCheck is how long a claim is honoured before a sweep may take it:

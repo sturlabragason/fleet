@@ -143,14 +143,7 @@ func cmdReport(f *fleet.Fleet, args []string) error {
 	if err != nil {
 		return err
 	}
-	out := "reported " + state + " to the admiral"
-	switch {
-	case fleet.Refused(note):
-		out = note
-	case note != "":
-		out += " (" + note + ")"
-	}
-	fmt.Println(out)
+	fmt.Println(fleet.ReportReply(state, "the admiral", note))
 	return nil
 }
 

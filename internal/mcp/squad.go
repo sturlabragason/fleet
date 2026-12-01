@@ -39,7 +39,7 @@ var squadToolDefs = []tool{
 		"effort":     map[string]any{"type": "string", "enum": []string{"light", "standard", "pro"}, "description": "how much process the agent is given: light (an errand or a quick read-only question), standard (a contained change: plan, build, test, commit), pro (the full playbook, including the pre-merge checklist). Default: pro with a worktree, light without one."},
 		"model":      map[string]any{"type": "string", "description": modelParamDesc("fleet_squad_profiles")}})},
 	{"fleet_squad_profiles", "List the tool profiles fleet_squad_spawn accepts, with their model support; with profile, the models that profile's tool offers.", obj(nil, map[string]any{"profile": str("optional profile: list the models its tool offers (fleet starts the tool's ACP server once, no prompt, no tokens; cached 10 minutes). Without it: every profile, whether it can select a model, and its default.")})},
-	{"fleet_squad_status", "List your squad: name, profile, status, age, what each agent waits for and its last report. Start here.", obj(nil, map[string]any{})},
+	{"fleet_squad_status", "List your squad: name, profile, status, progress bar, age, what each agent waits for and its last report. Start here.", obj(nil, map[string]any{})},
 	{"fleet_squad_info", "Facts about one of your agents: profile, status, dir, task card and its done-check verdict, git state, spend.", obj([]string{"name"}, map[string]any{
 		"name": str("squad agent name")})},
 	{"fleet_squad_peek", "Show the last N lines (default 20, max 80) of one of your agents' screens.", obj([]string{"name"}, map[string]any{
@@ -171,13 +171,14 @@ func (s *Server) squadStatus(me string) string {
 		return "your squad is empty; spawn an agent with fleet_squad_spawn"
 	}
 	var b strings.Builder
-	b.WriteString("name | profile | status | age | waiting_for | report\n")
+	b.WriteString("name | profile | status | progress | age | waiting_for | report\n")
+	bars := board.Bars(ms, time.Now())
 	for _, a := range ms {
 		wf := ""
 		if a.Status == "waiting" || a.Status == "error" || a.Status == "stuck" {
 			wf = s.waitingFor(a)
 		}
-		fmt.Fprintf(&b, "%s | %s | %s | %s | %s | %s\n", a.Name, a.Profile, statusWord(a),
+		fmt.Fprintf(&b, "%s | %s | %s | %s | %s | %s | %s\n", a.Name, a.Profile, statusWord(a), bars[a.Name],
 			time.Since(a.StatusSince).Round(time.Second), wf, reportCell(a))
 	}
 	return b.String()

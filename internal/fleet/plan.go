@@ -386,6 +386,37 @@ func (f *Fleet) PlanStatus(name string) (string, error) {
 			return "", err
 		}
 		out = append(out, s.Summary())
+		if bar := f.planBar(s, time.Now()).String(); bar != "" {
+			out = append(out, "  progress "+bar)
+		}
 	}
 	return strings.Join(out, "\n"), nil
+}
+
+// planBar rolls a plan's tasks up into one bar (ADR-237): a done task is
+// 100%, a pending one a guessed 0%, any other its writer's bar.
+func (f *Fleet) planBar(s *plan.State, now time.Time) board.Bar {
+	agents := f.Store.Load().Agents
+	bs := make([]board.Bar, 0, len(s.Plan.Tasks))
+	for _, t := range s.Plan.Tasks {
+		var b board.Bar
+		ph := plan.Pending
+		if ts := s.Tasks[t.Name]; ts != nil {
+			ph = ts.Phase
+		}
+		switch ph {
+		case plan.Done:
+			b = board.Bar{Known: true, Pct: 100, State: "done"}
+		case plan.Pending: // the zero Bar, which Rollup counts as a guessed 0%
+		default:
+			if a := agents[t.Name]; a != nil {
+				b = a.BarAt(now)
+			}
+			if ph == plan.Blocked {
+				b.Known, b.State = true, "blocked"
+			}
+		}
+		bs = append(bs, b)
+	}
+	return board.Rollup(bs)
 }

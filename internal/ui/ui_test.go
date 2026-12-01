@@ -337,6 +337,27 @@ func TestTargetKeys(t *testing.T) {
 	}
 }
 
+// A tile draws the agent's progress bar on its fourth line, ahead of the
+// task card, and stays its fixed height (ADR-237).
+func TestTileProgressBar(t *testing.T) {
+	zone.NewGlobal()
+	m := New(&fakeBE{}, "")
+	m.Update(tea.WindowSizeMsg{Width: 160, Height: 9})
+	m.Update(m.poll()())
+	a := *m.agents[0]
+	a.PromptAt = m.now().Add(-time.Minute)
+	a.Report = nil
+	a.Card = &board.Card{Goal: "ship the bar"}
+	a.Progress = &board.Progress{Pct: 40, At: m.now()}
+	tile := m.tile(&a, m.cfg.TileW)
+	if plain := ansi.Strip(tile); !strings.Contains(plain, "▓▓▓▓░░░░░░ 40%  ◇ s") {
+		t.Errorf("tile:\n%s", plain)
+	}
+	if strings.Count(tile, "\n") != layout.Default.TileH-1 {
+		t.Error("the bar must not wrap the tile")
+	}
+}
+
 // The agent in the ▶ slot shows ▶ after its name on its card and its chip,
 // and the header names it with the next actions.
 func TestTargetCardAndHeader(t *testing.T) {

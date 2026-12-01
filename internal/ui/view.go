@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"image/color"
 	"runtime/debug"
 	"strings"
 	"time"
@@ -67,6 +68,7 @@ func (m *Model) body() []string {
 
 // tiles is the splash, the tiers, or the card grid and its overflow line.
 func (m *Model) tiles() []string {
+	m.bars = board.Bars(m.agents, m.now())
 	if len(m.agents) == 0 {
 		if m.bgOnEmpty() { // the moving mark fills the pane instead (ADR-176)
 			return nil
@@ -294,10 +296,41 @@ func cardLine(a *board.Agent, w int) string {
 	return lipgloss.NewStyle().Foreground(colIdle).Render(ansi.Truncate(cardMark+" "+text, w, "…"))
 }
 
-// tileRow4 is the tile's fourth line, shared by the subagent dots and the
-// task-card line: dots first, at most half the width when a card wants the
-// rest. "" when the agent has neither.
-func tileRow4(a *board.Agent, w int) string {
+// barOf is the agent's progress bar (ADR-237), with its squad roll-up when
+// tiles() has computed the bars of this frame.
+func (m *Model) barOf(a *board.Agent) board.Bar {
+	if b, ok := m.bars[a.Name]; ok {
+		return b
+	}
+	return a.BarAt(m.now())
+}
+
+// barCell draws a progress bar on a tile: the agent's own word in its status
+// colour, a guess dim (ADR-237). "" when unknown or under BarCells+4 cells.
+func barCell(b board.Bar, col color.Color, w int) string {
+	if !b.Known || w < board.BarCells+4 {
+		return ""
+	}
+	if b.Guess {
+		col = colIdle
+	}
+	return lipgloss.NewStyle().Foreground(col).Render(ansi.Truncate(b.String(), w, ""))
+}
+
+// tileRow4 is the tile's fourth line: the progress bar, then the subagent
+// dots and the task-card line, dots at most half of what the bar leaves
+// when a card wants the rest. "" when the agent has none of them.
+func tileRow4(a *board.Agent, bar string, w int) string {
+	if bar != "" {
+		w -= ansi.StringWidth(bar) + 2
+		if w < 4 {
+			return bar
+		}
+		if rest := tileRow4(a, "", w); rest != "" {
+			return bar + "  " + rest
+		}
+		return bar
+	}
 	dotW := w
 	if a.Card != nil {
 		dotW = w / 2
@@ -396,7 +429,7 @@ func (m *Model) tile(a *board.Agent, tw int) string {
 		l3 = lipgloss.NewStyle().Foreground(colIdle).Render(shorten(a.Goal, inner))
 	}
 	text := l1 + "\n" + l2 + "\n" + l3
-	if l4 := tileRow4(a, inner); l4 != "" {
+	if l4 := tileRow4(a, barCell(m.barOf(a), col, inner), inner); l4 != "" {
 		text += "\n" + l4
 	}
 	body := lipgloss.NewStyle().Width(inner+2).Padding(0, 1).Render(text)

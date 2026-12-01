@@ -136,6 +136,13 @@ type Agent struct {
 	// Estimate is the wall-clock forecast made at its start (ADR-208); the
 	// run ledger keeps it next to the actual.
 	Estimate *Estimate `json:"estimate,omitempty"`
+	// Progress is the agent's own latest "progress: NN% eta HH:MM" line
+	// (ADR-237); BarAt guesses from Estimate when it is older than the task.
+	Progress *Progress `json:"progress,omitempty"`
+	// TaskAt is when its current task began: the first prompt after a done
+	// report; zero means the task it was created with (ADR-237). PromptAt
+	// moves on every send, so it can't tell a new task from a nudge.
+	TaskAt time.Time `json:"task_at,omitzero"`
 	// Driver is "acp" for an agent run under `fleet acp-host` (DESIGN §7d,
 	// ADR-74); "" is the tmux driver, which every agent had before it.
 	Driver string `json:"driver,omitempty"`

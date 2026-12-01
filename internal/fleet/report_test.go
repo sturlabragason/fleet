@@ -67,6 +67,30 @@ func TestReportSurvivesRefresh(t *testing.T) {
 	}
 }
 
+// A bare progress line moves the bar and mails nobody; a progress line in
+// a fuller report is recorded too, next to the report (ADR-237).
+func TestReportProgressLine(t *testing.T) {
+	f, _ := mailFleet(t)
+	note, err := f.Report("a", "progress", "progress: 40% eta 25m")
+	if err != nil || note != ProgressNote {
+		t.Fatalf("note %q, err %v", note, err)
+	}
+	a := f.Store.Load().Agents["a"]
+	if a.Progress == nil || a.Progress.Pct != 40 || a.Progress.ETA.IsZero() || a.Report != nil {
+		t.Fatalf("progress %+v, report %+v", a.Progress, a.Report)
+	}
+	if ms := f.Mail().Peek(mail.Admiral); len(ms) != 0 {
+		t.Fatalf("bar update mailed the admiral: %+v", ms)
+	}
+	if _, err := f.Report("a", "progress", "tests written\nprogress: 70%"); err != nil {
+		t.Fatal(err)
+	}
+	a = f.Store.Load().Agents["a"]
+	if a.Progress.Pct != 70 || a.Report == nil || len(f.Mail().Peek(mail.Admiral)) != 1 {
+		t.Fatalf("progress %+v, report %+v", a.Progress, a.Report)
+	}
+}
+
 func TestAdmiralIsReservedName(t *testing.T) {
 	for _, n := range []string{"admiral", "supervisor"} {
 		if validName(n) {

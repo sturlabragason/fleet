@@ -57,7 +57,7 @@ func modelParamDesc(profilesTool string) string {
 var toolDefs = slices.Concat(baseToolDefs, cliToolDefs, []tool{instructionsToolDef, routeToolDef}, admiralToolDefs, []tool{waitToolDef})
 
 var baseToolDefs = []tool{
-	{"fleet_status", "List all agents: name, team, profile, driver (acp or tmux), status, running subagents, on_wall, age, spend so far, what it waits for, and where it runs (a where column, local or cluster:<context>, once an agent runs off this machine). Ends with the fleet-wide spend. Start here. plan=NAME shows that plan's tasks instead (\"*\": every plan, ADR-203).", obj(nil, map[string]any{
+	{"fleet_status", "List all agents: name, team, profile, driver (acp or tmux), status, progress (a 10-cell bar, percent and ETA: the agent's own progress line, or ≈ a guess from the run ledger; Σ a leader's squad roll-up, ADR-237), running subagents, on_wall, age, spend so far, what it waits for, and where it runs (a where column, local or cluster:<context>, once an agent runs off this machine). Ends with the fleet-wide spend. Start here. plan=NAME shows that plan's tasks instead (\"*\": every plan, ADR-203).", obj(nil, map[string]any{
 		"plan": str("a plan name to show its tasks, or \"*\" for every plan")})},
 	{"fleet_peek", "Show the last N lines (default 20, max 80) of one agent's screen, without box borders and blank runs (raw=true: as captured). last_message=true returns the agent's last reply from its session log instead. summary=true returns about 5 lines from a cheap model (what it is doing, what it waits for, any error) and costs a model call, so prefer it over long screens and don't poll it. Peek only for detail; fleet_info has the facts.", obj([]string{"name"}, map[string]any{
 		"name": str("agent name"), "lines": map[string]any{"type": "integer", "description": "lines to return (default 20, max 80)"},
@@ -603,7 +603,7 @@ func (s *Server) status() (string, error) {
 	var b strings.Builder
 	teams := s.F.Teams.ByAgent()
 	many := len(s.F.AdmiralNames()) > 1 // several admirals: say whose each agent is (§6.12)
-	b.WriteString("name | team | squad | profile | driver | status | subagents | wall | age | spend | waiting_for | report")
+	b.WriteString("name | team | squad | profile | driver | status | progress | subagents | wall | age | spend | waiting_for | report")
 	if many {
 		b.WriteString(" | admiral")
 	}
@@ -614,6 +614,7 @@ func (s *Server) status() (string, error) {
 	b.WriteString("\n")
 	var total spend.Spend
 	queues := fleet.QueueCounts()
+	bars := board.Bars(as, time.Now())
 	for _, a := range as {
 		wf := ""
 		if a.Status == "waiting" || a.Status == "error" || a.Status == "stuck" {
@@ -650,7 +651,7 @@ func (s *Server) status() (string, error) {
 		case "user":
 			st += " (no report, the user's: don't send)"
 		}
-		fmt.Fprintf(&b, "%s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s", a.Name, teams[a.Name].Team, squadCell(s.F, a), a.Profile, a.DriverName(), st, sub, w, time.Since(a.StatusSince).Round(time.Second), sp, wf, reportCell(a))
+		fmt.Fprintf(&b, "%s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s", a.Name, teams[a.Name].Team, squadCell(s.F, a), a.Profile, a.DriverName(), st, bars[a.Name], sub, w, time.Since(a.StatusSince).Round(time.Second), sp, wf, reportCell(a))
 		if many {
 			fmt.Fprintf(&b, " | %s", s.F.OwnerOf(a.Name))
 		}
