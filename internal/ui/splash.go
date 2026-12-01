@@ -11,7 +11,7 @@ import (
 
 // splash is the empty overview: the largest mark that fits, centred.
 func (m *Model) splash() []string {
-	avail := max(m.h-1, 1)
+	avail := max(m.bodyH(), 1)
 	s, ok := logo.Fit(m.w, avail)
 	if !ok {
 		return nil

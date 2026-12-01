@@ -110,3 +110,35 @@ func countLines(t *testing.T, path string) int {
 	}
 	return n
 }
+
+func TestTailEvents(t *testing.T) {
+	dir := t.TempDir()
+	s := NewStore(dir)
+	if evs, off, err := s.TailEvents(0); err != nil || len(evs) != 0 || off != 0 {
+		t.Fatalf("missing file: %v %d %v", evs, off, err)
+	}
+	now := time.Now()
+	s.AppendEvent(Event{Time: now, Agent: "a1", Kind: KindMerge})
+	evs, off, err := s.TailEvents(0)
+	if err != nil || len(evs) != 1 || evs[0].Agent != "a1" {
+		t.Fatalf("first read: %v %v", evs, err)
+	}
+	path := filepath.Join(dir, EventsFile)
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.WriteString(`{"agent":"a2","kind":"merge"`); err != nil { // a line still being written
+		t.Fatal(err)
+	}
+	f.Close()
+	if evs, off2, _ := s.TailEvents(off); len(evs) != 0 || off2 != off {
+		t.Fatalf("partial line read: %v, offset %d -> %d", evs, off, off2)
+	}
+	if err := os.WriteFile(path, []byte(`{"agent":"a3","kind":"merge"}`+"\n"), 0o644); err != nil { // rotated: shorter
+		t.Fatal(err)
+	}
+	if evs, _, _ := s.TailEvents(off + 100); len(evs) != 1 || evs[0].Agent != "a3" {
+		t.Fatalf("after rotation: %v", evs)
+	}
+}

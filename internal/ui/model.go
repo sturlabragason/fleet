@@ -58,6 +58,8 @@ type Model struct {
 	ans       *answerView // r: answering one agent's prompt, over everything else
 	tp        *themePick  // T: the theme picker above the tiles (ADR-175)
 	bg        backdrop    // the flowing mark behind the tiles (ADR-176)
+	juice     juice       // landing flash and today's count (ADR-247, juice.go)
+	radarOff  bool        // v: the workstream radar strip hidden (ADR-249, radar.go)
 
 	themes *theme.Reloader // live reload of the theme files (ADR-201)
 }
@@ -74,6 +76,7 @@ type agentsMsg struct {
 	adms    []AdmiralInfo
 	badgeBy string
 	ext     []any // extPoll's result
+	events  eventBatch
 	err     error
 }
 
@@ -94,13 +97,17 @@ type infoMsg string
 func New(be Backend, stateDir string) *Model {
 	m := &Model{be: be, onWall: map[string]bool{}, stateDir: stateDir, cfg: layout.Default, now: time.Now}
 	m.watch.origin = time.Now()
+	if stateDir != "" {
+		m.juice.tail = &eventTail{store: board.NewStore(stateDir)}
+	}
 	if b, err := os.ReadFile(filepath.Join(stateDir, "ui.json")); err == nil {
 		var s struct {
 			Selected string
 			BgPaused bool
+			RadarOff bool
 		}
 		if json.Unmarshal(b, &s) == nil {
-			m.sel, m.bg.paused = s.Selected, s.BgPaused
+			m.sel, m.bg.paused, m.radarOff = s.Selected, s.BgPaused, s.RadarOff
 		}
 	}
 	return m
@@ -118,14 +125,15 @@ func (m *Model) saveCursor() {
 	b, _ := json.Marshal(struct {
 		Selected string
 		BgPaused bool `json:",omitempty"`
-	}{m.sel, m.bg.paused})
+		RadarOff bool `json:",omitempty"`
+	}{m.sel, m.bg.paused, m.radarOff})
 	if err := os.WriteFile(filepath.Join(m.stateDir, "ui.json"), b, 0o644); err != nil {
 		logx.For("ui").Warn("selection not saved", "err", err)
 	}
 }
 
 func (m *Model) poll() tea.Cmd {
-	be := m.be
+	be, tail := m.be, m.juice.tail
 	return func() tea.Msg {
 		if pb, ok := be.(PollBackend); ok {
 			be = pb.ForPoll()
@@ -144,7 +152,7 @@ func (m *Model) poll() tea.Cmd {
 		if ob, ok := be.(OfflineBackend); ok {
 			off = ob.OfflineSince()
 		}
-		return agentsMsg{ext: extPoll(be), offline: off, adms: adms, badgeBy: by, agents: as, onWall: be.OnWall(), pinned: be.Pinned(), teams: be.Teams(), target: be.Target(), supCtx: [2]string{l, c}, reports: be.Reports(), err: err}
+		return agentsMsg{events: tail.next(), ext: extPoll(be), offline: off, adms: adms, badgeBy: by, agents: as, onWall: be.OnWall(), pinned: be.Pinned(), teams: be.Teams(), target: be.Target(), supCtx: [2]string{l, c}, reports: be.Reports(), err: err}
 	}
 }
 
@@ -214,7 +222,7 @@ func (m *Model) Update(msg tea.Msg) (_ tea.Model, cmd tea.Cmd) {
 		if m.wv != nil {
 			more = m.loadWaits()
 		}
-		return m, tea.Batch(pollLater(), m.syncSupCtx(msg.supCtx), more)
+		return m, tea.Batch(pollLater(), m.syncSupCtx(msg.supCtx), more, m.applyEvents(msg.events))
 	case waitsMsg:
 		if m.wv != nil {
 			m.wv.set(msg)
@@ -234,6 +242,7 @@ func (m *Model) Update(msg tea.Msg) (_ tea.Model, cmd tea.Cmd) {
 		if !m.still {
 			m.tick++
 		}
+		m.juiceTick()
 		if m.msg != "" && m.now().Sub(m.msgAt) >= msgTTL {
 			m.msg = ""
 		}
@@ -285,7 +294,7 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 		}
 		if m.help != nil {
 			m.help.Scroll(step)
-		} else if tv, ok := m.tiers(); ok && ms.Y > tv.g.Top { // over the row area (below the header and cards)
+		} else if tv, ok := m.tiers(); ok && ms.Y-m.top() >= tv.g.Top { // over the row area (below the header and cards)
 			m.scrollRows(tv, step)
 		}
 		return nil
@@ -435,6 +444,10 @@ func (m *Model) key(k string) tea.Cmd {
 		return m.openThemes()
 	case "z":
 		return m.togglePause()
+	case "v":
+		m.radarOff = !m.radarOff
+		m.saveCursor()
+		m.reveal()
 	case "r":
 		return m.openAnswer(m.selName())
 	case "left", "h":

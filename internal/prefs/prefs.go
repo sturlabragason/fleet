@@ -125,6 +125,7 @@ type Prefs struct {
 	maxWorking   int
 	theme        string
 	still        bool
+	landSound    string // [defaults] landing_sound: the file to play, "" = off (ADR-247)
 	profile      string
 	admiral      string
 	admiralMax   int
@@ -209,6 +210,30 @@ func (p *Prefs) Theme() string {
 // (reduced motion, ADR-171). Unset is true.
 func (p *Prefs) Animation() bool { return p == nil || !p.still }
 
+// DefaultLandingSound is what landing_sound = true plays (ADR-247).
+const DefaultLandingSound = "/usr/share/sounds/freedesktop/stereo/complete.oga"
+
+// LandingSound is [defaults] landing_sound: the sound file the overview
+// plays when an agent's work lands, "" when off (the default; ADR-247).
+func (p *Prefs) LandingSound() string {
+	if p == nil {
+		return ""
+	}
+	return p.landSound
+}
+
+// landingSound reads landing_sound: true is the default file, a string is
+// a file, false or unset is off.
+func landingSound(sec map[string]conf.Value) string {
+	if v, ok := conf.Bool(sec, "landing_sound"); ok {
+		if v {
+			return DefaultLandingSound
+		}
+		return ""
+	}
+	return strings.TrimSpace(conf.Str(sec, "landing_sound"))
+}
+
 // DefaultProfile is [defaults] profile: the tool profile a fleet_spawn or
 // fleet_squad_spawn uses when the call names none. "" = unset, the call
 // must name one.
@@ -241,6 +266,7 @@ func Load() (*Prefs, error) {
 		if v, ok := conf.Bool(sec, "animation"); ok {
 			p.still = !v
 		}
+		p.landSound = landingSound(sec)
 		p.profile = strings.TrimSpace(conf.Str(sec, "profile"))
 		if p.agentMail, err = parseAgentMail(sec); err != nil {
 			return nil, fmt.Errorf("%s: %w", path, err)

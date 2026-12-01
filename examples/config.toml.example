@@ -24,6 +24,11 @@
 # FLEET_NO_ANIM. The banner is also off in CI, inside tmux and when the
 # output is not a terminal.
 # animation = true
+# Sound when an agent's work lands (a merge or a passed done-check, ADR-247),
+# played with pw-play or paplay ([integrations.sound] or FLEET_SOUND pick
+# another player). true plays the freedesktop "complete" sound, a path plays
+# that file. Off by default.
+# landing_sound = true
 # Tool profile for fleet_spawn and fleet_squad_spawn calls that name none
 # (see `fleet profiles`). Unset: claude-copilot, whatever tool the admiral runs.
 # Re-read on every spawn. The spawn reply always names the profile and model.

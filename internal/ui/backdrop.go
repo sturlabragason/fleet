@@ -168,9 +168,9 @@ func (m *Model) frame(draw func() string) string {
 			m.bg.baseW = m.w
 			m.bg.baseFull = fullGlass
 			m.bg.base = m.bg.base[:0]
-			r := 0
+			r, top := 0, m.top() // the header and radar strip get no backdrop
 			for l := range strings.SplitSeq(raw, "\n") {
-				if r == 0 {
+				if r < top {
 					m.bg.base = append(m.bg.base, logo.BackdropLine{Raw: l})
 				} else {
 					m.bg.base = append(m.bg.base, logo.ParseBackdropLine(l, m.w, fullGlass))

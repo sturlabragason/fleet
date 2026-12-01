@@ -8,6 +8,8 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-01
 
+- When an agent's work lands (fleet merge or a passed done-check), its overview card flashes green for a moment with `✔ landed`, and the header counts `N landed today`. Set `landing_sound = true` under `[defaults]` for a short chime too; `animation = false` keeps the card still (ADR-247).
+- The overview has a workstream radar under its header: one cell per repo, how busy it is (`▓` working, `▒` active in the last 15 min, `░` in the last hour) and how many agents there wait on you. `v` hides or shows it (ADR-249).
 - `fleet capture` tells the admiral something from any window: bound to a desktop hotkey (docs/keys.md) it pops a one-line prompt (fuzzel, rofi, wofi, zenity or kdialog), and the line reaches the admiral when its turn ends, never over what you are typing; every line is kept in `~/.fleet/capture.log` (ADR-250).
 - `fleet burst` starts a focus burst that counts up in the overview header with no fixed length; `fleet burst stop` prints what landed, what was answered and who was spawned in it, read from fleet's records with no model call (ADR-248).
 - Focus an agent's pane and the status line tells you what happened while you were away: what landed, what waits on you and what is next, only when something is new; `fleet away` lists it for every agent (ADR-246).

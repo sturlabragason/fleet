@@ -42,7 +42,11 @@ func (m *Model) render() (out string) {
 	if m.w == 0 {
 		return "loading…"
 	}
-	return m.frame(func() string { return zone.Scan(m.fitPane(append([]string{m.header()}, m.body()...))) })
+	top := []string{m.header()}
+	if m.radarShown() {
+		top = append(top, m.radarLine())
+	}
+	return m.frame(func() string { return zone.Scan(m.fitPane(append(top, m.body()...))) })
 }
 
 // body is everything below the header: the help overlay, the tiers, or the
@@ -111,7 +115,7 @@ func (m *Model) fitPane(blocks []string) string {
 	// The frame is exactly m.h lines: no trailing newline (a full pane would
 	// push the header off the top) and no overflow (bubbletea would drop the
 	// top lines, header first). An over-tall frame loses its bottom rows --
-	// the "+N hidden" or "↓ more" line -- so body() must keep inside m.h-1.
+	// the "+N hidden" or "↓ more" line -- so body() must keep inside bodyH.
 	return strings.Join(lines[:max(min(len(lines), m.h), 1)], "\n")
 }
 
@@ -119,7 +123,7 @@ func (m *Model) fitPane(blocks []string) string {
 // viewer (keys.Viewer): two columns when the pane is wide, scrolling (↑↓,
 // PgUp/PgDn, wheel) when it is still too tall, / to filter.
 func (m *Model) helpOverlay() string {
-	avail := max(m.h-1, 1)
+	avail := max(m.bodyH(), 1)
 	lines := m.help.Render(m.w, avail, keys.Themed())
 	bw := 0
 	for i, l := range lines {
@@ -153,7 +157,8 @@ func (m *Model) header() string {
 	if !m.offline.IsZero() { // steady text, no age ticking (ADR-110)
 		badge = "  " + offlineMark + " offline since " + m.offline.Format("15:04") + badge
 	}
-	room := m.w - ansi.StringWidth(name) - ansi.StringWidth(h) - ansi.StringWidth(badge) - 2
+	landed := m.landedBadge()
+	room := m.w - ansi.StringWidth(name) - ansi.StringWidth(h) - ansi.StringWidth(badge) - ansi.StringWidth(landed) - 2
 	var hint string
 	switch {
 	case m.msg != "":
@@ -168,7 +173,7 @@ func (m *Model) header() string {
 	default:
 		hint = idle.Render("  " + keys.Hint(keys.ScopeOverview, room))
 	}
-	rest := lipgloss.NewStyle().Bold(true).Render(h) + badgeStyle.Render(badge) + hint
+	rest := lipgloss.NewStyle().Bold(true).Render(h) + badgeStyle.Render(badge) + landed + hint
 	return ansi.Truncate(name+rest, m.w, "…")
 }
 
@@ -310,7 +315,7 @@ func tileRow4(a *board.Agent, bar string, w int) string {
 
 // grid is the card layout for the current pane and agent count.
 func (m *Model) grid() layout.TileGrid {
-	return m.cfg.Tiles(m.w, m.h-1, len(m.agents))
+	return m.cfg.Tiles(m.w, m.bodyH(), len(m.agents))
 }
 
 // tile is a small card, tw wide.
@@ -329,6 +334,9 @@ func (m *Model) tileSized(a *board.Agent, tw, th int) string {
 	bc := col
 	if a.Name == m.sel {
 		bc = cursorColor(col)
+	}
+	if m.flashing(a.Name) { // landed (ADR-247): double wins over the cursor's thick border
+		border, bc = lipgloss.DoubleBorder(), colWorking
 	}
 	wall := ""
 	if m.onWall[a.Name] {
@@ -387,6 +395,9 @@ func (m *Model) tileSized(a *board.Agent, tw, th int) string {
 		l2 = ansi.Truncate(ts.Render(tn)+rest, inner, "…")
 	}
 	l1 = chip + l1
+	if m.flashing(a.Name) {
+		l2 = lipgloss.NewStyle().Foreground(colWorking).Bold(true).Render("✔ landed")
+	}
 	text := l1 + "\n" + l2 + "\n"
 	if n := th - 4; n >= richRows {
 		text += strings.Join(m.richLines(a, inner, n, col), "\n")

@@ -465,6 +465,9 @@ func cmdUI(f *fleet.Fleet) error {
 	ctx, stop := context.WithCancel(context.Background())
 	go re.run(ctx, watch.StopEvery)
 	go m.WatchLoop(ctx, 2*time.Second) // a frozen overview logs its stacks
+	if file := f.Prefs.LandingSound(); file != "" { // ADR-247
+		m.SetLandingSound(func() { ui.PlaySound(ctx, file) })
+	}
 	runExtUI(ctx, f)
 	_, err := p.Run()
 	stop()

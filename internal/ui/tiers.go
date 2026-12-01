@@ -177,14 +177,14 @@ type tierView struct {
 // the pane is too short (cards and the chips line, as before).
 func (m *Model) tiers() (tv tierView, ok bool) {
 	n := len(m.agents)
-	if !m.cfg.Tiered(m.w, m.h-1, n) {
+	if !m.cfg.Tiered(m.w, m.bodyH(), n) {
 		return tv, false
 	}
 	urgent := 0
 	for urgent < n && m.tierOf[m.agents[urgent].Name] < tierRest {
 		urgent++
 	}
-	tv.g = m.cfg.Tiers(m.w, m.h-1, urgent)
+	tv.g = m.cfg.Tiers(m.w, m.bodyH(), urgent)
 	tv.cards = m.agents[:tv.g.Cards]
 	rest := m.agents[tv.g.Cards:]
 	var keep []string

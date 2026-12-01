@@ -2,9 +2,11 @@ package board
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -162,4 +164,47 @@ func (s *Store) ReadEvents(since time.Time) ([]Event, error) {
 		}
 	}
 	return out, nil
+}
+
+// TailEvents returns the complete lines of events.jsonl from byte offset
+// off on, and the offset to pass next time. A file shorter than off was
+// rotated, so it reads the new file from the start. A missing file is no
+// events; a partial last line waits for the next call (ADR-247).
+func (s *Store) TailEvents(off int64) ([]Event, int64, error) {
+	f, err := os.Open(filepath.Join(s.Dir, EventsFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, 0, nil
+	}
+	if err != nil {
+		return nil, off, fmt.Errorf("open events: %w", err)
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return nil, off, fmt.Errorf("stat events: %w", err)
+	}
+	if st.Size() < off {
+		off = 0
+	}
+	if st.Size() == off {
+		return nil, off, nil
+	}
+	buf := make([]byte, st.Size()-off)
+	n, err := f.ReadAt(buf, off)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return nil, off, fmt.Errorf("read events: %w", err)
+	}
+	buf = buf[:n]
+	end := bytes.LastIndexByte(buf, '\n')
+	if end < 0 {
+		return nil, off, nil
+	}
+	var out []Event
+	for line := range bytes.SplitSeq(buf[:end], []byte{'\n'}) {
+		var e Event
+		if json.Unmarshal(line, &e) == nil {
+			out = append(out, e)
+		}
+	}
+	return out, off + int64(end) + 1, nil
 }

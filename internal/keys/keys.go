@@ -131,6 +131,8 @@ var Bindings = []Binding{
 		Desc: "colour theme: ↑↓ previews, ⏎ saves, Esc undoes"},
 	{Group: Overview, Key: "z",
 		Desc: "pause or resume the moving mark"},
+	{Group: Overview, Key: "v",
+		Desc: "show or hide the workstream radar strip"},
 	{Group: Overview, Key: "q", Top: 9,
 		Desc: "quit the overview"},
 	{Group: Waits, Key: "↑↓ / jk",
