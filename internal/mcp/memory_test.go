@@ -52,7 +52,7 @@ func callText(t *testing.T, s *Server, name string, a map[string]any) (string, b
 	return m["content"].([]map[string]any)[0]["text"].(string), m["isError"].(bool)
 }
 
-const warnTail = "save anything pending with fleet_note, then call fleet_handoff]"
+const warnTail = "save anything pending with fleet_note, then call fleet_admiral action=handoff]"
 
 func TestContextWarning(t *testing.T) {
 	s, pct, _ := memServer(t)

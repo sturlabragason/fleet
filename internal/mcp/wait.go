@@ -241,7 +241,7 @@ func CheckSenders(f *fleet.Fleet, me string, names []string) error {
 
 // Where each caller reads the full text of what fleet_wait announced.
 const (
-	waitReadAdmiral = "fleet_reports reads reports, fleet_inbox other messages"
+	waitReadAdmiral = "fleet_reports reads reports, fleet_mail action=inbox other messages"
 	waitReadLeader  = "fleet_squad_reports shows reports, fleet_inbox reads them"
 	waitReadAgent   = "fleet_inbox reads them"
 )

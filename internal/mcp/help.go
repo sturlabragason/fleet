@@ -147,14 +147,16 @@ func shortTools(defs []tool) []tool {
 // tools as servedDefs words them for this client and [confirm].
 func (s *Server) helpCall(raw json.RawMessage) (string, error) {
 	if s.Agent != "" {
-		return help(s.agentTools(), raw)
+		return help(s.agentTools(), nil, raw)
 	}
 	defs, _ := s.servedDefs(prefs.Confirm("close"))
-	return help(defs, raw)
+	return help(collapse(defs, func(t tool) tool { return t }), defs, raw)
 }
 
-// help answers fleet_help from defs, the full definitions this server serves.
-func help(defs []tool, raw json.RawMessage) (string, error) {
+// help answers fleet_help from defs, the full definitions this server
+// lists, and aliases, the grouped tools' members (ADR-242), which it
+// answers for but does not index.
+func help(defs, aliases []tool, raw json.RawMessage) (string, error) {
 	var a struct {
 		Tool string `json:"tool"`
 	}
@@ -170,11 +172,12 @@ func help(defs []tool, raw json.RawMessage) (string, error) {
 		}
 		return b.String(), nil
 	}
-	i := slices.IndexFunc(defs, func(t tool) bool { return t.Name == a.Tool })
+	all := slices.Concat(defs, aliases)
+	i := slices.IndexFunc(all, func(t tool) bool { return t.Name == a.Tool })
 	if i < 0 {
 		return "", fmt.Errorf("no tool %q here: fleet_help without tool lists yours", a.Tool)
 	}
-	return helpText(defs[i]), nil
+	return helpText(all[i]), nil
 }
 
 // helpText is one tool's full description and parameters.

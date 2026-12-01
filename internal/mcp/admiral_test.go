@@ -67,7 +67,7 @@ func TestExternalAdmiral(t *testing.T) {
 	if *resets != 0 || swaps != 0 {
 		t.Errorf("resets %d swaps %d, want none", *resets, swaps)
 	}
-	if st, _ := callText(t, s, "fleet_status", nil); !strings.HasPrefix(st, "admiral desktop: external") || strings.Contains(st, "fleet_handoff]") {
+	if st, _ := callText(t, s, "fleet_status", nil); !strings.HasPrefix(st, "admiral desktop: external") || strings.Contains(st, "action=handoff]") {
 		t.Errorf("status: %q", st)
 	}
 	if s.instructions() != ExternalPointer || !strings.Contains(s.currentInstructions(nil), Instructions) {

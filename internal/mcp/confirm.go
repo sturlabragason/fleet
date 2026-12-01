@@ -184,8 +184,8 @@ func (n nativeTool) MarshalJSON() ([]byte, error) {
 	return json.Marshal(m)
 }
 
-// listTools is the admiral's tools/list: servedDefs, shortened (ADR-239),
-// with the nativeGated tools of a nativePrompt client carrying
+// listTools is the admiral's tools/list: servedDefs, shortened (ADR-239)
+// and grouped (ADR-242), with the nativeGated tools of a nativePrompt client carrying
 // requiresUserInteraction.
 func (s *Server) listTools() []any {
 	asks := prefs.Confirm("close")
@@ -193,9 +193,10 @@ func (s *Server) listTools() []any {
 	// longer gated by its prompt, even after close confirmation is back on.
 	s.unmarked = map[string]bool{"fleet_close": !asks}
 	defs, marked := s.servedDefs(asks)
+	defs = collapse(defs, shortTool)
 	out := make([]any, len(defs))
 	for i, t := range defs {
-		if t = shortTool(t); marked[t.Name] {
+		if marked[t.Name] {
 			out[i] = nativeTool{t}
 		} else {
 			out[i] = t

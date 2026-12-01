@@ -43,15 +43,15 @@ func (s *Server) teamScope(team string) error {
 
 var admiralToolDefs = []tool{
 	{"fleet_handover", "Give one of your agents (and, for a leader, its squad) to another admiral. Its unread reports go with it (its latest report if you read them all), and the receiver is woken with a handover notice that carries your note; no access grant needed. A note becomes an open ask for the receiver. You can give away only your own agents; taking one is the user's call.", obj([]string{"name", "to"}, map[string]any{
-		"name": str("agent name"), "to": str("admiral name, see fleet_admirals"), "note": str("optional: what the receiver needs to know or decide (open questions, context)")})},
-	{"fleet_handover_request", "Ask the admiral that owns an agent to hand it to you: mails its inbox; it approves with fleet_handover (or the user does). Moves nothing by itself.", obj([]string{"name"}, map[string]any{
+		"name": str("agent name"), "to": str("admiral name"), "note": str("optional: what the receiver needs to know or decide (open questions, context)")})},
+	{"fleet_handover_request", "Ask the admiral that owns an agent to hand it to you: mails its inbox; it approves with fleet_admiral action=give (or the user does). Moves nothing by itself.", obj([]string{"name"}, map[string]any{
 		"name": str("agent name")})},
-	{"fleet_admirals", "List the admirals on this fleet: name, profile, how many agents each owns, and your access with each. Admirals other than you may be reached with fleet_msg_send.", obj(nil, map[string]any{})},
-	{"fleet_msg_send", "Message another admiral (not an agent), or \"*\" for every admiral you may message. Under agent_mail = team or ask you need access first (fleet_access_request). Max 8 KB.", obj([]string{"to", "text"}, map[string]any{
+	{"fleet_admirals", "List the admirals on this fleet: name, profile, how many agents each owns, and your access with each. Admirals other than you may be reached with fleet_mail action=send.", obj(nil, map[string]any{})},
+	{"fleet_msg_send", "Message another admiral (not an agent), or \"*\" for every admiral you may message. Under agent_mail = team or ask you need access first (fleet_mail action=request). Max 8 KB.", obj([]string{"to", "text"}, map[string]any{
 		"to": str("admiral name or *"), "text": str("message text")})},
 	{"fleet_inbox", "Read your unread messages from other admirals and access requests (marks them read; reports stay unread), or with all=true the last N.", obj(nil, map[string]any{
 		"all": map[string]any{"type": "boolean", "description": "show the last N messages, read or not"}, "limit": map[string]any{"type": "integer", "description": "N for all=true (default 20)"}})},
-	{"fleet_access_request", "Ask another admiral for access to message each other (when fleet_admirals does not show it as free).", obj([]string{"to", "reason"}, map[string]any{
+	{"fleet_access_request", "Ask another admiral for access to message each other (when fleet_admiral action=list does not show it as free).", obj([]string{"to", "reason"}, map[string]any{
 		"to": str("admiral name"), "reason": str("why you need to talk, one line")})},
 	{"fleet_access_respond", "Grant or deny another admiral's pending access request to you.", obj([]string{"from", "decision"}, map[string]any{
 		"from": str("admiral that asked"), "decision": map[string]any{"type": "string", "enum": []string{"grant", "deny"}}})},
@@ -69,7 +69,7 @@ func (s *Server) admiralCall(name string, a args) (string, error) {
 		if field == "" {
 			field = "to"
 		}
-		return "", fmt.Errorf("%s is required: name an admiral (fleet_admirals)", field)
+		return "", fmt.Errorf("%s is required: name an admiral (fleet_admiral action=list)", field)
 	}
 	switch name {
 	case "fleet_handover":
@@ -89,7 +89,7 @@ func (s *Server) admiralCall(name string, a args) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		return fmt.Sprintf("asked admiral %s for %s; it approves with fleet_handover, or the user does", owner, a.Name), nil
+		return fmt.Sprintf("asked admiral %s for %s; it approves with fleet_admiral action=give, or the user does", owner, a.Name), nil
 	case "fleet_admirals":
 		return s.admirals(), nil
 	case "fleet_msg_send":
@@ -131,7 +131,7 @@ func (s *Server) admiralCall(name string, a args) (string, error) {
 }
 
 // handoverBrief is fleet_brief's "Handovers": the unread handover
-// notices and requests, open until fleet_inbox reads them (ADR-185); "" when none.
+// notices and requests, open until fleet_mail action=inbox reads them (ADR-185); "" when none.
 func (s *Server) handoverBrief() string {
 	var b strings.Builder
 	for _, m := range s.F.Mail().PeekMsgs(s.box()) {
@@ -142,7 +142,7 @@ func (s *Server) handoverBrief() string {
 	if b.Len() == 0 {
 		return ""
 	}
-	return "## Handovers (open until fleet_inbox reads them)\n" + b.String() + "\n"
+	return "## Handovers (open until fleet_mail action=inbox reads them)\n" + b.String() + "\n"
 }
 
 func boxNames(boxes []string) []string {

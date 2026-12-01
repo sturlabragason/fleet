@@ -11,9 +11,9 @@ import (
 // maxBatchOps caps one fleet_batch call (ADR-239).
 const maxBatchOps = 10
 
-var batchToolDef = tool{"fleet_batch", "Run up to 10 read-only fleet tool calls in order and get one reply, a ## header per call, e.g. fleet_brief + fleet_recall + fleet_reports + fleet_status to orient; one call's error does not stop the rest. Writes are refused per call (call them on their own); fleet_reports and fleet_inbox still mark what they return as read.", obj([]string{"ops"}, map[string]any{
+var batchToolDef = tool{"fleet_batch", "Run up to 10 read-only fleet tool calls in order and get one reply, a ## header per call, e.g. fleet_brief + fleet_recall + fleet_reports + fleet_status to orient; one call's error does not stop the rest. Writes are refused per call (call them on their own); fleet_reports and fleet_mail action=inbox still mark what they return as read.", obj([]string{"ops"}, map[string]any{
 	"ops": map[string]any{"type": "array", "maxItems": maxBatchOps, "description": "the calls, run in order", "items": obj([]string{"tool"}, map[string]any{
-		"tool": str("a read-only fleet tool name, e.g. fleet_status"),
+		"tool": str("a read-only fleet tool name, e.g. fleet_status; a grouped tool's action goes in args"),
 		"args": map[string]any{"type": "object", "description": "that tool's arguments, as you would pass them to it"}})}})}
 
 // batchActions are the read-only tools a batch may run; a non-nil list
@@ -67,6 +67,11 @@ func (s *Server) batch(raw json.RawMessage) (string, error) {
 }
 
 func (s *Server) batchOne(op batchOp) (string, error) {
+	tool, args, err := resolve(op.Tool, op.Args)
+	if err != nil {
+		return "", err
+	}
+	op = batchOp{tool, args} // a group's action is judged as its member (ADR-242)
 	if err := batchAllowed(op); err != nil {
 		return "", err
 	}

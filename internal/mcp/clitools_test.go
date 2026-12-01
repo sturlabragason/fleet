@@ -67,14 +67,14 @@ func TestCLIToolsPruneConfirmOff(t *testing.T) {
 	if err := os.WriteFile(cfg, []byte("[confirm]\nprune = false\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for _, tool := range []string{"fleet_worktrees", "fleet_branches"} {
+	for _, tool := range []string{"worktrees", "branches"} {
 		s, runs := cliServer(t, "pruned", 0)
 		t.Setenv("FLEET_CONFIG", cfg)
-		if msg, isErr := callText(t, s, tool, map[string]any{"dir": "/r", "prune": true}); isErr || len(*runs) != 1 {
+		if msg, isErr := callText(t, s, "fleet_repo", map[string]any{"action": tool, "dir": "/r", "prune": true}); isErr || len(*runs) != 1 {
 			t.Fatalf("%s prune with confirmation off: %q %v %v", tool, msg, isErr, *runs)
 		}
-		if d := listedTools(t, s)[tool]["description"].(string); strings.Contains(d, "ask the user first") {
-			t.Fatalf("%s still says ask: %s", tool, d)
+		if d := listedTools(t, s)["fleet_repo"]["description"].(string); strings.Contains(d, "ask the user first") {
+			t.Fatalf("fleet_repo still says ask: %s", d)
 		}
 	}
 }

@@ -178,19 +178,19 @@ func TestSendToClosedAgent(t *testing.T) {
 	}
 }
 
-// #18: a write on another admiral's agent names fleet_handover_request,
+// #18: a write on another admiral's agent names fleet_admiral action=request,
 // which mails the owner (no access grant needed) and moves nothing.
 func TestHandoverRequest(t *testing.T) {
 	f := admiralHome(t)
 	main := startRPC(t, NewAdmiral(f, wall.New(f.T, fleet.Session), ""))
-	if msg, _ := main.tool("fleet_send", map[string]any{"name": "p1", "text": "x"}); !strings.Contains(msg, "fleet_handover_request") {
+	if msg, _ := main.tool("fleet_send", map[string]any{"name": "p1", "text": "x"}); !strings.Contains(msg, "fleet_admiral action=request") {
 		t.Fatalf("refusal does not name the request tool: %q", msg)
 	}
 	if msg, isErr := main.tool("fleet_handover_request", map[string]any{"name": "p1"}); isErr {
 		t.Fatalf("request: %q", msg)
 	}
 	ms := f.Mail().PeekMsgs("admiral.print")
-	if len(ms) != 1 || !strings.Contains(ms[0].Text, "admiral main asks for p1; approve with fleet_handover p1 to=main") {
+	if len(ms) != 1 || !strings.Contains(ms[0].Text, "admiral main asks for p1; approve with fleet_admiral action=give name=p1 to=main") {
 		t.Fatalf("print's inbox: %+v", ms)
 	}
 	if got := f.OwnerOf("p1"); got != "print" {

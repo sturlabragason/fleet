@@ -60,6 +60,9 @@ func Register(e Extension) {
 		panic("mcp.Register: extension " + e.Name + " has tools but no Call")
 	}
 	for _, t := range e.Tools {
+		if _, ok := groupNamed(t.Name); ok {
+			panic("mcp.Register: tool " + t.Name + " already exists")
+		}
 		for _, d := range toolDefs {
 			if d.Name == t.Name {
 				panic("mcp.Register: tool " + t.Name + " already exists")

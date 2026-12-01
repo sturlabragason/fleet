@@ -21,6 +21,7 @@ type Step struct {
 	Tool   string // the tool called, e.g. "fleet-fleet_send"
 	Target string // the agent or name the call is about
 	Text   string // the call's main argument: the text sent, the task, the command
+	Action string // the call's action argument, e.g. handoff for fleet_admiral (ADR-242)
 	Done   bool   // the call returned
 	Failed bool   // it returned an error
 
@@ -77,7 +78,7 @@ func (b *builder) reply() {
 }
 
 func (b *builder) start(id, name string, args map[string]any) {
-	b.steps = append(b.steps, Step{Tool: name, Target: arg(args, "name", "agent", "to"), Text: arg(args, "text", "task", "prompt", "command", "summary"), id: id})
+	b.steps = append(b.steps, Step{Tool: name, Target: arg(args, "name", "agent", "to"), Text: arg(args, "text", "task", "prompt", "command", "summary"), Action: arg(args, "action"), id: id})
 }
 
 func (b *builder) end(id string, failed bool) {

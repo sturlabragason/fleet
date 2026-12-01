@@ -163,7 +163,11 @@ func unfinished(steps []sessions.Step) int {
 	return n
 }
 
-func isHandoff(s sessions.Step) bool { return strings.HasSuffix(s.Tool, "fleet_handoff") }
+// isHandoff spots the handoff call by its old name or as fleet_admiral
+// action=handoff (ADR-242).
+func isHandoff(s sessions.Step) bool {
+	return strings.HasSuffix(s.Tool, "fleet_handoff") || strings.HasSuffix(s.Tool, "fleet_admiral") && s.Action == "handoff"
+}
 
 // toolName drops the MCP server prefix: "fleet-fleet_send" and
 // "mcp__fleet__fleet_send" are fleet_send.

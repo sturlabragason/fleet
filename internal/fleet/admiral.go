@@ -110,7 +110,7 @@ func (f *Fleet) BadgeBy() string {
 
 // ErrOtherAdmiral is the refusal for a write on another admiral's agent.
 func ErrOtherAdmiral(agent, owner string) error {
-	return fmt.Errorf("%s belongs to admiral %s; ask for it with fleet_handover_request name=%s, or ask the user", agent, owner, agent)
+	return fmt.Errorf("%s belongs to admiral %s; ask for it with fleet_admiral action=request name=%s, or ask the user", agent, owner, agent)
 }
 
 // RequestHandover mails agent's owning admiral that admiral me asks for it
@@ -131,7 +131,7 @@ func (f *Fleet) RequestHandover(me, agent string) (string, error) {
 	if owner == me {
 		return "", fmt.Errorf("%s is already yours", agent)
 	}
-	text := fmt.Sprintf("admiral %s asks for %s; approve with fleet_handover %s to=%s", me, agent, agent, me)
+	text := fmt.Sprintf("admiral %s asks for %s; approve with fleet_admiral action=give name=%s to=%s", me, agent, agent, me)
 	if _, err := f.Mail().Notice(mail.BoxOf(me), mail.BoxOf(owner), mail.KindHandover, text); err != nil {
 		return "", err
 	}
@@ -258,7 +258,7 @@ func (f *Fleet) handoverNotice(by, old, to, agent, note string, reports []mail.M
 		return
 	}
 	// "message", not a report state: the wake line then points at fleet_inbox.
-	f.wakeBox(toBox, id, noteBy, "message", fmt.Sprintf("[fleet] %s handed you %s. Read the handover with fleet_inbox, reports with fleet_reports.", noteBy, agent))
+	f.wakeBox(toBox, id, noteBy, "message", fmt.Sprintf("[fleet] %s handed you %s. Read the handover with fleet_mail action=inbox, reports with fleet_reports.", noteBy, agent))
 }
 
 // moveReports re-files unread reports from one admiral box to another and
@@ -359,7 +359,7 @@ func (f *Fleet) admiralView(name string) AdmiralView {
 
 // AdmiralMsgLine is the wake line for mail from another admiral.
 func AdmiralMsgLine(from string) string {
-	return fmt.Sprintf("[fleet] message from admiral %s. Read it with fleet_inbox.", from)
+	return fmt.Sprintf("[fleet] message from admiral %s. Read it with fleet_mail action=inbox.", from)
 }
 
 // announceAdmiral queues a wake for a message or access mail that landed in

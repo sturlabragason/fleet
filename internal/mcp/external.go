@@ -18,10 +18,10 @@ import (
 // full rules are about 17 KB, more than a desktop client is known to keep,
 // so it gets a pointer to fleet_instructions and what differs for it.
 const ExternalPointer = `You are a fleet admiral driven from an MCP client outside tmux. ` +
-	`At the start of each chat, call fleet_instructions once and follow the admiral rules it returns. ` +
+	`At the start of each chat, call fleet_help topic=instructions once and follow the admiral rules it returns. ` +
 	`What differs for you: nothing types into this chat, so your agents' reports wait in your mailbox; ` +
 	`read them with fleet_reports, or block with fleet_wait (at most 50 s per call here, call it again to keep waiting). ` +
-	`fleet_handoff and fleet_admiral_profile are refused: to start fresh, the user opens a new chat. ` +
+	`fleet_admiral action=handoff and action=profile are refused: to start fresh, the user opens a new chat. ` +
 	`Spawning needs the tmux fleet up (fleet up on the user's machine).`
 
 // WaitExternal caps fleet_wait for an external admiral: Claude Desktop ends

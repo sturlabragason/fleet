@@ -131,8 +131,8 @@ func TestToolsListMeta(t *testing.T) {
 		{"claude-code", "2.2.0-beta", true},
 	} {
 		tools := listedTools(t, gateServer(t, c.client, c.version))
-		if len(tools) != len(toolDefs) {
-			t.Fatalf("%s@%s: %d tools, want %d", c.client, c.version, len(tools), len(toolDefs))
+		if len(tools) != len(ToolNames()) {
+			t.Fatalf("%s@%s: %d tools, want %d", c.client, c.version, len(tools), len(ToolNames()))
 		}
 		for name, tl := range tools {
 			meta, has := tl["_meta"].(map[string]any)

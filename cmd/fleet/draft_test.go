@@ -299,3 +299,20 @@ func TestHoldSendWhileWorking(t *testing.T) {
 		t.Errorf("hold = %+v; want one unsure copy, the turn waited out", d)
 	}
 }
+
+// The handoff is found by its old name and through fleet_admiral (ADR-242).
+func TestIsHandoff(t *testing.T) {
+	for _, c := range []struct {
+		s    sessions.Step
+		want bool
+	}{
+		{sessions.Step{Tool: "mcp__fleet__fleet_handoff"}, true},
+		{sessions.Step{Tool: "fleet-fleet_admiral", Action: "handoff"}, true},
+		{sessions.Step{Tool: "fleet-fleet_admiral", Action: "list"}, false},
+		{sessions.Step{Tool: "fleet-fleet_send"}, false},
+	} {
+		if got := isHandoff(c.s); got != c.want {
+			t.Errorf("%+v: %v, want %v", c.s, got, c.want)
+		}
+	}
+}

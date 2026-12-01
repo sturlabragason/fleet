@@ -23,6 +23,9 @@ const (
 	// instructionsChangedNote ends one tool result per session after the
 	// instructions text changed.
 	instructionsChangedNote = "\n\n[fleet] instructions changed since this session started; call fleet_instructions"
+	// admiralChangedNote is the admiral's: fleet_instructions is listed
+	// as fleet_help topic=instructions (ADR-242).
+	admiralChangedNote = "\n\n[fleet] instructions changed since this session started; call fleet_help topic=instructions"
 )
 
 var instructionsToolDef = tool{"fleet_instructions", "Return what changed in the fleet instructions for your role since the text you have, with the new hash; full=true returns the whole text. Call it when a tool result says the instructions changed.", obj(nil, map[string]any{
@@ -74,8 +77,11 @@ func (s *Server) instructionsNote(tool string) string {
 		return ""
 	}
 	s.served = cur
-	if tool == "fleet_instructions" {
+	switch {
+	case tool == "fleet_instructions":
 		return ""
+	case s.Agent == "":
+		return admiralChangedNote
 	}
 	return instructionsChangedNote
 }

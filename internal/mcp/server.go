@@ -194,7 +194,7 @@ func (s *Server) contextWarning() string {
 	if s.F != nil {
 		s.F.Intervene(mail.BoxOf(s.Admiral), board.KindContextWarning, fmt.Sprintf("%d%%", supervisor.Pct(used, max)))
 	}
-	return fmt.Sprintf("\n\n[admiral context %d%%, %dk tokens: save anything pending with fleet_note, then call fleet_handoff]", supervisor.Pct(used, max), used/1000)
+	return fmt.Sprintf("\n\n[admiral context %d%%, %dk tokens: save anything pending with fleet_note, then call fleet_admiral action=handoff]", supervisor.Pct(used, max), used/1000)
 }
 
 type request struct {
@@ -316,6 +316,13 @@ func (s *Server) handle(req request) (res any, rerr *rpcError) {
 		}
 		if err := json.Unmarshal(req.Params, &p); err != nil {
 			return nil, &rpcError{Code: -32602, Message: "invalid params"}
+		}
+		if s.Agent == "" {
+			name, args, err := resolve(p.Name, p.Arguments)
+			if err != nil {
+				return toolResult(err.Error(), true), nil
+			}
+			p.Name, p.Arguments = name, args // every gate below sees the member (ADR-242)
 		}
 		if s.Agent == "" && s.F != nil {
 			extOnCall(s)
