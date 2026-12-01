@@ -172,31 +172,57 @@ func TestSpawnPlaybookLogRedacted(t *testing.T) {
 	}
 }
 
-// A prompt too long for tmux new-window falls back to the paste path.
-func TestLaunchArgvLongPromptPastes(t *testing.T) {
+// A prompt too long for tmux new-window goes in a file the launch shell reads
+// (ADR-251); one too long for an exec argument falls back to the paste path.
+func TestLaunchArgvLongPrompt(t *testing.T) {
 	f, _ := argvFleet(t, "")
 	p := f.Profiles["pa"]
 	v := tools.AgentVars("/nonexistent", "x", "")
-	argv, embedded := launchArgv("x", p, v, tools.Launch{Prompt: "short"})
-	if !embedded || argv[len(argv)-1] != "short" {
-		t.Fatalf("short prompt not embedded: %q", argv)
+	argv, file, embedded := f.launchArgv("x", p, v, tools.Launch{Prompt: "short"})
+	if !embedded || file != "" || argv[len(argv)-1] != "short" {
+		t.Fatalf("short prompt not embedded: %q file %q", argv, file)
 	}
 	long := strings.Repeat("y", MaxLaunchCmd+1)
-	argv, embedded = launchArgv("x", p, v, tools.Launch{Prompt: long})
-	if embedded {
-		t.Fatal("long prompt still embedded")
+	argv, file, embedded = f.launchArgv("x", p, v, tools.Launch{Prompt: long})
+	if !embedded || file == "" {
+		t.Fatalf("long prompt not embedded via a file: embedded %v file %q", embedded, file)
+	}
+	if b, _ := os.ReadFile(file); string(b) != long {
+		t.Fatalf("prompt file holds %d bytes, want %d", len(b), len(long))
+	}
+	if n := len(tools.ShellCommandFile(argv, long, file)); n > MaxLaunchCmd {
+		t.Fatalf("launch command %d bytes", n)
+	}
+	huge := strings.Repeat("y", maxPromptArg+1)
+	argv, file, embedded = f.launchArgv("x", p, v, tools.Launch{Prompt: huge})
+	if embedded || file != "" {
+		t.Fatal("a prompt over the argument cap still embedded")
 	}
 	if n := len(tools.ShellCommand(argv)); n > MaxLaunchCmd {
 		t.Fatalf("launch command %d bytes", n)
 	}
 }
 
-// End to end: the long prompt reaches the pane via paste and spawn succeeds.
-func TestSpawnLongPromptViaPaste(t *testing.T) {
-	f, _ := argvFleet(t, "[defaults]\nplaybook = false\nready_timeout = \"3s\"\n")
-	long := strings.Repeat("z", 20000)
+// End to end: a 20KB prompt reaches the tool whole, as its argument.
+func TestSpawnLongPromptViaFile(t *testing.T) {
+	f, out := argvFleet(t, "[defaults]\nplaybook = false\nready_timeout = \"3s\"\n")
+	long := strings.Repeat("z'\"$ ", 4000)
 	if _, err := f.Spawn("pb4", "pa", t.TempDir(), long); err != nil {
 		t.Fatalf("spawn with a 20KB prompt: %v", err)
+	}
+	if got := readArg(t, out); got != strings.TrimRight(long, "\n") {
+		t.Fatalf("tool got %d bytes, want the %d-byte prompt", len(got), len(long))
+	}
+}
+
+// The built-in pro prompt must leave room under MaxLaunchCmd for the user's
+// and the repo's layers and the task card, so the next playbook line cannot
+// quietly push spawns off the embedded path.
+func TestProPromptBudget(t *testing.T) {
+	const budget = 10 << 10
+	argv := []string{"copilot", "-i", playbook.Compose(playbook.Text(playbook.Pro), "fix the bug")}
+	if n := len(tools.ShellCommand(argv)); n > budget {
+		t.Fatalf("pro launch command is %d bytes, over the %d-byte budget (MaxLaunchCmd %d): tighten internal/playbook/worker.md", n, budget, MaxLaunchCmd)
 	}
 }
 

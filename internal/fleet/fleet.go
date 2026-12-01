@@ -484,9 +484,10 @@ func (f *Fleet) launch(name, profile, dir, prompt string, claimed, wantWT bool, 
 		ex.Base = Baseline(dir)
 		return f.launchACP(name, profile, p, dir, prompt, full, claimed, lvl, ex)
 	}
-	argv, embedded := launchArgv(name, p, f.launchVars(name, id, p, pr, fenceDir(ex.Worktree, pr.FenceWrites), false),
+	argv, file, embedded := f.launchArgv(name, p, f.launchVars(name, id, p, pr, fenceDir(ex.Worktree, pr.FenceWrites), false),
 		tools.Launch{Mode: pr.Mode, Context: contextKey(p, lvl, role.Leader), ReadOnly: ro, Extra: pr.ExtraArgs,
 			Prompt: full, NoPromptArgs: !pr.AutoSubmit})
+	ex.PromptFile = file
 	ex.Base = Baseline(dir) // before the agent can touch anything
 	f.markSent(name, full)
 	a, err := f.start(name, profile, p, dir, prompt, full, id, argv, claimed, ex)
@@ -521,9 +522,10 @@ func (f *Fleet) modeFor(name, profile string, p tools.Profile, mode string) stri
 // long"), and the playbook makes first prompts long.
 const MaxLaunchCmd = 12000
 
-// launchArgv builds the launch argv; when an embedded prompt would make the
-// command too long for tmux, it rebuilds without it so the prompt goes via
-// the paste path instead.
+// maxPromptArg is the longest prompt the launch shell may read from a file
+// into one argument: Linux refuses an exec with an argument over 128 KiB.
+const maxPromptArg = 120 << 10
+
 // fenceDir is the dir a Claude agent's file tools may write in besides its
 // own: the <repo>.wt/ dir its fleet worktree sits in, or "" for no fence
 // (no worktree, or fence_writes = false) (ADR-79).
@@ -562,15 +564,31 @@ func (f *Fleet) launchVars(name, id string, p tools.Profile, pr prefs.Spawn, fen
 	return v.Fenced(fence)
 }
 
-func launchArgv(name string, p tools.Profile, v tools.Vars, l tools.Launch) ([]string, bool) {
-	argv, embedded := p.Argv(v, l)
-	if n := len(tools.ShellCommand(argv)); embedded && n > MaxLaunchCmd {
-		logx.For("fleet").Warn("prompt too long for the launch command; pasting it instead",
-			"agent", name, "profile", p.Name, "bytes", n, "max", MaxLaunchCmd)
-		l.NoPromptArgs = true
-		argv, embedded = p.Argv(v, l)
+// launchArgv builds the launch argv. When the embedded prompt would make the
+// command too long for tmux, it writes the prompt to file, which the launch
+// shell reads into the argument (tools.ShellCommandFile, ADR-251). Only when
+// that fails, or the prompt is too big for one argument, does it rebuild
+// without the prompt so it goes via the paste path.
+func (f *Fleet) launchArgv(name string, p tools.Profile, v tools.Vars, l tools.Launch) (argv []string, file string, embedded bool) {
+	argv, embedded = p.Argv(v, l)
+	n := len(tools.ShellCommand(argv))
+	if !embedded || n <= MaxLaunchCmd {
+		return argv, "", embedded
 	}
-	return argv, embedded
+	log := logx.For("fleet")
+	file = filepath.Join(f.Home, "prompts", name)
+	err := os.MkdirAll(filepath.Dir(file), 0o700)
+	if err == nil {
+		err = os.WriteFile(file, []byte(l.Prompt), 0o600)
+	}
+	if err == nil && len(l.Prompt) <= maxPromptArg && len(tools.ShellCommandFile(argv, l.Prompt, file)) <= MaxLaunchCmd {
+		return argv, file, true
+	}
+	log.Warn("prompt too long for the launch command; pasting it instead",
+		"agent", name, "profile", p.Name, "bytes", n, "max", MaxLaunchCmd, "err", err)
+	l.NoPromptArgs = true
+	argv, embedded = p.Argv(v, l)
+	return argv, "", embedded
 }
 
 // redactArgv replaces an embedded first prompt with a placeholder so the whole
@@ -615,7 +633,11 @@ func (f *Fleet) start(name, profile string, p tools.Profile, dir, goal, secret, 
 		log.Warn("browser guard not installed", "agent", name, "err", err)
 	}
 	env = browser.Env(env, f.Home)
-	pane, err := f.T.SpawnKeep(Session, WindowPrefix+name, dir, env, tools.ShellCommand(argv))
+	cmd := tools.ShellCommand(argv)
+	if ex.PromptFile != "" {
+		cmd = tools.ShellCommandFile(argv, secret, ex.PromptFile)
+	}
+	pane, err := f.T.SpawnKeep(Session, WindowPrefix+name, dir, env, cmd)
 	if err != nil {
 		log.Error("spawn failed", "agent", name, "err", err)
 		return nil, err
@@ -682,6 +704,7 @@ type startExtra struct {
 	Model      string // board.Agent.Model
 	Driver     string // board.Agent.Driver
 	Resume     bool   // a resume: the name must still be free (ADR-95)
+	PromptFile string // the shell reads the embedded prompt (secret) from here (ADR-251)
 	Config     *board.RunConfig
 }
 

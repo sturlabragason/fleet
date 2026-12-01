@@ -1036,10 +1036,24 @@ func (p Profile) SessionMatches(id string) []string {
 
 // ShellCommand wraps argv into `bash -lc 'exec ...'` so login PATH applies
 // (aliases don't work in non-interactive spawns; profiles replace them).
-func ShellCommand(argv []string) string {
+func ShellCommand(argv []string) string { return ShellCommandFile(argv, "", "") }
+
+// ShellCommandFile is ShellCommand with prompt, wherever an argument holds
+// it, read from file by the shell at launch ("$(cat file)"), so a long first
+// prompt does not make the tmux command too long (ADR-251). The shell drops
+// the prompt's trailing newlines.
+func ShellCommandFile(argv []string, prompt, file string) string {
+	sub := `"$(cat ` + Quote(file) + `)"`
 	q := make([]string, len(argv))
 	for i, a := range argv {
-		q[i] = Quote(a)
+		parts := []string{a}
+		if prompt != "" {
+			parts = strings.Split(a, prompt)
+		}
+		for j, s := range parts {
+			parts[j] = Quote(s)
+		}
+		q[i] = strings.Join(parts, sub)
 	}
 	return "bash -lc " + Quote("exec "+strings.Join(q, " "))
 }
