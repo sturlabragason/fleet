@@ -355,7 +355,7 @@ func TestTaskCardLineOnTile(t *testing.T) {
 	zone.NewGlobal()
 	a := &board.Agent{Name: "a1", Profile: "copilot", Status: "working", StatusSince: time.Now(),
 		Card: &board.Card{Goal: "ship the card", Result: "result.md"}}
-	m, _ := overview(90, 20, 1)
+	m, _ := overview(90, 8, 1) // small card: the verdict takes the goal's row
 	m.setAgents([]*board.Agent{a})
 	v := ansi.Strip(m.View().Content)
 	if !strings.Contains(v, "◇ ship the card") {

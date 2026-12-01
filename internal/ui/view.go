@@ -83,7 +83,7 @@ func (m *Model) tiles() []string {
 	for i := 0; i < g.Cards; i += g.Cols {
 		var row []string
 		for j := i; j < min(i+g.Cols, g.Cards); j++ {
-			row = append(row, m.tile(m.agents[j], g.TileW))
+			row = append(row, m.tileSized(m.agents[j], g.TileW, g.TileH))
 		}
 		lines = append(lines, lipgloss.JoinHorizontal(lipgloss.Top, row...))
 	}
@@ -355,7 +355,12 @@ func (m *Model) grid() layout.TileGrid {
 	return m.cfg.Tiles(m.w, m.h-1, len(m.agents))
 }
 
-func (m *Model) tile(a *board.Agent, tw int) string {
+// tile is a small card, tw wide.
+func (m *Model) tile(a *board.Agent, tw int) string { return m.tileSized(a, tw, m.cfg.TileH) }
+
+// tileSized is a card tw wide and th tall; from richRows body rows it is a
+// medium or large card (ADR-238).
+func (m *Model) tileSized(a *board.Agent, tw, th int) string {
 	shown := a.Shown() // waiting for an agent idle on its question (ADR-90)
 	col := statusColor(shown)
 	w := tw - 2
@@ -424,17 +429,28 @@ func (m *Model) tile(a *board.Agent, tw int) string {
 		l2 = ansi.Truncate(ts.Render(tn)+rest, inner, "…")
 	}
 	l1 = chip + l1
+	text := l1 + "\n" + l2 + "\n"
+	if n := th - 4; n >= richRows {
+		text += strings.Join(m.richLines(a, inner, n, col), "\n")
+	} else {
+		text += m.smallLines(a, inner, col)
+	}
+	body := lipgloss.NewStyle().Width(inner+2).Padding(0, 1).Render(text)
+	t := lipgloss.NewStyle().Border(border).BorderForeground(bc).Width(tw).Height(th).Render(body) // v2 sizes include the border
+	return zone.Mark("tile-"+a.Name, t)
+}
+
+// smallLines are a small card's last two rows: the report or the screen
+// line, then the bar, subagent dots and task card.
+func (m *Model) smallLines(a *board.Agent, inner int, col color.Color) string {
 	l3 := line3(a, inner)
 	if a.Status == "queued" { // no pane yet: the start of the goal
 		l3 = lipgloss.NewStyle().Foreground(colIdle).Render(shorten(a.Goal, inner))
 	}
-	text := l1 + "\n" + l2 + "\n" + l3
 	if l4 := tileRow4(a, barCell(m.barOf(a), col, inner), inner); l4 != "" {
-		text += "\n" + l4
+		return l3 + "\n" + l4
 	}
-	body := lipgloss.NewStyle().Width(inner+2).Padding(0, 1).Render(text)
-	t := lipgloss.NewStyle().Border(border).BorderForeground(bc).Width(tw).Height(m.cfg.TileH).Render(body) // v2 sizes include the border
-	return zone.Mark("tile-"+a.Name, t)
+	return l3
 }
 
 // chips is the overflow line: how many agents have no card, then a chip for

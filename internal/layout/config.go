@@ -24,7 +24,14 @@ type Config struct {
 	TileW, TileH  int // overview tile: minimum width and height (used by the TUI)
 	TileComfortW  int // overview tiles wrap onto more rows to reach this width
 	TileMaxW      int // overview tiles never grow wider than this
+	// TileSizes are the taller tiles, largest first, that the overview
+	// uses when every card fits at that size (ADR-238); else TileH.
+	TileSizes []TileSize
 }
+
+// TileSize is one taller overview tile: its height and the width range it
+// needs (all including the border).
+type TileSize struct{ H, MinW, MaxW int }
 
 // Default is the designer-reviewed layout.
 var Default = Config{
@@ -46,6 +53,7 @@ var Default = Config{
 	TileH:         6,
 	TileComfortW:  34,
 	TileMaxW:      48,
+	TileSizes:     []TileSize{{H: 12, MinW: 56, MaxW: 96}, {H: 9, MinW: 34, MaxW: 72}},
 }
 
 // SupCols returns the admiral width for a window width.

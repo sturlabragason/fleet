@@ -141,7 +141,7 @@ func (m *Model) selRow() (float64, bool) {
 	}
 	for j, a := range m.agents[:min(g.Cards, len(m.agents))] {
 		if a.Name == m.sel {
-			return float64(j/g.Cols*m.cfg.TileH) + float64(m.cfg.TileH)/2, true
+			return float64(j/g.Cols*g.TileH) + float64(g.TileH)/2, true
 		}
 	}
 	return 0, false

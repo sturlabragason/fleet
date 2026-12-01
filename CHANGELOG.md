@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-01
 
+- Overview tiles grow when the pane has room: up to 12 rows each, with the goal, what the agent is doing, its latest report and its age, the `next:` step, model and effort, and the progress bar on rows of their own; small panes keep today's tiles (ADR-238)
 - Every agent now has a progress bar, `▓▓▓▓░░░░░░ 40% ~13:15`, in `fleet_status`, `fleet_squad_status`, on its overview tile and on its wall border: agents set it with a `progress: 40% eta 13:15` report line that wakes nobody, and until they do fleet guesses it from past runs of the same effort (`▒`, `≈`). A leader shows its squad's roll-up (`Σ`) and `fleet_status plan=` one per plan (ADR-237)
 - `fleet harness` lists the agent CLIs your profiles run with their versions, and `fleet harness update` updates each one the way it was installed (npm, uv or its own updater), skipping a tool while an agent on it is mid-turn; the `fleet-harness.timer` example runs it daily and tells the admiral what changed, with a rollback command (ADR-236)
 - `fleet burn`: each burn window now ends with a report page published to your artifacts and a link sent to the admiral: what ran on which profile, each task's result (report, branch, merge, pull request, result file), quota before and after, the spend of each run, and what waits on you. `fleet burn --report [--since 3d]` publishes one by hand (ADR-235)
