@@ -81,8 +81,9 @@ func (s *Server) instructionsNote(tool string) string {
 }
 
 // currentInstructions is fleet_instructions' result: the lines that
-// changed since the text the client has (ADR-195), or the whole text when
-// full is set or that text is not on disk.
+// changed since the text the client has (ADR-195), one line when nothing
+// did (ADR-239), or the whole text when full is set or that text is not on
+// disk.
 func (s *Server) currentInstructions(raw json.RawMessage) string {
 	var a struct {
 		Full bool `json:"full"`
@@ -96,8 +97,11 @@ func (s *Server) currentInstructions(raw json.RawMessage) string {
 	s.had = cur
 	// An external admiral got only a pointer at initialize and calls this
 	// at the start of each chat, so it always needs the whole text.
-	if a.Full || s.External || err != nil || had == cur {
+	if a.Full || s.External || err != nil {
 		return fmt.Sprintf("instructions %s\n\n%s", cur, text)
+	}
+	if had == cur {
+		return fmt.Sprintf("instructions %s: unchanged since you last fetched it (full=true for the whole text)", cur)
 	}
 	return fmt.Sprintf("instructions %s, changes since %s (full=true for the whole text):\n%s", cur, had, lineDiff(string(old), text))
 }

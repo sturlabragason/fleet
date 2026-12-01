@@ -4,14 +4,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/sessions"
-	"github.com/sturlabragason/fleet/internal/spend"
 	"github.com/sturlabragason/fleet/internal/status"
 	"github.com/sturlabragason/fleet/internal/supervisor"
 	"github.com/sturlabragason/fleet/internal/todo"
@@ -122,7 +120,7 @@ var baseToolDefs = []tool{
 	{"fleet_brief", "Start-of-session brief, kept under 12 KB: the last handoff, the pinned notes, unread report headlines, the agents, the request routes and the recent notes that fit. Each cut section names the tool with the rest. Call first in a fresh session, then fleet_status. file= reads instead of briefing: a tool reply your client saved to a file (\"saved to /…copilot-tool-output…\"; you have no other tool to read it) file=pinned for every pinned note, file=todo for every open item ranked, or file=rules for the standing user rules every worker gets, in 8 KB pages from offset (each page names the next offset), or only the lines matching query.", obj(nil, map[string]any{
 		"file":   str("the saved tool reply's full path, or pinned, todo or rules"),
 		"offset": map[string]any{"type": "integer", "description": "byte offset of the page to read (default 0)"},
-		"query":  str("with file: only the lines containing this text, with their offsets")})},
+		"query":  str("with file: only the lines containing this text, with their offsets; without file: only the brief's items containing every word")})},
 	{"fleet_access", "List agent-to-agent access: the agent_mail policy, then every explicit pair with its state (pending, granted, denied), who asked, who decided and why. limit=N adds the last N messages between agents.", obj(nil, map[string]any{
 		"limit": map[string]any{"type": "integer", "description": "also show the last N agent-to-agent messages"}})},
 	{"fleet_access_decide", "Grant, deny or revoke access between two agents. Ask the user first; set confirmed=true only after an explicit yes.", obj([]string{"a", "b", "action", "confirmed"}, map[string]any{
@@ -220,6 +218,8 @@ type args struct {
 	// OpenItems are fleet_handoff's (ADR-164).
 	Open, Done, Ctx string
 	OpenItems       []string `json:"open_items"`
+	// shape is the reply shaping of a shapeable tool (shape.go, ADR-239).
+	shape shapeArgs
 }
 
 // identityBound are the admiral tools that change something or read the
@@ -235,6 +235,8 @@ var identityBound = map[string]bool{
 	"fleet_admiral_close": true,
 }
 
+// call runs one admiral tool and shapes its reply (shape.go), so every
+// caller of call gets the shaping.
 func (s *Server) call(name string, raw json.RawMessage) (string, error) {
 	var a args
 	if len(raw) > 0 {
@@ -242,6 +244,21 @@ func (s *Server) call(name string, raw json.RawMessage) (string, error) {
 			return "", fmt.Errorf("bad arguments: %w", err)
 		}
 	}
+	sh, err := shapeFor(name, a, raw)
+	if err != nil {
+		return "", err
+	}
+	if sh != nil {
+		a.shape = sh.args
+	}
+	out, err := s.callHandler(name, a, raw)
+	if err != nil {
+		return out, err
+	}
+	return sh.apply(out), nil
+}
+
+func (s *Server) callHandler(name string, a args, raw json.RawMessage) (string, error) {
 	if s.Admiral == Unknown && identityBound[name] {
 		return "", fmt.Errorf("admiral identity unknown: this MCP server could not tell which admiral it serves, so it refuses changes. Restart the admiral with fleet admiral restart --name <name>.")
 	}
@@ -315,7 +332,7 @@ func (s *Server) statusCall(a args) (string, error) {
 	if a.Plan != "" {
 		return s.F.PlanStatus(strings.TrimPrefix(a.Plan, "*"))
 	}
-	st, err := s.status()
+	st, err := s.status(a.shape)
 	if l := s.F.AccountLines(); len(l) > 0 {
 		st = strings.Join(l, "\n") + "\n" + st
 	}
@@ -591,82 +608,6 @@ func modelList(pm fleet.ProfileModels) string {
 		b.WriteString("\n")
 	}
 	return b.String()
-}
-
-func (s *Server) status() (string, error) {
-	as, err := s.F.Refresh()
-	if err != nil {
-		return "", err
-	}
-	if len(as) == 0 {
-		return "no agents", nil
-	}
-	on := s.W.OnWall()
-	var b strings.Builder
-	teams := s.F.Teams.ByAgent()
-	many := len(s.F.AdmiralNames()) > 1 // several admirals: say whose each agent is (§6.12)
-	b.WriteString("name | team | squad | profile | driver | status | progress | subagents | wall | age | spend | waiting_for | report")
-	if many {
-		b.WriteString(" | admiral")
-	}
-	remote := slices.ContainsFunc(as, func(a *board.Agent) bool { return a.Where != "" })
-	if remote {
-		b.WriteString(" | where") // local or cluster:<context>, once an agent runs off this machine (ADR-150)
-	}
-	b.WriteString("\n")
-	var total spend.Spend
-	queues := fleet.QueueCounts()
-	bars := board.Bars(as, time.Now())
-	for _, a := range as {
-		wf := ""
-		if a.Status == "waiting" || a.Status == "error" || a.Status == "stuck" {
-			wf = s.waitingFor(a)
-		}
-		w := ""
-		if on[a.Name] {
-			w = "yes"
-		}
-		sub := ""
-		if n := status.RunningCount(a.Subagents); n > 0 {
-			sub = strconv.Itoa(n)
-		}
-		sp := ""
-		if x, ok := s.F.SpendOf(a); ok {
-			sp = x.Short()
-			total.Add(x)
-		}
-		st := statusWord(a)
-		if a.WithUser(time.Now()) {
-			st += " (interactive)"
-		}
-		if a.Status != "working" {
-			if q := s.F.Mail().UnreadFYI(a.Name); q > 0 {
-				st += fmt.Sprintf(" (%d FYI queued)", q)
-			}
-		}
-		if q := queues[a.Name]; q > 0 {
-			st += fmt.Sprintf(" (queue %d)", q)
-		}
-		switch a.NoReportTag(time.Now()) {
-		case "1":
-			st += " (no report)"
-		case "user":
-			st += " (no report, the user's: don't send)"
-		}
-		fmt.Fprintf(&b, "%s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s", a.Name, teams[a.Name].Team, squadCell(s.F, a), a.Profile, a.DriverName(), st, bars[a.Name], sub, w, time.Since(a.StatusSince).Round(time.Second), sp, wf, reportCell(a))
-		if many {
-			fmt.Fprintf(&b, " | %s", s.F.OwnerOf(a.Name))
-		}
-		if remote {
-			fmt.Fprintf(&b, " | %s", a.WhereName())
-		}
-		b.WriteString("\n")
-	}
-	if total.Any() {
-		fmt.Fprintf(&b, "fleet spend so far: %s over %d model calls (%s); %s\n",
-			total.Short(), total.Calls, spend.Tokens(total.Total())+" tokens", fleet.SpendNote)
-	}
-	return b.String(), nil
 }
 
 // sessions lists sessions to adopt, one line each.

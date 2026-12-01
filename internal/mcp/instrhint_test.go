@@ -56,6 +56,10 @@ func TestInstructionsChangedHint(t *testing.T) {
 	if txt := resultText(c.next()); strings.Contains(txt, "+ ") || !strings.Contains(txt, "rules v2") {
 		t.Fatalf("full=true: %q", txt)
 	}
+	c.send(`{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"fleet_instructions","arguments":{}}}` + "\n")
+	if txt := resultText(c.next()); !strings.HasPrefix(txt, "instructions "+instructionsHash("rules v2")+": unchanged") || strings.Contains(txt, "rules v2") {
+		t.Fatalf("unchanged must be one line, not the text (ADR-239): %q", txt)
+	}
 	if s.served != instructionsHash("rules v2") {
 		t.Fatal("served hash not updated, so a later reload would repeat the hint")
 	}

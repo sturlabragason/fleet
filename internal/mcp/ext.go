@@ -73,6 +73,7 @@ func Register(e Extension) {
 	}
 	exts = append(exts, e)
 	for _, t := range e.Tools {
+		shapeProps(t) // a shapeable extension tool lists the shaping arguments (ADR-239)
 		toolDefs = append(toolDefs, t)
 		extTools[t.Name] = len(exts) - 1
 	}
