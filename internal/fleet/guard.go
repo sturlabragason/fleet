@@ -120,12 +120,21 @@ func (f *Fleet) TellAdmiral(text string) { f.tellAdmiralBox(mail.Admiral, text) 
 // tellAdmiralBox posts a report from fleet itself to one admiral's inbox
 // and nudges the pane, so an auto-park is never silent (DESIGN §6.7, §6.12).
 func (f *Fleet) tellAdmiralBox(box, text string) {
-	m, err := f.Mail().ReportTo(guardName, box, "progress", text)
-	if err != nil {
+	if err := f.ReportToAdmiral(box, guardName, "progress", text); err != nil {
 		logx.For("fleet").Warn("memory guard: report failed", "err", err)
-		return
 	}
-	f.wakeBox(box, m.ID, guardName, "progress", ReportLineTo(box, guardName, "progress", mail.FoldSummary(text)))
+}
+
+// ReportToAdmiral files text as a report from `from` in an admiral's box
+// and queues its wake line, which is typed only when the pane is idle with
+// an empty input box (fleet's notices; `fleet capture`, ADR-250).
+func (f *Fleet) ReportToAdmiral(box, from, state, text string) error {
+	m, err := f.Mail().ReportTo(from, box, state, text)
+	if err != nil {
+		return fmt.Errorf("report to %s: %w", box, err)
+	}
+	f.wakeBox(box, m.ID, from, state, ReportLineTo(box, from, state, mail.FoldSummary(text)))
+	return nil
 }
 
 // claimGuard rate-limits the guard to one park per check_every across every

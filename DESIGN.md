@@ -3420,3 +3420,15 @@ Basis: WCAG 2.2 (W3C Recommendation), read 2026-12-01. Sources: https://www.w3.o
 **Trade-offs.** "Answered" is inferred from later reports, so an ask answered by a message the agent never reported on counts as open. The badge ticks only as often as the overview redraws, which is enough for minutes.
 
 Basis: Flowtime (Flowmodoro) as described by Zapier, read 2026-12-01: https://zapier.com/blog/flowtime-technique/ (a modified Pomodoro that has you "write when I'm in the zone and take breaks when I'm not"). Count-up with no fixed length is the technique's default; the summary sections are PROPOSED by us.
+
+**ADR-250: capture from anywhere, a desktop hotkey to the admiral** (§4 CLI, §6.7 reports; companion contract ADR-126) — accepted 2026-12-01.
+
+**Context.** A thought that comes while the user is in another window (browser, editor, a call) has to wait until they switch to the admiral's pane, and by then it is often gone. Fleet's keys work only inside its tmux session.
+
+**Decision.** (a) `fleet capture ["text"]` sends one line to the admiral (`--admiral NAME` for another). With no text it opens a one-line prompt through the `capture-prompt` companion: the first of fuzzel, rofi, wofi, zenity and kdialog on PATH, or `FLEET_CAPTURE_PROMPT` / `[integrations.capture-prompt] path`; a closed prompt sends nothing. (b) The line is appended to `~/.fleet/capture.log` before anything else, so a failed send loses nothing. (c) It is filed as a `progress` report from `capture` in the admiral's inbox (`Fleet.ReportToAdmiral`, now shared with fleet's own notices), and the usual wake line follows, typed only when the admiral is idle with an empty input box: a capture never stops a turn or mixes into what the user is typing. The admiral instructions say a report from `capture` is the user's own words. (d) Started from a prompt, the result shows as a desktop notice through the `notify` companion (notify-send); without it, nothing shows. (e) Fleet binds no hotkey: docs/keys.md gives the binding for GNOME, KDE, Hyprland and sway. (f) Speech-to-text is out until a companion for it exists.
+
+**Rejected.** Typing the line straight into the admiral's pane like `fleet send` (it would interrupt a turn or land in the user's draft); a fleet-run global hotkey daemon (one more process, and every desktop does this already); a new prompt widget of our own (the desktop's launcher is already there and themed).
+
+**Trade-offs.** A report reaches an ACP or busy admiral only when its turn ends. The hotkey needs a desktop binding the user sets once.
+
+Basis: freedesktop Desktop Notifications spec via notify-send, and each desktop's own custom shortcut mechanism (GNOME `org.gnome.settings-daemon.plugins.media-keys custom-keybindings`, Hyprland `bind`, sway `bindsym`). Leaving binding to the desktop is PROPOSED by us.

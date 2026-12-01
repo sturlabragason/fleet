@@ -75,6 +75,7 @@ var CLIParity = map[string]string{
 	"recall":          "fleet_recall",
 	"day":             "fleet_recall",
 	"away":            "user: the catch-up a pane focus shows the user; the admiral reads fleet_reports and fleet_brief",
+	"capture":         "user: the user's desktop hotkey to the admiral (ADR-250); it arrives as a report from capture",
 	"burst":           "user: the user's own focus timer (ADR-248); its summary reads the reports the admiral already has",
 	"version":         "fleet_help topic=changes",
 	"config":          "user: explains the user's own config.toml layers",

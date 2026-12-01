@@ -95,6 +95,17 @@ fleet up --monitors 2    # this terminal: the admiral, full screen
 
 Drag the new window to the second screen. If no window opens (fleet tries `$FLEET_TERMINAL`, then `$TERMINAL`, then Ptyxis, GNOME Terminal, kitty, foot, Alacritty, WezTerm, Ghostty, Konsole, xterm), run `fleet wall attach` in a second terminal yourself. Every wall key (`Alt+1/2/4/6/9/m`, `Alt+X`, `Alt+w`) and the overview work from either screen, and each screen keeps its own size. Closing either window only detaches it: agents keep running; `fleet up` brings back the admiral's screen and `fleet wall attach` the wall's. `fleet up --monitors 1` puts the admiral back in `fleet:main` and closes the wall's window (ADR-108).
 
+## Desktop hotkey: tell the admiral from anywhere
+
+`fleet capture` opens a one-line prompt and sends what you type to the admiral, from any window, not only inside tmux (ADR-250). The prompt is the first of fuzzel, rofi, wofi, zenity or kdialog fleet finds (`fleet doctor` shows which; `FLEET_CAPTURE_PROMPT` or `[integrations.capture-prompt] path` picks another). Every line goes to `~/.fleet/capture.log` before it is sent, and arrives as a report from `capture` that the admiral reads when its turn ends; it never stops the admiral or mixes into text you are typing there. `fleet capture "text"` sends without the prompt. Fleet installs no hotkey itself; bind one in your desktop (examples use `Super+I`):
+
+| Desktop | Bind | Undo |
+|---|---|---|
+| GNOME | Settings → Keyboard → Custom Shortcuts → add, command `fleet capture` (use the full path, e.g. `~/.local/bin/fleet`, if the desktop's PATH lacks it) | remove the shortcut there |
+| KDE | System Settings → Shortcuts → Add Command → `fleet capture` | remove it there |
+| Hyprland | `bind = SUPER, I, exec, fleet capture` in `hyprland.conf` | delete the line |
+| sway | `bindsym $mod+i exec fleet capture` in the sway config | delete the line |
+
 ## Planned
 
 None of these are bound yet: park and wake (`z` / `w`), approve and reject at a y/n prompt (the obvious `a` / `x` are already taken by add-pane and take-off-wall), sending a prompt (`s`), a spawn wizard (`n`), filtering tiles (`/`) and focus sessions (`f`). See [DESIGN.md §5](../DESIGN.md#keyboard-yes-arrow-driven).

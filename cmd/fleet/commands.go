@@ -366,6 +366,9 @@ var usage = `usage:
   fleet burst [start|status|stop]           a focus burst with no fixed length (Flowtime, ADR-248): start
                                             counts up in the overview header; stop prints what landed, what
                                             was answered and who was spawned, from fleet's records
+  fleet capture [--admiral NAME] ["text"]   tell the admiral from anywhere (ADR-250): no text opens a one-line
+                                            prompt (fuzzel, rofi, wofi, zenity or kdialog); bind it to a desktop
+                                            hotkey (docs/keys.md). Logged to ~/.fleet/capture.log first
   fleet changes [--json]                    what's new in fleet: its latest features, newest first (Alt-g)
   fleet version                             the release tag and commit this binary was built from
   fleet logo [--no-anim]                    play the start-up banner again (ADR-171)
@@ -499,6 +502,7 @@ var fleetCmds = map[string]func(f *fleet.Fleet, args []string) error{
 	"day":        cmdDay,
 	"away":       cmdAway,
 	"burst":      cmdBurst,
+	"capture":    cmdCapture,
 	"adopt":      cmdAdopt,
 	"sessions":   cmdSessions,
 	"ls":         cmdLs,
