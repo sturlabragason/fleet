@@ -1190,14 +1190,14 @@ func TestFamily(t *testing.T) {
 			t.Errorf("%s: family %q, want %q", name, got, want)
 		}
 	}
-	if m := ps["mine"]; m.Patterns != "mine" || !m.Traits().AdmiralMCP || m.Traits().SessionEvents {
-		t.Errorf("mine: patterns %q traits %+v", m.Patterns, m.Traits())
+	if m := ps["mine"]; m.Patterns != "mine" || !m.Can(CapAdmiralMCP) || m.Can(CapSessionEvents) {
+		t.Errorf("mine: patterns %q caps %v", m.Patterns, m.Caps())
 	}
-	if tr := ps["like"].Traits(); !tr.SessionEvents || !tr.ContextFill {
-		t.Errorf("like: traits %+v", tr)
+	if l := ps["like"]; !l.Can(CapSessionEvents) || !l.Can(CapContextFill) {
+		t.Errorf("like: caps %v", l.Caps())
 	}
-	if tr := ps["plain"].Traits(); tr != (Traits{}) {
-		t.Errorf("plain: traits %+v", tr)
+	if c := ps["plain"].Caps(); len(c) != 0 {
+		t.Errorf("plain: caps %v", c)
 	}
 }
 

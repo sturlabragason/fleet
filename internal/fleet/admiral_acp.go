@@ -20,11 +20,12 @@ import (
 const AdmiralACPMode = "https://agentclientprotocol.com/protocol/session-modes#agent"
 
 // AdmiralACPCapable reports whether profile p can run an admiral under
-// `fleet acp-host` (ADR-227): a copilot that takes --acp itself. Its ACP
-// server loads the admiral dir's .mcp.json and takes the admiral's own
-// flags, so the admiral keeps its server, rules and tools as in tmux.
+// `fleet acp-host` (ADR-227, ADR-254): its tool can (admiral-acp) and serves
+// ACP itself. Copilot's ACP server loads the admiral dir's .mcp.json and
+// takes the admiral's own flags, so the admiral keeps its server, rules and
+// tools as in tmux.
 func AdmiralACPCapable(p tools.Profile) bool {
-	return p.Family() == tools.FamilyCopilot && len(p.ACP) > 0 && len(p.ACPCommand) == 0
+	return p.Can(tools.CapAdmiralACP) && len(p.ACP) > 0 && len(p.ACPCommand) == 0
 }
 
 // AdmiralACPArgv is the admiral pane's command under the acp driver: the

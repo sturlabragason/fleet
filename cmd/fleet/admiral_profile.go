@@ -171,7 +171,7 @@ func writeAdmiralMCP(home, exe, adm string) (string, error) {
 }
 
 // mcpCapable: the admiral gets fleet tools under this profile.
-func mcpCapable(p tools.Profile) bool { return p.Traits().AdmiralMCP }
+func mcpCapable(p tools.Profile) bool { return p.Can(tools.CapAdmiralMCP) }
 
 // parseUpArgs parses `fleet up [--no-attach] [--admiral-profile NAME]
 // [--monitors 1|2]`. monitors is 0 when the flag is not given.

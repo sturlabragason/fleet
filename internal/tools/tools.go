@@ -145,10 +145,15 @@ type Profile struct {
 	// EffortPrefix starts a message that runs one turn at higher effort
 	// ("ultrathink" for Claude Code); fleet_info shows it (ADR-156).
 	EffortPrefix string
+
+	// Capabilities lists what the tool can do beyond what its keys show
+	// (subagents, admiral-mcp, ...; caps.go, ADR-254). Unset = its
+	// family's defaults. Read it through Can.
+	Capabilities []string
 }
 
 // HasACP reports whether the profile can run under the acp driver.
-func (p Profile) HasACP() bool { return len(p.ACP) > 0 || len(p.ACPCommand) > 0 }
+func (p Profile) HasACP() bool { return p.Can(CapACP) }
 
 // ACPLabel names the profile's ACP server for people: the adapter package
 // ("claude-agent-acp@0.103.0") or the tool and its acp args ("copilot
@@ -572,6 +577,7 @@ func LoadWith(home string, local conf.Doc) (map[string]Profile, error) {
 		}
 		out[name] = p
 	}
+	checkCaps(out)
 	return out, userErr
 }
 
@@ -737,6 +743,12 @@ func apply(p *Profile, sec map[string]conf.Value) {
 	}
 	if v, ok := sec["effort_prefix"]; ok {
 		p.EffortPrefix, _ = v.(string)
+	}
+	if v, ok := sec["capabilities"]; ok {
+		p.Capabilities, _ = v.([]string)
+		if p.Capabilities == nil { // [] = none, not the family's
+			p.Capabilities = []string{}
+		}
 	}
 }
 
