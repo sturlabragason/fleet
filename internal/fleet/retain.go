@@ -43,8 +43,8 @@ func (f *Fleet) retain(now time.Time) {
 }
 
 // settleRoutes turns due drafted defaults on route cards into decisions
-// and logs each with its undo (ADR-241). The line is untagged, like a
-// fleet_route set by the main admiral: the user approved the rule.
+// and logs each with its undo (ADR-241). The line is tagged [fleet]: the user
+// approved the rule, not this answer, and an untagged line reads as his.
 func (f *Fleet) settleRoutes(now time.Time) {
 	log := logx.For("fleet")
 	done, err := routes.Settle(f.Home, now)
@@ -53,7 +53,7 @@ func (f *Fleet) settleRoutes(now time.Time) {
 		return
 	}
 	for _, s := range done {
-		if err := supervisor.AppendNote(f.Home, "", s.Note()); err != nil {
+		if err := supervisor.AppendNote(f.Home, "fleet", s.Note()); err != nil {
 			log.Warn("retention: settled route default not logged", "note", s.Note(), "err", err)
 		}
 	}
