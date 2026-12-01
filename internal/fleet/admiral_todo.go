@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
+	"time"
 
+	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/supervisor"
 	"github.com/sturlabragason/fleet/internal/todo"
 )
@@ -64,6 +67,57 @@ func (f *Fleet) DoneItem(admiral, agent, ref, text string) (todo.Item, error) {
 		line += " -- " + t
 	}
 	return it, supervisor.AppendNoteBy(f.Home, admiral, agent, line)
+}
+
+// ArchiveFile is the log of archived open items (ADR-241).
+func (f *Fleet) ArchiveFile() string { return filepath.Join(f.Home, "todo-archive.jsonl") }
+
+// sweepBudget bounds the store writes one sweep makes, inside todo.Do's
+// timeout; what is left goes on the next one.
+const sweepBudget = 3 * time.Second
+
+// TidyItems archives admiral's stale and superseded open items (todo.Sweep,
+// ADR-241) and returns the rest. A failed sweep is logged, not returned:
+// the list still reads.
+func (f *Fleet) TidyItems(c context.Context, st todo.Store, admiral string, open []todo.Item) []todo.Item {
+	kept, err := todo.Sweep(c, st, f.ArchiveFile(), open, time.Now(), sweepBudget)
+	if err != nil {
+		logx.For("todo").Warn("archive sweep", "admiral", admiral, "err", err)
+	}
+	return kept
+}
+
+// ArchivedLines are admiral's archived items, newest first, one line each.
+func (f *Fleet) ArchivedLines(admiral string) ([]string, error) {
+	recs, err := todo.ArchivedItems(f.ArchiveFile())
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, r := range recs {
+		if r.Item.Admiral == admiral {
+			out = append(out, r.Line())
+		}
+	}
+	return out, nil
+}
+
+// RestoreItem opens the archived item ref again as a new item and logs a
+// "restored" note from admiral.
+func (f *Fleet) RestoreItem(admiral, ref string) (todo.Item, error) {
+	var it todo.Item
+	ok, err := TodoDo(func(c context.Context, st todo.Store) error {
+		var err error
+		it, err = todo.Restore(c, st, f.ArchiveFile(), ref)
+		return err
+	})
+	if err != nil {
+		return it, err
+	}
+	if !ok {
+		return it, errors.New("restore needs a todo store, which this build does not have")
+	}
+	return it, supervisor.AppendNoteBy(f.Home, admiral, "", "restored "+ref+" as "+it.Line())
 }
 
 // sessions are the contributors among names (ADR-184), deduplicated; a

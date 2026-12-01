@@ -36,6 +36,7 @@ var listFiles = map[string]struct {
 }{
 	pinnedFile: {"pinned notes", func(s *Server) []string { return supervisor.Pinned(s.F.Home) }},
 	"todo":     {"open items", (*Server).todoLines},
+	"archived": {"archived items", (*Server).archivedLines},
 	"rules":    {"standing user rules", func(s *Server) []string { r, _ := rules.List(rules.UserFile(s.F.Home)); return r }},
 }
 

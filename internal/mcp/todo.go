@@ -241,13 +241,33 @@ func cutLine(cut []todo.Item, dups int) string {
 	return l + "; fleet_brief file=todo lists every one)\n"
 }
 
-// todos is the admiral's pending items and every agent's queue length.
+// noteRestore is fleet_note restore=<id>: an archived item open again.
+func (s *Server) noteRestore(a args) (string, error) {
+	it, err := s.F.RestoreItem(s.Me(), a.Restore)
+	if err != nil {
+		return "", err
+	}
+	return "restored as open task [" + it.ID() + "] " + it.Description, nil
+}
+
+// archivedLines is fleet_brief file=archived.
+func (s *Server) archivedLines() []string {
+	ls, err := s.F.ArchivedLines(s.Me())
+	if err != nil {
+		return []string{"archive unreadable: " + err.Error()}
+	}
+	return ls
+}
+
+// todos is the admiral's pending items, after the archive sweep (ADR-241),
+// and every agent's queue length.
 func (s *Server) todos() (mine []todo.Item, queues map[string]int, ok bool, err error) {
 	ok, err = fleet.TodoDo(func(c context.Context, st todo.Store) error {
 		var err error
 		if mine, err = st.Admiral(c, s.Me()); err != nil {
 			return err
 		}
+		mine = s.F.TidyItems(c, st, s.Me(), mine)
 		queues, err = st.Queues(c)
 		return err
 	})

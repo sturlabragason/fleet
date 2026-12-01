@@ -111,14 +111,14 @@ var baseToolDefs = []tool{
 		"team":   str("team name"), "agents": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "agent names for add/remove"},
 		"color": str("team colour name of the theme (lane: purple, teal, cyan, lilac, aqua, slate) or #rrggbb"), "text": str("text for send"), "confirmed": confirmedProp})},
 	{"fleet_note", "Save one line to the decisions log: a user decision, preference or promise, or a RAID entry starting risk:, assumption:, issue: or decision:. Survives an admiral reset. pin=true for a standing user rule: fleet_brief always shows pinned notes, not just the last 30. rule=true also adds it to every new spawn's playbook. open=promise|ask|request (or text starting \"promise:\", \"ask:\", \"request:\") also makes it an open task (if the build has a todo store), listed in fleet_brief until done=<id> closes it.", obj(nil, map[string]any{
-		"text": str("the note, one line; with done, the outcome (optional)"), "agent": str("optional agent the note is about"),
+		"text": str("the note, one line; with done, the outcome (optional)"), "agent": str("optional agent the note is about"), "restore": str("id of an archived task to open again (fleet_brief file=archived lists them)"),
 		"open": map[string]any{"type": "string", "enum": []string{"promise", "ask", "request"}, "description": "also an open task: your promise, your ask waiting on the user, or the user's request or question in flight"},
 		"done": str("id of an open task or queue item to close (the 8 characters in [ ])"),
 		"ctx":  str("the user's context for the task; default: from the agent's dir, else the configured default"),
 		"pin":  map[string]any{"type": "boolean", "description": "a standing rule, always shown in fleet_brief"},
 		"rule": map[string]any{"type": "boolean", "description": "a rule every agent follows: added to the user's worker playbook layer (fleet rule)"}})},
-	{"fleet_brief", "Start-of-session brief, kept under 12 KB: the last handoff, the pinned notes, unread report headlines, the agents, the request routes and the recent notes that fit. Each cut section names the tool with the rest. Call first in a fresh session, then fleet_status. file= reads instead of briefing: a tool reply your client saved to a file (\"saved to /…copilot-tool-output…\"; you have no other tool to read it) file=pinned for every pinned note, file=todo for every open item ranked, or file=rules for the standing user rules every worker gets, in 8 KB pages from offset (each page names the next offset), or only the lines matching query.", obj(nil, map[string]any{
-		"file":   str("the saved tool reply's full path, or pinned, todo or rules"),
+	{"fleet_brief", "Start-of-session brief, kept under 12 KB: the last handoff, the pinned notes, unread report headlines, the agents, the request routes and the recent notes that fit. Each cut section names the tool with the rest. Call first in a fresh session, then fleet_status. file= reads instead of briefing: a tool reply your client saved to a file (\"saved to /…copilot-tool-output…\"; you have no other tool to read it) file=pinned for every pinned note, file=todo for every open item ranked, file=archived for the stale and superseded ones, or file=rules for the standing user rules every worker gets, in 8 KB pages from offset (each page names the next offset), or only the lines matching query.", obj(nil, map[string]any{
+		"file":   str("the saved tool reply's full path, or pinned, todo, archived or rules"),
 		"offset": map[string]any{"type": "integer", "description": "byte offset of the page to read (default 0)"},
 		"query":  str("with file: only the lines containing this text, with their offsets; without file: only the brief's items containing every word")})},
 	{"fleet_access", "List agent-to-agent access: the agent_mail policy, then every explicit pair with its state (pending, granted, denied), who asked, who decided and why. limit=N adds the last N messages between agents.", obj(nil, map[string]any{
@@ -214,10 +214,11 @@ type args struct {
 	NeedsAction *bool `json:"needs_action"`
 	// Fields of extra tools (ext.go).
 	Peer, Thread, Kind string
-	// Open, Done and Ctx make a fleet_note an admiral task in the todo store;
-	// OpenItems are fleet_handoff's (ADR-164).
-	Open, Done, Ctx string
-	OpenItems       []string `json:"open_items"`
+	// Open, Done and Ctx make a fleet_note an admiral task in the todo store,
+	// Restore opens an archived one again (ADR-241); OpenItems are
+	// fleet_handoff's (ADR-164).
+	Open, Done, Ctx, Restore string
+	OpenItems                []string `json:"open_items"`
 	// shape is the reply shaping of a shapeable tool (shape.go, ADR-239).
 	shape shapeArgs
 }
@@ -482,6 +483,9 @@ func (s *Server) wallCall(a args) (string, error) {
 func (s *Server) noteCall(a args) (string, error) {
 	if a.Done != "" {
 		return s.noteDone(a)
+	}
+	if a.Restore != "" {
+		return s.noteRestore(a)
 	}
 	if err := need(strings.TrimSpace(a.Text), "text"); err != nil {
 		return "", err

@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-01
 
+- **Changed default:** the admiral's open items tidy themselves: a followup leaves the list after 7 days, a promise or request after 14, and an item that a newer one cites by its `[id]` or repeats is replaced by it. Asks wait for the user. Nothing is deleted: `fleet note --archived` (or `fleet_brief file=archived`) lists them and `fleet note --restore ID` opens one again (ADR-241).
 - A route card's open question with a "Drafted default:" settles itself 7 days after the card was last updated: the default becomes the decision, the question leaves `unresolved`, and decisions.log gets one line with how to undo it (ADR-241).
 - The admiral's big replies are small by default: `fleet_status`, `fleet_reports`, `fleet_brief`, `fleet_recall` and `fleet_thread action=list` take `limit`, `query` and `detail=name|summary|full` (and `fields` for `fleet_status`), always say what they left out and how to get it, and never cut waiting, blocked or question agents or unread reports; `fleet_instructions` answers one line when nothing changed (`full=true` for the text).
 - The tool list fleet sends admirals and agents is about a quarter smaller (admiral 41.6 KB to 31.8 KB of JSON): each tool lists its first sentence plus every sentence about asking the user, confirmation or untrusted text, and the new `fleet_help` tool returns a tool's full description and parameters, or a one-line index of all tools (ADR-239)

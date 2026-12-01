@@ -258,8 +258,13 @@ func cmdNote(f *fleet.Fleet, args []string) error {
 	open := fs.String("open", "", "also an open item in the todo store: "+strings.Join(todo.AdmiralKinds, ", "))
 	itemCtx := fs.String("ctx", "", "the open item's context (default: the agent's dir, else the configured one)")
 	done := fs.String("done", "", "close the open item with this id; the text, if any, is the outcome")
+	archived := fs.Bool("archived", false, "list the admiral's archived (stale or superseded) items, newest first")
+	restore := fs.String("restore", "", "open the archived item with this id again")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if *archived || *restore != "" {
+		return noteArchive(f, *adm, *restore)
 	}
 	text := strings.Join(fs.Args(), " ")
 	if *done != "" {
@@ -271,7 +276,7 @@ func cmdNote(f *fleet.Fleet, args []string) error {
 		return nil
 	}
 	if strings.TrimSpace(text) == "" {
-		return errors.New(`usage: fleet note [--agent NAME] [--pin] [--open KIND [--ctx CTX]] "text" | fleet note --done ID ["outcome"]`)
+		return errors.New(`usage: fleet note [--agent NAME] [--pin] [--open KIND [--ctx CTX]] "text" | fleet note --done ID ["outcome"] | fleet note --archived | fleet note --restore ID`)
 	}
 	if err := todo.CheckOpen(*open); err != nil {
 		return err
@@ -297,6 +302,27 @@ func cmdNote(f *fleet.Fleet, args []string) error {
 		fmt.Println("noted; no todo store in this build, so it is in the notes only")
 	default:
 		fmt.Printf("noted; open task [%s] (fleet note --done %s closes it)\n", it.ID(), it.ID())
+	}
+	return nil
+}
+
+// noteArchive is `fleet note --archived` (restore "") and `--restore ID`
+// (ADR-241).
+func noteArchive(f *fleet.Fleet, adm, restore string) error {
+	if restore != "" {
+		it, err := f.RestoreItem(adm, restore)
+		if err != nil {
+			return fmt.Errorf("restore %s: %w", restore, err)
+		}
+		fmt.Printf("restored as open task [%s] %s\n", it.ID(), it.Description)
+		return nil
+	}
+	ls, err := f.ArchivedLines(adm)
+	if err != nil {
+		return err
+	}
+	for _, l := range ls {
+		fmt.Println(l)
 	}
 	return nil
 }
