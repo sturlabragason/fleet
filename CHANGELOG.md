@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-01
 
+- The admiral can ask `fleet_query` for just the rows it needs, e.g. `select=reports where="state=blocked since=1d"` or `select=agents where=status=waiting fields=name,status`: one short table per source (agents, reports, notes, todos, threads), read-only, nothing marked read.
 - A copilot admiral now starts with every fleet tool loaded, so it no longer spends calls looking them up first (restart the admiral to get it).
 - The admiral can run up to 10 read-only fleet calls (brief, recall, reports, status, info, peek and the like) as one `fleet_batch` call with one reply; writes in a batch are refused and still need their own call (ADR-239)
 - Overview tiles grow when the pane has room: up to 12 rows each, with the goal, what the agent is doing, its latest report and its age, the `next:` step, model and effort, and the progress bar on rows of their own; small panes keep today's tiles (ADR-238)

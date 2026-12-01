@@ -54,7 +54,7 @@ func modelParamDesc(profilesTool string) string {
 // toolDefs are the admiral's tools. The built-in ones are all in this
 // initializer, which runs before any init(), so an extension's Register sees
 // every one of them; extension tools follow.
-var toolDefs = slices.Concat(baseToolDefs, cliToolDefs, []tool{instructionsToolDef, routeToolDef}, admiralToolDefs, []tool{waitToolDef, batchToolDef})
+var toolDefs = slices.Concat(baseToolDefs, cliToolDefs, []tool{instructionsToolDef, routeToolDef}, admiralToolDefs, []tool{waitToolDef, batchToolDef, queryToolDef})
 
 var baseToolDefs = []tool{
 	{"fleet_status", "List all agents: name, team, profile, driver (acp or tmux), status, progress (a 10-cell bar, percent and ETA: the agent's own progress line, or ≈ a guess from the run ledger; Σ a leader's squad roll-up, ADR-237), running subagents, on_wall, age, spend so far, what it waits for, and where it runs (a where column, local or cluster:<context>, once an agent runs off this machine). Ends with the fleet-wide spend. Start here. plan=NAME shows that plan's tasks instead (\"*\": every plan, ADR-203).", obj(nil, map[string]any{
@@ -204,9 +204,9 @@ type args struct {
 	// Days is fleet_recall's window (ADR-119).
 	Days int
 	// Route is fleet_spawn's request route; Fields are fleet_route set's
-	// changes (ADR-120).
+	// changes (ADR-120); a list of columns (fleet_query) leaves it nil.
 	Route  string
-	Fields map[string]any
+	Fields routeFieldsArg
 	// Plan is fleet_spawn's plan text and fleet_status's plan name (ADR-203).
 	Plan string
 	// interactiveSet: the call passed interactive, so a route's doesn't apply.
@@ -290,6 +290,7 @@ var toolHandlers = map[string]toolHandler{
 	"fleet_access":          on((*Server).accessCall),
 	"fleet_access_decide":   on((*Server).accessDecideCall),
 	"fleet_handoff":         on((*Server).handoffCall),
+	"fleet_query":           (*Server).queryCall,
 }
 
 func init() {

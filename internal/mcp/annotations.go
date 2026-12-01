@@ -47,6 +47,7 @@ var toolMetas = map[string]toolMeta{
 	"fleet_squad_peek":     ro("Peek at squad agent"),
 	"fleet_squad_profiles": ro("Squad tool profiles"),
 	"fleet_squad_reports":  ro("Squad reports"),
+	"fleet_query":          ro("Query fleet state"),
 	// summary=true calls a model: the one read that leaves the machine.
 	"fleet_peek": {"Peek at agent", &toolHints{ReadOnly: true, OpenWorld: true}},
 
