@@ -8,7 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-01
 
-- The tool list fleet sends admirals and agents is about a quarter smaller (admiral 39.4 KB to 30.1 KB of JSON): each tool lists its first sentence plus every sentence about asking the user, confirmation or untrusted text, and the new `fleet_help` tool returns a tool's full description and parameters, or a one-line index of all tools (ADR-239)
+- The tool list fleet sends admirals and agents is about a quarter smaller (admiral 41.6 KB to 31.8 KB of JSON): each tool lists its first sentence plus every sentence about asking the user, confirmation or untrusted text, and the new `fleet_help` tool returns a tool's full description and parameters, or a one-line index of all tools (ADR-239)
 - The admiral can ask `fleet_query` for just the rows it needs, e.g. `select=reports where="state=blocked since=1d"` or `select=agents where=status=waiting fields=name,status`: one short table per source (agents, reports, notes, todos, threads), read-only, nothing marked read.
 - A copilot admiral now starts with every fleet tool loaded, so it no longer spends calls looking them up first (restart the admiral to get it).
 - The admiral can run up to 10 read-only fleet calls (brief, recall, reports, status, info, peek and the like) as one `fleet_batch` call with one reply; writes in a batch are refused and still need their own call (ADR-239)
