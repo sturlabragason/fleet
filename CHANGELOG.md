@@ -11,7 +11,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 - Fleet now suggests its own features when they would help: the status line shows one tip at a time (3 open questions → `fleet deck`, an agent in error → `fleet rollback <agent>`, a phone → /phone, else a slow rotation), the admiral passes each tip on once, and fleet web shows it too. Features you already use are skipped; click the tip or run `fleet tips hide <id>` to stop one, `fleet tips` lists them all, and `[tips] enabled = false` turns tips off (ADR-259).
 - `fleet deck` now also shows the admiral's own open asks; answering one tells the admiral and closes it (ADR-260).
 - A spawn without a route says which saved route fits its dir or task (ADR-260).
-- Changed default: the watcher prunes merged, clean worktrees nobody holds every 6 hours (ADR-260).
+- **Changed default:** the watcher prunes merged, clean worktrees nobody holds every 6 hours. There is no off switch; a worktree with uncommitted work or an unmerged branch is never touched, so keep work you need there uncommitted or on its own branch (ADR-260).
 - `fleet stats --tools` counts fleet tool calls by tool, agent or week from a new ledger (ADR-260).
 - A Copilot subagent waiting on an approval now turns its parent's tile to waiting and names itself there with what it asks, as `• explore: shell: go test ./...` (ADR-258).
 - `fleet profiles registry` lists the agents in the public ACP registry (Cursor, Codex, OpenCode, Kiro and about 40 more), and `fleet profiles registry add <id>` writes one into `~/.fleet/tools.toml` as a profile that runs under the acp driver with fleet's tools; fleet never installs the agent, and `fleet doctor` says how to get a missing one (ADR-255).
