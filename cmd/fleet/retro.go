@@ -59,6 +59,7 @@ func retroTrial(out io.Writer, args []string) error {
 	fs := flag.NewFlagSet("retro trial", flag.ContinueOnError)
 	stop := fs.Bool("stop", false, "end the running trial")
 	share := fs.Int("share", retro.DefaultShare, "percent of new spawns that get the variant")
+	skill := fs.String("skill", "", "ablate this skill: the variant works without it, instead of a patch file")
 	pos, err := parseInterleaved(fs, args)
 	if err != nil {
 		return err
@@ -77,20 +78,34 @@ func retroTrial(out io.Writer, args []string) error {
 		_, err := fmt.Fprintln(out, "trial stopped; its runs stay in the ledger (fleet stats --runs --by arm)")
 		return err
 	}
-	if len(pos) != 1 {
-		return errors.New("usage: fleet retro trial [--share N] <patch-file> | fleet retro trial --stop")
-	}
-	b, err := os.ReadFile(pos[0])
+	source, layer, err := trialLayer(pos, *skill)
 	if err != nil {
-		return fmt.Errorf("read patch: %w", err)
+		return err
 	}
-	t, err := retro.Start(home, pos[0], string(b), *share, time.Now())
+	t, err := retro.Start(home, source, layer, *share, time.Now())
 	if err != nil {
 		return err
 	}
 	_, err = fmt.Fprintf(out, "trial %s started: %d%% of new spawns get the variant; each arm needs %d closed runs for a verdict (fleet retro)\n",
 		t.ID, t.Share, retro.MinArmRuns)
 	return err
+}
+
+// trialLayer is the source and variant layer of a new trial: a patch file,
+// or with --skill the ablation layer of that skill.
+func trialLayer(pos []string, skill string) (source, layer string, err error) {
+	switch {
+	case skill != "" && len(pos) == 0:
+		layer, err = retro.SkillLayer(skill)
+		return retro.SkillSource + skill, layer, err
+	case skill == "" && len(pos) == 1:
+		b, rerr := os.ReadFile(pos[0])
+		if rerr != nil {
+			return "", "", fmt.Errorf("read patch: %w", rerr)
+		}
+		return pos[0], string(b), nil
+	}
+	return "", "", errors.New("usage: fleet retro trial [--share N] <patch-file> | --skill NAME | fleet retro trial --stop")
 }
 
 func retroPromote(out io.Writer, args []string) error {

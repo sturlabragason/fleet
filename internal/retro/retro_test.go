@@ -52,6 +52,18 @@ func TestTrialLifecycle(t *testing.T) {
 	}
 }
 
+func TestSkillLayer(t *testing.T) {
+	layer, err := SkillLayer("code-writer")
+	if err != nil || !strings.Contains(layer, "`code-writer` skill") {
+		t.Fatalf("SkillLayer(code-writer) = %q, %v", layer, err)
+	}
+	for _, bad := range []string{"", "a b", "x`; rm", "../x\n- rule"} {
+		if _, err := SkillLayer(bad); err == nil {
+			t.Errorf("SkillLayer(%q): want error", bad)
+		}
+	}
+}
+
 func TestArmOfSplitsByShare(t *testing.T) {
 	for _, share := range []int{10, 50, 90} {
 		tr := Trial{ID: "abc", Share: share}

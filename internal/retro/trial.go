@@ -94,6 +94,19 @@ func Start(home, source, layer string, share int, now time.Time) (Trial, error) 
 	return t, nil
 }
 
+// SkillSource is the trial source prefix of a skill ablation.
+const SkillSource = "skill:"
+
+// SkillLayer is the variant layer of a skill ablation: the variant arm works
+// without the named skill, the control arm keeps it. A promoted ablation
+// keeps the skill off for every spawn until the skill itself is removed.
+func SkillLayer(name string) (string, error) {
+	if name == "" || strings.Trim(name, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-") != "" {
+		return "", fmt.Errorf("skill %q: want a skill name (letters, digits, . _ -)", name)
+	}
+	return fmt.Sprintf("- Do not load or follow the `%s` skill in this task, even when its description matches; do the work without it (skill ablation trial, ADR-204).", name), nil
+}
+
 // Stop ends the active trial. Runs already in the ledger keep their arm.
 func Stop(home string) error {
 	if err := os.Remove(trialPath(home)); err != nil {

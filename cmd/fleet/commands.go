@@ -177,9 +177,10 @@ var usage = `usage:
                                             the running trial's control vs variant with a verdict,
                                             playbook rules whose intervention no longer fires, and
                                             recurring retro: themes; counting only, no model call
-  fleet retro trial [--share 50] <patch-file> | fleet retro trial --stop
+  fleet retro trial [--share 50] <patch-file> | --skill NAME | fleet retro trial --stop
                                             A/B test a playbook layer (worker.md format) on a share
                                             of new spawns, by agent name; the arm goes in the ledger.
+                                            --skill: the variant works without that skill (ablation).
                                             Human only: refused inside an agent
   fleet retro promote                       write the trial's variant into ~/.fleet/worker.md, only
                                             when the verdict is not worse; human only
