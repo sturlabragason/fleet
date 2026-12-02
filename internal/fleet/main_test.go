@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/sturlabragason/fleet/internal/playbook"
-	"github.com/sturlabragason/fleet/internal/testenv"
 )
 
 // TestMain keeps spawns hermetic: the playbook's repo-layer walk stops at the
@@ -18,5 +17,5 @@ func TestMain(m *testing.M) {
 	playbook.Ceiling = os.TempDir()
 	WakeSettle = 0
 	usageTick.busy = true
-	os.Exit(testenv.Main(m))
+	os.Exit(Hermetic(m))
 }

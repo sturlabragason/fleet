@@ -14,6 +14,7 @@ func batchServer(t *testing.T) *Server {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("FLEET_CONFIG", filepath.Join(home, "no-config.toml"))
+	t.Setenv("FLEET_CASS", "off") // fleet_recall in a batch must not search the real sessions
 	f, err := fleet.New(&tmux.Client{Socket: "fleet-test-unused", Config: "/dev/null"}, home, "/nonexistent")
 	if err != nil {
 		t.Fatal(err)

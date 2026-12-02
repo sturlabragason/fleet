@@ -4,6 +4,7 @@
 // any marked process still alive fails the run and is killed. Before them,
 // marked processes whose run is gone (a timeout panic or a SIGKILL skips every
 // t.Cleanup) are reaped. It reads /proc; elsewhere it only runs the tests.
+// It also keeps tests out of the real home dir (guard.go, ADR-280).
 package testenv
 
 import (
@@ -32,14 +33,25 @@ type Proc struct {
 }
 
 // Main runs the tests with every child marked and returns the exit code: 1
-// if a marked process outlived them, which it then kills. On Linux the
+// if a marked process outlived them, which it then kills, or if Refuse
+// stopped a write to the real home dir (a repo, a user tool). On Linux the
 // children run with no_new_privs, so test tmux panes write no wtmp records.
 func Main(m interface{ Run() int }) int {
 	noNewPrivs()
 	Reap(Orphans())
 	own := Owner(os.Getpid())
 	os.Setenv(Env, own)
+	trips := startGuard()
 	code := m.Run()
+	if t := trips(); len(t) > 0 {
+		fmt.Fprintf(os.Stderr, "testenv: %d refused touch(es) of real paths; give the test a t.TempDir() or a fake:\n", len(t))
+		for _, l := range t {
+			fmt.Fprintf(os.Stderr, "  %s\n", l)
+		}
+		if code == 0 {
+			code = 1
+		}
+	}
 	if left := WaitGone(own, 3*time.Second); len(left) > 0 {
 		fmt.Fprintf(os.Stderr, "testenv: %d process(es) outlived the tests; stop them in t.Cleanup:\n", len(left))
 		for _, p := range left {

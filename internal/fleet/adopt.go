@@ -180,7 +180,7 @@ func adoptDir(dir string, matches []string) (string, error) {
 		}
 	}
 	if dir == "" {
-		dir, _ = os.Getwd()
+		dir, _ = DefaultDir()
 	}
 	abs, err := filepath.Abs(dir)
 	if err != nil {
