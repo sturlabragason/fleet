@@ -29,7 +29,7 @@ func (s *Server) waitingFor(a *board.Agent) string {
 		return wf
 	}
 	var m status.Menu
-	ok := false
+	var ok bool
 	if a.ACP() {
 		// An acp agent's question comes from its host, not the screen.
 		m, ok, _ = s.F.Menu(a.Name)

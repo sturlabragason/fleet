@@ -321,7 +321,8 @@ func (h *host) setup() error {
 		logx.For("acphost").Info("initialized", "agent", h.cfg.Name, "server", ai.Name, "version", ai.Version)
 	}
 	caps := res.AgentCapabilities
-	id, how := h.cfg.SessionID, ""
+	id := h.cfg.SessionID
+	var how string
 	switch {
 	case id != "" && caps.CanResume():
 		how = "resumed"

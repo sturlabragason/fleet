@@ -95,7 +95,7 @@ var clipboardSpec = companion.Register(companion.Spec{
 
 func hostCopyCommand(exe string) string {
 	t, err := companion.Find(clipboardSpec)
-	cmd := ""
+	var cmd string
 	switch {
 	case errors.Is(err, companion.ErrOff):
 		return ""

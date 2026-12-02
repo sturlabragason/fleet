@@ -27,12 +27,11 @@ func cmdExec(args []string) error {
 		return fmt.Errorf("usage: fleet exec [--host H] -- <command...>")
 	}
 	ctx := context.Background()
-	cfg := prefs.Exec{}
-	if p, err := prefs.Load(); err == nil {
-		cfg = p.Exec()
-	} else {
+	p, err := prefs.Load()
+	if err != nil {
 		return err
 	}
+	cfg := p.Exec()
 	if *host != "" {
 		cfg.Host = *host
 	}

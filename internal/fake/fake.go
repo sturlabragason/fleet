@@ -157,7 +157,7 @@ func Run(name string, in io.Reader, out io.Writer) {
 	tick := time.NewTicker(frameEvery)
 	defer tick.Stop()
 	for {
-		ev := Event("")
+		var ev Event
 		var line string
 		select {
 		case <-tick.C:
