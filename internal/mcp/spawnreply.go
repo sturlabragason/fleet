@@ -28,6 +28,7 @@ func (s *Server) spawnLabel(ag *board.Agent) string { return s.F.SpawnLabel(ag) 
 
 // queuedReply is the reply for a spawn that went into the queue.
 func (s *Server) queuedReply(ag *board.Agent) string {
-	return fmt.Sprintf("queued %s (%s) in %s: %d ahead of it, %d agents busy, max_working %d%s; it starts when a slot frees",
-		ag.Name, s.spawnLabel(ag), ag.Dir, s.F.QueueAhead(ag.Name), s.F.Busy(), s.F.MaxWorking(), queueNote(ag))
+	sp := s.F.Spot(ag.Name)
+	return fmt.Sprintf("queued %s (%s) in %s: %d ahead of it, %d agents busy, %s %d%s; it starts when a slot frees",
+		ag.Name, s.spawnLabel(ag), ag.Dir, sp.Ahead, sp.Busy, sp.Key, sp.Limit, queueNote(ag))
 }

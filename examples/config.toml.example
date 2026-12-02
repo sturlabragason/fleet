@@ -116,6 +116,10 @@ ready_timeout = "15s"
 # TUI starts them as slots free. 0 = no cap. Fleet-wide, [defaults] only.
 # Re-read on every use: change it and a running fleet picks it up (DESIGN §7).
 # max_working = 4
+# Slots for errands (agents spawned with effort light and no worktree) beside
+# max_working, so a quick question never queues behind long work (ADR-263).
+# 0 = errands share max_working.
+# max_errands = 2
 # Which agents may message each other without asking (DESIGN §6.6, ADR-34).
 # "team": the same team, or the same repo (any worktree) when neither has a team.
 #         Other pairs ask, and you or the target agent decide. Teams can be
@@ -372,3 +376,13 @@ mode_args = { autopilot = "--allow-all --autopilot", plan = "--plan" }
 #reserve = 25                         # keep 25% of the 5-hour window free (needs usagebar)
 #usagebar = "anthropic@example"       # the ai-usagebar account that reads its usage
 #profiles = ["claude-personal", "claude-personal-admiral"]
+
+# Ops the admiral may run at once with fleet_wall action=run op=<name>
+# (ADR-263), beside its own (overview, up, layout, refresh, deck, open).
+# fleet is the argv after "fleet" and must start with a screen or read
+# command: wall, up, ls, info, spend, changes, doctor, version, deck ls or
+# config explain (more words after), or watch --once, present, present on,
+# deck or tips (flags only). "{arg}" takes the call's arg, never in a verb's place.
+# [do.preset]
+# about = "set the wall preset (1, 2, 4, 6, 9, m)"
+# fleet = ["wall", "preset", "{arg}"]

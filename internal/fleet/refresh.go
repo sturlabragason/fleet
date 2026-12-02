@@ -81,12 +81,12 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 	// One memory reading and one config read per poll, both taken before
 	// the board lock: the drain and the guard agree on them, and no
 	// process waits on the lock while another reads a file (§7, ADR-44).
-	low, limit, free := false, 0, uint64(0)
+	low, sl, free := false, slots{}, uint64(0)
 	var mem prefs.Memory
 	var gate *capacity.Gate
 	if f.DrainQueue {
 		low, free, mem = f.LowMemory()
-		limit = f.MaxWorking()
+		sl = f.slots()
 		gate = f.capacityGate(now)
 	}
 	var cs []ClientSeen
@@ -166,7 +166,7 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 		// never drain on that.
 		// Offline, a new start would only fail: the queue holds.
 		if f.DrainQueue && perr == nil && !off {
-			claimed = f.claimQueued(b, now, low, limit, gate)
+			claimed = f.claimQueued(b, now, low, sl, gate)
 		}
 		out = b.Sorted()
 		return nil

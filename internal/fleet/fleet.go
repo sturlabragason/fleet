@@ -289,6 +289,11 @@ func (f *Fleet) SpawnWith(o SpawnOpts, name, profile, dir, prompt string) (*boar
 			return nil, err
 		}
 	}
+	if o.Effort == "" && !wt {
+		// What launch records anyway; set now so the queue puts it in the
+		// same lane it will count in once running (ADR-263).
+		o.Effort = string(playbook.DefaultLevel(false))
+	}
 	o.Model = strings.TrimSpace(o.Model)
 	if _, err := f.pickModel(profile, f.Profiles[profile], o.Model); err != nil {
 		return nil, err

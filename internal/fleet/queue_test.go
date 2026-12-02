@@ -240,3 +240,45 @@ func TestUnknownBusyOnlyWhileFresh(t *testing.T) {
 		}
 	}
 }
+
+// Errands (light, no worktree) get their own max_errands slots: they start
+// beside a full work lane, queue only behind other errands, and the drain
+// starts a queued errand ahead of older queued work (ADR-263).
+func TestErrandLane(t *testing.T) {
+	f := queueFleet(t, 1)
+	now := time.Now()
+	put := func(name, st, effort string, noWT bool, at time.Time) {
+		f.Store.Update(func(b *board.Board) error {
+			b.Agents[name] = &board.Agent{Name: name, Profile: "cat", Status: st, Effort: effort, NoWorktree: noWT, Created: at, StatusSince: at}
+			return nil
+		})
+	}
+	put("pro1", "working", "pro", false, now)
+	for _, c := range []struct {
+		name, effort string
+		wt, queued   bool
+	}{
+		{"e1", "light", false, false},
+		{"w1", "standard", false, true}, // only light is an errand
+		{"l1", "light", true, true},     // a worktree makes it work
+	} {
+		a, err := f.enqueue(c.name, "cat", t.TempDir(), "", c.wt, nil, Role{}, c.effort, "tmux", "")
+		if err != nil || (a != nil) != c.queued {
+			t.Errorf("%s: queued %v err %v, want queued %v", c.name, a != nil, err, c.queued)
+		}
+	}
+	put("e1", "working", "light", true, now)
+	put("e2", "working", "light", true, now)
+	if a, _ := f.enqueue("e3", "cat", t.TempDir(), "", false, nil, Role{}, "light", "tmux", ""); a == nil {
+		t.Fatal("e3 started with both errand slots busy")
+	}
+	put("e2", "idle", "light", true, now)
+	var got *board.Agent
+	f.Store.Update(func(b *board.Board) error {
+		got = f.claimQueued(b, time.Now(), false, f.slots(), f.capacityGate(time.Now()))
+		return nil
+	})
+	if got == nil || got.Name != "e3" {
+		t.Errorf("drain started %v, want e3 ahead of the queued work", got)
+	}
+}

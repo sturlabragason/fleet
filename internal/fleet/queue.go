@@ -40,22 +40,53 @@ func pending(st string) bool {
 	return st == string(status.Queued) || st == string(status.Starting)
 }
 
-func countBusy(b *board.Board, now time.Time) int {
+// isErrand reports whether an agent runs in the errand lane (ADR-263):
+// spawned with effort light and no worktree, not a leader, not
+// interactive. Errands get their own max_errands slots, so a quick
+// question never waits on long work. The effort must be named: an adopted
+// session also has no worktree and no effort, and may be long work.
+func isErrand(a *board.Agent) bool {
+	return a.NoWorktree && a.Effort == "light" && !a.Leader && !a.Interactive
+}
+
+// slots are the two lanes' caps: max_working and max_errands. With no
+// errand slots, errands share the work lane as before ADR-263.
+type slots struct{ work, errands int }
+
+func (f *Fleet) slots() slots {
+	p := f.livePrefs()
+	return slots{work: p.MaxWorking(), errands: p.MaxErrands()}
+}
+
+// lane is the lane an agent queues and counts in: true for the errand
+// lane. With max_working off there is no cap to keep errands out of.
+func (sl slots) lane(a *board.Agent) bool { return sl.errands > 0 && sl.work > 0 && isErrand(a) }
+
+// limit is the cap of a lane; 0 = no cap.
+func (sl slots) limit(errand bool) int {
+	if errand {
+		return sl.errands
+	}
+	return sl.work
+}
+
+// countBusy counts the busy agents of one lane.
+func countBusy(b *board.Board, now time.Time, sl slots, errand bool) int {
 	n := 0
 	for _, a := range b.Agents {
-		if busy(a, now) {
+		if busy(a, now) && sl.lane(a) == errand {
 			n++
 		}
 	}
 	return n
 }
 
-// hasPending reports whether any agent is queued or starting. A queued
-// agent whose account is held (ADR-218) doesn't count: it waits for its
-// account, not its turn, so other accounts keep their FIFO.
-func hasPending(b *board.Board, g *capacity.Gate) bool {
+// hasPending reports whether any agent of the lane is queued or starting.
+// A queued agent whose account is held (ADR-218) doesn't count: it waits
+// for its account, not its turn, so other accounts keep their FIFO.
+func hasPending(b *board.Board, g *capacity.Gate, sl slots, errand bool) bool {
 	for _, a := range b.Agents {
-		if !pending(a.Status) {
+		if !pending(a.Status) || sl.lane(a) != errand {
 			continue
 		}
 		if _, held := g.Held(a.Profile); a.Status == string(status.Queued) && held {
@@ -64,11 +95,6 @@ func hasPending(b *board.Board, g *capacity.Gate) bool {
 		return true
 	}
 	return false
-}
-
-// Busy is how many agents on the board count against max_working.
-func (f *Fleet) Busy() int {
-	return countBusy(f.Store.Load(), time.Now())
 }
 
 // QueueOrder returns the queued agents in start order: by queueKey (a
@@ -110,7 +136,9 @@ func (f *Fleet) enqueue(name, profile, dir, prompt string, wantWT bool, card *bo
 // enqueueWith is enqueue for the queued entry build makes, which runs on
 // profile.
 func (f *Fleet) enqueueWith(profile string, build func(now time.Time, note string) *board.Agent) (*board.Agent, error) {
-	limit := f.MaxWorking()
+	sl := f.slots()
+	errand := sl.lane(build(time.Time{}, "")) // build only makes the entry, so a probe tells its lane
+	limit := sl.limit(errand)
 	low, free, mem := f.LowMemory()
 	off, since := f.Offline()
 	gate := f.capacityGate(time.Now())
@@ -133,7 +161,7 @@ func (f *Fleet) enqueueWith(profile string, build func(now time.Time, note strin
 		if held && note == "" {
 			note = why
 		}
-		if n = countBusy(b, now); !hold && !held && (limit <= 0 || n < limit && !hasPending(b, gate)) {
+		if n = countBusy(b, now, sl, errand); !hold && !held && (limit <= 0 || n < limit && !hasPending(b, gate, sl, errand)) {
 			return nil
 		}
 		hold = hold || held
@@ -154,7 +182,7 @@ func (f *Fleet) enqueueWith(profile string, build func(now time.Time, note strin
 		return nil, err
 	}
 	if a != nil {
-		logx.For("fleet").Info("queued", "agent", a.Name, "profile", a.Profile, "dir", a.Dir, "busy", n, "max_working", limit, "low_memory", low, "offline", off, "account", note)
+		logx.For("fleet").Info("queued", "agent", a.Name, "profile", a.Profile, "dir", a.Dir, "busy", n, "limit", limit, "errand", errand, "low_memory", low, "offline", off, "account", note)
 	}
 	return a, nil
 }
@@ -163,21 +191,31 @@ func (f *Fleet) enqueueWith(profile string, build func(now time.Time, note strin
 // the next queued agent starting and returns a copy to launch. A low memory
 // reading holds the queue where it is: starting another agent now is what
 // the guard is there to prevent.
-// limit is max_working as Refresh read it, outside the board lock: a
-// config read must not happen while every other process waits on it.
+// sl is max_working and max_errands as Refresh read them, outside the
+// board lock: a config read must not happen while every other process
+// waits on it. Each lane starts its own FIFO head when it has a free slot
+// (ADR-263).
 // g is the account gate (ADR-218), also built outside the lock: the first
 // queued agent whose account admits it starts, and each one held for its
 // account shows why.
-func (f *Fleet) claimQueued(b *board.Board, now time.Time, low bool, limit int, g *capacity.Gate) *board.Agent {
+func (f *Fleet) claimQueued(b *board.Board, now time.Time, low bool, sl slots, g *capacity.Gate) *board.Agent {
 	if low {
 		return nil
 	}
-	if limit > 0 && countBusy(b, now) >= limit {
+	full := map[bool]bool{}
+	for _, e := range []bool{false, true} {
+		lim := sl.limit(e)
+		full[e] = lim > 0 && countBusy(b, now, sl, e) >= lim
+	}
+	if full[false] && full[true] {
 		return nil
 	}
 	g.Count(b.Agents)
 	var a *board.Agent
 	for _, q := range QueueOrder(b.Sorted()) {
+		if full[sl.lane(q)] {
+			continue
+		}
 		if why, held := g.Held(q.Profile); held {
 			q.LastLine = why
 			continue

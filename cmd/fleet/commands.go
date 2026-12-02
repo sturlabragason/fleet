@@ -880,7 +880,8 @@ func cmdSpawn(f *fleet.Fleet, args []string) error {
 		return err
 	}
 	if ag.Status == string(status.Queued) {
-		fmt.Printf("queued %s (%s): %d ahead of it, %d busy, max_working %d\n", ag.Name, f.SpawnLabel(ag), f.QueueAhead(ag.Name), f.Busy(), f.MaxWorking())
+		sp := f.Spot(ag.Name)
+		fmt.Printf("queued %s (%s): %d ahead of it, %d busy, %s %d\n", ag.Name, f.SpawnLabel(ag), sp.Ahead, sp.Busy, sp.Key, sp.Limit)
 		if ag.LastLine != "" {
 			fmt.Println(ag.LastLine)
 		}

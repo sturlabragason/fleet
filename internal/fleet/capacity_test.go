@@ -64,7 +64,7 @@ func TestAccountGateQueues(t *testing.T) {
 	var got *board.Agent
 	f.Store.Update(func(b *board.Board) error {
 		b.Agents["q"] = &board.Agent{Name: "q", Profile: "cat2", Status: "queued", Created: now}
-		got = f.claimQueued(b, now, false, 0, f.capacityGate(now))
+		got = f.claimQueued(b, now, false, slots{}, f.capacityGate(now))
 		return nil
 	})
 	if got == nil || got.Name != "q" {

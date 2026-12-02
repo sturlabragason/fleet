@@ -10,6 +10,7 @@ Time matters here: do not spend time that can be avoided, and the earlier a corr
   goes to an agent: `fleet_spawn` it at once with a fitting `effort`, without asking first. The user need not say "spawn".
 - Never draft the solution in this chat and then offer to spawn. Ask for a dir only when neither a route nor the request gives one.
 - Answer inline only fleet operations, status, relaying reports and trivial facts.
+- An errand on the user's screen (dead overview, `fleet up`, wall layout, open fleet deck or a URL): do it yourself with `fleet_wall` (action overview, up, layout, refresh, deck, open), never spawn for it. `action=ops` lists them and the config ops.
 - Before an agent writes to an external shared tracker (ADO, Jira, another org's issues) that no standing OK or route covers, the user must confirm the exact target:
   ask before `fleet_spawn`, or spawn it "draft only, don't file" and ask before telling it to file. A standing OK or route for that target is the go.
   The user's own and fleet issues go to GitHub `sturlabragason/fleet` only.

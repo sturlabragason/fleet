@@ -117,12 +117,18 @@ func Neutral() Spawn {
 // spawns queue (DESIGN §7a). 0 in config.toml turns the cap off.
 const DefaultMaxWorking = 4
 
+// DefaultMaxErrands is [defaults] max_errands: the slots light agents with
+// no worktree get beside max_working, so an errand never queues behind
+// long work (ADR-263). 0 puts errands back under max_working.
+const DefaultMaxErrands = 2
+
 // Prefs is a loaded config file.
 type Prefs struct {
 	Path         string // file it came from (may not exist)
 	defaults     Spawn
 	profiles     map[string]map[string]conf.Value
 	maxWorking   int
+	maxErrands   int
 	theme        string
 	still        bool
 	landSound    string // [defaults] landing_sound: the file to play, "" = off (ADR-247)
@@ -188,6 +194,15 @@ func (p *Prefs) MaxWorking() int {
 	return p.maxWorking
 }
 
+// MaxErrands is [defaults] max_errands: the errand slots, 0 = errands
+// share max_working.
+func (p *Prefs) MaxErrands() int {
+	if p == nil {
+		return DefaultMaxErrands
+	}
+	return p.maxErrands
+}
+
 // Stray says which keys sit above the first [section], where fleet reads
 // none (a top-level theme = is the usual slip), "" when there are none.
 func (p *Prefs) Stray() string {
@@ -251,7 +266,7 @@ func Load() (*Prefs, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
-	p := &Prefs{Path: path, defaults: Neutral(), profiles: map[string]map[string]conf.Value{}, maxWorking: DefaultMaxWorking, summary: DefaultSummary(), memory: DefaultMemory(), squad: DefaultSquad(), recycle: DefaultRecycle(), resurface: DefaultResurface, burn: DefaultBurn()}
+	p := &Prefs{Path: path, defaults: Neutral(), profiles: map[string]map[string]conf.Value{}, maxWorking: DefaultMaxWorking, maxErrands: DefaultMaxErrands, summary: DefaultSummary(), memory: DefaultMemory(), squad: DefaultSquad(), recycle: DefaultRecycle(), resurface: DefaultResurface, burn: DefaultBurn()}
 	p.stray = slices.Sorted(maps.Keys(d[""]))
 	if sec, ok := d["defaults"]; ok {
 		p.defaults = applySpawn(p.defaults, sec)
@@ -261,6 +276,13 @@ func Load() (*Prefs, error) {
 				return nil, fmt.Errorf("%s: max_working %q: want a whole number >= 0", path, v)
 			}
 			p.maxWorking = n
+		}
+		if v := conf.Str(sec, "max_errands"); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 0 {
+				return nil, fmt.Errorf("%s: max_errands %q: want a whole number >= 0", path, v)
+			}
+			p.maxErrands = n
 		}
 		p.theme = strings.TrimSpace(conf.Str(sec, "theme"))
 		if v, ok := conf.Bool(sec, "animation"); ok {

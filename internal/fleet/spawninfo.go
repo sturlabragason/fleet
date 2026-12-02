@@ -1,6 +1,8 @@
 package fleet
 
 import (
+	"time"
+
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/tools"
 )
@@ -22,14 +24,34 @@ func (f *Fleet) Model(profile string) string {
 	return p.DefaultModel
 }
 
-// QueueAhead is how many queued agents start before name.
-func (f *Fleet) QueueAhead(name string) int {
-	for i, a := range QueueOrder(f.Store.Load().Sorted()) {
+// QueueSpot is where a queued agent stands in its own lane (ADR-263):
+// how many of the lane's queued agents start before it, how many of the
+// lane are busy, and the lane's cap and its config key.
+type QueueSpot struct {
+	Ahead, Busy, Limit int
+	Key                string // max_working or max_errands
+}
+
+// Spot is name's QueueSpot.
+func (f *Fleet) Spot(name string) QueueSpot {
+	b, sl := f.Store.Load(), f.slots()
+	errand := false
+	if a := b.Agents[name]; a != nil {
+		errand = sl.lane(a)
+	}
+	sp := QueueSpot{Busy: countBusy(b, time.Now(), sl, errand), Limit: sl.limit(errand), Key: "max_working"}
+	if errand {
+		sp.Key = "max_errands"
+	}
+	for _, a := range QueueOrder(b.Sorted()) {
 		if a.Name == name {
-			return i
+			break
+		}
+		if sl.lane(a) == errand {
+			sp.Ahead++
 		}
 	}
-	return 0
+	return sp
 }
 
 // AgentModel is the model agent a runs: the one fleet started it with or

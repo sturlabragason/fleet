@@ -12,7 +12,7 @@ import "strings"
 // named here is missing, so a new command can't skip the admiral. A grouped
 // tool (ADR-242) is named with its action: "fleet_repo action=worktrees".
 var CLIParity = map[string]string{
-	"up":              "user: starts the tmux session the admiral runs in",
+	"up":              "fleet_wall action=up",
 	"ui":              "user: the overview TUI in a terminal",
 	"spawn":           "fleet_spawn",
 	"adopt":           "fleet_adopt",
