@@ -68,6 +68,31 @@ jobs:
           fi
           scripts/check-public.sh "${args[@]}" "${range[@]}"
 
+  # Whether a fleet/* push changes anything but docs (*.md, docs/). Jobs that
+  # only check code (lint, windows) skip a docs-only branch; a skipped job
+  # leaves the run green, so fleet merge's gate still sees one (ADR-275).
+  changes:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: diff
+        run: |
+          code=true
+          if [[ $GITHUB_REF == refs/heads/fleet/* ]] &&
+            ! git diff --name-only origin/main...HEAD | grep -qvE '\.md$|^docs/'; then
+            code=false
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
+  # Build, vet and the tests under -race with coverage, in one job: the race
+  # run is a full test run, so a second plain run only cost a runner (ADR-275).
+  # -count=1: a restored build cache must never stand in for a test run.
   test:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
@@ -76,13 +101,34 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - &setup-go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache: true
-      - name: Install tmux
-        run: sudo apt-get update && sudo apt-get install -y tmux
-      - run: tmux -V
+          cache: false
+      # setup-go's own cache is keyed on go.sum alone, so it is saved once and
+      # goes stale. This one is per job, saved by every green main run and
+      # restored by a branch from main's newest (ADR-275).
+      - &go-cache-dirs
+        name: Go cache dirs
+        id: godirs
+        shell: bash
+        run: |
+          echo "build=$(go env GOCACHE)" >>"$GITHUB_OUTPUT"
+          echo "mod=$(go env GOMODCACHE)" >>"$GITHUB_OUTPUT"
+      - &go-cache-restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.godirs.outputs.build }}
+            ${{ steps.godirs.outputs.mod }}
+          key: go-${{ runner.os }}-${{ env.GO_CACHE_JOB || github.job }}-${{ hashFiles('go.mod', 'go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-${{ env.GO_CACHE_JOB || github.job }}-${{ hashFiles('go.mod', 'go.sum') }}-
+            go-${{ runner.os }}-${{ env.GO_CACHE_JOB || github.job }}-
+      - &install-tmux
+        name: Install tmux
+        run: sudo apt-get update && sudo apt-get install -y tmux && tmux -V
       - run: make build
       - name: ADR index is current (ADR-264; fix with make adr-index)
         run: bin/fleet adr index --check
@@ -99,16 +145,25 @@ jobs:
           echo "Testing: ${p:-nothing}"
           echo "pkgs=$p" >>"$GITHUB_OUTPUT"
       - if: steps.pkgs.outputs.pkgs != ''
-        run: go test -coverprofile=cover.out ${{ steps.pkgs.outputs.pkgs }}
+        run: go test -count=1 -race -coverprofile=cover.out ${{ steps.pkgs.outputs.pkgs }}
       - name: Coverage
         if: steps.pkgs.outputs.pkgs != ''
         run: go tool cover -func=cover.out | tail -1
+      - &go-cache-save
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.godirs.outputs.build }}
+            ${{ steps.godirs.outputs.mod }}
+          key: go-${{ runner.os }}-${{ env.GO_CACHE_JOB || github.job }}-${{ hashFiles('go.mod', 'go.sum') }}-${{ github.sha }}
 
   # golangci-lint v2 (.golangci.yml), gating only lines a change adds or
   # edits: a branch or PR against its merge base with main, a push to main
   # against the commit it replaced (ADR-134). Old findings stay until fixed.
   lint:
-    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    needs: changes
+    if: ${{ !startsWith(github.ref, 'refs/tags/') && needs.changes.outputs.code == 'true' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
@@ -140,37 +195,10 @@ jobs:
           version: v2.15.0
           args: ${{ steps.base.outputs.args }}
 
-  race:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-      - name: Install tmux
-        run: sudo apt-get update && sudo apt-get install -y tmux
-      - run: tmux -V
-      - name: Pick the packages to test (ADR-149)
-        id: pkgs
-        run: |
-          if [[ $GITHUB_REF == refs/heads/fleet/* ]]; then
-            p=$(scripts/affected-pkgs.sh origin/main | tr '\n' ' ')
-          else
-            p=./...
-          fi
-          echo "Testing: ${p:-nothing}"
-          echo "pkgs=$p" >>"$GITHUB_OUTPUT"
-      - if: steps.pkgs.outputs.pkgs != ''
-        run: go test -race ${{ steps.pkgs.outputs.pkgs }}
-
   # The public example extension (DESIGN §15 "Extensions", ADR-126): every
   # extension seam compiled and tested, so a refactor that breaks one fails
-  # here before a downstream overlay finds it.
+  # here before a downstream overlay finds it. A fleet/* push tests the seam
+  # packages its change reaches, read with the tag (ADR-149, ADR-275).
   extexample:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
@@ -178,22 +206,38 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-      - name: Install tmux
-        run: sudo apt-get update && sudo apt-get install -y tmux
-      - run: tmux -V
+          fetch-depth: 0
+      - *setup-go
+      - *go-cache-dirs
+      - *go-cache-restore
+      - *install-tmux
       - run: make build
       - run: go vet -tags extexample ./...
       # Every build-tag set: vet on linux, build for darwin and windows.
       - run: make tags
-      - run: go test -tags extexample ./cmd/fleet/... ./internal/mcp/... ./internal/fleet/... ./internal/ui/... ./internal/keys/... ./internal/recall/... ./internal/web/... ./internal/sidepane/...
+      - name: Pick the seam packages to test (ADR-149)
+        id: pkgs
+        run: |
+          seams=(cmd/fleet internal/mcp internal/fleet internal/ui internal/keys internal/recall internal/web internal/sidepane)
+          p=$(printf './%s/... ' "${seams[@]}")
+          if [[ $GITHUB_REF == refs/heads/fleet/* ]]; then
+            hit=$(GOFLAGS=-tags=extexample scripts/affected-pkgs.sh origin/main)
+            if [[ $hit != ./... ]]; then
+              mod=$(go list -m)
+              p=$(for s in "${seams[@]}"; do grep -E "^$mod/$s(/|$)" <<<"$hit" || true; done | tr '\n' ' ')
+            fi
+          fi
+          echo "Testing: ${p:-nothing}"
+          echo "pkgs=$p" >>"$GITHUB_OUTPUT"
+      - if: steps.pkgs.outputs.pkgs != ''
+        run: go test -count=1 -tags extexample ${{ steps.pkgs.outputs.pkgs }}
+      - *go-cache-save
 
   # The portable Windows fleet.exe: build it like make build, smoke-test what
   # runs without tmux, keep it as an artifact.
   windows:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: windows-2025
     timeout-minutes: 20
     defaults:
@@ -204,11 +248,11 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-      - name: Build fleet.exe
+      - *setup-go
+      - *go-cache-dirs
+      - *go-cache-restore
+      - &build-exe
+        name: Build fleet.exe
         env:
           CGO_ENABLED: "0"
         run: |
@@ -218,7 +262,7 @@ jobs:
           go build -o bin/fakeagent.exe ./cmd/fakeagent
           ls -l bin
       - name: Unit tests of the OS layer and self-upgrade
-        run: go test ./internal/sysx/ ./internal/update/
+        run: go test -count=1 ./internal/sysx/ ./internal/update/
       - name: Smoke test
         env:
           FLEET_CONFIG: ${{ runner.temp }}/no-config.toml
@@ -281,6 +325,34 @@ jobs:
           if ($LASTEXITCODE) { throw "scoop install: $LASTEXITCODE" }
           & "$env:USERPROFILE\scoop\shims\fleet.exe" version
           if ($LASTEXITCODE) { throw 'scoop shim did not run fleet' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fleet-windows-amd64
+          path: bin/fleet.exe
+      - *go-cache-save
+
+  # The Claude ACP adapter handshake on Windows, beside the windows job: its
+  # npm install alone takes about 90 s, and a cache of the 430 MB install
+  # restored barely faster (ADR-275). Builds from the windows job's Go cache.
+  windows-acp:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      GO_CACHE_JOB: windows
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - *setup-go
+      - *go-cache-dirs
+      - *go-cache-restore
+      - *build-exe
       - name: Claude ACP adapter handshake
         env:
           FLEET_CONFIG: ${{ runner.temp }}/no-config.toml
@@ -289,10 +361,6 @@ jobs:
           npm install -g --no-fund --no-audit @anthropic-ai/claude-code "@agentclientprotocol/claude-agent-acp@$acp"
           command -v claude npx
           scripts/windows-smoke.sh --claude bin/fleet.exe
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: fleet-windows-amd64
-          path: bin/fleet.exe
 
   # install.sh (ADR-78): lint it, then install the latest release with it, as
   # a user would: curl on ubuntu, busybox sh and wget in alpine.
