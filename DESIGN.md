@@ -3772,3 +3772,13 @@ Sections 1, 2, 4 and the state are kept whole even past the budget; only turns a
 **Rejected.** A new answer kind on the artifact host: the host already takes a text-only key, and a second deploy would have to land first. Using the note for the reason: a note goes with normal answers too, so it could not mark a dismissal.
 
 **Trade-offs.** A dismissed answer still records each card as `reject`; an agent that ignores `dismiss` reads that as "do none of it", which is the same outcome.
+
+**ADR-280: tests cannot write to the real home dir: no git writes in a real repo, no user tools run** (§14 ADR-83; extends ADR-83) — accepted 2026-12-02.
+
+**Context.** Running the `internal/fleet` tests from a worktree left branches `fleet/a1`, `a2`, `a3`, `b1`, `z0`, `z1` and `z2` in the user's fleet checkout. Those tests spawn with no dir, a spawn with no dir starts in the process's dir (the package dir, inside the checkout), and spawns get a worktree by default, so each spawn added a real worktree and branch. Tests that drive the resident poll also ran the user's real `artifact` CLI against the artifact host, and an MCP batch test ran the real `cass` session search. ADR-83 catches leaked processes, not writes.
+
+**Decision.** (a) `testenv.Main` records the real home dir in `FLEET_TEST_REAL_HOME` and a trip file in `FLEET_TEST_TRIPS`; every child inherits both. `testenv.Refuse(what, path)` returns an error, and logs the path to the trip file, when a test run touches a path under that home and outside the temp dir; Main then fails the run and lists what was refused. (b) `internal/worktree` calls it before any git command that is not a known read (`worktree add`, `branch -D`, `update-ref`, `fetch`, ...). (c) `internal/companion` calls it before it runs a tool, except version probes, so a test never runs `~/.local/bin/artifact` or another per-user tool; tests that swap `companion.Runner` are unaffected. (d) `fleet.Hermetic(m)` is `testenv.Main` for packages whose tests run a Fleet (`internal/fleet`, `cmd/fleet`, `internal/mcp`, `internal/web`): `fleet.DefaultDir`, the dir a spawn or adopt with none starts in, is a temp dir, and `FLEET_ARTIFACT` is `off` unless a test sets a fake.
+
+**Trade-offs.** A refused git write makes the spawn fall back to the dir itself, as any worktree failure does, so the test may still pass; the run fails at the end, not at the test. System tools outside home (`/usr/bin/ssh`, `git`) are not guarded. On CI the checkout is under the runner's home, so a git write there fails CI too.
+
+**Rejected.** Comparing the repo's branches before and after the run: other agents create branches in the same repo meanwhile. Chdir to a temp dir in TestMain: tests read `testdata/` by relative path.

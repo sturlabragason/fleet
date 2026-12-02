@@ -6,7 +6,6 @@ import (
 
 	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/playbook"
-	"github.com/sturlabragason/fleet/internal/testenv"
 )
 
 // TestMain keeps spawns hermetic: the playbook's repo-layer walk stops at the
@@ -22,5 +21,5 @@ func TestMain(m *testing.M) {
 	playbook.Ceiling = os.TempDir()
 	fleet.WakeSettle = 0 // wakes typed at once in tests (ADR-93)
 	fleet.NoTips = true  // the watcher tests compare wake lines exactly (ADR-259)
-	os.Exit(testenv.Main(m))
+	os.Exit(fleet.Hermetic(m))
 }

@@ -164,6 +164,9 @@ func gitCmd(ctx context.Context, dir string, env []string, args ...string) *exec
 
 // gitInEnv is gitIn with env added to git's environment.
 func gitInEnv(ctx context.Context, dir string, in io.Reader, env []string, args ...string) (string, error) {
+	if err := guard(dir, args); err != nil {
+		return "", err
+	}
 	cmd := gitCmd(ctx, dir, env, args...)
 	cmd.Stdin = in
 	out, err := cmd.Output()

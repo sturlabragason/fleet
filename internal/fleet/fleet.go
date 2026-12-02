@@ -199,6 +199,11 @@ func New(t *tmux.Client, home, exe string) (*Fleet, error) {
 func (f *Fleet) Async() { f.Go = func(fn func()) { go fn() } }
 
 // errNotStarting: a queued agent was closed or changed while it was launched.
+// DefaultDir is the dir a spawn or adopt with none starts in. Tests point it at
+// a temp dir: their own dir is in the fleet checkout, where a spawn would
+// make a real worktree and branch (ADR-280).
+var DefaultDir = os.Getwd
+
 var errNotStarting = errors.New("no longer starting (closed while launching)")
 
 var nameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,31}$`)
@@ -263,7 +268,7 @@ func (f *Fleet) SpawnWith(o SpawnOpts, name, profile, dir, prompt string) (*boar
 		}
 	}
 	if dir == "" {
-		dir, _ = os.Getwd()
+		dir, _ = DefaultDir()
 	}
 	if abs, err := filepath.Abs(dir); err == nil {
 		dir = abs
