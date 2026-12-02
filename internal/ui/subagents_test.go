@@ -76,3 +76,24 @@ func TestTileSubagentRow(t *testing.T) {
 		t.Errorf("line 4 %q", lines[4])
 	}
 }
+
+// TestSubagentRowAsks: a running subagent waiting on an approval takes the
+// row with its name and what it asks (ADR-258); a finished one does not.
+func TestSubagentRowAsks(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		state string
+		width int
+		want  string
+	}{
+		{"running", status.SubRunning, 40, "• 1: shell: go test ./..."},
+		{"narrow", status.SubRunning, 10, "• 1: shel…"},
+		{"done", status.SubDone, 40, "• •"},
+	} {
+		l := subs(status.SubRunning, c.state)
+		l[1].Asks = "shell: go test ./..."
+		if row := ansi.Strip(subagentRow(l, c.width)); row != c.want {
+			t.Errorf("%s: %q, want %q", c.name, row, c.want)
+		}
+	}
+}

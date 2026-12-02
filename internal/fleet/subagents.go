@@ -40,3 +40,16 @@ func (f *Fleet) subagents(a *board.Agent, alive bool, now time.Time) {
 	st, off := status.ReadSubagents(path, a.SubLogOffset, status.Subs{List: a.Subagents, Known: a.SubKnown}, now)
 	a.Subagents, a.SubKnown, a.SubLogOffset = st.List, st.Known, off
 }
+
+// subagentAsks makes a working agent waiting while one of its subagents
+// waits on an approval (ADR-258): the parent is blocked on it, and the tool
+// may keep its prompt off the screen fleet reads. next is the status the
+// agent would otherwise get.
+func subagentAsks(a *board.Agent, next string) string {
+	s := status.Asking(a.Subagents)
+	if s == nil || next != string(status.Working) {
+		return next
+	}
+	a.LastLine = status.Cut(s.Name+": "+s.Asks, 200)
+	return string(status.Waiting)
+}

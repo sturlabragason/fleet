@@ -31,6 +31,10 @@ type Subagent struct {
 	// The subagent sent a message without tool requests in its current turn;
 	// it ends at that turn's assistant.turn_end unless it calls a tool first.
 	EndPending bool `json:"end_pending,omitempty"`
+	// Asks is the approval the subagent waits on ("shell: go test ./..."),
+	// AskCall the tool call it is about (ADR-258); both "" when none.
+	Asks    string `json:"asks,omitempty"`
+	AskCall string `json:"ask_call,omitempty"`
 }
 
 // KnownSub remembers which launch an agentId belongs to, so a write_agent to
@@ -60,6 +64,7 @@ const (
 var subMarks = [][]byte{
 	[]byte(`"subagent.`), []byte(`"write_agent"`),
 	[]byte(`"session.start"`), []byte(`"session.resume"`), []byte(`"session.shutdown"`),
+	[]byte(`"permission.requested"`), []byte(`"permission.completed"`),
 }
 
 var (
@@ -82,6 +87,7 @@ type subEvent struct {
 		Arguments  json.RawMessage `json:"arguments"`
 		// ToolRequests is empty on a subagent's final answer.
 		ToolRequests []json.RawMessage `json:"toolRequests"`
+		Permission   *permRequest      `json:"permissionRequest"`
 	} `json:"data"`
 }
 
@@ -201,6 +207,8 @@ func applyLine(st Subs, line []byte, now time.Time) Subs {
 				list = wake(list, st.Known, id, e.Data.ToolCallID, ts)
 			}
 		}
+	case "permission.requested", "permission.completed":
+		list = ask(list, e)
 	case "session.start", "session.resume", "session.shutdown":
 		list = endRunning(list, ts)
 	}
@@ -223,6 +231,7 @@ func wake(list []Subagent, known []KnownSub, id, call string, t time.Time) []Sub
 					list[i].WakeCall, list[i].PrevState, list[i].PrevEnded = call, list[i].State, list[i].Ended
 				}
 				list[i].State, list[i].Ended, list[i].EndPending = SubRunning, time.Time{}, false
+				list[i].Asks, list[i].AskCall = "", ""
 			}
 			return list
 		}

@@ -95,3 +95,22 @@ func TestRefreshListPanesErrorKeepsSubagents(t *testing.T) {
 		t.Errorf("subagents changed on a tmux error: %+v", as)
 	}
 }
+
+// TestSubagentAsks: a subagent waiting on an approval makes a working parent
+// waiting, named in its line (ADR-258); other statuses are left alone.
+func TestSubagentAsks(t *testing.T) {
+	ask := []status.Subagent{{Name: "explore", State: status.SubRunning, Asks: "url: https://example.com"}}
+	for _, c := range []struct {
+		name, next, want, line string
+		subs                   []status.Subagent
+	}{
+		{"asks", "working", "waiting", "explore: url: https://example.com", ask},
+		{"idle stays", "idle", "idle", "", ask},
+		{"no ask", "working", "working", "", []status.Subagent{{Name: "explore", State: status.SubRunning}}},
+	} {
+		a := &board.Agent{Subagents: c.subs}
+		if got := subagentAsks(a, c.next); got != c.want || a.LastLine != c.line {
+			t.Errorf("%s: %q %q, want %q %q", c.name, got, a.LastLine, c.want, c.line)
+		}
+	}
+}

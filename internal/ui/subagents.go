@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/sturlabragason/fleet/internal/status"
 )
@@ -41,10 +42,15 @@ func subagentDots(subs []status.Subagent, width int) (cols []color.Color, hidden
 	return cols, n - show
 }
 
-// subagentRow renders the dot row; "" when there are no subagents.
+// subagentRow renders the dot row; "" when there are no subagents. A
+// subagent waiting on an approval takes the row instead: "• name: what it
+// asks" in the waiting colour (ADR-258).
 func subagentRow(subs []status.Subagent, width int) string {
 	if len(subs) == 0 {
 		return ""
+	}
+	if s := status.Asking(subs); s != nil {
+		return lipgloss.NewStyle().Foreground(statusColor(string(status.Waiting))).Render(ansi.Truncate(subDot+" "+s.Name+": "+s.Asks, width, "…"))
 	}
 	cols, hidden := subagentDots(subs, width)
 	parts := make([]string, 0, len(cols)+1)

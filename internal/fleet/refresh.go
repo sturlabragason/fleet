@@ -126,6 +126,7 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 			if perr == nil {
 				// A tmux hiccup must not end every running subagent.
 				f.subagents(a, byAgent[a.Name] && !dead[a.Name], now)
+				next = subagentAsks(a, next)
 			}
 			if next != prev {
 				if newTurn(a, prev, next, now) {
