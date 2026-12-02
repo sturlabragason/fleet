@@ -16,24 +16,27 @@ type BurstOpts struct {
 
 // Burst is the token-free summary `fleet burst stop` prints (ADR-248): how
 // long the burst ran, what landed (done reports, by area, as in the day
-// digest), which asks were answered, and which agents were spawned.
+// digest), which asks were answered, and which agents were spawned. Its
+// first line is the whole burst in one line (ADR-271).
 func Burst(o BurstOpts) string {
 	reports := Reports(o.Home)
-	var b strings.Builder
-	fmt.Fprintf(&b, "burst %s (%s → %s)\n", Elapsed(o.End.Sub(o.Start)), o.Start.Format("15:04"), o.End.Format("15:04"))
-
 	landed := doneByArea(reports, o.Start, o.End, o.Board.Dirs)
+	answered, open := burstAsks(reports, o)
+	spawned := burstSpawned(o)
+
+	var b strings.Builder
+	fmt.Fprintf(&b, "burst %s (%s → %s) · %d landed, %d answered, %d spawned\n", Elapsed(o.End.Sub(o.Start)),
+		o.Start.Format("15:04"), o.End.Format("15:04"), count(landed), len(answered), len(spawned))
+
 	fmt.Fprintf(&b, "\n## Landed (%d)\n", count(landed))
 	writeAreas(&b, landed)
 
-	answered, open := burstAsks(reports, o)
 	fmt.Fprintf(&b, "\n## Answered (%d)\n", len(answered))
 	writeList(&b, answered)
 	if open > 0 {
 		fmt.Fprintf(&b, "%d still open (fleet day)\n", open)
 	}
 
-	spawned := burstSpawned(o)
 	fmt.Fprintf(&b, "\n## Spawned (%d)\n", len(spawned))
 	writeList(&b, spawned)
 	return b.String()

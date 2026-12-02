@@ -398,9 +398,11 @@ var usage = `usage:
   fleet away [NAME] [--json]                while you were away: Landed, Waits on you, Next per agent since
                                             you last focused its pane, and its thread in builds with threads
                                             (a focus shows it too; ADR-246, ADR-270)
-  fleet burst [start|status|stop]           a focus burst with no fixed length (Flowtime, ADR-248): start
+  fleet burst [start|status|stop|last]      a focus burst with no fixed length (Flowtime, ADR-248): start
                                             counts up in the overview header; stop prints what landed, what
-                                            was answered and who was spawned, from fleet's records
+                                            was answered and who was spawned, from fleet's records; last
+                                            prints the last one. The watcher starts and stops bursts from
+                                            your activity by itself (ADR-271)
   fleet capture [--admiral NAME] ["text"]   tell the admiral from anywhere (ADR-250): no text opens a one-line
                                             prompt (fuzzel, rofi, wofi, zenity or kdialog); bind it to a desktop
                                             hotkey (docs/keys.md). Logged to ~/.fleet/capture.log first

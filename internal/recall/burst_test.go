@@ -26,7 +26,7 @@ func TestBurst(t *testing.T) {
 			bd.Agents = []Agent{{Name: "other", Open: tc.open, ReportAt: ask.Add(3 * time.Millisecond), ReportState: "question"}}
 			out := Burst(BurstOpts{Home: home, Start: start, End: end, Board: bd})
 			for _, want := range []string{
-				"burst 12h05m (21:00 → 09:05)",
+				"burst 12h05m (21:00 → 09:05) · 1 landed, ",
 				"## Landed (1)\nai-fleet (1)\n  Thu 21:42 survey: memory survey published",
 				tc.answered,
 				"## Spawned (1)\n- Thu 21:10 survey (ai-fleet)",

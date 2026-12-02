@@ -116,6 +116,8 @@ func cmdWatch(f *fleet.Fleet, args []string) error {
 	startUpdater(ctx, f)
 	// Merged worktrees nobody holds go by themselves (ADR-260).
 	startPruner(ctx, f)
+	// Bursts start and stop with the user's activity (ADR-271).
+	startAutoBurst(ctx, f)
 	defer startCPUProfile()()
 	err := w.Run(ctx)
 	if err == nil {

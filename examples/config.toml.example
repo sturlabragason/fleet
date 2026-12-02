@@ -34,6 +34,12 @@
 # another player). true plays the freedesktop "complete" sound, a path plays
 # that file. Off by default.
 # landing_sound = true
+# Bursts (ADR-271): the watcher starts a focus burst when you get going after
+# auto_burst_gap of quiet, ends it after the same quiet at your last activity,
+# and hands its summary to the admiral (`fleet burst last` shows it). No timer,
+# prompt or interruption. false turns it off.
+# auto_burst = true
+# auto_burst_gap = "30m"
 # Tool profile for fleet_spawn and fleet_squad_spawn calls that name none
 # (see `fleet profiles`). Unset: claude-copilot, whatever tool the admiral runs.
 # Re-read on every spawn. The spawn reply always names the profile and model.
