@@ -38,8 +38,10 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # The cheapest Gemini API model a new key can use (Dec 2026: $0.25 in / $1.50 out per 1M
-  # tokens, free on the free tier). It shuts down 2027-05-07; gemini-3.5-flash-lite replaces it.
+  # The cheapest Gemini API model a new key can use: free on the free tier (an AI Studio key with
+  # no billing; limits per project in AI Studio), else $0.25 in / $1.50 out per 1M tokens (Dec
+  # 2026). maxSessionTurns below bounds the requests of one run. It shuts down 2027-05-07;
+  # gemini-3.5-flash-lite replaces it.
   GEMINI_MODEL: gemini-3.1-flash-lite
   GEMINI_CLI_VERSION: 0.72.0
 
@@ -106,6 +108,7 @@ jobs:
             },
             "admin": {"mcp": {"enabled": false}, "extensions": {"enabled": false}},
             "tools": {"exclude": ["google_web_search", "web_fetch"]},
+            "model": {"maxSessionTurns": 80},
             "context": {"fileName": ["AGENTS.md"]}
           }
           EOF
