@@ -97,6 +97,7 @@ Fleet doesn't compact the admiral's chat; it replaces it ([DESIGN.md §6.5, ADR-
 - Its context fill is read from the tool's own session log and shown on the pane border (`admiral · ctx 34%`, green/yellow/red) and by `fleet admiral`.
 - At 70% (`FLEET_ADMIRAL_HANDOFF_PCT`) or 80k tokens (`FLEET_ADMIRAL_HANDOFF_TOKENS`, 0 = off), whichever comes first, every fleet tool result ends with a warning; past about 80k every wake re-reads a long, mostly stale context (ADR-93). The admiral then calls `fleet_handoff` with open questions, promises and plans in flight. Fleet respawns the pane with a new session whose first prompt is to call `fleet_brief`.
 - `Alt-R` (tmux), `R` (overview) or `fleet admiral reset` does the same by hand, after a y/n prompt. The old session isn't deleted: `copilot --resume <id>` still opens it.
+- A profile swap to a fresh admiral that wrote no handoff builds one from the old transcript inside the handoff budget (`FLEET_HANDOFF_BUDGET`, bytes, default 4096): `## Original request` and `## New instruction` word for word, `## Recent turns` newest first with each call's outcome on one line until the budget runs out, and `## Full log` with the transcript's path (ADR-256).
 
 Agents are not affected: they live on the board and in tmux, not in the admiral's chat.
 

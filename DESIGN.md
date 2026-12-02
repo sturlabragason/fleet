@@ -3524,3 +3524,17 @@ Basis: WCAG 2.2 SC 2.2.2 Pause, Stop, Hide (W3C Recommendation), https://www.w3.
 **Trade-offs.** The command parser finds the `git push` words of an ordinary command line, not every shell construct: a push inside a script file or an alias is not seen, and `echo git push` asks needlessly. Of the command's `-c` options only `core.hooksPath` goes into fleet's own git calls, since another could run code before the user answers. Copilot switched to autopilot in the pane after starting in another mode turns the ask into a denial the agent reads with the hook list. agy, vibe and pi load no fleet `PreToolUse` hook and are not gated.
 
 **Rejected.** A wrapper around `git` on the agent's PATH (a second mechanism, easy to bypass with a full path); a hook fleet installs into each repo (it would change the user's repos and run for the user too); gating at fleet's ACP host only (it never sees a pane agent's commands).
+**ADR-256: a handoff to a fresh session is built from a size budget** (§6.5 handoff, §7b recycle; amends ADR-71, ADR-231) — accepted 2026-12-02.
+
+**Context.** When fleet hands work to a fresh session, the new one gets either the note the old one wrote or the last 40 lines of its pane, cut at 4 KB. The pane tail is mostly reasoning and raw tool output, and a cut can drop the user's original ask. A recycle hint told the owner to write "a brief" by hand from nothing. t3code's portable handoffs (docs/user/portable-handoffs.md) carry a budgeted summary of the thread when the provider changes.
+
+**Decision.** One pure function, `sessions.Handoff.Text(budget)`, builds the text in four sections, the same four as the session-handoff skill:
+1. `## Original request`: word for word, never shortened.
+2. `## New instruction`: word for word, never shortened.
+3. `## Recent turns`: optional state (open todos, branch, commit) at the top, kept whole; then user messages and calls, one line each with the outcome (`→ ok`, `→ failed`, `→ not finished`), newest first until the budget is spent, then a line saying how many older turns were left out. No reasoning and no raw tool output.
+4. `## Full log`: the transcript's path.
+Sections 1, 2, 4 and the state are kept whole even past the budget; only turns are dropped, oldest first. The budget is bytes, `$FLEET_HANDOFF_BUDGET`, default 4096 (about 1000 tokens); the admiral's handoff read cap follows it. Two callers: a profile swap to a fresh admiral that wrote no handoff of its own (the old admiral's first user message is the request; the pane tail stays as the fallback when there is no transcript), and a recycle hint, which writes `~/.fleet/handoffs/<agent>-<time>.md` from the agent's goal and transcript and names it in the wake line.
+
+**Rejected.** Tokens as the unit (needs a tokenizer per model; bytes/4 is close enough for a cap). Fleet respawning the recycled agent itself (ADR-71 still holds: the owner picks the handover point). Summarising turns with a model (costs a call on every swap; the one-line outcomes are enough to resume).
+
+**Trade-offs.** Steps carry no exit code, only done, failed or cut off. The original request is the first user message in the last 1 MB of the transcript; for a longer session it is the first one fleet can still read. A request longer than the budget is written whole and cut on read, with the handoff file's path in the cut marker.

@@ -7,12 +7,16 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
+
+	"github.com/sturlabragason/fleet/internal/sessions"
 )
 
-const (
-	keepHandoffs = 20
-	maxHandoff   = 4 << 10
-)
+const keepHandoffs = 20
+
+// HandoffCap is the most of a handoff a fresh admiral is shown: the
+// handoff budget (ADR-256), 4 KB unless $FLEET_HANDOFF_BUDGET sets it.
+func HandoffCap() int { return sessions.HandoffBudget() }
 
 func handoffPath(home, name string) string { return filepath.Join(DirOf(home, name), "handoff.md") }
 
@@ -63,7 +67,7 @@ func prune(dir string) {
 	}
 }
 
-// ReadHandoff returns the latest handoff (capped at 4 KB) and its time.
+// ReadHandoff returns the latest handoff (capped at HandoffCap) and its time.
 func ReadHandoff(home string) (string, time.Time, bool) { return ReadHandoffOf(home, Main) }
 
 // ReadHandoffOf is ReadHandoff for one admiral.
@@ -77,8 +81,11 @@ func ReadHandoffOf(home, name string) (string, time.Time, bool) {
 		return "", time.Time{}, false
 	}
 	s := string(b)
-	if len(s) > maxHandoff {
-		s = s[:maxHandoff] + "\n…[truncated]"
+	if n := HandoffCap(); len(s) > n {
+		for n > 0 && !utf8.RuneStart(s[n]) {
+			n--
+		}
+		s = s[:n] + "\n…[truncated: the whole handoff is " + handoffPath(home, name) + "]"
 	}
 	return strings.TrimRight(s, "\n"), st.ModTime(), true
 }

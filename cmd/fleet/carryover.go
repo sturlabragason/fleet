@@ -2,9 +2,11 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/sessions"
 )
 
@@ -84,7 +86,7 @@ func lastTarget(steps []sessions.Step, m string) string {
 			break
 		}
 		if s.Target != "" {
-			target = toolName(s.Tool) + " " + s.Target
+			target = sessions.ToolName(s.Tool) + " " + s.Target
 		}
 	}
 	if target == "" {
@@ -118,7 +120,7 @@ func stepLine(s sessions.Step) string {
 		}
 		return "- user: " + strconv.Quote(clip(s.User)) + " (" + state + ")"
 	}
-	line := "- " + toolName(s.Tool)
+	line := "- " + sessions.ToolName(s.Tool)
 	if s.Target != "" {
 		line += " " + s.Target
 	}
@@ -169,15 +171,6 @@ func isHandoff(s sessions.Step) bool {
 	return strings.HasSuffix(s.Tool, "fleet_handoff") || strings.HasSuffix(s.Tool, "fleet_admiral") && s.Action == "handoff"
 }
 
-// toolName drops the MCP server prefix: "fleet-fleet_send" and
-// "mcp__fleet__fleet_send" are fleet_send.
-func toolName(t string) string {
-	if i := strings.LastIndex(t, "fleet_"); i > 0 {
-		return t[i:]
-	}
-	return t
-}
-
 // clip is s on one line, cut to 100 runes.
 func clip(s string) string {
 	s = strings.Join(strings.Fields(s), " ")
@@ -185,4 +178,27 @@ func clip(s string) string {
 		return string(r[:100]) + "…"
 	}
 	return s
+}
+
+// transcriptHandoff is the swap handoff built from the old admiral's
+// transcript under the handoff budget (ADR-256): head, then its first user
+// message as the original request, its recent turns and the transcript's
+// path. "" when there is no transcript or no user message in it.
+func transcriptHandoff(f *fleet.Fleet, id, head string) string {
+	path := f.Transcript(id)
+	if path == "" {
+		return ""
+	}
+	steps := userSteps(path)
+	i := slices.IndexFunc(steps, func(s sessions.Step) bool { return s.User != "" })
+	if i < 0 {
+		return ""
+	}
+	h := sessions.Handoff{
+		Request:     steps[i].User,
+		Instruction: "You are the fresh admiral. Carry on where the previous one left off: answer any user message it left unanswered first.",
+		Steps:       steps,
+		Log:         path,
+	}
+	return head + "\n\n" + h.Text(handoffCap()-len(head)-3)
 }

@@ -199,7 +199,7 @@ func TestSwapHandoff(t *testing.T) {
 	}
 	big := strings.Repeat("é line\n", 2000)
 	for _, g := range []string{swapHandoff("a", "b", "x", "", big, "", at), swapHandoff("a", "b", "x", "", "", big, at)} {
-		if len(g)+1 > handoffCap || !strings.HasPrefix(g, "Admiral profile swap at") || !utf8.ValidString(g) {
+		if len(g)+1 > handoffCap() || !strings.HasPrefix(g, "Admiral profile swap at") || !utf8.ValidString(g) {
 			t.Errorf("cap: %d bytes", len(g))
 		}
 	}

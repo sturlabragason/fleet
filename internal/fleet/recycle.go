@@ -2,10 +2,15 @@ package fleet
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/logx"
+	"github.com/sturlabragason/fleet/internal/sessions"
 	"github.com/sturlabragason/fleet/internal/spend"
 )
 
@@ -19,8 +24,9 @@ import (
 // recycle check. The spend cache makes an unchanged session file one stat.
 var RecycleEvery = 30 * time.Second
 
-// RecycleLine is the wake line and mail text for a recycle hint.
-func RecycleLine(name string, sp spend.Spend) string {
+// RecycleLine is the wake line and mail text for a recycle hint; handoff is
+// the budgeted handoff file fleet wrote for the fresh agent ("" = none).
+func RecycleLine(name string, sp spend.Spend, handoff string) string {
 	what := "has "
 	switch sp.Compactions {
 	case 0:
@@ -31,7 +37,55 @@ func RecycleLine(name string, sp spend.Spend) string {
 	}
 	sp.Compactions = 0 // already said, not again as ⟲N
 	what += "spent " + sp.Short()
-	return "[fleet] " + name + " " + what + ": hand over to a fresh agent — have it write result.md, close it, respawn with result.md plus a brief."
+	line := "[fleet] " + name + " " + what + ": hand over to a fresh agent — have it write result.md, close it, respawn with result.md plus a brief."
+	if handoff != "" {
+		line += " Brief: " + handoff
+	}
+	return line
+}
+
+// Transcript is the session file or folder of session id, "" when not
+// exactly one is found.
+func (f *Fleet) Transcript(id string) string {
+	if id == "" {
+		return ""
+	}
+	if found := sessions.Lookup(f.Profiles, id, ""); len(found) == 1 {
+		return found[0].Path
+	}
+	return ""
+}
+
+// recycleHandoff writes the budgeted handoff (ADR-256) for a fresh agent
+// taking over from name to ~/.fleet/handoffs and returns its path, "" when
+// name has no transcript to build it from.
+func (f *Fleet) recycleHandoff(name string, now time.Time) string {
+	a := f.Store.Load().Agents[name]
+	if a == nil {
+		return ""
+	}
+	path := f.Transcript(a.SessionID)
+	if path == "" {
+		return ""
+	}
+	steps := slices.DeleteFunc(sessions.Steps(path), func(s sessions.Step) bool { return strings.HasPrefix(s.User, "[fleet]") })
+	text := sessions.Handoff{
+		Request:     a.Goal,
+		Instruction: "Carry on with this task where " + name + " left off. Read its result.md first.",
+		Steps:       steps,
+		Log:         path,
+	}.Text(sessions.HandoffBudget())
+	dir := filepath.Join(f.Home, "handoffs")
+	file := filepath.Join(dir, name+"-"+now.Format("20060102T150405")+".md")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		logx.For("fleet").Warn("recycle handoff", "agent", name, "err", err)
+		return ""
+	}
+	if err := os.WriteFile(file, []byte(text+"\n"), 0o600); err != nil {
+		logx.For("fleet").Warn("recycle handoff", "agent", name, "err", err)
+		return ""
+	}
+	return file
 }
 
 // checkRecycle starts a recycle scan at most once per RecycleEvery. Called
@@ -95,7 +149,7 @@ func (f *Fleet) recycleScan(agents []board.Agent, now time.Time) {
 func (f *Fleet) reportRecycle(name string, sp spend.Spend) {
 	log := logx.For("fleet")
 	log.Info("recycle hint", "agent", name, "compactions", sp.Compactions, "aic", sp.AIC)
-	line := RecycleLine(name, sp)
+	line := RecycleLine(name, sp, f.recycleHandoff(name, time.Now()))
 	up := f.ReportBox(name)
 	m, err := f.Mail().ReportTo(name, up, "question", "recycle: "+line[len("[fleet] "):])
 	if err != nil {

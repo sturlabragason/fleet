@@ -81,7 +81,7 @@ func TestRecycleTellsOwnerOnce(t *testing.T) {
 }
 
 func TestRecycleLine(t *testing.T) {
-	got := RecycleLine("w1", spend.Spend{AIC: 1200, HasAIC: true})
+	got := RecycleLine("w1", spend.Spend{AIC: 1200, HasAIC: true}, "")
 	if !strings.HasPrefix(got, "[fleet] w1 has spent 1200 AIC: hand over") {
 		t.Fatal(got)
 	}

@@ -131,7 +131,7 @@ func TestHandoffRotationKeeps20(t *testing.T) {
 		t.Fatalf("read %q %v %v", text, mt, ok)
 	}
 	WriteHandoff(home, strings.Repeat("x", 10000))
-	if text, _, _ := ReadHandoff(home); len(text) > 4200 || !strings.HasSuffix(text, "[truncated]") {
+	if text, _, _ := ReadHandoff(home); !strings.HasPrefix(text, strings.Repeat("x", HandoffCap())+"\n…[truncated: the whole handoff is ") || !strings.HasSuffix(text, "handoff.md]") {
 		t.Errorf("cap: %d", len(text))
 	}
 }

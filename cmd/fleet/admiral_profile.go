@@ -26,7 +26,7 @@ import (
 var bootPasteTimeout time.Duration
 
 // handoffCap is supervisor's handoff cap: the swap handoff stays inside it.
-const handoffCap = 4 << 10
+var handoffCap = supervisor.HandoffCap
 
 // swapTailLines is how much of the outgoing admiral's pane a swap keeps.
 const swapTailLines = 40
@@ -348,8 +348,7 @@ func swapAdmiralOf(f *fleet.Fleet, adm, name string) (string, error) {
 			return "", err
 		}
 		// Written only if the resume fails and a fresh admiral takes over.
-		fallback := swapHandoff(oldName, name, old.SessionID, resumeCommand(np, f.Exe, old.SessionID),
-			keptHandoffOf(f, adm, old), capturedTail(f, pane), time.Now())
+		fallback, _ := swapText(f, adm, old, oldName, name, resumeCommand(np, f.Exe, old.SessionID), pane)
 		if err := startAdmiralOf(f, adm, pane, sl, old, oldName, false, fallback); err != nil {
 			return "", err
 		}
@@ -372,12 +371,7 @@ func swapAdmiralOf(f *fleet.Fleet, adm, name string) (string, error) {
 		log.Info("restart", "profile", name, "session_id", old.SessionID, "pane", pane)
 		return fmt.Sprintf("admiral restarted on %s (resumed %s)", name, shortID(old.SessionID)), nil
 	}
-	kept := keptHandoffOf(f, adm, old)
-	tail := ""
-	if kept == "" {
-		tail = capturedTail(f, pane)
-	}
-	text := swapHandoff(oldName, name, old.SessionID, resumeCommand(f.Profiles[oldName], f.Exe, old.SessionID), kept, tail, time.Now())
+	text, kept := swapText(f, adm, old, oldName, name, resumeCommand(f.Profiles[oldName], f.Exe, old.SessionID), pane)
 	if err := supervisor.WriteHandoffOf(f.Home, adm, text); err != nil {
 		return "", err
 	}
@@ -400,7 +394,7 @@ func swapAdmiralOf(f *fleet.Fleet, adm, name string) (string, error) {
 	saveChoiceOf(f, adm, name)
 	pasteBoot(f, pane, sl)
 	d.Carried = d.Sent
-	log.Info("swap", "from", oldName, "to", name, "generation", gen, "session_id", sl.ID, "previous", old.SessionID, "kept_handoff", kept != "")
+	log.Info("swap", "from", oldName, "to", name, "generation", gen, "session_id", sl.ID, "previous", old.SessionID, "kept_handoff", kept)
 	return fmt.Sprintf("%s → %s · gen %d (handoff written)", admiralLabel(adm), name, gen), nil
 }
 
@@ -420,6 +414,20 @@ func keptHandoffOf(f *fleet.Fleet, adm string, old supervisor.Session) string {
 		return ""
 	}
 	return h
+}
+
+// swapText is the handoff for a swap away from old: the one the old admiral
+// wrote (kept), else the budgeted handoff from its transcript (ADR-256), else
+// the tail of its pane.
+func swapText(f *fleet.Fleet, adm string, old supervisor.Session, from, to, resume, pane string) (text string, kept bool) {
+	now := time.Now()
+	if h := keptHandoffOf(f, adm, old); h != "" {
+		return swapHandoff(from, to, old.SessionID, resume, h, "", now), true
+	}
+	if h := transcriptHandoff(f, old.SessionID, swapHead(from, to, old.SessionID, resume, now)); h != "" {
+		return h, false
+	}
+	return swapHandoff(from, to, old.SessionID, resume, "", capturedTail(f, pane), now), false
 }
 
 // capturedTail is the last swapTailLines lines of the admiral pane.
@@ -632,14 +640,7 @@ func resumeCommand(p tools.Profile, exe, id string) string {
 // then the handoff the old admiral wrote (kept) or the tail of its pane,
 // cut so the whole stays inside the handoff cap.
 func swapHandoff(from, to, prevID, resume, kept, tail string, now time.Time) string {
-	if prevID == "" {
-		prevID = "unknown"
-	}
-	if resume == "" {
-		resume = "n/a"
-	}
-	head := fmt.Sprintf(swapPrefix+" %s: %s → %s. Previous session: %s (resume: %s).",
-		now.Format("2006-01-02 15:04"), from, to, prevID, resume)
+	head := swapHead(from, to, prevID, resume, now)
 	body, fromTail := kept, false
 	if body == "" && tail != "" {
 		body, fromTail = "Last lines of the previous admiral's pane:\n"+tail, true
@@ -647,7 +648,7 @@ func swapHandoff(from, to, prevID, resume, kept, tail string, now time.Time) str
 	if body == "" {
 		return head
 	}
-	limit := handoffCap - len(head) - 3 // "\n\n" and WriteHandoff's final "\n"
+	limit := handoffCap() - len(head) - 3 // "\n\n" and WriteHandoff's final "\n"
 	if limit < 0 {
 		limit = 0
 	}
@@ -667,6 +668,18 @@ func swapHandoff(from, to, prevID, resume, kept, tail string, now time.Time) str
 		}
 	}
 	return head + "\n\n" + body
+}
+
+// swapHead is the first line of every automatic swap handoff.
+func swapHead(from, to, prevID, resume string, now time.Time) string {
+	if prevID == "" {
+		prevID = "unknown"
+	}
+	if resume == "" {
+		resume = "n/a"
+	}
+	return fmt.Sprintf(swapPrefix+" %s: %s → %s. Previous session: %s (resume: %s).",
+		now.Format("2006-01-02 15:04"), from, to, prevID, resume)
 }
 
 func shortID(id string) string {

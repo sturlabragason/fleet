@@ -68,23 +68,12 @@ const (
 	maxInline     = 2048
 )
 
-// transcriptOf is the transcript of session id ("" = not found).
-func transcriptOf(f *fleet.Fleet, id string) string {
-	if id == "" {
-		return ""
-	}
-	if found := sessions.Lookup(f.Profiles, id, ""); len(found) == 1 {
-		return found[0].Path
-	}
-	return ""
-}
-
 // withUnanswered adds to d the user's unseen messages and the last steps of
 // admiral session id, without fleet's own wake lines and boot prompts, and
 // drops screen copies of sent messages the transcript has in full. Too long
 // for the launch command, the carry-over goes to a file the boot prompt names.
 func withUnanswered(f *fleet.Fleet, adm, id string, d draft) draft {
-	path := transcriptOf(f, id)
+	path := f.Transcript(id)
 	if path == "" {
 		return d
 	}
@@ -191,7 +180,7 @@ func saveDraft(f *fleet.Fleet, prefix, ext, text string) (string, error) {
 // admiral finish its tool call and take a queued message into its
 // transcript, where it is kept in full.
 func holdForDraft(f *fleet.Fleet, adm string) draft {
-	path := transcriptOf(f, supervisor.CurrentOf(f.Home, f.T, mainTarget(), adm).SessionID)
+	path := f.Transcript(supervisor.CurrentOf(f.Home, f.T, mainTarget(), adm).SessionID)
 	var (
 		d       = draft{Users: userCount(path)}
 		typed   bool      // the box held text on the last look
