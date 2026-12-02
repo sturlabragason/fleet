@@ -97,7 +97,9 @@ func PageCards(s Saved) []Card {
 }
 
 // Order drops the answered cards and puts the rest in the order to decide:
-// the never-skipped oldest first, then the skipped in the order skipped.
+// the never-skipped oldest first, an agent's card before the admiral's own
+// asks (an agent may be stopped on it; an ask is not, and asks pile up),
+// then the skipped in the order skipped.
 func Order(cards []Card, st State) []Card {
 	var out []Card
 	for _, c := range cards {
@@ -116,6 +118,11 @@ func Order(cards []Card, st State) []Card {
 			return -1
 		case a.Skipped:
 			return st.Skipped[a.ID].Compare(st.Skipped[b.ID])
+		case (a.Kind == Ask) != (b.Kind == Ask):
+			if a.Kind == Ask {
+				return 1
+			}
+			return -1
 		}
 		return cmp.Or(a.Since.Compare(b.Since), strings.Compare(a.ID, b.ID))
 	})

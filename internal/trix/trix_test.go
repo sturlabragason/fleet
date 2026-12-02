@@ -185,6 +185,47 @@ func TestCuratedSurvivesRebuild(t *testing.T) {
 	}
 }
 
+func TestAddRecordsATrick(t *testing.T) {
+	home := t.TempDir()
+	pb := filepath.Join(t.TempDir(), "P.md")
+	if err := os.WriteFile(pb, []byte("## One\n\nFirst problem.\n\nFirst how.\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	src := Sources{Playbooks: []string{pb}}
+	f := Fields{Name: "Kill the process group", How: "Setpgid and kill -pgid on timeout.", Proven: "report fleet-summariser 2026-11-05"}
+	if _, err := Add(home, Fields{Name: "x", How: "y"}, ""); err == nil {
+		t.Error("a trick without proof was accepted")
+	}
+	id, err := Add(home, f, "Go, go")
+	if err != nil || id != "report-kill-the-process-group" {
+		t.Fatalf("Add = %q, %v", id, err)
+	}
+	if _, err := Add(home, f, ""); err == nil {
+		t.Error("a second add with the same name was accepted")
+	}
+	for i := range 2 { // a curated change alone rebuilds, and the rebuild keeps it
+		if i == 1 {
+			if err := Set(home, id, "how", "Kill -pgid."); err != nil {
+				t.Fatal(err)
+			}
+		}
+		c, err := Open(t.Context(), home, src, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tr, ok := c.Find(id)
+		if !ok || tr.Kind != KindReport || tr.Proven[0].Label != f.Proven || !slices.Equal(tr.Tags, []string{"go"}) {
+			t.Fatalf("recorded trick: %+v", tr)
+		}
+		if i == 1 && tr.How != "Kill -pgid." {
+			t.Errorf("set on a recorded trick not rebuilt in: %q", tr.How)
+		}
+		if hits := c.Query("timeout kill process group", nil, 1); len(hits) != 1 || hits[0].ID != id {
+			t.Errorf("query: %+v", hits)
+		}
+	}
+}
+
 func TestText(t *testing.T) {
 	for _, tc := range []struct{ in, want string }{
 		{clip("short", 10), "short"},

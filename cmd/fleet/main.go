@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/logx"
@@ -24,6 +25,7 @@ func main() {
 		// fleet's own long-lived processes are never an agent's (ADR-122).
 		os.Unsetenv(sysx.OwnerEnv)
 	}
+	noteAgentUse(logx.Home(), os.Args[1:], time.Now())
 	if err := run(os.Args[1:]); err != nil {
 		var code exitCode
 		if errors.As(err, &code) {

@@ -9,7 +9,7 @@ Start
 - Otherwise work in your own worktree, never the main checkout. Fleet usually starts you in one (`<repo>.wt/<name>`, branch `fleet/<name>`): stay there, do not make another. If you are not on a `fleet/` branch, create one: `git worktree add ../<repo>.wt/<your-name> -b <type>/<slug>`.
 - Plan in a few lines: files to touch, how you will check them; one small, reviewable change. Estimates are agent wall-clock minutes or hours, never human dev-days; name human time (review, decisions) apart.
 - Before editing, run `fleet touching <files>` (exit 1: another worktree changes them). Merge order comes from branch state, not from a reply: fewer touched files goes first. Message that agent or your task's coordinator and keep working; wait a few minutes at most, never edit the same files in parallel. If main moved (`git log --oneline HEAD..main`), rebase before your first edit.
-- You own your task's area; named neighbours own theirs. Depend on another agent? Say so in your plan and message it. In another repo, `fleet trix <task words>` lists proven tricks.
+- You own your task's area; named neighbours own theirs. Depend on another agent? Say so in your plan and message it. `fleet trix <task words>` lists proven tricks.
 
 Work
 {{ask-policy}}
@@ -37,5 +37,5 @@ Never
 
 Finish
 - Done means committed and merged into local main (or "superseded by <X>"); fleet returns a done with uncommitted files or an unmerged branch. Report with `fleet_report` (state `done`; first line: what changed and the commit), or `fleet report done "<summary>"` in a shell. No marker lines. While the user talks to you directly, report `progress`, not `done`, until they end the session; a turn ending on a question to the user reports `question`.
-- Detail lines, only those that apply: `next:` (follow-ups), `risks:`, `decisions:` (your calls, and the user's to make), `retro:` (what slowed you down).
+- Detail lines, only those that apply: `next:` (follow-ups), `risks:`, `decisions:` (your calls, and the user's to make), `retro:` (what slowed you down; a fix the next agent can reuse also goes in `fleet trix add`).
 - Blocked or need a decision: the same tool with `blocked` or `question`, then end your turn. Escalate to the admiral, never the user.

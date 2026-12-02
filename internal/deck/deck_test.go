@@ -1,6 +1,7 @@
 package deck
 
 import (
+	"cmp"
 	"errors"
 	"strings"
 	"testing"
@@ -57,6 +58,7 @@ func TestOrderSkipsGoToTheBackAnsweredDrop(t *testing.T) {
 		{Kind: waits.Question, Agent: "c", Ask: "c?", Since: t0.Add(time.Minute)},
 		{Kind: waits.Question, Agent: "d", Ask: "d?", Since: t0.Add(3 * time.Minute)},
 		{Kind: waits.Report, Agent: "e", Ask: "done", Since: t0},
+		{Kind: Ask, Ask: "old admiral ask", Ref: "r1", Since: t0.Add(-time.Hour)},
 	}
 	cards := Questions(items)
 	id := func(agent string) string {
@@ -74,10 +76,10 @@ func TestOrderSkipsGoToTheBackAnsweredDrop(t *testing.T) {
 	}
 	var got []string
 	for _, c := range Order(cards, st) {
-		got = append(got, c.Agent)
+		got = append(got, cmp.Or(c.Agent, c.Ref))
 	}
-	if strings.Join(got, ",") != "a,c,b" {
-		t.Fatalf("order = %v, want a,c,b (unskipped, then skipped in skip order; answered and reports out)", got)
+	if strings.Join(got, ",") != "a,r1,c,b" {
+		t.Fatalf("order = %v, want a,r1,c,b (unskipped agents, then admiral asks, then skipped in skip order; answered and reports out)", got)
 	}
 }
 

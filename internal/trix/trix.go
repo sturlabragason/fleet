@@ -1,5 +1,6 @@
 // Package trix is bag-o-trix (ADR-240): a catalog of reusable tricks mined
-// from ADRs, ingest results, skills and playbook sections, so an agent in
+// from ADRs, ingest results, skills and playbook sections, plus the ones
+// agents record from their own work (Add), so an agent in
 // any repo can ask "what have we already solved like this?". Entries are
 // generated from the sources and rebuilt when a source changes; fields a
 // person or agent curated survive every rebuild.
@@ -7,6 +8,8 @@ package trix
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -25,6 +28,8 @@ const (
 	KindIngest   = "ingest"
 	KindSkill    = "skill"
 	KindPlaybook = "playbook"
+	// KindReport is a trick an agent recorded from its own work (fleet trix add).
+	KindReport = "report"
 )
 
 // Ref is one place a trick is proven: an ADR, an ingest record, a skill
@@ -76,7 +81,7 @@ func catalogPath(home string) string { return filepath.Join(Dir(home), "catalog.
 func Open(ctx context.Context, home string, src Sources, force bool) (Catalog, error) {
 	var old Catalog
 	readErr := readJSON(catalogPath(home), "catalog", &old)
-	fp := src.Fingerprint(ctx)
+	fp := withCurated(src.Fingerprint(ctx), home)
 	if readErr == nil && !force && old.Fingerprint == fp {
 		return old, nil
 	}
@@ -94,6 +99,15 @@ func Open(ctx context.Context, home string, src Sources, force bool) (Catalog, e
 	}
 	c.Fingerprint = fp
 	return c, writeJSON(catalogPath(home), "catalog", c)
+}
+
+// withCurated folds curated.json's size and mtime into fp: an added trick
+// lives only there, so a rebuild that raced an add is redone.
+func withCurated(fp, home string) string {
+	h := sha256.New()
+	h.Write([]byte(fp))
+	stamp(h, []string{curatedPath(home)})
+	return hex.EncodeToString(h.Sum(nil))[:16]
 }
 
 // OpenConfigured is Open on the [trix] sources of the config file. When a

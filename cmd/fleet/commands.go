@@ -383,7 +383,8 @@ var usage = `usage:
   fleet trix [-C dir] [-n 3] [--json] <task words...>
                                             bag-o-trix: the 3 best tricks we already proved (ADRs, ingests,
                                             skills, playbook) for a task; show <id> | ls [--tag T] | refresh |
-                                            set <id> <field> <value> | page [-o f.html] [--publish] (ADR-240)
+                                            set <id> <field> <value> | page [-o f.html] [--publish] (ADR-240) |
+                                            add --proven <where> <name> <how>: record one you proved (ADR-262)
   fleet day [--since 24h|3d|DATE]           token-free digest: what waits on you, what got done by area,
                                             what is on the board, sessions run outside fleet
   fleet away [NAME] [--json]                while you were away: Landed, Waits on you, Next per agent since

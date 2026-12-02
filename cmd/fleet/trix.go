@@ -19,6 +19,7 @@ import (
 
 const trixUsage = `usage: fleet trix [-C dir] [-n 3] [--json] <task words...>   best-matching tricks for a task
        fleet trix show <id> | ls [--tag T] [--json] | refresh | set <id> <field> <value>
+       fleet trix add --proven "<report, commit or PR>" [--problem P] [--when W] [--when-not X] [--tags a,b] <name> <how>
        fleet trix page [-o file.html] [--publish]`
 
 // trixPage is the artifact name the catalog page is published under.
@@ -30,6 +31,7 @@ var trixSubs = map[string]func(ctx context.Context, home string, args []string) 
 	"ls":      trixList,
 	"refresh": trixRefresh,
 	"set":     trixSet,
+	"add":     trixAdd,
 	"page":    trixPageCmd,
 }
 
@@ -152,8 +154,37 @@ func trixSet(ctx context.Context, home string, args []string) error {
 	if err := trix.Set(home, args[0], args[1], args[2]); err != nil {
 		return err
 	}
-	_, err = openTrix(ctx, home, true)
+	_, err = openTrix(ctx, home, false) // curated.json is in the fingerprint: this rebuilds
 	return err
+}
+
+// trixAdd records a trick an agent proved in its own work, so the next
+// agent's query finds it.
+func trixAdd(ctx context.Context, home string, args []string) error {
+	fs := flag.NewFlagSet("trix add", flag.ContinueOnError)
+	var f trix.Fields
+	fs.StringVar(&f.Proven, "proven", "", "where it worked: report, commit or PR (required)")
+	fs.StringVar(&f.Problem, "problem", "", "the problem it solves")
+	fs.StringVar(&f.When, "when", "", "when it fits")
+	fs.StringVar(&f.WhenNot, "when-not", "", "when it does not")
+	tags := fs.String("tags", "", "comma-separated tags (default: derived)")
+	words, err := parseInterspersed(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(words) != 2 {
+		return errors.New(`usage: fleet trix add --proven "<where>" [--problem P] [--when W] [--when-not X] [--tags a,b] <name> <how>`)
+	}
+	f.Name, f.How = words[0], words[1]
+	id, err := trix.Add(home, f, *tags)
+	if err != nil {
+		return err
+	}
+	if _, err := openTrix(ctx, home, false); err != nil {
+		return err
+	}
+	fmt.Println("added", id)
+	return nil
 }
 
 // trixPageCmd writes the catalog page, or publishes it as the private

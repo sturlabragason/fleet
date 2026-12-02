@@ -1,4 +1,5 @@
-// Package tooluse is the ledger of fleet's own MCP tool calls (ADR-260):
+// Package tooluse is the ledger of fleet's own MCP tool calls (ADR-260),
+// plus the fleet commands agents run from a shell (tool "cli"):
 // one line per call with the tool, its action and the names of the
 // arguments set, never their values. `fleet stats --tools` counts it, so a
 // weekly review can see whether the admiral and the agents use fleet's
