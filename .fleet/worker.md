@@ -1,4 +1,5 @@
 Repo rules (fleet)
+- Read `AGENTS.md` (CLAUDE.md links to it) before your first edit, even if your tool loaded it: commands, the code map (graphify and floorplan) and the rules with no exceptions.
 - DESIGN.md is about 900 KB, bigger than a context window: find ADRs in `docs/adr-index.md` (one line each, grep it), read the part you need with `fleet design <ADR-N | §x | words>`, never the whole file or a grep listing of its ADRs. Adding or editing an ADR: `make adr-index` and commit `docs/adr-index.md` (CI checks it).
 - Checks: locally `make build && make lint && go vet ./<changed pkgs>/...`, no test runs beyond the one test you are fixing; tests and `-race` of the packages your change reaches (`scripts/affected-pkgs.sh`, ADR-149) and golangci-lint on new lines (ADR-134) run in GitHub Actions on your pushed `fleet/<name>` branch and must be green before you merge (ADR-69); main runs the full suite. `make test` always exits 0, so it is not a check.
 - Tests use only `fleet-test-*` tmux sockets and the fake agent; pin `FLEET_CONFIG` to a nonexistent path or a temp file.
