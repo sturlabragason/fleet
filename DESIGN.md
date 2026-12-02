@@ -443,6 +443,7 @@ The bottom tmux status line and the overview header show a short hint in plain w
 | Wall | `(Alt-)1/2/4/6/9` | show up to N panes |
 | Wall | `Alt-m / m` | one main pane and a stack |
 | Wall | `Alt-c` | overview: tiles ↔ compact chips |
+| Wall | `Alt-v` | fold or open the side pane column |
 | Admiral | **`Alt-s`** | show or hide the admiral |
 | Admiral | `Alt-S` | move the admiral left or right |
 | Admiral | `Alt-r` | quote an earlier admiral message into the input |
