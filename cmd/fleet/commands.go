@@ -87,7 +87,9 @@ var usage = `usage:
                                             --interactive: the user talks to it directly, so it is
                                             never auto-closed and reports progress, not done;
                                             queued instead when max_working agents are busy;
-                                            the overview TUI starts it when a slot frees
+                                            the overview TUI starts it when a slot frees;
+                                            --first queues it at the top, --position P anywhere
+                                            (as fleet queue)
   fleet spawn --fake [--driver acp] <name> [dir]
                                             shorthand for profile "fake"
   fleet spawn --route ROUTE [flags] <name> ["task"]
@@ -109,6 +111,9 @@ var usage = `usage:
                                             --driver as for spawn
   fleet sessions [--all] [--json] [-n 20] [words...]
                                             list copilot/claude sessions to adopt, newest first
+  fleet queue [--json]                      the spawn queue, next to start first (ADR-269)
+  fleet queue <name> <place>                move a queued agent: top, bottom, N (1 = next),
+                                            before <agent> or after <agent>
   fleet ls [--json]                         the agents; DRIVER is acp or tmux, WHERE (shown once
                                             an agent runs off this machine) local or cluster:CTX
                                             (--json: an array, each agent with "schema": 1)
@@ -556,6 +561,7 @@ var fleetCmds = map[string]func(f *fleet.Fleet, args []string) error{
 	"adopt":      cmdAdopt,
 	"sessions":   cmdSessions,
 	"ls":         cmdLs,
+	"queue":      cmdQueue,
 	"spend":      cmdSpend,
 	"burn":       cmdBurn,
 	"schedule":   cmdSchedule,
@@ -781,6 +787,8 @@ func cmdSpawn(f *fleet.Fleet, args []string) error {
 	driver := fs.String("driver", "", "tmux or acp: how fleet runs the agent (default: driver in config.toml, else tmux)")
 	model := fs.String("model", "", "model the agent runs: any id the profile's tool offers (fleet models <profile>; default: the profile's)")
 	owner := fs.String("admiral", "", "admiral that owns the agent and gets its reports (default main)")
+	first := fs.Bool("first", false, "if it has to queue, queue it at the top (--position top)")
+	position := fs.String("position", "", "its place if it has to queue: "+fleet.QueuePlaces)
 	route := fs.String("route", "", "fill dir, profile, effort, model, check, worktree, may, interactive and the prompt template from this route in routes.toml (flags win); args are then <name> [\"task\"]")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -793,6 +801,10 @@ func cmdSpawn(f *fleet.Fleet, args []string) error {
 	o.Effort = *effort
 	o.Driver = *driver
 	o.Model = *model
+	o.Place = *position
+	if *first && o.Place == "" {
+		o.Place = "top"
+	}
 	o.Card = fleet.NormalizeCard(&board.Card{Goal: *goal, Check: *check, Want: *checkExit, Result: *result})
 	var set []string
 	var interactiveSet *bool

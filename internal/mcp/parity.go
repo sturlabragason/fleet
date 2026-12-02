@@ -18,6 +18,7 @@ var CLIParity = map[string]string{
 	"adopt":           "fleet_adopt",
 	"sessions":        "fleet_sessions",
 	"ls":              "fleet_status",
+	"queue":           "fleet_spawn",
 	"info":            "fleet_info",
 	"spend":           "fleet_status",
 	"burn":            "infra: quota-burn tick driven by a systemd user timer (ADR-190); the user reviews branches from --review",

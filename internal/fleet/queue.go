@@ -71,8 +71,9 @@ func (f *Fleet) Busy() int {
 	return countBusy(f.Store.Load(), time.Now())
 }
 
-// QueueOrder returns the queued agents in start order: oldest Created first,
-// then name. The drain starts [0]; the TUI shows its index+1 as "#n".
+// QueueOrder returns the queued agents in start order: by queueKey (a
+// moved agent's QueueRank, else Created), then name. The drain starts [0];
+// the TUI shows its index+1 as "#n".
 func QueueOrder(as []*board.Agent) []*board.Agent {
 	var q []*board.Agent
 	for _, a := range as {
@@ -81,8 +82,8 @@ func QueueOrder(as []*board.Agent) []*board.Agent {
 		}
 	}
 	sort.SliceStable(q, func(i, j int) bool {
-		if !q[i].Created.Equal(q[j].Created) {
-			return q[i].Created.Before(q[j].Created)
+		if ki, kj := queueKey(q[i]), queueKey(q[j]); ki != kj {
+			return ki < kj
 		}
 		return q[i].Name < q[j].Name
 	})
@@ -190,7 +191,7 @@ func (f *Fleet) claimQueued(b *board.Board, now time.Time, low bool, limit int, 
 	if a == nil {
 		return nil
 	}
-	a.Status, a.StatusSince = string(status.Starting), now
+	a.Status, a.StatusSince, a.QueueRank = string(status.Starting), now, 0
 	f.Store.AppendEvent(board.Event{Time: now, Agent: a.Name, From: string(status.Queued), To: a.Status})
 	logx.For("fleet").Info("queue start", "agent", a.Name, "profile", a.Profile)
 	c := *a

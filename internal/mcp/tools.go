@@ -78,7 +78,7 @@ var baseToolDefs = []tool{
 		"expect": str("the question the user confirmed (or part of it, or of the option label); refused if the prompt on screen no longer matches"), "confirmed": confirmedProp})},
 	{"fleet_info", "Facts about one agent: profile, team, driver (acp with its ACP server, or tmux), where it runs (local or cluster:<context>), the fleet version that started it, status and age, last activity, dir, its task card (goal, done-check and its verdict, result file), git (worktree, branch, dirty files, merged into main, commits ahead), session id, context %, spend so far, mode, and the profile's effort prefix when it has one. Prefer it to peeking.", obj([]string{"name"}, map[string]any{
 		"name": str("agent name")})},
-	{"fleet_spawn", "Start a new agent with a tool profile in a directory, optionally with a first prompt. Never spawn in the home directory: pass the repo or project dir, not $HOME (fleet moves a home-directory spawn to a scratch dir of its own and says so). In a git repo the agent gets its own worktree, <repo>.wt/<name> on branch fleet/<name>, and works there; pass worktree=false to put it straight in dir (e.g. a read-only task, or work that must land in the user's checkout). goal, check and result make a task card: fleet runs check in the agent's dir when it reports done and tells you whether it passed, and the agent is told to write the result file. effort sizes the worker process the agent is given: pick it per task. interactive=true for an agent the user will talk to directly: it is never auto-closed and reports progress, not done, until the user ends the session. route=NAME fills dir, profile, effort and the rest from that route (fleet_route); explicit arguments win. plan=TOML starts or resumes a plan named name instead of one agent (ADR-203).", obj([]string{"name"}, map[string]any{
+	{"fleet_spawn", "Start a new agent with a tool profile in a directory, optionally with a first prompt. Never spawn in the home directory: pass the repo or project dir, not $HOME (fleet moves a home-directory spawn to a scratch dir of its own and says so). In a git repo the agent gets its own worktree, <repo>.wt/<name> on branch fleet/<name>, and works there; pass worktree=false to put it straight in dir (e.g. a read-only task, or work that must land in the user's checkout). goal, check and result make a task card: fleet runs check in the agent's dir when it reports done and tells you whether it passed, and the agent is told to write the result file. effort sizes the worker process the agent is given: pick it per task. interactive=true for an agent the user will talk to directly: it is never auto-closed and reports progress, not done, until the user ends the session. route=NAME fills dir, profile, effort and the rest from that route (fleet_route); explicit arguments win. plan=TOML starts or resumes a plan named name instead of one agent (ADR-203). position (or first=true) sets the place in the spawn queue: for a new spawn, or alone with the name of a queued agent to reorder the queue (fleet_status shows queued #N).", obj([]string{"name"}, map[string]any{
 		"name": str("short unique agent name"), "route": str("a request route from the brief (fleet_route): fills every argument you leave out and wraps prompt in the route's template"), "profile": str("tool profile, see fleet_profiles; default [defaults] profile in config.toml, else claude-copilot"), "dir": str("working directory (absolute); required unless the route has one"), "prompt": str("optional first prompt"),
 		"worktree":    map[string]any{"type": "boolean", "description": "give the agent its own git worktree (default: the user's config, normally true)"},
 		"goal":        str("task card: the goal in one line (shown on the tile and in fleet_info)"),
@@ -91,7 +91,9 @@ var baseToolDefs = []tool{
 		"driver":      map[string]any{"type": "string", "enum": []string{"tmux", "acp"}, "description": "how fleet runs the agent: tmux (the tool's own screen) or acp (the tool's ACP server under fleet acp-host: status, questions and sends over the protocol, no screen reading). Default: the user's config, else acp for every profile that runs copilot or agy (claude-copilot too) and tmux for the rest. Claude runs over acp only when asked (this field or the profile's config), never from [defaults]; vibe the same (vibe-acp)."},
 		"effort":      map[string]any{"type": "string", "enum": []string{"light", "standard", "pro"}, "description": "how much process the agent is given. light: an errand or a quick read-only question (a few lines: stay in your dir, no secrets, report). standard: a contained change (plan, build and test, commit on its branch; no ADR, no review, no merge). pro: professional code work in this repo (the full playbook: worktree, failing test first, subagent review, pre-merge checklist, merge into local main). Default: pro with a worktree, light without one."},
 		"model":       map[string]any{"type": "string", "description": modelParamDesc("fleet_profiles")},
-		"plan":        str(planParamDesc)})},
+		"plan":        str(planParamDesc),
+		"position":    str("spawn queue place (ADR-269): " + fleet.QueuePlaces + ". On a queued agent named name: moves it there and changes nothing else. On a new spawn: where it queues if it has to wait."),
+		"first":       map[string]any{"type": "boolean", "description": "position=top: if the spawn has to queue, it starts next"}})},
 	{"fleet_sessions", "Find copilot/claude sessions the user started outside fleet, newest first: id | age | profile | dir | title | flags. Use before fleet_adopt, with the user's words as the query; if more than one fits, ask which. Never guess an id.", obj(nil, map[string]any{
 		"query": str("optional words; every word must appear in title, dir, branch or id"), "limit": map[string]any{"type": "integer", "description": "max sessions (default 15)"}})},
 	{"fleet_adopt", "Resume an existing session the user started outside fleet as a fleet agent. Pass session_id (full id or unique 8+ char prefix) or query (words that match exactly one session), not both. Refuses if the session is missing or still open elsewhere.", obj(nil, map[string]any{
@@ -172,6 +174,11 @@ type args struct {
 	// Queue makes a fleet_send hold text for the end of the running turn
 	// instead of steering it (ADR-158).
 	Queue bool
+	// Position is fleet_spawn's place in the spawn queue: a queued agent
+	// named name moves there, a new spawn queues there (ADR-269). First is
+	// position "top".
+	Position string
+	First    bool
 	// Interactive marks a fleet_spawn the user talks to directly (ADR-61).
 	Interactive         bool
 	LastMessage         bool `json:"last_message"`
@@ -363,6 +370,16 @@ func (s *Server) spawnCall(_ string, a args, raw json.RawMessage) (string, error
 	if a.Plan != "" {
 		return s.planCall(a)
 	}
+	if a.First && a.Position == "" {
+		a.Position = "top"
+	}
+	if a.Position != "" && s.F.IsQueued(a.Name) {
+		q, err := s.F.QueueMove(a.Name, a.Position)
+		if err != nil {
+			return "", err
+		}
+		return "spawn queue: " + strings.Join(q, ", "), nil
+	}
 	via, err := s.applyRoute(&a)
 	if err != nil {
 		return "", err
@@ -376,7 +393,7 @@ func (s *Server) spawnCall(_ string, a args, raw json.RawMessage) (string, error
 	if err != nil {
 		return "", err
 	}
-	ag, err := s.F.SpawnWith(fleet.SpawnOpts{Worktree: a.Worktree, Card: a.card(), Role: fleet.Role{Leader: a.Leader, Interactive: a.Interactive, Admiral: s.Me()}, Effort: a.Effort, Driver: a.Driver, Model: a.Model}, a.Name, prof, a.Dir, a.Prompt)
+	ag, err := s.F.SpawnWith(fleet.SpawnOpts{Worktree: a.Worktree, Card: a.card(), Role: fleet.Role{Leader: a.Leader, Interactive: a.Interactive, Admiral: s.Me()}, Effort: a.Effort, Driver: a.Driver, Model: a.Model, Place: a.Position}, a.Name, prof, a.Dir, a.Prompt)
 	if err != nil {
 		return "", err
 	}

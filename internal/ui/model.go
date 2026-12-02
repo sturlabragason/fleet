@@ -566,6 +566,8 @@ func (m *Model) key(k string) tea.Cmd {
 			}
 			return infoMsg(name + " off wall")
 		}
+	case "<", ">":
+		return m.queueMove(k)
 	case "1", "2", "4", "6", "9", "m":
 		be := m.be
 		return func() tea.Msg {

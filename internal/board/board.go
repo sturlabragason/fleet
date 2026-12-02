@@ -72,6 +72,9 @@ type Agent struct {
 	// NoWorktree keeps a queued agent's opt-out, so the drain starts it the
 	// way the spawn asked (DESIGN §4).
 	NoWorktree bool `json:"no_worktree,omitempty"`
+	// QueueRank is a queued agent's place after a queue move (ADR-269):
+	// lower starts first. 0 sorts it by Created, after every moved agent.
+	QueueRank int64 `json:"queue_rank,omitempty"`
 	// Card is the task card the spawn attached (DESIGN §18 #5/#6, ADR-43).
 	// nil: the spawn had no card and the agent behaves as it always did.
 	Card *Card `json:"card,omitempty"`

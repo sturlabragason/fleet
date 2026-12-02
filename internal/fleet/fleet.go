@@ -233,6 +233,9 @@ type SpawnOpts struct {
 	// Claude profiles). A profile whose tool has no model flag refuses one,
 	// and so does a tool that lists its models without this one.
 	Model string
+	// Place is where the agent goes in the spawn queue if it queues
+	// (QueuePlaces, ADR-269); "" is the end, first come first served.
+	Place string
 }
 
 // Spawn starts an agent in its own hidden window, with the config file's
@@ -281,6 +284,11 @@ func (f *Fleet) SpawnWith(o SpawnOpts, name, profile, dir, prompt string) (*boar
 		}
 		o.Effort = string(l) // the board keeps the canonical name, not "PRO"
 	}
+	if o.Place != "" {
+		if _, err := parseQueuePlace(o.Place); err != nil {
+			return nil, err
+		}
+	}
 	o.Model = strings.TrimSpace(o.Model)
 	if _, err := f.pickModel(profile, f.Profiles[profile], o.Model); err != nil {
 		return nil, err
@@ -319,6 +327,9 @@ func (f *Fleet) SpawnWith(o SpawnOpts, name, profile, dir, prompt string) (*boar
 		// concurrent spawns can both see the last free slot: the cap is
 		// best-effort and may be exceeded by one per racing spawn.
 		a, err = f.launch(name, profile, dir, prompt, false, wt, card, o.Role, o.Effort, driver, o.Model)
+	}
+	if a != nil && err == nil && o.Place != "" && a.Status == string(status.Queued) {
+		f.placeQueued(a, o.Place)
 	}
 	if err == nil {
 		f.sessionOpen(a)

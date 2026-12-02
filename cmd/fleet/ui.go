@@ -255,6 +255,11 @@ func (b *backend) ToggleAll() (string, error) {
 	defer b.acted()
 	return b.w.ToggleAll()
 }
+// QueueMove reorders the spawn queue (ADR-269).
+func (b *backend) QueueMove(name, place string) error {
+	_, err := b.f.QueueMove(name, place)
+	return err
+}
 func (b *backend) Preset(p string) error {
 	defer b.acted()
 	if !b.enabled {

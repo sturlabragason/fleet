@@ -33,7 +33,10 @@ func (s *Server) status(sa shapeArgs) (string, error) {
 		hdr = append(hdr, "where") // local or cluster:<context>, once an agent runs off this machine (ADR-150)
 	}
 	var total spend.Spend
-	r := statusRows{on: s.W.OnWall(), teams: s.F.Teams.ByAgent(), queues: fleet.QueueCounts(), bars: board.Bars(as)}
+	r := statusRows{on: s.W.OnWall(), teams: s.F.Teams.ByAgent(), queues: fleet.QueueCounts(), bars: board.Bars(as), spawnQ: map[string]int{}}
+	for i, q := range fleet.QueueOrder(as) {
+		r.spawnQ[q.Name] = i + 1
+	}
 	rows := make([][]string, 0, len(as))
 	for _, a := range as {
 		row := s.statusRow(a, r, &total)
@@ -62,6 +65,8 @@ type statusRows struct {
 	teams  map[string]team.Info
 	queues map[string]int
 	bars   map[string]board.Bar
+	// spawnQ is each queued agent's place in the spawn queue, 1 next.
+	spawnQ map[string]int
 }
 
 // statusRow is one agent's cells, name to report; its spend adds to total.
@@ -84,6 +89,9 @@ func (s *Server) statusRow(a *board.Agent, r statusRows, total *spend.Spend) []s
 		total.Add(x)
 	}
 	st := statusWord(a)
+	if n := r.spawnQ[a.Name]; n > 0 {
+		st += fmt.Sprintf(" #%d", n)
+	}
 	if a.WithUser(time.Now()) {
 		st += " (interactive)"
 	}

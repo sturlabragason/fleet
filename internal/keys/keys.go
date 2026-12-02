@@ -117,6 +117,8 @@ var Bindings = []Binding{
 		Desc: "menu: put in ▶, add, preview, pin, hide all"},
 	{Group: Overview, Key: "x",
 		Desc: "take the selected agent off the wall", Hints: map[Scope]string{ScopeOverview: "x take off wall"}},
+	{Group: Overview, Key: "< / >",
+		Desc: "queued agent to top / bottom of the spawn queue"},
 	{Group: Overview, Key: "←↑↓→ / hjkl",
 		Desc: "select a tile", Hints: map[Scope]string{ScopeOverview: "←↑↓→ select"}},
 	// After the Admiral rows, so its tmux hint comes after "Alt-s admiral"
