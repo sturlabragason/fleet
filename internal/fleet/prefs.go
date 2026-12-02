@@ -20,8 +20,9 @@ func (f *Fleet) livePrefs() *prefs.Prefs {
 }
 
 // MaxWorking is the current max_working: how many agents may work at once
-// before a spawn queues, 0 = no cap.
-func (f *Fleet) MaxWorking() int { return f.livePrefs().MaxWorking() }
+// before a spawn queues, 0 = no cap. With max_working_auto set it is the
+// live machine estimate under that ceiling instead (ADR-273).
+func (f *Fleet) MaxWorking() int { return f.workCap(f.livePrefs()) }
 
 // MemPrefs is the current [memory] section: the RAM guard settings.
 func (f *Fleet) MemPrefs() prefs.Memory { return f.livePrefs().Memory() }

@@ -129,6 +129,7 @@ type Prefs struct {
 	profiles     map[string]map[string]conf.Value
 	maxWorking   int
 	maxErrands   int
+	workingAuto  int // [defaults] max_working_auto: the adaptive cap's ceiling, 0 = off (ADR-273)
 	theme        string
 	still        bool
 	landSound    string // [defaults] landing_sound: the file to play, "" = off (ADR-247)
@@ -201,6 +202,15 @@ func (p *Prefs) MaxErrands() int {
 		return DefaultMaxErrands
 	}
 	return p.maxErrands
+}
+
+// MaxWorkingAuto is [defaults] max_working_auto: the hard ceiling of the
+// adaptive working cap (ADR-273); 0, the default, leaves max_working fixed.
+func (p *Prefs) MaxWorkingAuto() int {
+	if p == nil {
+		return 0
+	}
+	return p.workingAuto
 }
 
 // Stray says which keys sit above the first [section], where fleet reads
@@ -283,6 +293,13 @@ func Load() (*Prefs, error) {
 				return nil, fmt.Errorf("%s: max_errands %q: want a whole number >= 0", path, v)
 			}
 			p.maxErrands = n
+		}
+		if v := conf.Str(sec, "max_working_auto"); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 0 {
+				return nil, fmt.Errorf("%s: max_working_auto %q: want a whole number >= 0", path, v)
+			}
+			p.workingAuto = n
 		}
 		p.theme = strings.TrimSpace(conf.Str(sec, "theme"))
 		if v, ok := conf.Bool(sec, "animation"); ok {

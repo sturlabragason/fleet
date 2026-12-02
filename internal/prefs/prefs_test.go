@@ -136,6 +136,14 @@ func TestEnvMergesAndMaxWorking(t *testing.T) {
 	if _, err := Load(); err == nil {
 		t.Error("negative max_working accepted")
 	}
+	write(t, "[defaults]\nmax_working_auto = 16\n")
+	if p, err := Load(); err != nil || p.MaxWorkingAuto() != 16 {
+		t.Errorf("max_working_auto: %v", err)
+	}
+	write(t, "[defaults]\nmax_working_auto = -2\n")
+	if _, err := Load(); err == nil {
+		t.Error("negative max_working_auto accepted")
+	}
 }
 
 func TestPlaybookPref(t *testing.T) {

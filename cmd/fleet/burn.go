@@ -126,7 +126,7 @@ func cmdBurn(f *fleet.Fleet, args []string) error {
 	res := burn.Plan(burn.PlanInput{
 		Now:        now,
 		Config:     cfg,
-		MaxWorking: f.Prefs.MaxWorking(),
+		MaxWorking: f.MaxWorking(),
 		Quotas:     quotas,
 		Runs:       history,
 		Tasks:      tasks,

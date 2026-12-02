@@ -56,7 +56,7 @@ func modelParamDesc(profilesTool string) string {
 var toolDefs = slices.Concat(baseToolDefs, cliToolDefs, checkpointToolDefs, []tool{instructionsToolDef, routeToolDef}, admiralToolDefs, []tool{waitToolDef, batchToolDef, queryToolDef, helpToolDef})
 
 var baseToolDefs = []tool{
-	{"fleet_status", "List all agents: name, team, profile, driver (acp or tmux), status, progress (a 10-cell bar, percent and ETA: the agent's own progress line; Σ a leader's squad roll-up, ADR-237), running subagents, on_wall, age, spend so far, what it waits for, and where it runs (a where column, local or cluster:<context>, once an agent runs off this machine). Ends with the fleet-wide spend. Start here. plan=NAME shows that plan's tasks instead (\"*\": every plan, ADR-203).", obj(nil, map[string]any{
+	{"fleet_status", "List all agents: name, team, profile, driver (acp or tmux), status, progress (a 10-cell bar, percent and ETA: the agent's own progress line; Σ a leader's squad roll-up, ADR-237), running subagents, on_wall, age, spend so far, what it waits for, and where it runs (a where column, local or cluster:<context>, once an agent runs off this machine). Ends with the fleet-wide spend and a capacity line: the safe number of working agents from live RAM and CPU, what binds it and the cap in force (ADR-273). Start here. plan=NAME shows that plan's tasks instead (\"*\": every plan, ADR-203).", obj(nil, map[string]any{
 		"plan": str("a plan name to show its tasks, or \"*\" for every plan")})},
 	{"fleet_peek", "Show the last N lines (default 20, max 80) of one agent's screen, without box borders and blank runs (raw=true: as captured). last_message=true returns the agent's last reply from its session log instead. summary=true returns about 5 lines from a cheap model (what it is doing, what it waits for, any error) and costs a model call, so prefer it over long screens and don't poll it. Peek only for detail; fleet_info has the facts.", obj([]string{"name"}, map[string]any{
 		"name": str("agent name"), "lines": map[string]any{"type": "integer", "description": "lines to return (default 20, max 80)"},
@@ -349,6 +349,7 @@ func (s *Server) statusCall(a args) (string, error) {
 		return s.F.PlanStatus(strings.TrimPrefix(a.Plan, "*"))
 	}
 	st, err := s.status(a.shape)
+	st += s.F.CapacityLine() + "\n"
 	if l := s.F.AccountLines(); len(l) > 0 {
 		st = strings.Join(l, "\n") + "\n" + st
 	}
