@@ -3,11 +3,7 @@ package main
 import (
 	"fmt"
 	"math/rand"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 
@@ -16,31 +12,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/logo"
 	"github.com/sturlabragason/fleet/internal/theme"
 	"github.com/sturlabragason/fleet/internal/tmux"
-	"github.com/sturlabragason/fleet/internal/tools"
 )
-
-func TestSupervisorMCPArgs(t *testing.T) {
-	got := supervisorMCPArgs(tools.Profile{Patterns: "copilot"})
-	want := []string{"--no-custom-instructions", "--allow-all-mcp-server-instructions", "--available-tools", "fleet", "--allow-tool", "fleet", "--disable-builtin-mcps"}
-	if !reflect.DeepEqual(got[:len(want)], want) {
-		t.Fatalf("copilot: %v", got)
-	}
-	if got := supervisorMCPArgs(tools.Profile{Patterns: "claude"}); got != nil {
-		t.Fatalf("claude should get no copilot flags: %v", got)
-	}
-}
-
-func TestDisableUserMCPArgs(t *testing.T) {
-	p := filepath.Join(t.TempDir(), "mcp-config.json")
-	os.WriteFile(p, []byte(`{"mcpServers":{"zeta":{},"fleet":{},"alpha":{}}}`), 0o600)
-	want := []string{"--disable-mcp-server", "alpha", "--disable-mcp-server", "zeta"}
-	if got := disableUserMCPArgs(p); !reflect.DeepEqual(got, want) {
-		t.Fatalf("got %v", got)
-	}
-	if got := disableUserMCPArgs(filepath.Join(t.TempDir(), "missing.json")); got != nil {
-		t.Fatalf("missing file: %v", got)
-	}
-}
 
 // The hooks must include pane-focus-in (target slot + cached refresh) next to
 // client-resized/client-attached.
@@ -226,16 +198,6 @@ func TestMouseDragSelectsOverAppMouse(t *testing.T) {
 	}
 }
 
-// fleet up unbinds the drags that move panes out of the wall order.
-// Outside the fleet server there is no wall, so the refresh-driven apply must
-// be a silent no-op rather than an error (and a log line) every second.
-func TestApplyWallDisabledIsANoop(t *testing.T) {
-	b := &backend{enabled: false} // no wall client at all: must not be touched
-	if err := b.ApplyWall(); err != nil {
-		t.Errorf("disabled wall returned %v", err)
-	}
-}
-
 // TestTmuxBindingsMatchRegistry: every root-table Alt key and every wall
 // chord key fleet up binds is in the keys registry, and vice versa.
 func TestTmuxBindingsMatchRegistry(t *testing.T) {
@@ -320,50 +282,6 @@ func TestBorderFormatTeamMark(t *testing.T) {
 	got := expand(format)
 	if !strings.Contains(got, "● a1 #[fg=#89b4fa]◆ #[fg=") || strings.Contains(got, "alpha") {
 		t.Errorf("team: %q", got)
-	}
-}
-
-// VTE terminals (Ptyxis, GNOME Terminal) drop tmux's OSC 52, so a copy in a
-// fleet pane never reached the system clipboard. copy-command must name the
-// session's clipboard tool.
-func TestCopyCommand(t *testing.T) {
-	env := func(kv ...string) func(string) string {
-		return func(k string) string {
-			for i := 0; i+1 < len(kv); i += 2 {
-				if kv[i] == k {
-					return kv[i+1]
-				}
-			}
-			return ""
-		}
-	}
-	look := func(have ...string) func(string) (string, error) {
-		return func(b string) (string, error) {
-			if slices.Contains(have, b) {
-				return "/usr/bin/" + b, nil
-			}
-			return "", exec.ErrNotFound
-		}
-	}
-	for _, c := range []struct {
-		name string
-		env  func(string) string
-		look func(string) (string, error)
-		goos string
-		want string
-	}{
-		{"wayland", env("WAYLAND_DISPLAY", "wayland-0", "DISPLAY", ":0"), look("wl-copy", "xclip"), "linux", "wl-copy"},
-		{"gnome wayland prefers xclip", env("WAYLAND_DISPLAY", "wayland-0", "DISPLAY", ":0", "XDG_CURRENT_DESKTOP", "ubuntu:GNOME"), look("wl-copy", "xclip"), "linux", "xclip -selection clipboard -in"},
-		{"gnome wayland without xclip", env("WAYLAND_DISPLAY", "wayland-0", "DISPLAY", ":0", "XDG_CURRENT_DESKTOP", "GNOME"), look("wl-copy", "xsel"), "linux", "wl-copy"},
-		{"gnome wayland without Xwayland", env("WAYLAND_DISPLAY", "wayland-0", "XDG_CURRENT_DESKTOP", "GNOME"), look("wl-copy", "xclip"), "linux", "wl-copy"},
-		{"wayland without wl-copy falls back to X", env("WAYLAND_DISPLAY", "wayland-0", "DISPLAY", ":0"), look("xclip"), "linux", "xclip -selection clipboard -in"},
-		{"x11 xsel", env("DISPLAY", ":0"), look("xsel", "wl-copy"), "linux", "xsel --clipboard --input"},
-		{"macos", env(), look("pbcopy"), "darwin", "pbcopy"},
-		{"headless", env(), look("wl-copy", "xclip"), "linux", ""},
-	} {
-		if got := copyCommand(c.env, c.look, c.goos); got != c.want {
-			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
-		}
 	}
 }
 

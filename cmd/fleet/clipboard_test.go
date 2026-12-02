@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -110,5 +111,49 @@ func TestGuardedWlCopyReplacesThePreviousOne(t *testing.T) {
 	runCopy(t, cc, "  ", env...)
 	if p := pidOf(); p != second || !alive(second) {
 		t.Errorf("a blank copy replaced the wl-copy holding the clipboard (pid %d, was %d)", p, second)
+	}
+}
+
+// VTE terminals (Ptyxis, GNOME Terminal) drop tmux's OSC 52, so a copy in a
+// fleet pane never reached the system clipboard. copy-command must name the
+// session's clipboard tool.
+func TestCopyCommand(t *testing.T) {
+	env := func(kv ...string) func(string) string {
+		return func(k string) string {
+			for i := 0; i+1 < len(kv); i += 2 {
+				if kv[i] == k {
+					return kv[i+1]
+				}
+			}
+			return ""
+		}
+	}
+	look := func(have ...string) func(string) (string, error) {
+		return func(b string) (string, error) {
+			if slices.Contains(have, b) {
+				return "/usr/bin/" + b, nil
+			}
+			return "", exec.ErrNotFound
+		}
+	}
+	for _, c := range []struct {
+		name string
+		env  func(string) string
+		look func(string) (string, error)
+		goos string
+		want string
+	}{
+		{"wayland", env("WAYLAND_DISPLAY", "wayland-0", "DISPLAY", ":0"), look("wl-copy", "xclip"), "linux", "wl-copy"},
+		{"gnome wayland prefers xclip", env("WAYLAND_DISPLAY", "wayland-0", "DISPLAY", ":0", "XDG_CURRENT_DESKTOP", "ubuntu:GNOME"), look("wl-copy", "xclip"), "linux", "xclip -selection clipboard -in"},
+		{"gnome wayland without xclip", env("WAYLAND_DISPLAY", "wayland-0", "DISPLAY", ":0", "XDG_CURRENT_DESKTOP", "GNOME"), look("wl-copy", "xsel"), "linux", "wl-copy"},
+		{"gnome wayland without Xwayland", env("WAYLAND_DISPLAY", "wayland-0", "XDG_CURRENT_DESKTOP", "GNOME"), look("wl-copy", "xclip"), "linux", "wl-copy"},
+		{"wayland without wl-copy falls back to X", env("WAYLAND_DISPLAY", "wayland-0", "DISPLAY", ":0"), look("xclip"), "linux", "xclip -selection clipboard -in"},
+		{"x11 xsel", env("DISPLAY", ":0"), look("xsel", "wl-copy"), "linux", "xsel --clipboard --input"},
+		{"macos", env(), look("pbcopy"), "darwin", "pbcopy"},
+		{"headless", env(), look("wl-copy", "xclip"), "linux", ""},
+	} {
+		if got := copyCommand(c.env, c.look, c.goos); got != c.want {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
 	}
 }
