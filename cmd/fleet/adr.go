@@ -181,8 +181,11 @@ func adrIndex(dir string, write, check bool) error {
 // checkADRIndex fails when the repo names an ADR index and the committed
 // one differs from what its ADR file gives; a repo with none passes.
 func checkADRIndex(dir string) error {
+	if c, err := worktree.LoadRepoConfig(dir); err != nil || c.ADRIndex == "" {
+		return err
+	}
 	want, path, c, err := renderADRIndex(dir)
-	if err != nil || c.ADRIndex == "" {
+	if err != nil {
 		return err
 	}
 	have, err := os.ReadFile(path)

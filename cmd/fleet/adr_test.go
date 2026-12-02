@@ -211,6 +211,16 @@ func TestADRIndexCheckFollowsTheADRFile(t *testing.T) {
 	if err := checkADRIndex(repo); err != nil {
 		t.Fatalf("a repo with no [adr] index must pass: %v", err)
 	}
+	design := filepath.Join(repo, "DESIGN.md")
+	if err := os.Rename(design, design+".off"); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkADRIndex(repo); err != nil {
+		t.Fatalf("a repo with no ADR file and no index must pass: %v", err)
+	}
+	if err := os.Rename(design+".off", design); err != nil {
+		t.Fatal(err)
+	}
 	write := func(name, text string) {
 		t.Helper()
 		p := filepath.Join(repo, name)
