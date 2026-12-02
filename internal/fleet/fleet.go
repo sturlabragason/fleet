@@ -949,6 +949,7 @@ func (f *Fleet) Close(name string) error {
 	})
 	if err == nil {
 		f.queueHand(name, leader, f.liveOwner(owner))
+		f.closeItems(name, owner, run.Report)
 		f.sessionEnd(name, outcome)
 		f.recordRun(run, box, time.Now())
 		status.ForgetSent(f.Home, name)

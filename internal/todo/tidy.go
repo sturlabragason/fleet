@@ -19,13 +19,14 @@ import (
 // deleted: the store completes it and the archive log keeps it, so it can be
 // listed and restored.
 
-// MaxAge is how long an admiral item of each kind stays open. An ask waits
-// on the user, so it has none: only a newer item that cites it or says the
-// same takes it off the list.
+// MaxAge is how long an admiral item of each kind stays open: three days
+// for every kind, asks too (ADR-266). An ask nobody acted on in three days
+// is no longer live, and the archive keeps it for a restore.
 var MaxAge = map[string]time.Duration{
-	Followup: 7 * 24 * time.Hour,
-	Promise:  14 * 24 * time.Hour,
-	Request:  14 * 24 * time.Hour,
+	Followup: 3 * 24 * time.Hour,
+	Ask:      3 * 24 * time.Hour,
+	Promise:  3 * 24 * time.Hour,
+	Request:  3 * 24 * time.Hour,
 }
 
 // Archive is one item leaving the open list and why.
@@ -182,15 +183,34 @@ func ArchivedItems(path string) ([]Record, error) {
 	return out, nil
 }
 
-// Sweep archives what Tidy plans for open at now into the archive log at
-// path until budget is spent (each one is a store write; the rest go on the
-// next sweep). It returns open without the archived items. The store
-// completes an item before the log has it; a store keeps what it
-// completed, so a failed log write loses nothing.
+// Sweep archives what Tidy plans for open at now (Retire) and returns open
+// without the archived items.
 func Sweep(ctx context.Context, st Store, path string, open []Item, now time.Time, budget time.Duration) ([]Item, error) {
+	return Retire(ctx, st, path, open, Tidy(open, now), now, budget)
+}
+
+// About plans the archive of the open items that name agent as a word and
+// were filed before its done report at done (ADR-266): the report answers
+// them, and what it leaves for the user the admiral files after reading it.
+func About(open []Item, agent string, done time.Time) []Archive {
+	var out []Archive
+	for _, it := range open {
+		if tidyKind(it.Kind) && it.Entry.Before(done) && slices.Contains(Words(it.Description), agent) {
+			out = append(out, Archive{it, "agent closed: " + agent + " reported done"})
+		}
+	}
+	return out
+}
+
+// Retire archives plan into the archive log at path until budget is spent
+// (each one is a store write; the rest go on the next sweep). It returns
+// open without the archived items. The store completes an item before the
+// log has it; a store keeps what it completed, so a failed log write loses
+// nothing.
+func Retire(ctx context.Context, st Store, path string, open []Item, plan []Archive, now time.Time, budget time.Duration) ([]Item, error) {
 	start := time.Now()
 	gone := map[string]bool{}
-	for _, a := range Tidy(open, now) {
+	for _, a := range plan {
 		if time.Since(start) > budget {
 			break
 		}

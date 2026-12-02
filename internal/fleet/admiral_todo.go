@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/supervisor"
 	"github.com/sturlabragason/fleet/internal/todo"
@@ -85,6 +86,22 @@ func (f *Fleet) TidyItems(c context.Context, st todo.Store, admiral string, open
 		logx.For("todo").Warn("archive sweep", "admiral", admiral, "err", err)
 	}
 	return kept
+}
+
+// closeItems archives admiral's open items about name, closed after its
+// done report r (todo.About, ADR-266); any other close keeps them.
+func (f *Fleet) closeItems(name, admiral string, r *board.Report) {
+	if r == nil || r.State != "done" {
+		return
+	}
+	todoDo("close items", name, func(c context.Context, st todo.Store) error {
+		open, err := st.Admiral(c, admiral)
+		if err != nil {
+			return fmt.Errorf("open items of %s: %w", admiral, err)
+		}
+		_, err = todo.Retire(c, st, f.ArchiveFile(), open, todo.About(open, name, r.At), time.Now(), sweepBudget)
+		return err
+	})
 }
 
 // ArchivedLines are admiral's archived items, newest first, one line each.

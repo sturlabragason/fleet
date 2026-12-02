@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/mail"
@@ -53,8 +52,13 @@ const QuietAfter = 48 * time.Hour
 
 // StaleAfter is how long a followup or a next: line waits before it moves
 // to Stale (ADR-177): one nobody acted on in a working day is a record, not
-// a wait. Asks, promises and requests never age; someone owes an answer.
+// a wait.
 const StaleAfter = 6 * time.Hour
+
+// LiveFor is how long an admiral's ask stays in Waiting before it moves to
+// Stale, which starts folded (ADR-266): the user acts on what is live today,
+// and the sweep archives it after todo.MaxAge.
+const LiveFor = 24 * time.Hour
 
 // Item is one thing waiting on the user.
 type Item struct {
@@ -155,7 +159,7 @@ func agentItem(a *board.Agent, now time.Time) (Item, bool) {
 		if it.Ask == "" {
 			it.Ask = "prompt on screen"
 		}
-	case a.NoReport(now) || a.UserNoReport(now):
+	case a.NoReport(now) || (!a.Interactive && a.UserNoReport(now)):
 		it.Kind, it.Ask = NoReport, "idle, no report"
 		if g := todo.OneLine(a.Goal); g != "" {
 			it.Ask += ": " + g
@@ -185,7 +189,9 @@ func agentRow(a *board.Agent, now time.Time) Item {
 
 // todoItem is one todo as a row. A tweak on an agent's queue (queued,
 // steer, prompt) waits on the agent, not the user: it is that agent's
-// Running work until its done report closes it (ADR-177).
+// Running work until its done report closes it (ADR-177). An admiral's
+// promise or request is fleet's work for the user, not the user's: it is
+// Running too (ADR-266).
 func todoItem(t todo.Item, agents map[string]bool) Item {
 	if t.Queue != "" {
 		it := Item{Kind: Queue, Source: t.Queue, Agent: t.Queue, Ask: t.Kind + ": " + todo.OneLine(t.Description), Since: t.Entry, Ref: t.ID(), Ctx: t.Ctx}
@@ -196,6 +202,9 @@ func todoItem(t todo.Item, agents map[string]bool) Item {
 	}
 	desc := todo.OneLine(t.Description)
 	it := Item{Kind: t.Kind, Admiral: t.Admiral, Ask: desc, Since: t.Entry, Ref: t.ID(), Ctx: t.Ctx}
+	if t.Kind == todo.Promise || t.Kind == todo.Request {
+		it.Section = Running
+	}
 	it.Agent = mentioned(desc, agents, t.Admiral)
 	it.Parent = cmp.Or(it.Agent, topic(desc), "admiral")
 	it.Source = cmp.Or(it.Agent, topic(desc), t.Ctx, "admiral")
@@ -205,10 +214,7 @@ func todoItem(t todo.Item, agents map[string]bool) Item {
 // mentioned is the first agent on the board that text names as a word,
 // leaving out the admiral that filed it: the agent an admiral item is about.
 func mentioned(text string, agents map[string]bool, admiral string) string {
-	for _, w := range strings.FieldsFunc(text, func(r rune) bool {
-		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '-' && r != '_' && r != '.'
-	}) {
-		w = strings.TrimRight(w, ".")
+	for _, w := range todo.Words(text) {
 		if agents[w] && w != admiral {
 			return w
 		}
@@ -244,11 +250,15 @@ func fill(it *Item, ctx map[string]string, now time.Time) {
 	}
 }
 
-// stale reports whether a waiting item has aged into Stale: a followup or a
-// next: line older than StaleAfter, or a followup that is a line the user
-// typed into a closed agent's pane ("user: ..."), handed over with its
-// queue: chat the user already saw, not a task (ADR-177).
+// stale reports whether a waiting item has aged into Stale: an admiral's
+// ask older than LiveFor (ADR-266), a followup or a next: line older than
+// StaleAfter, or a followup that is a line the user typed into a closed
+// agent's pane ("user: ..."), handed over with its queue: chat the user
+// already saw, not a task (ADR-177).
 func stale(it Item, now time.Time) bool {
+	if it.Kind == todo.Ask {
+		return now.Sub(it.Since) >= LiveFor
+	}
 	next := it.Kind == Queue && strings.HasPrefix(it.Ask, todo.Next+": ")
 	if it.Kind != todo.Followup && !next {
 		return false
@@ -257,18 +267,19 @@ func stale(it Item, now time.Time) bool {
 }
 
 // dedupe keeps the oldest of items with the same owner and text (case and
-// spacing ignored). Admiral todo items match whatever their kind: an ask and
-// a promise that say the same thing are one wait (ADR-177). Other rows keep
-// their kind in the key, so an agent's question never folds into a todo.
+// spacing ignored). Admiral todo items match whatever their kind and
+// section: an ask and a promise that say the same thing are one wait
+// (ADR-177, ADR-266). Other rows keep their kind and section in the key, so
+// an agent's question never folds into a todo.
 func dedupe(in []Item) []Item {
 	best := map[string]int{}
 	out := make([]Item, 0, len(in))
 	for _, it := range in {
-		kind := it.Kind
+		kind := it.Kind + "\x00" + it.Section
 		if it.Todo() && it.Kind != Queue {
 			kind = "todo"
 		}
-		k := kind + "\x00" + it.Section + "\x00" + it.Admiral + "\x00" + it.Source + "\x00" + strings.ToLower(strings.Join(strings.Fields(it.Ask), " "))
+		k := kind + "\x00" + it.Admiral + "\x00" + it.Source + "\x00" + strings.ToLower(strings.Join(strings.Fields(it.Ask), " "))
 		if i, ok := best[k]; ok {
 			if it.Since.Before(out[i].Since) {
 				out[i] = it
@@ -300,7 +311,7 @@ func (i Item) Action() string {
 		return ActPeek
 	case i.Kind == Thread:
 		return ActResume
-	case i.Section != Waiting && i.Section != Stale:
+	case i.Section != Waiting && i.Section != Stale && (i.Kind == Queue || !i.Todo()):
 		return ActShow
 	case i.Agent != "":
 		return ActAgent

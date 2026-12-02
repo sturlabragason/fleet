@@ -72,7 +72,7 @@ func TestNorm(t *testing.T) {
 
 // ADR-241: a newer item that cites an older one's [id], or says it again
 // in the same kind, supersedes it; an item past its kind's age limit is
-// stale; an ask is never stale; session and queue items are left alone.
+// stale, an ask too (ADR-266); session and queue items are left alone.
 func TestTidy(t *testing.T) {
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 	day := 24 * time.Hour
@@ -86,16 +86,16 @@ func TestTidy(t *testing.T) {
 	}{
 		{"fresh items stay", []Item{
 			it("aaaa0001", Ask, "which repo for the fix?", day),
-			it("aaaa0002", Followup, "merge order for web-nav", 6*day),
+			it("aaaa0002", Followup, "merge order for web-nav", 2*day),
 		}, map[string]string{}},
-		{"stale per kind, asks wait", []Item{
+		{"stale after three days, asks too", []Item{
 			it("bbbb0001", Followup, "check the relay logs", 8*day),
 			it("bbbb0002", Promise, "tell the user when web-nav merges", 8*day),
-			it("bbbb0003", Promise, "relay the reply from the peer", 15*day),
+			it("bbbb0003", Request, "relay the reply from the peer", 4*day),
 			it("bbbb0004", Ask, "rename the duplicate user?", 30*day),
 			it("bbbb0005", SessionKind, "agent session", 30*day),
 			it("bbbb0006", Queued, "a tweak", 30*day),
-		}, map[string]string{"bbbb0001": "stale: open over 7 days", "bbbb0003": "stale: open over 14 days"}},
+		}, map[string]string{"bbbb0001": "stale: open over 3 days", "bbbb0002": "stale: open over 3 days", "bbbb0003": "stale: open over 3 days", "bbbb0004": "stale: open over 3 days"}},
 		{"cited by a newer item", []Item{
 			it("cccc0001", Ask, "Sturla to add the claim document to the file", 2*day),
 			it("cccc0002", Ask, "Sturla to add the pre-bankruptcy claim document to the file [cccc0001]", day),
@@ -120,5 +120,28 @@ func TestTidy(t *testing.T) {
 				t.Errorf("got %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+// ADR-266: an agent's done report answers the admiral items that name it
+// and came before it; later items, other agents' and queue items stay.
+func TestAbout(t *testing.T) {
+	done := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	it := func(id, kind, text string, at time.Duration) Item {
+		return Item{UUID: id, Kind: kind, Description: text, Entry: done.Add(at), Admiral: "main"}
+	}
+	open := []Item{
+		it("a", Ask, "xmas-deals waits on Sturla's Submit.", -time.Hour),
+		it("b", Promise, "relay the xmas-deals result", -time.Minute),
+		it("c", Ask, "Sturla sends the reply xmas-deals drafted", time.Minute),
+		it("d", Ask, "xmas-deals-2 waits on the page", -time.Hour),
+		it("e", Queued, "xmas-deals: also check prices", -time.Hour),
+	}
+	var got []string
+	for _, a := range About(open, "xmas-deals", done) {
+		got = append(got, a.Item.UUID)
+	}
+	if want := []string{"a", "b"}; !slices.Equal(got, want) {
+		t.Errorf("About = %v, want %v", got, want)
 	}
 }

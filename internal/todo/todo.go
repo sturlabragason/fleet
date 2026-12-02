@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // Kinds of item. An admiral item is a promise, an ask (waiting on the
@@ -209,10 +210,22 @@ func Kind(text string) (kind, rest string) {
 }
 
 // Same is whether two items say the same thing: one kind, and one text
-// ignoring case and spacing (ADR-188).
+// as Norm sees it, so a leading tag, time or "who (HH:MM):" and
+// punctuation make no new item (ADR-188, ADR-266).
 func Same(a, b Item) bool {
-	norm := func(s string) string { return strings.ToLower(strings.Join(strings.Fields(s), " ")) }
-	return a.Kind == b.Kind && norm(a.Description) == norm(b.Description)
+	return a.Kind == b.Kind && Norm(a.Description) == Norm(b.Description)
+}
+
+// Words are text's words as fleet names agents: runs of letters, digits,
+// "-", "_" and ".", without a trailing ".".
+func Words(text string) []string {
+	ws := strings.FieldsFunc(text, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '-' && r != '_' && r != '.'
+	})
+	for i, w := range ws {
+		ws[i] = strings.TrimRight(w, ".")
+	}
+	return ws
 }
 
 // OneLine is s's first line, spaces squeezed, at most 200 runes.
