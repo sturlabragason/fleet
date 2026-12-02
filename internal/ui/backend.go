@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/board"
+	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/team"
 )
 
@@ -27,6 +28,12 @@ type AdmiralBackend interface {
 // while it is up (ADR-110).
 type OfflineBackend interface {
 	OfflineSince() time.Time
+}
+
+// ThreadsBackend lists the open, active threads the radar heats its areas
+// with (ADR-270); a build without threads returns none.
+type ThreadsBackend interface {
+	Threads() []fleet.ThreadRef
 }
 
 // PollBackend is a Backend that can answer one poll more cheaply: ForPoll

@@ -27,14 +27,22 @@ type Away struct {
 	Landed string    `json:"landed"`
 	Waits  string    `json:"waits"`
 	Next   string    `json:"next"`
+	// Thread is "<id>: <title>" of the thread the agent works on, "" for
+	// none (ADR-270).
+	Thread string `json:"thread,omitempty"`
 	// New is whether anything landed or started waiting since the last
 	// look; only then does a pane focus show the recap.
 	New bool `json:"new"`
 }
 
-// Lines are the three lines of the recap.
+// Lines are the lines of the recap: the thread when there is one, then
+// the three.
 func (a Away) Lines() []string {
-	return []string{"Landed: " + a.Landed, "Waits on you: " + a.Waits, "Next: " + a.Next}
+	l := []string{"Landed: " + a.Landed, "Waits on you: " + a.Waits, "Next: " + a.Next}
+	if a.Thread != "" {
+		l = append([]string{"Thread " + a.Thread}, l...)
+	}
+	return l
 }
 
 // awayFile holds the last look per agent name.
@@ -96,12 +104,14 @@ func (f *Fleet) AwayOf(name string, now time.Time) (Away, error) {
 	if err != nil {
 		return Away{}, err
 	}
-	return BuildAway(a, f.Mail().Box(f.ReportBox(name)), looks[name], now), nil
+	th, _ := f.ThreadOf(name)
+	return BuildAway(a, f.Mail().Box(f.ReportBox(name)), th, looks[name], now), nil
 }
 
 // BuildAway is a's recap from the messages in its report box (box) since
-// the last look (zero: never looked, so its whole run). It is pure.
-func BuildAway(a *board.Agent, box []mail.Msg, since, now time.Time) Away {
+// the last look (zero: never looked, so its whole run), with th the thread
+// it works on (zero: none). It is pure.
+func BuildAway(a *board.Agent, box []mail.Msg, th ThreadRef, since, now time.Time) Away {
 	r := Away{Agent: a.Name, Since: since, Landed: "nothing new", Waits: "nothing", Next: "—"}
 	var reps []mail.Msg
 	for _, m := range box {
@@ -123,7 +133,10 @@ func BuildAway(a *board.Agent, box []mail.Msg, since, now time.Time) Away {
 		}
 		r.New = r.New || it.Since.After(since)
 	}
-	r.Next = awayNext(a, reps)
+	r.Next = awayNext(a, reps, th)
+	if th.ID != "" {
+		r.Thread = clip(th.ID + ": " + todo.OneLine(th.Title))
+	}
 	r.Landed, r.Waits, r.Next = clip(r.Landed), clip(r.Waits), clip(r.Next)
 	return r
 }
@@ -138,9 +151,9 @@ func clip(s string) string {
 	return s
 }
 
-// awayNext is the newest report's next: line, else the agent's queue-less
-// fallback: its goal while it works.
-func awayNext(a *board.Agent, reps []mail.Msg) string {
+// awayNext is the newest report's next: line, else its thread's next step,
+// else the agent's queue-less fallback: its goal while it works.
+func awayNext(a *board.Agent, reps []mail.Msg, th ThreadRef) string {
 	if n := len(reps); n > 0 {
 		if l := nextLines(reps[n-1].Text); len(l) > 0 {
 			return l[0]
@@ -150,6 +163,9 @@ func awayNext(a *board.Agent, reps []mail.Msg) string {
 		if l := nextLines(r.Summary); len(l) > 0 {
 			return l[0]
 		}
+	}
+	if n := todo.OneLine(th.Next); n != "" {
+		return n
 	}
 	if g := todo.OneLine(a.Goal); g != "" && a.Status == string(status.Working) {
 		return "working on " + g

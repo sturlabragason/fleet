@@ -3668,3 +3668,12 @@ Sections 1, 2, 4 and the state are kept whole even past the budget; only turns a
 **Rejected.** A priority number per spawn: two numbers tie and the user still can't say "before that one". A new MCP tool: the admiral is at its tool budget (ADR-126), and the queue is the spawn's, so the move rides on `fleet_spawn`.
 
 **Trade-offs.** A spawn's place is set in a second board write, so a drain between the two can start another agent first. An account-held entry (ADR-218) keeps its place but is skipped until its account frees.
+**ADR-270: threads feed the away recap and the radar through one extension hook** (§15 Extensions; extends ADR-246 away, ADR-249 radar, ADR-168 thread actions) — accepted 2026-12-02.
+
+**Context.** The user wants a thread to be the one place a piece of work lives. Threads live in a private build-tag overlay; the away recap and the workstream radar only knew agents, so a thread's next step and a thread with no live agent were invisible there.
+
+**Decision.** (a) `fleet.Extension` gets `Threads func(f *Fleet) []ThreadRef`: the open, active threads, each with `ID, Title, State, Next, Agent` (the agent working it, "" for none), `Area` (`recall.Area` of its dir) and `Touched`. `f.Threads()` joins every extension's list; `f.ThreadOf(agent)` is the most recently touched one that agent works. A default build registers nothing and both are empty. (b) The away recap (ADR-246) gets a `Thread` field, `<id>: <title>`, shown as a first `Thread …` line in `fleet away` and the focus status line; Next falls back to the thread's next step after the report's `next:` lines and before "working on <goal>". `BuildAway` stays pure: the caller passes the thread in. (c) The radar (ADR-249) reads threads through an optional `ui.ThreadsBackend` on the same poll that reads the agents; a thread heats its area by `Touched`, an area with only a thread still gets a cell and counts toward showing the strip, and a thread never adds to the waits number. (d) `ThreadResurface = "resurface"` joins the `ThreadAction` verbs for bringing stalled work back.
+
+**Rejected.** Moving threads into the public tree: their store is a private companion, and the two views need four fields, not the store. Two hooks (one per agent, one list): one list serves both and the overlay implements one function.
+
+**Trade-offs.** `fleet away` and a pane focus call the overlay's list once per agent; the overlay keeps that cheap. Only active threads show, so an agent on a paused thread gets no Thread line.

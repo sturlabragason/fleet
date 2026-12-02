@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/sturlabragason/fleet/internal/todo"
 	"github.com/sturlabragason/fleet/internal/waits"
@@ -29,6 +30,21 @@ type Extension struct {
 	// to the thread id from the w view (ADR-168); the first extension that
 	// sets it is used.
 	ThreadAction func(f *Fleet, id, action, reason string) error
+	// Threads lists the open, active threads (ADR-270): the away recap
+	// names the one its agent works on, the radar heats their areas.
+	Threads func(f *Fleet) []ThreadRef
+}
+
+// ThreadRef is one open thread as the away recap and the radar see it
+// (ADR-270).
+type ThreadRef struct {
+	ID      string    `json:"id"`
+	Title   string    `json:"title"`
+	State   string    `json:"state"`
+	Next    string    `json:"next,omitempty"`   // its next step
+	Agent   string    `json:"agent,omitempty"`  // the agent working it; "" for none
+	Area    string    `json:"area"`             // recall.Area of its dir
+	Touched time.Time `json:"touched,omitzero"` // its last change
 }
 
 var exts []Extension
@@ -91,6 +107,8 @@ const (
 	ThreadResume = "resume"
 	ThreadPause  = "pause"
 	ThreadLetGo  = "letgo"
+	// ThreadResurface brings stalled work back to the user (ADR-270).
+	ThreadResurface = "resurface"
 )
 
 // ErrNoThreads is ThreadAction in a build with no threads extension.
@@ -104,4 +122,28 @@ func (f *Fleet) ThreadAction(id, action, reason string) error {
 		}
 	}
 	return ErrNoThreads
+}
+
+// Threads is every registered extension's open threads; none in a
+// default build.
+func (f *Fleet) Threads() []ThreadRef {
+	var out []ThreadRef
+	for _, e := range exts {
+		if e.Threads != nil {
+			out = append(out, e.Threads(f)...)
+		}
+	}
+	return out
+}
+
+// ThreadOf is the open thread agent works on, the most recently touched
+// when there are several.
+func (f *Fleet) ThreadOf(agent string) (ThreadRef, bool) {
+	var best ThreadRef
+	for _, t := range f.Threads() {
+		if agent != "" && t.Agent == agent && (best.ID == "" || t.Touched.After(best.Touched)) {
+			best = t
+		}
+	}
+	return best, best.ID != ""
 }

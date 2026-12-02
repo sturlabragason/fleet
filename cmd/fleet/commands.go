@@ -396,7 +396,8 @@ var usage = `usage:
   fleet day [--since 24h|3d|DATE]           token-free digest: what waits on you, what got done by area,
                                             what is on the board, sessions run outside fleet
   fleet away [NAME] [--json]                while you were away: Landed, Waits on you, Next per agent since
-                                            you last focused its pane (a focus shows it too; ADR-246)
+                                            you last focused its pane, and its thread in builds with threads
+                                            (a focus shows it too; ADR-246, ADR-270)
   fleet burst [start|status|stop]           a focus burst with no fixed length (Flowtime, ADR-248): start
                                             counts up in the overview header; stop prints what landed, what
                                             was answered and who was spawned, from fleet's records

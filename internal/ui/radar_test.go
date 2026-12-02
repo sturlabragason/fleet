@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/board"
+	"github.com/sturlabragason/fleet/internal/fleet"
 )
 
 func TestRadarCells(t *testing.T) {
@@ -19,12 +20,18 @@ func TestRadarCells(t *testing.T) {
 		{Name: "e1", Dir: "/r/apps", Status: "idle", StatusSince: old, LastChange: old},
 	}
 	touched := map[string]time.Time{"e1": now.Add(-5 * time.Minute)}
-	got := radarCells(agents, touched, now)
+	threads := []fleet.ThreadRef{
+		{ID: "t1", Area: "docs", Touched: now.Add(-30 * time.Minute)}, // thread-only area
+		{ID: "t2", Area: "cold", Touched: now.Add(-time.Minute)},      // heats a live agent's area
+		{ID: "t3", Area: "hub", Touched: old},                         // adds no waits
+	}
+	got := radarCells(agents, threads, touched, now)
 	want := []radarCell{
 		{area: "hub", heat: heatCold, waits: 2},
 		{area: "fleet", heat: heatHot},
 		{area: "apps", heat: heatWarm},
-		{area: "cold", heat: heatCold},
+		{area: "cold", heat: heatWarm},
+		{area: "docs", heat: heatCool},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("cells %v, want %v", got, want)
@@ -42,6 +49,11 @@ func TestRadarShown(t *testing.T) {
 	if m.radarShown() || m.top() != 1 {
 		t.Fatal("one area shows the strip")
 	}
+	m.threads = []fleet.ThreadRef{{ID: "t1", Area: "docs"}}
+	if !m.radarShown() {
+		t.Fatal("a thread-only area did not count")
+	}
+	m.threads = nil
 	m.agents = append(m.agents, &board.Agent{Name: "c", Dir: "/r/y"})
 	if !m.radarShown() || m.top() != 2 {
 		t.Fatal("two areas hide the strip")

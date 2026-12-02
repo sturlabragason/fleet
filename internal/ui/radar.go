@@ -11,6 +11,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/sturlabragason/fleet/internal/board"
+	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/layout"
 	"github.com/sturlabragason/fleet/internal/recall"
 	"github.com/sturlabragason/fleet/internal/theme"
@@ -42,23 +43,33 @@ type radarCell struct {
 	waits int
 }
 
-// radarCells groups the agents by area: waits first (most first), then
-// hotter, then by name.
-func radarCells(agents []*board.Agent, touched map[string]time.Time, now time.Time) []radarCell {
+// radarCells groups the agents and open threads by area: waits first
+// (most first), then hotter, then by name. A thread heats its area by its
+// last change and never counts as a wait (ADR-270).
+func radarCells(agents []*board.Agent, threads []fleet.ThreadRef, touched map[string]time.Time, now time.Time) []radarCell {
 	by := map[string]*radarCell{}
 	var out []*radarCell
-	for _, a := range agents {
-		area := recall.Area(a.Dir)
+	cell := func(area string) *radarCell {
 		c := by[area]
 		if c == nil {
 			c = &radarCell{area: area}
 			by[area] = c
 			out = append(out, c)
 		}
+		return c
+	}
+	for _, a := range agents {
+		c := cell(recall.Area(a.Dir))
 		if a.OpenAsk() {
 			c.waits++
 		}
 		c.heat = max(c.heat, agentHeat(a, touched[a.Name], now))
+	}
+	for _, t := range threads {
+		if t.Area != "" {
+			c := cell(t.Area)
+			c.heat = max(c.heat, ageHeat(now.Sub(t.Touched)))
+		}
 	}
 	cells := make([]radarCell, len(out))
 	for i, c := range out {
@@ -77,7 +88,12 @@ func agentHeat(a *board.Agent, event, now time.Time) int {
 		return heatHot
 	}
 	last := slices.MaxFunc([]time.Time{a.LastChange, a.StatusSince, event}, time.Time.Compare)
-	switch age := now.Sub(last); {
+	return ageHeat(now.Sub(last))
+}
+
+// ageHeat is the heat of something last active age ago.
+func ageHeat(age time.Duration) int {
+	switch {
 	case age < 15*time.Minute:
 		return heatWarm
 	case age < time.Hour:
@@ -94,11 +110,14 @@ func (m *Model) radarShown() bool {
 	}
 	areas := map[string]bool{}
 	for _, a := range m.agents {
-		if areas[recall.Area(a.Dir)] = true; len(areas) >= 2 {
-			return true
+		areas[recall.Area(a.Dir)] = true
+	}
+	for _, t := range m.threads {
+		if t.Area != "" {
+			areas[t.Area] = true
 		}
 	}
-	return false
+	return len(areas) >= 2
 }
 
 // top is how many rows sit above the body.
@@ -109,7 +128,7 @@ func (m *Model) bodyH() int { return m.h - m.top() }
 
 // radarLine is the strip: as many cells as fit, then "+N".
 func (m *Model) radarLine() string {
-	cells := radarCells(m.agents, m.juice.touched, m.now())
+	cells := radarCells(m.agents, m.threads, m.juice.touched, m.now())
 	drawn := make([]string, len(cells))
 	widths := make([]int, len(cells))
 	for i, c := range cells {

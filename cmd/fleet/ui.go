@@ -148,6 +148,9 @@ func (b *backend) ThreadAction(id, action, reason string) error {
 	return b.f.ThreadAction(id, action, reason)
 }
 
+// Threads heat the radar's areas (ADR-270).
+func (b *backend) Threads() []fleet.ThreadRef { return b.f.Threads() }
+
 // ActWait is ⏎ in the w view: the row goes to its owner (ADR-177).
 func (b *backend) ActWait(it waits.Item, to string) (string, error) { return b.f.ActWait(it, to) }
 func (b *backend) OfflineSince() time.Time {
@@ -470,7 +473,7 @@ func cmdUI(f *fleet.Fleet) error {
 	re := newUIReexec(f.Exe, "", probeBinary, p.Quit)
 	ctx, stop := context.WithCancel(context.Background())
 	go re.run(ctx, watch.StopEvery)
-	go m.WatchLoop(ctx, 2*time.Second) // a frozen overview logs its stacks
+	go m.WatchLoop(ctx, 2*time.Second)              // a frozen overview logs its stacks
 	if file := f.Prefs.LandingSound(); file != "" { // ADR-247
 		m.SetLandingSound(func() { ui.PlaySound(ctx, file) })
 	}

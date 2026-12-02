@@ -49,8 +49,9 @@ type Model struct {
 	now       func() time.Time
 	supCtx    [2]string // last label/colour set on the admiral border
 	ctxSet    bool
-	reports   int       // unread admiral reports behind the header's ● badge (ADR-36)
-	offline   time.Time // network down since (ADR-110); zero = up
+	reports   int               // unread admiral reports behind the header's ● badge (ADR-36)
+	offline   time.Time         // network down since (ADR-110); zero = up
+	threads   []fleet.ThreadRef // open threads for the radar (ADR-270)
 	adms      []AdmiralInfo
 	badgeBy   string
 	wv        *waitsView  // w: the waits on you list replaces the tiles (ADR-167)
@@ -74,6 +75,7 @@ type agentsMsg struct {
 	supCtx  [2]string
 	reports int
 	offline time.Time
+	threads []fleet.ThreadRef
 	adms    []AdmiralInfo
 	badgeBy string
 	ext     []any // extPoll's result
@@ -153,7 +155,11 @@ func (m *Model) poll() tea.Cmd {
 		if ob, ok := be.(OfflineBackend); ok {
 			off = ob.OfflineSince()
 		}
-		return agentsMsg{events: tail.next(), ext: extPoll(be), offline: off, adms: adms, badgeBy: by, agents: as, onWall: be.OnWall(), pinned: be.Pinned(), teams: be.Teams(), target: be.Target(), supCtx: [2]string{l, c}, reports: be.Reports(), err: err}
+		var ths []fleet.ThreadRef
+		if tb, ok := be.(ThreadsBackend); ok {
+			ths = tb.Threads()
+		}
+		return agentsMsg{events: tail.next(), ext: extPoll(be), offline: off, threads: ths, adms: adms, badgeBy: by, agents: as, onWall: be.OnWall(), pinned: be.Pinned(), teams: be.Teams(), target: be.Target(), supCtx: [2]string{l, c}, reports: be.Reports(), err: err}
 	}
 }
 
@@ -216,6 +222,7 @@ func (m *Model) Update(msg tea.Msg) (_ tea.Model, cmd tea.Cmd) {
 		m.target = msg.target
 		m.reports = msg.reports
 		m.offline = msg.offline
+		m.threads = msg.threads
 		m.adms, m.badgeBy = msg.adms, msg.badgeBy
 		extApply(m, msg.ext)
 		m.setAgents(msg.agents) // tiers need the wall and teams
