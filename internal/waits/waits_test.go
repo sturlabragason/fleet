@@ -29,10 +29,10 @@ func TestBuild(t *testing.T) {
 			{Kind: "msg", From: "docs", Text: "fyi", T: ago(3 * time.Hour)},
 		},
 		Todos: []todo.Item{
-			{UUID: "aaaa1111x", Admiral: "main", Kind: todo.Ask, Description: "Reply to the  Teams thread", Entry: ago(24 * time.Hour)},
-			{UUID: "bbbb2222x", Admiral: "main", Kind: todo.Ask, Description: "reply to the Teams thread", Entry: ago(48 * time.Hour)},
+			{UUID: "aaaa1111x", Admiral: "main", Kind: todo.Ask, Description: "Reply to the  Teams thread", Entry: ago(4 * time.Hour)},
+			{UUID: "bbbb2222x", Admiral: "main", Kind: todo.Ask, Description: "reply to the Teams thread", Entry: ago(5 * time.Hour)},
 			{UUID: "cccc3333x", Admiral: "main", Kind: todo.Promise, Description: "reply to the Teams thread", Entry: ago(time.Hour)},
-			{UUID: "ffff6666x", Admiral: "ops", Kind: todo.Ask, Description: "reply to the Teams thread", Entry: ago(30 * time.Hour)},
+			{UUID: "ffff6666x", Admiral: "ops", Kind: todo.Ask, Description: "reply to the Teams thread", Entry: ago(4*time.Hour + 30*time.Minute)},
 			{UUID: "dddd4444x", Queue: "api", Kind: todo.Next, Description: "also bump the version", Entry: ago(20 * time.Minute), Ctx: "own"},
 		},
 		Extra: []Item{{Kind: Thread, Source: "release-notes", Ask: "review the draft", Since: ago(3 * time.Hour)}},
@@ -104,7 +104,7 @@ func TestTodoSource(t *testing.T) {
 		{"a much longer opening clause than a topic: rest", "", "admiral", "", "admiral"},
 	}
 	for _, tc := range tests {
-		in := Input{Agents: agents, Todos: []todo.Item{{UUID: "eeee5555x", Admiral: "main", Kind: todo.Ask, Ctx: tc.ctx, Description: tc.desc}}}
+		in := Input{Agents: agents, Todos: []todo.Item{{UUID: "eeee5555x", Admiral: "main", Kind: todo.Ask, Ctx: tc.ctx, Description: tc.desc, Entry: time.Now()}}}
 		var it Item
 		for _, x := range Only(Build(in, time.Now()), Waiting) {
 			if x.Ref != "" {
@@ -117,9 +117,10 @@ func TestTodoSource(t *testing.T) {
 	}
 }
 
-// TestAging: tweaks wait on their agent (Running), not the user; followups
-// and next: lines age into Stale, "user:" chat lines at once; the same text
-// for the same owner is one item whatever its kind (ADR-177).
+// TestAging: tweaks, promises and requests wait on fleet (Running), not the
+// user; asks age into Stale after LiveFor, followups and next: lines after
+// StaleAfter, "user:" chat lines at once; the same text for the same owner
+// is one item whatever its kind (ADR-177, ADR-266).
 func TestAging(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	ago := func(d time.Duration) time.Time { return now.Add(-d) }
@@ -132,7 +133,10 @@ func TestAging(t *testing.T) {
 		{UUID: "f2", Admiral: "main", Kind: todo.Followup, Description: "fresh followup", Entry: ago(time.Hour)},
 		{UUID: "f3", Admiral: "main", Kind: todo.Followup, Description: "user: now push", Entry: ago(time.Minute)},
 		{UUID: "a1", Admiral: "main", Kind: todo.Ask, Description: "old ask", Entry: ago(100 * time.Hour)},
+		{UUID: "a2", Admiral: "main", Kind: todo.Ask, Description: "new ask", Entry: ago(LiveFor - time.Minute)},
 		{UUID: "p1", Admiral: "main", Kind: todo.Promise, Description: "Old  ask", Entry: ago(time.Hour)},
+		{UUID: "p2", Admiral: "main", Kind: todo.Promise, Description: "relay the page", Entry: ago(time.Hour)},
+		{UUID: "r1", Admiral: "main", Kind: todo.Request, Description: "ship the themes", Entry: ago(time.Hour)},
 	}}
 	sec := map[string]string{}
 	for _, it := range Build(in, now) {
@@ -142,7 +146,7 @@ func TestAging(t *testing.T) {
 		sec[it.Ref] = it.Section
 	}
 	want := map[string]string{"t1": Running, "t2": Running, "t3": Stale, "t4": Waiting,
-		"f1": Stale, "f2": Waiting, "f3": Stale, "a1": Waiting}
+		"f1": Stale, "f2": Waiting, "f3": Stale, "a1": Stale, "a2": Waiting, "p2": Running, "r1": Running}
 	for ref, w := range want {
 		if sec[ref] != w {
 			t.Errorf("%s in %q, want %q", ref, sec[ref], w)
@@ -150,6 +154,24 @@ func TestAging(t *testing.T) {
 	}
 	if _, ok := sec["p1"]; ok {
 		t.Error("a promise with the text of an older ask by the same owner is a duplicate")
+	}
+}
+
+// TestInteractiveNoReportWaitsNot: an interactive agent the user drives,
+// idle with no report, is an Open row, not "idle, no report" (ADR-266).
+func TestInteractiveNoReportWaitsNot(t *testing.T) {
+	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
+	still := now.Add(-time.Hour)
+	for _, interactive := range []bool{false, true} {
+		a := &board.Agent{Name: "tr", Status: "idle", Interactive: interactive, TurnAt: still.Add(-time.Minute),
+			StatusSince: still, LastChange: still, UserAt: still}
+		if !interactive {
+			a.UserAt = now.Add(-time.Minute) // a pane the user typed in lately
+		}
+		got := Build(Input{Agents: []*board.Agent{a}}, now)
+		if waiting := len(Only(got, Waiting)) == 1; waiting == interactive {
+			t.Errorf("interactive=%v: waiting=%v, rows %+v", interactive, waiting, got)
+		}
 	}
 }
 
@@ -173,6 +195,7 @@ func TestAction(t *testing.T) {
 		{"idle, no report", Item{Kind: NoReport, Agent: "api", Section: Waiting}, ActAgent, "api"},
 		{"running agent", Item{Kind: Working, Agent: "api", Section: Running}, ActShow, ""},
 		{"tweak in flight", Item{Kind: Queue, Agent: "api", Ref: "t1", Section: Running}, ActShow, ""},
+		{"promise in flight", Item{Kind: todo.Promise, Admiral: "main", Ref: "p3", Section: Running}, ActAdmiral, "main"},
 	} {
 		if a, tg := c.it.Action(), c.it.Target(); a != c.act || tg != c.target {
 			t.Errorf("%s: %s → %q, want %s → %q", c.name, a, tg, c.act, c.target)

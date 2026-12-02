@@ -21,7 +21,9 @@ import (
 // unread reports, the todo store's open items and agent queues (ADR-164),
 // and what extensions add, plus the agents that wait on nothing (running,
 // open, quiet) for the w view's tree (ADR-168); waits.Only(…, waits.Waiting)
-// is the flat list. A todo store that fails is logged and left out.
+// is the flat list. Reading the admirals' items archives their stale and
+// superseded ones on the way (ADR-241, ADR-266). A todo store that fails is
+// logged and left out.
 func (f *Fleet) Waits(now time.Time) []waits.Item {
 	in := waits.Input{Agents: f.Store.Load().Sorted(), Ctx: map[string]string{}}
 	names := f.AdmiralNames()
@@ -39,7 +41,7 @@ func (f *Fleet) Waits(now time.Time) []waits.Item {
 			if err != nil {
 				return fmt.Errorf("admiral %s items: %w", n, err)
 			}
-			in.Todos = append(in.Todos, its...)
+			in.Todos = append(in.Todos, f.TidyItems(ctx, s, n, its)...)
 		}
 		qs, err := s.Queues(ctx)
 		if err != nil {

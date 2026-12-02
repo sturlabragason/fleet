@@ -75,6 +75,38 @@ func TestQueueGateAndSession(t *testing.T) {
 	}
 }
 
+// ADR-266: closing an agent after its done report archives the admiral's
+// items about it filed before the report; one filed after it stays.
+func TestCloseAfterDoneArchivesItsItems(t *testing.T) {
+	memTodo = todotest.New()
+	t.Cleanup(func() { memTodo = nil })
+	f, _, _, _ := gateFleet(t, "light")
+	ctx := t.Context()
+	if _, err := memTodo.Add(ctx, todo.Item{Admiral: board.Main, Kind: todo.Ask, Description: "w waits on the deck page"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Report("w", "done", "shipped"); err != nil || !strings.HasPrefix(lastReport(t, f), "done: ") {
+		t.Fatalf("done: err %v report %q", err, lastReport(t, f))
+	}
+	later, err := memTodo.Add(ctx, todo.Item{Admiral: board.Main, Kind: todo.Ask, Description: "send the mail w drafted"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The report is no later than the item filed after it.
+	if err := f.Store.Update(func(b *board.Board) error { b.Agents["w"].Report.At = later.Entry; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close("w"); err != nil {
+		t.Fatal(err)
+	}
+	if is, _ := memTodo.Admiral(ctx, board.Main); len(is) != 1 || is[0].Description != "send the mail w drafted" {
+		t.Fatalf("open after close: %+v", is)
+	}
+	if recs, err := todo.ArchivedItems(f.ArchiveFile()); err != nil || len(recs) != 1 || recs[0].Reason != "agent closed: w reported done" {
+		t.Fatalf("archive: %+v, %v", recs, err)
+	}
+}
+
 // A finished agent's done goes through once its held tweak reached it
 // (fleet 2026-11-26, 2026-11-30): fleet's refusal, sent back the way `fleet
 // send --queue` does, is no new tweak; it lists the tweak's text, so the
