@@ -45,13 +45,10 @@ func (s *Server) noteTask(a args) string {
 	return fmt.Sprintf("; open task [%s] (fleet_note done=%s closes it)", it.ID(), it.ID())
 }
 
-// noteDone is fleet_note done=<id>.
+// noteDone is fleet_note done=<id>, or done=page:<page> for an open page
+// answer (ADR-268).
 func (s *Server) noteDone(a args) (string, error) {
-	it, err := s.F.DoneItem(s.Me(), a.Agent, a.Done, a.Text)
-	if err != nil {
-		return "", err
-	}
-	return "closed task [" + it.ID() + "] " + it.Description, nil
+	return s.F.CloseItem(s.Me(), a.Agent, a.Done, a.Text)
 }
 
 // handoffTasks records fleet_handoff's open_items ("ask: …", "promise: …",

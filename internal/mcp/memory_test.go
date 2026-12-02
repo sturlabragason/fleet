@@ -8,8 +8,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sturlabragason/fleet/internal/fleet"
+	"github.com/sturlabragason/fleet/internal/pages"
 	"github.com/sturlabragason/fleet/internal/playbook"
 	"github.com/sturlabragason/fleet/internal/supervisor"
 	"github.com/sturlabragason/fleet/internal/tmux"
@@ -274,5 +276,33 @@ func TestBriefCountsTopicPins(t *testing.T) {
 	if !strings.Contains(out, "## Pinned for billing") || !strings.Contains(out, "BILLING one") ||
 		!strings.Contains(out, "BILLING two") || strings.Contains(out, "GLOBAL") {
 		t.Fatalf("route show:\n%s", out)
+	}
+}
+
+// An open page answer survives a handoff and reset: the fresh admiral's
+// brief lists it above the handoff until fleet_note done=page:<page>
+// closes it (ADR-268).
+func TestBriefPinsOpenAnswers(t *testing.T) {
+	s, _, _ := memServer(t)
+	now := time.Now()
+	if err := pages.UpdateOpen(s.F.Home, func(m map[string]pages.Open) error {
+		m["decide-z"] = pages.Open{Answer: pages.Answer{Page: "decide-z", Line: "decide-z: go with B", T: float64(now.Unix())}, How: "admiral", RoutedAt: now}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := supervisor.WriteHandoffOf(s.F.Home, s.Me(), "HANDOFF-TEXT"); err != nil {
+		t.Fatal(err)
+	}
+	out, _ := callText(t, s, "fleet_brief", nil)
+	a, h := strings.Index(out, "[page:decide-z]"), strings.Index(out, "HANDOFF-TEXT")
+	if a < 0 || h < 0 || a > h || !strings.Contains(out, "go with B") {
+		t.Fatalf("open answer not pinned above the handoff:\n%s", out)
+	}
+	if got, _ := callText(t, s, "fleet_note", map[string]any{"done": "page:decide-z", "text": "built B"}); !strings.Contains(got, "closed answer [page:decide-z]") {
+		t.Fatalf("done reply = %q", got)
+	}
+	if out, _ := callText(t, s, "fleet_brief", nil); strings.Contains(out, "Page answers still open") {
+		t.Fatalf("closed answer still in the brief:\n%s", out)
 	}
 }

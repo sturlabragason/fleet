@@ -44,7 +44,7 @@ func TestDeckPageAnswerReachesAgentOrAdmiral(t *testing.T) {
 	}
 	b := page.Brief{Page: "decide-x", Decisions: []page.Decision{{ID: "k", Question: "Ship it?",
 		Options: []page.Option{{ID: "a", Label: "Now"}, {ID: "b", Label: "Later"}}, Recommend: "a"}}}
-	if err := deck.SavePage(home, b, "gone", time.Now()); err != nil {
+	if err := deck.SavePage(home, deck.Saved{Brief: b, Author: "gone", Published: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	cards, err := f.DeckCards(t.Context(), time.Now())

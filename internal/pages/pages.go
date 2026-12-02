@@ -44,6 +44,9 @@ type Answer struct {
 	T        float64 `json:"t"`
 }
 
+// Sent is when the answer was sent.
+func (a Answer) Sent() time.Time { return time.Unix(int64(a.T), 0) }
+
 // state is home/pages.json: per page, the time of the last answer handed on.
 type state struct {
 	Seen map[string]float64 `json:"seen"`
@@ -80,7 +83,7 @@ func Poll(ctx context.Context, home string, now time.Time) ([]Answer, error) {
 			errs = append(errs, err)
 			continue
 		}
-		if !ok || a.T <= seen[name] || now.Sub(time.Unix(int64(a.T), 0)) < Grace {
+		if !ok || a.T <= seen[name] || now.Sub(a.Sent()) < Grace {
 			continue
 		}
 		seen[name] = a.T
@@ -127,6 +130,16 @@ func peek(ctx context.Context, t companion.Tool, name string) (Answer, bool, err
 		a.Page = name
 	}
 	return a, true, nil
+}
+
+// Untaken reports whether page still holds an answer no one has taken.
+func Untaken(ctx context.Context, page string) (bool, error) {
+	t, err := companion.Find(Spec)
+	if err != nil {
+		return false, fmt.Errorf("find artifact: %w", err)
+	}
+	_, ok, err := peek(ctx, t, page)
+	return ok, err
 }
 
 // load reads the state; seed is true when there is none yet.

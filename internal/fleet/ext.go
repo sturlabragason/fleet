@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sturlabragason/fleet/internal/followup"
 	"github.com/sturlabragason/fleet/internal/todo"
 	"github.com/sturlabragason/fleet/internal/waits"
 )
@@ -33,6 +34,10 @@ type Extension struct {
 	// Threads lists the open, active threads (ADR-270): the away recap
 	// names the one its agent works on, the radar heats their areas.
 	Threads func(f *Fleet) []ThreadRef
+	// Followup adds stalled work to the follow-up pass (ADR-268), e.g.
+	// threads or the user's own todos; an item with a Thread is
+	// resurfaced through ThreadAction when it is news.
+	Followup func(f *Fleet) []followup.Item
 }
 
 // ThreadRef is one open thread as the away recap and the radar see it
@@ -107,7 +112,7 @@ const (
 	ThreadResume = "resume"
 	ThreadPause  = "pause"
 	ThreadLetGo  = "letgo"
-	// ThreadResurface brings stalled work back to the user (ADR-270).
+	// ThreadResurface brings stalled work back to the user (ADR-270); the follow-up pass uses it (ADR-268).
 	ThreadResurface = "resurface"
 )
 

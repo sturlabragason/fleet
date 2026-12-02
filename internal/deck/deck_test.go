@@ -110,10 +110,10 @@ func TestStateSkipAnsweredPrune(t *testing.T) {
 func TestSavePageRoundTrip(t *testing.T) {
 	home := t.TempDir()
 	b := page.Brief{Page: "decide-x", Decisions: []page.Decision{{ID: "k", Question: "Ship it?"}}}
-	if err := SavePage(home, b, "a1", t0); err != nil {
+	if err := SavePage(home, Saved{Brief: b, Author: "a1", Published: t0, Dir: "/w"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := SavePage(home, page.Brief{Page: PageName, Decisions: b.Decisions}, "", t0); err != nil {
+	if err := SavePage(home, Saved{Brief: page.Brief{Page: PageName, Decisions: b.Decisions}, Published: t0}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := Pages(home)
@@ -124,11 +124,22 @@ func TestSavePageRoundTrip(t *testing.T) {
 	if len(cards) != 1 || cards[0].ID != "p/decide-x/k" || cards[0].Agent != "a1" {
 		t.Fatalf("PageCards = %+v", cards)
 	}
-	if err := DropPage(home, "decide-x"); err != nil {
-		t.Fatal(err)
+	to, err := DropPage(home, "decide-x", t0)
+	if err != nil || to == "" {
+		t.Fatalf("DropPage = %q, %v", to, err)
 	}
 	if got, _ := Pages(home); len(got) != 0 {
 		t.Fatalf("after DropPage: %+v", got)
+	}
+	// Off the deck, the page is still found for its answer's agent.
+	if s, p, ok := FindPage(home, "decide-x"); !ok || p != to || s.Author != "a1" || s.Dir != "/w" {
+		t.Fatalf("FindPage after drop = %+v, %q, %v", s, p, ok)
+	}
+	if _, err := DropPage(home, "decide-y", t0.Add(AnsweredKeep+time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, ok := FindPage(home, "decide-x"); ok {
+		t.Fatal("an answered page past AnsweredKeep is still kept")
 	}
 }
 

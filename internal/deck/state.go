@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/fsx"
 	"github.com/sturlabragason/fleet/internal/page"
 	"github.com/sturlabragason/fleet/internal/sysx"
@@ -105,31 +106,60 @@ func set(m map[string]time.Time, id string, t time.Time) map[string]time.Time {
 }
 
 // Saved is a decision page an agent published, kept so its cards join the
-// deck: the brief, who published it and when.
+// deck: the brief, who published it and when, and where and how that agent
+// ran, so an answer can start a fresh agent in its place once its closed
+// record is gone (ADR-268).
 type Saved struct {
-	Brief     page.Brief `json:"brief"`
-	Author    string     `json:"author,omitempty"`
-	Published time.Time  `json:"published"`
+	Brief     page.Brief  `json:"brief"`
+	Author    string      `json:"author,omitempty"`
+	Published time.Time   `json:"published"`
+	Dir       string      `json:"dir,omitempty"`
+	Profile   string      `json:"profile,omitempty"`
+	Card      *board.Card `json:"card,omitempty"`
 }
 
-func pagesDir(home string) string { return filepath.Join(home, "deck", "pages") }
+func pagesDir(home string) string    { return filepath.Join(home, "deck", "pages") }
+func answeredDir(home string) string { return filepath.Join(home, "deck", "answered") }
 
-// SavePage keeps b's cards for the deck. The deck's own page is not kept.
-func SavePage(home string, b page.Brief, author string, now time.Time) error {
-	if len(b.Decisions) == 0 || b.Page == PageName {
+// AnsweredKeep is how long a dropped page stays in deck/answered for the
+// agent that acts on its answer.
+const AnsweredKeep = 30 * 24 * time.Hour
+
+func pagePath(dir, page string) string { return filepath.Join(dir, page+".json") }
+
+// SavePage keeps s's cards for the deck. The deck's own page is not kept.
+func SavePage(home string, s Saved) error {
+	if len(s.Brief.Decisions) == 0 || s.Brief.Page == PageName {
 		return nil
 	}
 	if err := os.MkdirAll(pagesDir(home), 0o700); err != nil {
 		return fmt.Errorf("deck pages dir: %w", err)
 	}
-	data, err := json.Marshal(Saved{Brief: b, Author: author, Published: now})
+	data, err := json.Marshal(s)
 	if err != nil {
 		return fmt.Errorf("encode saved page: %w", err)
 	}
-	if err := fsx.WriteFile(filepath.Join(pagesDir(home), b.Page+".json"), data, 0o600); err != nil {
-		return fmt.Errorf("save page %s: %w", b.Page, err)
+	if err := fsx.WriteFile(pagePath(pagesDir(home), s.Brief.Page), data, 0o600); err != nil {
+		return fmt.Errorf("save page %s: %w", s.Brief.Page, err)
 	}
 	return nil
+}
+
+// FindPage is the saved page name, in the deck or dropped from it, and the
+// file it is in.
+func FindPage(home, name string) (Saved, string, bool) {
+	for _, dir := range []string{pagesDir(home), answeredDir(home)} {
+		p := pagePath(dir, name)
+		data, err := os.ReadFile(p)
+		if err != nil {
+			continue
+		}
+		var s Saved
+		if json.Unmarshal(data, &s) == nil {
+			return s, p, true
+		}
+	}
+	return Saved{}, "", false
 }
 
 // Pages is every saved page. One that can't be read is named in the error;
@@ -162,11 +192,36 @@ func Pages(home string) ([]Saved, error) {
 	return out, errors.Join(errs...)
 }
 
-// DropPage forgets a saved page: it was answered or deleted.
-func DropPage(home, name string) error {
-	err := os.Remove(filepath.Join(pagesDir(home), name+".json"))
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("drop saved page %s: %w", name, err)
+// DropPage takes a saved page off the deck: it was answered or deleted. It
+// moves to deck/answered, so the agent that acts on its answer still finds
+// its author and brief (FindPage), and answered pages older than
+// AnsweredKeep are deleted. It returns the page's new file, "" when there
+// was none.
+func DropPage(home, name string, now time.Time) (string, error) {
+	if err := os.MkdirAll(answeredDir(home), 0o700); err != nil {
+		return "", fmt.Errorf("deck answered dir: %w", err)
 	}
-	return nil
+	pruneAnswered(home, now)
+	to := pagePath(answeredDir(home), name)
+	err := os.Rename(pagePath(pagesDir(home), name), to)
+	if errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("drop saved page %s: %w", name, err)
+	}
+	// The age that pruneAnswered goes by starts at the drop, not the publish.
+	if err := os.Chtimes(to, now, now); err != nil {
+		return to, fmt.Errorf("date dropped page %s: %w", name, err)
+	}
+	return to, nil
+}
+
+func pruneAnswered(home string, now time.Time) {
+	ents, _ := os.ReadDir(answeredDir(home)) // a dir that can't be read has nothing to prune
+	for _, e := range ents {
+		if fi, err := e.Info(); err == nil && now.Sub(fi.ModTime()) > AnsweredKeep {
+			_ = os.Remove(filepath.Join(answeredDir(home), e.Name())) // best effort; the next drop tries again
+		}
+	}
 }
