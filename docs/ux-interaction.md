@@ -13,7 +13,7 @@ tmux defaults were checked on tmux 3.8.
 
 | Input | What happens | Code |
 |---|---|---|
-| Left click on a card or a chip (on release) | Selects the card and runs Show (below) | `internal/ui/model.go` `Update` |
+| Left click on a card or a chip (on release) | Selects the card and runs Show (below) | `internal/ui/update.go` `Update` |
 | `Enter` | Show for the selected card | same |
 | Double click, right click, middle click, wheel | Nothing | no handler |
 | Click on `+N hidden:` or `+k` | Nothing | no zone |

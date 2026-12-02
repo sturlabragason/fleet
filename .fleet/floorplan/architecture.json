@@ -59,7 +59,8 @@
   ],
   "annotations": [
     { "path": "internal/logx/logx.go", "note": "Most-used file in the code graph (126 files call it).", "tags": ["hotspot"] },
-    { "path": "internal/fleet/fleet.go", "note": "Spawn path; used by 77 files. Playbook, graph brief and task card are composed here.", "tags": ["hotspot"] },
+    { "path": "internal/fleet/fleet.go", "note": "The Fleet type; used by 77 files. The spawn path is spawn.go and launch.go.", "tags": ["hotspot"] },
+    { "path": "internal/fleet/launch.go", "note": "Spawn path: playbook, graph brief and task card are composed here.", "tags": ["hotspot"] },
     { "path": "internal/board/board.go", "note": "Board state; used by 73 files.", "tags": ["hotspot"] }
   ],
   "flows": [
