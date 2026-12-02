@@ -267,3 +267,4 @@ One line per ADR in file order: number, status, title, gist of the decision. Fin
 - ADR-276 [accepted] fleet pushes and releases a batch itself once its last CI handoff lands, and the tile says ci-wait
 - ADR-275 [accepted] CI keeps fresh per-job Go caches, runs the tests once under -race, and skips code-only jobs on a docs-only branch
 - ADR-279 [accepted] `fleet perf` measures the admiral's replies from its session logs, by instructions hash and model, beside the agents' scorecard
+- ADR-278 [accepted] a decision page can be closed without action, and each card can be rejected: Every page that takes answers has a "Close without…

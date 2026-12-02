@@ -117,13 +117,18 @@ type Schema struct {
 // freeText is the cap on a card's free-text answer and on the note.
 const freeText = 500
 
-// AnswerSchema lists each card's options and its free-text box.
+// AnswerSchema lists the dismiss reason, then each card's options, Reject
+// and its free-text box.
 func AnswerSchema(b Brief) Schema {
-	s := Schema{Decision: b.DecisionID(), Note: freeText}
+	// Dismiss goes first, so the answer line starts with it.
+	s := Schema{Decision: b.DecisionID(), Note: freeText, Items: []Item{{Key: Dismiss, Text: freeText}}}
 	for _, d := range b.Decisions {
 		it := Item{Key: d.ID, Text: freeText}
 		for _, o := range d.Options {
 			it.Choices = append(it.Choices, o.ID)
+		}
+		if !d.HasOption(Reject) {
+			it.Choices = append(it.Choices, Reject)
 		}
 		if d.Recommend == "" {
 			it.Choices = append(it.Choices, Later)

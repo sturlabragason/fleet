@@ -198,6 +198,9 @@ func optionText(c Card, pick string) string {
 			return o.ID + " (" + o.Label + ")"
 		}
 	}
+	if pick == page.Reject {
+		return "reject: none of the options, do nothing about it"
+	}
 	return pick
 }
 

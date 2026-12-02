@@ -53,6 +53,32 @@ func TestPageAnswerReachesAdmiral(t *testing.T) {
 	}
 }
 
+// Close without action takes the answer off the page, closes the page's
+// open answer and tells no one (ADR-278).
+func TestDismissedAnswerClosesQuietly(t *testing.T) {
+	f := pagesFleet(t)
+	var took []string
+	old := pageTake
+	pageTake = func(_ context.Context, p string) (pages.Taken, bool, error) {
+		took = append(took, p)
+		return pages.Taken{}, true, nil
+	}
+	t.Cleanup(func() { pageTake = old })
+	now := time.Now()
+	f.saveAnswer(pages.Open{Answer: pages.Answer{Page: "decide-x", Line: "decide-x: style A", T: 1}, How: "admiral"})
+	f.takeAnswers(t.Context(), []pages.Answer{{Page: "decide-x", Decision: "decide-x-2", T: float64(now.Unix()),
+		Line: `decide-x: dismiss "not needed", style reject`, Text: map[string]string{page.Dismiss: "not needed"}}}, now)
+	if msgs := f.Mail().Peek(mail.Admiral); len(msgs) != 0 {
+		t.Errorf("admiral inbox = %+v, want nothing", msgs)
+	}
+	if open, err := pages.OpenAnswers(f.Home); err != nil || len(open) != 0 {
+		t.Errorf("open answers = %+v, %v; want none", open, err)
+	}
+	if len(took) != 1 || took[0] != "decide-x" {
+		t.Errorf("taken off pages %v, want [decide-x]", took)
+	}
+}
+
 // followAnswers on one open answer: closed when its agent reported done
 // after getting it, handed to the admiral when its agent closed without
 // that and its routes are spent, told again only once the wait is over.

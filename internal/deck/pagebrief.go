@@ -9,7 +9,8 @@ import (
 )
 
 // MaxPageCards is how many cards one deck page shows: the host takes 16
-// answer keys a page (ADR-197), and the rest wait for the next publish.
+// answer keys a page (ADR-197), one is Close without action (ADR-278), and
+// the rest wait for the next publish.
 const MaxPageCards = 15
 
 // Brief is the decide-deck page for the first MaxPageCards cards, the

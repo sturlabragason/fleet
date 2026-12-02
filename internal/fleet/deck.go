@@ -12,6 +12,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/deck"
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/mail"
+	"github.com/sturlabragason/fleet/internal/page"
 	"github.com/sturlabragason/fleet/internal/pages"
 )
 
@@ -156,6 +157,10 @@ func (f *Fleet) TakeDeckPage(ctx context.Context, now time.Time) error {
 	var st deck.State
 	if err := deck.Update(f.Home, func(s *deck.State) { st = *s; s.Keys = nil }); err != nil {
 		return err
+	}
+	if _, ok := a.Text[page.Dismiss]; ok { // Close without action: the cards stay on the deck
+		logx.For("deck").Info("deck page closed without action")
+		return nil
 	}
 	cards, cerr := f.DeckCards(ctx, now)
 	byID := map[string]deck.Card{}

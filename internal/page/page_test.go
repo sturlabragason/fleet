@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -40,14 +41,15 @@ func TestCheck(t *testing.T) {
 		{"one option", func(b *Brief) { b.Decisions[0].Options = b.Decisions[0].Options[:1] }, "1 options"},
 		{"reserved later", func(b *Brief) { b.Decisions[0].Options[0].ID = Later }, "not \"later\""},
 		{"reserved key", func(b *Brief) { b.Decisions[0].ID = "note" }, "decisions[0].id"},
+		{"reserved dismiss", func(b *Brief) { b.Decisions[0].ID = Dismiss }, "decisions[0].id"},
 		{"wrong prefix", func(b *Brief) { b.Page = "my-page" }, "decide-"},
 		{"too many cards", func(b *Brief) {
-			for len(b.Decisions) < 16 {
+			for len(b.Decisions) < 15 {
 				d := b.Decisions[0]
 				d.ID = "d" + string(rune('a'+len(b.Decisions)))
 				b.Decisions = append(b.Decisions, d)
 			}
-		}, "at most 15"},
+		}, "at most 14"},
 		{"code is not a cite", func(b *Brief) { b.Summary.Points = []string{"use `x[0]`"} }, ""},
 		{"cite in a table", func(b *Brief) {
 			b.Sections = []Section{{Heading: "h", Table: &Table{Columns: []string{"a"}, Rows: [][]string{{"see [7]"}}}}}
@@ -91,6 +93,8 @@ func TestWrite(t *testing.T) {
 		`value="later" checked`, // no recommendation: decide later
 		`value="B" checked`,     // recommendation preselected
 		`<span class="badge ok">recommended</span>`,
+		`value="reject"`, // every card can be rejected
+		`id="dismiss"`,   // close without action
 	} {
 		if !strings.Contains(s, want) {
 			t.Errorf("page lacks %s", want)
@@ -110,7 +114,10 @@ func TestWrite(t *testing.T) {
 	if err := json.Unmarshal(data, &sc); err != nil {
 		t.Fatal(err)
 	}
-	if len(sc.Items) != 3 || sc.Items[1].Choices[2] != Later || sc.Items[0].Text != freeText || sc.Items[2].Defaults != 1 {
+	// Dismiss comes first and is text only; every card can be rejected.
+	if len(sc.Items) != 4 || sc.Items[0].Key != Dismiss || sc.Items[0].Choices != nil || sc.Items[0].Text != freeText ||
+		sc.Items[1].Choices[len(sc.Items[1].Choices)-1] != Reject || sc.Items[2].Choices[3] != Later ||
+		sc.Items[1].Text != freeText || sc.Items[3].Defaults != 1 {
 		t.Errorf("schema = %+v", sc)
 	}
 	// The page polls version.json and compares it with its own stamp (ADR-199).
@@ -124,6 +131,28 @@ func TestWrite(t *testing.T) {
 	}
 	if v.Version == "" || v.Decision != "decide-x-1" || !strings.Contains(s, `data-version="`+v.Version+`"`) {
 		t.Errorf("version.json = %+v, page stamp missing", v)
+	}
+}
+
+// A card from an older page with its own "reject" option keeps it and gets
+// no second one, so the host's choices stay distinct (ADR-278).
+func TestOwnRejectOption(t *testing.T) {
+	b := valid()
+	b.Decisions[0].Options[0].ID = Reject
+	b.Decisions[0].Recommend = Reject
+	if p := Check(b); len(p) > 0 {
+		t.Fatalf("Check = %v", p)
+	}
+	choices := AnswerSchema(b).Items[1].Choices
+	if n := slices.Index(choices, Reject); n != 0 || slices.Contains(choices[1:], Reject) {
+		t.Errorf("choices = %v, want its own reject once", choices)
+	}
+	out, err := Render(b, "v")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(out), `value="reject"`); n != 2 {
+		t.Errorf("%d reject radios, want 2 (own on card 1, built-in on card 2)", n)
 	}
 }
 

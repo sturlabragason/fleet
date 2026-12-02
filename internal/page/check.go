@@ -30,6 +30,14 @@ const (
 // Submit always has a value for it.
 const Later = "later"
 
+// Reject is the option every card gets: none of its options, do nothing
+// about it (ADR-278). A card with its own "reject" option keeps that one.
+const Reject = "reject"
+
+// Dismiss is the answer key of "Close without action": its text is the
+// reason, and an answer that has it asks for no work (ADR-278).
+const Dismiss = "dismiss"
+
 var (
 	nameRe   = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 	keyRe    = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
@@ -38,7 +46,7 @@ var (
 	kinds    = map[string]bool{"decision": true, "status": true, "report": true, "research": true}
 	levels   = map[string]bool{"high": true, "medium": true, "low": true}
 	states   = map[string]bool{"ok": true, "warn": true, "bad": true}
-	reserved = map[string]bool{"decision": true, "defaults": true, "note": true, "token": true}
+	reserved = map[string]bool{"decision": true, "defaults": true, "note": true, "token": true, Dismiss: true}
 )
 
 // Check lists every way b breaks the format; none means it may be published.
@@ -132,11 +140,11 @@ func (c *checker) decisions(b Brief) {
 		c.need(strings.HasPrefix(b.Page, "decide-") || strings.HasPrefix(b.Page, "viz-"),
 			"page: a page with decisions is named decide-… or viz-… so fleet hands on answers nobody took (ADR-163)")
 	}
-	keys := len(b.Decisions)
+	keys := len(b.Decisions) + 1 // the dismiss key
 	if len(b.Defaults) > 0 {
 		keys++
 	}
-	c.need(keys <= maxKeys, "decisions: %d cards, at most %d per round with defaults (the host's limit): ask the rest next round", len(b.Decisions), maxKeys-1)
+	c.need(keys <= maxKeys, "decisions: %d cards, at most %d per round with defaults (the host's limit): ask the rest next round", len(b.Decisions), maxKeys-2)
 	c.need(len(b.Defaults) <= 30, "defaults: %d, at most 30", len(b.Defaults))
 	seen := map[string]bool{}
 	for i, d := range b.Decisions {

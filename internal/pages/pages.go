@@ -19,6 +19,7 @@ import (
 
 	"github.com/sturlabragason/fleet/internal/companion"
 	"github.com/sturlabragason/fleet/internal/fsx"
+	"github.com/sturlabragason/fleet/internal/page"
 )
 
 // Spec is the artifact CLI: `artifact list` and `artifact answer --peek`.
@@ -38,10 +39,18 @@ var prefixes = []string{"decide-", "viz-"}
 
 // Answer is the newest untaken answer of one page.
 type Answer struct {
-	Page     string  `json:"page"`
-	Decision string  `json:"decision"`
-	Line     string  `json:"line"`
-	T        float64 `json:"t"`
+	Page     string            `json:"page"`
+	Decision string            `json:"decision"`
+	Line     string            `json:"line"`
+	Text     map[string]string `json:"text,omitempty"`
+	T        float64           `json:"t"`
+}
+
+// Dismissed is the reason the user gave with Close without action, and
+// whether they pressed it (ADR-278): such an answer asks for no work.
+func (a Answer) Dismissed() (string, bool) {
+	why, ok := a.Text[page.Dismiss]
+	return why, ok
 }
 
 // Sent is when the answer was sent.
