@@ -33,7 +33,7 @@ type perfReport struct {
 	Agents  []runs.Row `json:"agents"`
 }
 
-// cmdPerf is fleet perf (ADR-277): the admiral's reply shape from its
+// cmdPerf is fleet perf (ADR-279): the admiral's reply shape from its
 // session logs and the agents' scorecard from the run ledger, grouped so a
 // change of instructions or model shows up as a new row.
 func cmdPerf(f *fleet.Fleet, args []string) error {

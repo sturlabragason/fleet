@@ -1,5 +1,5 @@
 // Package perf measures the admiral's replies from its tools' own session
-// logs (ADR-277): per turn, the shape of the answer the user reads, the
+// logs (ADR-279): per turn, the shape of the answer the user reads, the
 // model that wrote it, the hash of the admiral rules the session started
 // with and how long a request took to reach its first spawn. The agents'
 // side is the run ledger (internal/runs); perf only adds the admiral.

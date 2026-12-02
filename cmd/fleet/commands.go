@@ -166,7 +166,7 @@ var usage = `usage:
                                             the 3-line budget, bullets, time from a request to its spawn)
                                             and the agents' run scorecard, grouped by the instructions hash
                                             (agents: playbook) or model, so a change shows as a new row
-                                            (ADR-277)
+                                            (ADR-279)
   fleet estimate [--effort light|standard|pro] [--backtest [--last N]] [--json]
                                             wall-clock estimate (p10/p50/p90 minutes, spawn to first
                                             done) from past runs at that effort level, with median
