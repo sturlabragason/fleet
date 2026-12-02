@@ -22,6 +22,7 @@ type Input struct {
 	// them; nil means equal rows. Config.SupRowsFor fits them to the column.
 	SupRows []int
 	Ov      string   // overview pane id
+	Side    []string // side pane ids, stacked in a column on the edge opposite the admirals (ADR-261)
 	Wall    []string // wall pane ids in slot order
 	Preset  string
 	Focus   string // emphasis pane id (must be on the wall), "" for an even grid
@@ -54,6 +55,7 @@ func (c Config) Build(in Input) *Node {
 			}
 		}
 	}
+	right = c.sideColumn(right, in.W, in.Side)
 	ov := &Node{Pane: in.Ov}
 	if len(in.Wall) == 0 {
 		*right = Node{W: right.W, H: right.H, X: right.X, Y: right.Y, Pane: in.Ov}
@@ -62,7 +64,7 @@ func (c Config) Build(in Input) *Node {
 	wall := &Node{}
 	right.Horiz = false
 	right.Kids = []*Node{ov, wall}
-	_, wh := c.WallRect(in.W, in.H, false)
+	_, wh := c.WallRect(in.W, in.H, false, false)
 	oh := right.H - wh - 1
 	sizes(right, []int{oh, wh}, false)
 	// The wall rectangle is now known, so the grid can be sized against it.
@@ -70,6 +72,33 @@ func (c Config) Build(in Input) *Node {
 	tree.W, tree.H, tree.X, tree.Y = wall.W, wall.H, wall.X, wall.Y
 	right.Kids[1] = tree
 	return root
+}
+
+// sideColumn splits n into the overview-and-wall area and a full-height
+// column of side panes on the edge opposite the admirals, and returns the
+// area. Several side panes stack in equal rows, as admirals do.
+func (c Config) sideColumn(n *Node, winW int, side []string) *Node {
+	if len(side) == 0 {
+		return n
+	}
+	col := leaf(side[0])
+	if len(side) > 1 {
+		col = &Node{}
+		for _, p := range side {
+			col.Kids = append(col.Kids, leaf(p))
+		}
+	}
+	rest := &Node{}
+	sw := c.sideWidth(winW)
+	n.Horiz = true
+	if c.SupSide == "right" {
+		n.Kids = []*Node{col, rest}
+		sizes(n, []int{sw, n.W - sw - 1}, false)
+	} else {
+		n.Kids = []*Node{rest, col}
+		sizes(n, []int{n.W - sw - 1, sw}, false)
+	}
+	return rest
 }
 
 func (c Config) wallTree(panes []string, preset, focus string, w, h int) *Node {

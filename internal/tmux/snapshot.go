@@ -18,7 +18,7 @@ var WindowKeys = []string{
 	"window_width", "window_height", "window_layout",
 	"@fleet_wall", "@fleet_sup_side", "@fleet_chips", "@fleet_target", "@fleet_next_out",
 	"@fleet_layout", "@fleet_emphasis", "@fleet_emphasis_pane", "@fleet_emphasis_at",
-	"@fleet_sup_rows", "@fleet_sup_seen",
+	"@fleet_sup_rows", "@fleet_sup_seen", "@fleet_side_folded",
 }
 
 // PaneKeys are the pane options a Snapshot carries for each pane that has

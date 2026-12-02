@@ -180,3 +180,60 @@ func TestRenderKeepsAdmiralRows(t *testing.T) {
 		t.Errorf("layout %s does not keep the admiral rows 76/3", lay)
 	}
 }
+
+// Side panes stack in a full-height column on the edge opposite the
+// admirals, outside the wall's width; folded, the column is a thin strip
+// and the wall takes the rest (ADR-261).
+func TestSideColumn(t *testing.T) {
+	cases := []struct {
+		name    string
+		supSide string
+		folded  bool
+		side    []string
+		wantX   int // the side column's left edge
+		wantW   int
+	}{
+		{"opposite a left admiral", "left", false, []string{"%7"}, 300 - 90, 90},
+		{"opposite a right admiral", "right", false, []string{"%7"}, 0, 90},
+		{"two stack", "left", false, []string{"%7", "%8"}, 300 - 90, 90},
+		{"folded", "left", true, []string{"%7"}, 300 - 3, 3},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c := Default
+			c.SupSide, c.SideFolded = tc.supSide, tc.folded
+			root := c.Build(Input{W: 300, H: 60, Sups: []string{"%1"}, Ov: "%2", Side: tc.side, Wall: []string{"%3", "%4"}, Preset: "4"})
+			place(root)
+			rows := len(tc.side) - 1
+			for _, id := range tc.side {
+				n := leafNode(root, id)
+				if n == nil {
+					t.Fatalf("no leaf %s", id)
+				}
+				if n.X != tc.wantX || n.W != tc.wantW {
+					t.Errorf("%s at x=%d w=%d, want x=%d w=%d", id, n.X, n.W, tc.wantX, tc.wantW)
+				}
+				rows += n.H
+			}
+			if rows != 60 {
+				t.Errorf("side column rows+borders = %d, want the full 60", rows)
+			}
+			ww, _ := c.WallRect(300, 60, true, true)
+			if wall := leafNode(root, "%2"); wall.W != ww {
+				t.Errorf("overview width %d, want the wall rect's %d", wall.W, ww)
+			}
+		})
+	}
+}
+
+func leafNode(n *Node, id string) *Node {
+	if n.Pane == id {
+		return n
+	}
+	for _, k := range n.Kids {
+		if f := leafNode(k, id); f != nil {
+			return f
+		}
+	}
+	return nil
+}

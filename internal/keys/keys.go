@@ -80,6 +80,8 @@ var Bindings = []Binding{
 		Desc: "one main pane and a stack"},
 	{Group: Wall, Key: "Alt-c", Tmux: []string{"M-c"},
 		Desc: "overview: tiles ↔ compact chips"},
+	{Group: Wall, Key: "Alt-v", Tmux: []string{"M-v"},
+		Desc: "fold or open the side pane column"},
 	{Group: Supervisor, Key: "Alt-s", Tmux: []string{"M-s"}, Top: 6,
 		Desc: "show or hide the admiral", Hints: map[Scope]string{ScopeTmux: "Alt-s admiral"}},
 	{Group: Supervisor, Key: "Alt-S", Tmux: []string{"M-S"},

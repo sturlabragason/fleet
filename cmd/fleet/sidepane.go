@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"slices"
 	"syscall"
 
 	"golang.org/x/term"
@@ -23,6 +24,9 @@ func init() { fleetCmds["sidepane"] = cmdSidepane }
 func cmdSidepane(f *fleet.Fleet, args []string) error {
 	if len(args) == 0 || args[0] == "ls" {
 		return sidepaneList(f)
+	}
+	if len(args) == 1 && slices.Contains([]string{"fold", "unfold", "fold-toggle"}, args[0]) {
+		args = append(args, "")
 	}
 	if len(args) != 2 {
 		return errors.New(sidepane.Usage)
@@ -42,8 +46,8 @@ func sidepaneList(f *fleet.Fleet) error {
 	if ps, err := sidepane.List(f.T, fleet.Session); err == nil {
 		for _, p := range ps {
 			open[p.Name] = "open, in window " + sidepane.Window(p.Name)
-			if p.OnWall {
-				open[p.Name] = "on the wall"
+			if p.Shown {
+				open[p.Name] = "shown"
 			}
 		}
 	}

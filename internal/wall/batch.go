@@ -43,7 +43,7 @@ func (w *Wall) plan(s *State) plan {
 	var want []int
 	want, p.adopted = w.supRows(s)
 	p.rows = s.Cfg.SupRowsFor(want, len(s.Sups), s.H)
-	p.lay, p.leaves = s.Cfg.Render(layout.Input{W: s.W, H: s.H, Sups: s.Sups, SupRows: p.rows, Ov: s.Ov, Wall: ids, Preset: s.Preset, Focus: w.emphasis(s)})
+	p.lay, p.leaves = s.Cfg.Render(layout.Input{W: s.W, H: s.H, Sups: s.Sups, SupRows: p.rows, Ov: s.Ov, Side: s.Side, Wall: ids, Preset: s.Preset, Focus: w.emphasis(s)})
 	return p
 }
 

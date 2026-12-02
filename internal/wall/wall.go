@@ -77,6 +77,7 @@ type State struct {
 	SupRows   []int    // admiral heights now, parallel to Sups
 	Panes     []string // every pane id in the window
 	Ov        string
+	Side      []string        // side pane column, in window order (ADR-261); not wall slots
 	Wall      []tmux.PaneInfo // in window order
 	Preset    string
 	Cfg       layout.Config
@@ -128,6 +129,7 @@ func (w *Wall) read(healed bool) (*State, error) {
 		s.Cfg.SupSide = v
 	}
 	s.Cfg.ChipsOnly = w.opt("@fleet_chips") == "1"
+	s.Cfg.SideFolded = w.SideFolded()
 	panes, err := w.listPanes(w.Target)
 	if err != nil {
 		// display-message falls back to another window when the target is
@@ -155,6 +157,8 @@ func (w *Wall) read(healed bool) (*State, error) {
 			}
 		case "ov":
 			s.Ov = p.ID
+		case SideRole:
+			s.Side = append(s.Side, p.ID)
 		default:
 			s.Wall = append(s.Wall, p)
 		}

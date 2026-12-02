@@ -10,9 +10,11 @@ type Config struct {
 	SupWidthNarr  int    // columns when window < NarrowBelow
 	NarrowBelow   int    // window width threshold
 	SupHidden     bool
-	SupMinRows    int // an admiral pane is never shorter than this when several stack
-	OverviewRows  int // full overview: 2 tile rows + header + chips
-	ChipsOnlyRows int // compact overview
+	SupMinRows    int  // an admiral pane is never shorter than this when several stack
+	SideStrip     int  // side pane column width while folded (ADR-261)
+	SideFolded    bool // side pane column folded to SideStrip columns
+	OverviewRows  int  // full overview: 2 tile rows + header + chips
+	ChipsOnlyRows int  // compact overview
 	ChipsOnly     bool
 	MainPercent   int // M preset: main pane share of wall width
 	MinPaneW      int // comfortable wall pane width the grid scores against
@@ -40,6 +42,7 @@ var Default = Config{
 	SupWidthNarr:  64,
 	NarrowBelow:   220,
 	SupMinRows:    8,
+	SideStrip:     3,
 	OverviewRows:  14,
 	ChipsOnlyRows: 3,
 	MainPercent:   60,

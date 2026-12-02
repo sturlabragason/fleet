@@ -12,8 +12,9 @@ import (
 	"github.com/sturlabragason/fleet/internal/wall"
 )
 
-// A side pane opens as a pinned wall tile, toggles off into sp-<name> and
-// back as the same pane, and close stops it.
+// A side pane opens as a full-height column on the right edge, outside the
+// wall's slots; it folds to a strip and back, toggles off into sp-<name> and
+// back as the same pane, and close stops it (ADR-261).
 func TestShowToggleClose(t *testing.T) {
 	t.Setenv("FLEET_CONFIG", filepath.Join(t.TempDir(), "none.toml"))
 	c := &tmux.Client{Socket: fmt.Sprintf("fleet-test-%d", rand.Int64()), Config: "/dev/null"}
@@ -36,13 +37,28 @@ func TestShowToggleClose(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := only(t, c)
-	if !p.OnWall {
-		t.Fatalf("not on the wall: %+v", p)
+	if !p.Shown {
+		t.Fatalf("not shown: %+v", p)
 	}
-	if pin, _ := c.Run("display-message", "-p", "-t", p.ID, "#{@fleet_pin} #{window_name}"); pin != "1 main" {
-		t.Errorf("pin and window = %q, want \"1 main\"", pin)
+	if geo := geometry(c, p.ID); geo != "main 0 299 80" {
+		t.Errorf("window, top, right, height = %q, want \"main 0 299 80\" (right edge, full height)", geo)
 	}
-	if msg, _ := Toggle(c, w, "f", exe, "board"); !strings.Contains(msg, "off the wall") {
+	if s, _ := w.Read(); len(s.Wall) != 0 || len(s.Side) != 1 {
+		t.Errorf("wall %d side %d, want 0 and 1: a side pane is not a wall slot", len(s.Wall), len(s.Side))
+	}
+	if _, err := Do(c, w, "f", exe, "fold-toggle", ""); err != nil {
+		t.Fatal(err)
+	}
+	if width, _ := c.Run("display-message", "-p", "-t", p.ID, "#{pane_width}"); width != "3" {
+		t.Errorf("folded width %q, want 3", width)
+	}
+	if _, err := Do(c, w, "f", exe, "unfold", ""); err != nil {
+		t.Fatal(err)
+	}
+	if width, _ := c.Run("display-message", "-p", "-t", p.ID, "#{pane_width}"); width != "90" {
+		t.Errorf("unfolded width %q, want 90", width)
+	}
+	if msg, _ := Toggle(c, w, "f", exe, "board"); !strings.Contains(msg, "hidden") {
 		t.Errorf("toggle = %q", msg)
 	}
 	if win, _ := c.Run("display-message", "-p", "-t", p.ID, "#{window_name}"); win != "sp-board" {
@@ -51,8 +67,17 @@ func TestShowToggleClose(t *testing.T) {
 	if _, err := Show(c, w, "f", exe, "board"); err != nil {
 		t.Fatal(err)
 	}
-	if again := only(t, c); again.ID != p.ID || !again.OnWall {
-		t.Errorf("reopen = %+v, want %s back on the wall", again, p.ID)
+	if again := only(t, c); again.ID != p.ID || !again.Shown {
+		t.Errorf("reopen = %+v, want %s back in the column", again, p.ID)
+	}
+	// A pinned wall tile from before the column is moved into it.
+	c.SetPaneOption(p.ID, "@role", "wall")
+	c.SetPaneOption(p.ID, "@fleet_pin", "1")
+	if legacy := only(t, c); !legacy.Shown {
+		t.Errorf("pre-column tile = %+v, want shown", legacy)
+	}
+	if s, _ := w.Read(); len(s.Wall) != 0 || len(s.Side) != 1 {
+		t.Errorf("after the move: wall %d side %d, want 0 and 1", len(s.Wall), len(s.Side))
 	}
 	if _, err := Close(c, w, "f", "board"); err != nil {
 		t.Fatal(err)
@@ -63,6 +88,11 @@ func TestShowToggleClose(t *testing.T) {
 	if _, err := Show(c, w, "f", exe, "rm -rf"); err == nil {
 		t.Error("an unknown view opened")
 	}
+}
+
+func geometry(c *tmux.Client, pane string) string {
+	out, _ := c.Run("display-message", "-p", "-t", pane, "#{window_name} #{pane_top} #{pane_right} #{pane_height}")
+	return strings.TrimSpace(out)
 }
 
 func only(t *testing.T, c *tmux.Client) Pane {

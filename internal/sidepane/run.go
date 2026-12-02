@@ -63,6 +63,9 @@ func Run(ctx context.Context, out io.Writer, v View, cfg Config, home string, si
 // Frame is one screen of v: a title line, then the body cut to h rows, or
 // only the title while the user presents.
 func Frame(ctx context.Context, v View, cfg Config, home string, now time.Time, w, h int) string {
+	if w < stripBelow {
+		return strip(v.Name, h)
+	}
 	title := st.title.Render("▤ "+v.Title) + st.dim.Render(" · "+now.Format("Mon 2 Jan 15:04")+" · every "+every(cfg.Every))
 	title = clip(title, w)
 	if why := browser.Presenting(ctx, home, browser.Detect); why != "" {
@@ -74,6 +77,21 @@ func Frame(ctx context.Context, v View, cfg Config, home string, now time.Time, 
 		body = st.err.Render(err.Error())
 	}
 	return title + "\n" + fit(body, w, h-1)
+}
+
+// stripBelow is the width under which a view draws as a folded strip.
+const stripBelow = 8
+
+// strip is the folded column (ADR-261): the view's name down the pane.
+func strip(name string, h int) string {
+	rows := []string{st.title.Render("▤")}
+	for _, r := range name {
+		if len(rows) >= h {
+			break
+		}
+		rows = append(rows, st.dim.Render(string(r)))
+	}
+	return strings.Join(rows, "\n")
 }
 
 // every is a refresh interval as 30s or 5m.

@@ -24,7 +24,7 @@ var screens = []screenCase{
 
 func TestFloorScalesWithTheScreen(t *testing.T) {
 	for _, s := range screens {
-		w, h := Default.WallRect(s.winW, s.winH, true)
+		w, h := Default.WallRect(s.winW, s.winH, true, false)
 		if w != s.wallW || h != s.wallH {
 			t.Errorf("%s: wall %dx%d, want %dx%d", s.name, w, h, s.wallW, s.wallH)
 		}
@@ -55,7 +55,7 @@ func TestFloorIsMonotoneInScreenSize(t *testing.T) {
 
 func TestMaxPanesPerScreen(t *testing.T) {
 	for _, s := range screens {
-		w, h := Default.WallRect(s.winW, s.winH, true)
+		w, h := Default.WallRect(s.winW, s.winH, true, false)
 		if got := Default.MaxPanes("9", w, h); got != s.maxPanes {
 			t.Errorf("%s (%dx%d wall): max %d panes, want %d", s.name, w, h, got, s.maxPanes)
 		}
@@ -65,7 +65,7 @@ func TestMaxPanesPerScreen(t *testing.T) {
 // Whatever MaxPanes allows must really clear the floor, and one more must not.
 func TestMaxPanesIsTheLastShapeThatClearsTheFloor(t *testing.T) {
 	for _, s := range screens {
-		w, h := Default.WallRect(s.winW, s.winH, true)
+		w, h := Default.WallRect(s.winW, s.winH, true, false)
 		n := Default.MaxPanes("9", w, h)
 		if n < 1 {
 			t.Errorf("%s: max %d panes, the wall must always show one", s.name, n)
@@ -99,7 +99,7 @@ func TestFitSlotsStepsThePresetDown(t *testing.T) {
 	}
 	for _, tc := range cases {
 		s := screen(t, tc.screen)
-		w, h := Default.WallRect(s.winW, s.winH, true)
+		w, h := Default.WallRect(s.winW, s.winH, true, false)
 		got := Default.FitSlots(tc.preset, w, h)
 		if got != tc.want {
 			t.Errorf("%s preset %s: %d slots, want %d", tc.screen, tc.preset, got, tc.want)
@@ -113,12 +113,12 @@ func TestFitSlotsStepsThePresetDown(t *testing.T) {
 // Growing the window takes the cap back up: the floor recomputes on resize.
 func TestFitSlotsRecoversWhenTheWindowGrows(t *testing.T) {
 	small := screen(t, "laptop 13\"")
-	w, h := Default.WallRect(small.winW, small.winH, true)
+	w, h := Default.WallRect(small.winW, small.winH, true, false)
 	if n := Default.FitSlots("9", w, h); n != 4 {
 		t.Fatalf("laptop: %d slots, want 4", n)
 	}
 	big := screen(t, "ultrawide")
-	w, h = Default.WallRect(big.winW, big.winH, true)
+	w, h = Default.WallRect(big.winW, big.winH, true, false)
 	if n := Default.FitSlots("9", w, h); n != 9 {
 		t.Fatalf("after resize to ultrawide: %d slots, want 9", n)
 	}
@@ -127,7 +127,7 @@ func TestFitSlotsRecoversWhenTheWindowGrows(t *testing.T) {
 // Every pane of a floor-capped wall really is at or above the floor.
 func TestCappedWallNeverRendersUnderTheFloor(t *testing.T) {
 	for _, s := range screens {
-		w, h := Default.WallRect(s.winW, s.winH, true)
+		w, h := Default.WallRect(s.winW, s.winH, true, false)
 		n := Default.FitSlots("9", w, h)
 		if n < 2 {
 			continue
@@ -198,14 +198,14 @@ func TestMainStackPresetRespectsTheFloor(t *testing.T) {
 	}
 	for _, tc := range cases {
 		s := screen(t, tc.screen)
-		w, h := Default.WallRect(s.winW, s.winH, true)
+		w, h := Default.WallRect(s.winW, s.winH, true, false)
 		if got := Default.FitSlots("m", w, h); got != tc.want {
 			t.Errorf("%s preset m: %d slots, want %d", tc.screen, got, tc.want)
 		}
 	}
 	// and what it does allow really clears the floor once rendered
 	for _, s := range screens {
-		w, h := Default.WallRect(s.winW, s.winH, true)
+		w, h := Default.WallRect(s.winW, s.winH, true, false)
 		n := Default.FitSlots("m", w, h)
 		if n < 2 {
 			continue

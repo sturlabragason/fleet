@@ -112,12 +112,25 @@ func (c Config) SupFit(h, n int) int {
 	return k
 }
 
+// sideWidth is the side pane column width (ADR-261): the admiral's width,
+// never more than a third of the window, or SideStrip while folded.
+func (c Config) sideWidth(w int) int {
+	if c.SideFolded {
+		return c.SideStrip
+	}
+	return min(c.SupCols(w), w/3)
+}
+
 // WallRect returns the wall rectangle of a window: the area the grid and the
-// floor are measured against, after the admiral column and the overview rows.
-// Build lays the same arithmetic out as nodes; both call this.
-func (c Config) WallRect(w, h int, sup bool) (int, int) {
+// floor are measured against, after the admiral column, the side pane column
+// and the overview rows. Build lays the same arithmetic out as nodes.
+func (c Config) WallRect(w, h int, sup, side bool) (int, int) {
+	full := w
 	if sup && !c.SupHidden {
-		w = w - c.supWidth(w) - 1
+		w = w - c.supWidth(full) - 1
+	}
+	if side {
+		w = w - c.sideWidth(full) - 1
 	}
 	oh := c.OvRows()
 	if oh > h-4 {

@@ -14,7 +14,7 @@ import (
 // MaxPanes is how many panes this window can show above the floor, in the
 // shape the current preset renders.
 func (s *State) MaxPanes() int {
-	w, h := s.Cfg.WallRect(s.W, s.H, len(s.Sups) > 0)
+	w, h := s.Cfg.WallRect(s.W, s.H, len(s.Sups) > 0, len(s.Side) > 0)
 	return s.Cfg.MaxPanes(s.Preset, w, h)
 }
 
@@ -22,7 +22,7 @@ func (s *State) MaxPanes() int {
 // The preset itself is never rewritten: growing the window takes the cap back
 // up on the next apply.
 func (s *State) Slots() int {
-	w, h := s.Cfg.WallRect(s.W, s.H, len(s.Sups) > 0)
+	w, h := s.Cfg.WallRect(s.W, s.H, len(s.Sups) > 0, len(s.Side) > 0)
 	return s.Cfg.FitSlots(s.Preset, w, h)
 }
 
