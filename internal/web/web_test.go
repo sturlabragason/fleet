@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"flag"
 	"fmt"
+	"io"
 	"math/rand"
 	"net/http"
 	"net/http/httptest"
@@ -56,7 +57,14 @@ patterns = "fake"
 	return s, hs
 }
 
-func req(t *testing.T, hs *httptest.Server, method, path, body string, hdr map[string]string) *http.Response {
+// reply is a finished response: req reads and closes the body.
+type reply struct {
+	StatusCode int
+	Body       string
+	Cookies    []*http.Cookie
+}
+
+func req(t *testing.T, hs *httptest.Server, method, path, body string, hdr map[string]string) reply {
 	t.Helper()
 	r, _ := http.NewRequest(method, hs.URL+path, strings.NewReader(body))
 	for k, v := range hdr {
@@ -72,8 +80,12 @@ func req(t *testing.T, hs *httptest.Server, method, path, body string, hdr map[s
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { resp.Body.Close() })
-	return resp
+	defer resp.Body.Close()
+	b, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return reply{resp.StatusCode, string(b), resp.Cookies()}
 }
 
 func waitScreen(t *testing.T, f *fleet.Fleet, name, want string) string {
@@ -124,7 +136,7 @@ func TestAuth(t *testing.T) {
 	}
 	// The token URL trades the token for an HttpOnly cookie.
 	resp := req(t, hs, "GET", "/?token="+tok, "", nil)
-	ck := resp.Cookies()
+	ck := resp.Cookies
 	if resp.StatusCode != http.StatusSeeOther || len(ck) != 1 || ck[0].Value != tok || !ck[0].HttpOnly || ck[0].SameSite != http.SameSiteStrictMode {
 		t.Errorf("token exchange: %d %+v", resp.StatusCode, ck)
 	}
@@ -142,13 +154,8 @@ func TestSendLandsAndRespectsTheUser(t *testing.T) {
 	s.F.Store.Update(func(b *board.Board) error { b.Agents["c1"].UserAt = time.Now(); return nil })
 	for _, path := range []string{"/api/send", "/api/keys", "/api/choose"} {
 		r := req(t, hs, "POST", path, `{"name":"c1","text":"x","keys":["Enter"],"option":1,"expect":"q"}`, hdr)
-		var body strings.Builder
-		sc := bufio.NewScanner(r.Body)
-		for sc.Scan() {
-			body.WriteString(sc.Text())
-		}
-		if r.StatusCode != 409 || !strings.Contains(body.String(), "user typed") {
-			t.Errorf("%s while the user types: %d %s", path, r.StatusCode, body.String())
+		if r.StatusCode != 409 || !strings.Contains(r.Body, "user typed") {
+			t.Errorf("%s while the user types: %d %s", path, r.StatusCode, r.Body)
 		}
 	}
 }
@@ -158,13 +165,8 @@ func TestChooseRefusesAStalePrompt(t *testing.T) {
 	hdr := map[string]string{"Authorization": "Bearer " + tok, "Content-Type": "application/json", "Origin": hs.URL}
 	waitScreen(t, s.F, "m1", "2. No")
 	r := req(t, hs, "GET", "/api/peek?name=m1", "", hdr)
-	var body strings.Builder
-	sc := bufio.NewScanner(r.Body)
-	for sc.Scan() {
-		body.WriteString(sc.Text())
-	}
-	if !strings.Contains(body.String(), `"Question":"Do you want to?"`) {
-		t.Fatalf("peek has no menu: %s", body.String())
+	if !strings.Contains(r.Body, `"Question":"Do you want to?"`) {
+		t.Fatalf("peek has no menu: %s", r.Body)
 	}
 	if r := req(t, hs, "POST", "/api/choose", `{"name":"m1","option":2,"expect":"Delete everything?"}`, hdr); r.StatusCode != 409 {
 		t.Errorf("stale choose: %d", r.StatusCode)
@@ -264,13 +266,7 @@ func TestPhoneListsAndAnswersPrompts(t *testing.T) {
 	do := func(method, path, in string) (int, string) {
 		t.Helper()
 		r := req(t, hs, method, path, in, hdr)
-		defer r.Body.Close()
-		var b strings.Builder
-		sc := bufio.NewScanner(r.Body)
-		for sc.Scan() {
-			b.WriteString(sc.Text())
-		}
-		return r.StatusCode, b.String()
+		return r.StatusCode, r.Body
 	}
 	if code, page := do("GET", "/phone", ""); code != 200 || !strings.Contains(page, "Waiting on you") {
 		t.Fatalf("phone page: %d", code)
