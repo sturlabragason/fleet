@@ -1,0 +1,195 @@
+package fleet
+
+import (
+	"errors"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/sturlabragason/fleet/internal/board"
+	"github.com/sturlabragason/fleet/internal/logx"
+	"github.com/sturlabragason/fleet/internal/playbook"
+	"github.com/sturlabragason/fleet/internal/prefs"
+	"github.com/sturlabragason/fleet/internal/status"
+	"github.com/sturlabragason/fleet/internal/tools"
+	"github.com/sturlabragason/fleet/internal/worktree"
+)
+
+// SpawnOpts are the per-spawn overrides of the config file. A nil field
+// leaves the profile's `config.toml` setting alone.
+type SpawnOpts struct {
+	// Worktree overrides [defaults]/[profile.<name>] worktree: the agent
+	// gets its own git worktree, or works straight in dir (DESIGN §4).
+	Worktree *bool
+	// Card is the task card: goal, done-check and result file (ADR-43).
+	// nil = no card, and the spawn behaves as it did before cards.
+	Card *board.Card
+	// Role is the agent's place in the hierarchy (ADR-53): a leader of its
+	// own squad, a member of one, or neither (the zero value).
+	Role Role
+	// Effort is the worker playbook's level: light, standard or pro
+	// (ADR-57). "" picks the default for the spawn: pro with a worktree,
+	// light without one.
+	Effort string
+	// Driver is "tmux" or "acp" (DESIGN §7d, ADR-74); "" takes the
+	// profile's driver from config.toml, else tmux.
+	Driver string
+	// Model is the model the agent runs (ADR-112): any id the profile's
+	// tool offers. "" is the profile's (Opus for the built-in Copilot and
+	// Claude profiles). A profile whose tool has no model flag refuses one,
+	// and so does a tool that lists its models without this one.
+	Model string
+	// Place is where the agent goes in the spawn queue if it queues
+	// (QueuePlaces, ADR-269); "" is the end, first come first served.
+	Place string
+}
+
+// Spawn starts an agent in its own hidden window, with the config file's
+// spawn settings.
+func (f *Fleet) Spawn(name, profile, dir, prompt string) (*board.Agent, error) {
+	return f.SpawnWith(SpawnOpts{}, name, profile, dir, prompt)
+}
+
+// SpawnWith is Spawn with per-spawn overrides (the CLI flags and the
+// fleet_spawn MCP arguments).
+//
+//nolint:gocyclo // moved as is from fleet.go; splitting it is a separate change
+func (f *Fleet) SpawnWith(o SpawnOpts, name, profile, dir, prompt string) (*board.Agent, error) {
+	if !validName(name) {
+		return nil, fmt.Errorf("bad name %q", name)
+	}
+	if _, ok := f.Profiles[profile]; !ok {
+		return nil, fmt.Errorf("unknown profile %q (have %v)", profile, tools.Names(f.Profiles))
+	}
+	if old, exists := f.Store.Load().Agents[name]; exists {
+		if old.Status == string(status.Parked) {
+			return nil, fmt.Errorf("agent %q is parked; resume it with fleet wake %s, or close it first", name, name)
+		}
+		if pending(old.Status) || f.paneOf(name) != "" {
+			return nil, fmt.Errorf("agent %q already exists", name)
+		}
+	}
+	if dir == "" {
+		dir, _ = DefaultDir()
+	}
+	if abs, err := filepath.Abs(dir); err == nil {
+		dir = abs
+	}
+	if err := checkDir(dir); err != nil {
+		return nil, err
+	}
+	// Never start an agent in the home directory (ADR-47); do it before the
+	// queue so a queued agent remembers where it will really start.
+	dir, _ = f.safeDir(name, dir)
+	wt := f.Prefs.For(profile).Worktree
+	if o.Worktree != nil {
+		wt = *o.Worktree
+	}
+	if o.Effort != "" {
+		l, err := playbook.ParseLevel(o.Effort)
+		if err != nil {
+			return nil, err
+		}
+		o.Effort = string(l) // the board keeps the canonical name, not "PRO"
+	}
+	if o.Place != "" {
+		if _, err := parseQueuePlace(o.Place); err != nil {
+			return nil, err
+		}
+	}
+	// Only a spawn that names effort light is an errand (ADR-263): a plain
+	// no-worktree spawn defaults to light too, but may be long work.
+	o.Role.Errand = !wt && o.Effort == string(playbook.Light)
+	o.Model = strings.TrimSpace(o.Model)
+	if _, err := f.pickModel(profile, f.Profiles[profile], o.Model); err != nil {
+		return nil, err
+	}
+	driver, err := f.driverFor(o.Driver, profile)
+	if err != nil {
+		return nil, err
+	}
+	if err := f.CheckCommand(profile, f.Profiles[profile], driver); err != nil {
+		return nil, err
+	}
+	if o.Model != "" {
+		if err := f.checkModel(profile, f.Profiles[profile], o.Model); err != nil {
+			f.Store.AppendEvent(board.Intervention(time.Now(), &board.Agent{Name: name, Profile: profile, Model: o.Model}, board.KindModelRefused, ""))
+			return nil, err
+		}
+	}
+	if driver == prefs.DriverACP {
+		if err := acpSocketFits(f.Home, name); err != nil {
+			return nil, err
+		}
+	}
+	card := NormalizeCard(o.Card)
+	if _, err := readOnlyLaunch(name, f.Profiles[profile], card, driver == prefs.DriverACP); err != nil {
+		return nil, err
+	}
+	if err := f.checkRole(name, o.Role); err != nil {
+		return nil, err
+	}
+	if o.Role.Leader {
+		f.MakeLeader(name)
+	}
+	a, err := f.enqueue(name, profile, dir, prompt, wt, card, o.Role, o.Effort, driver, o.Model)
+	if a == nil && err == nil {
+		// The busy count and the launch are not one critical section, so two
+		// concurrent spawns can both see the last free slot: the cap is
+		// best-effort and may be exceeded by one per racing spawn.
+		a, err = f.launch(name, profile, dir, prompt, false, wt, card, o.Role, o.Effort, driver, o.Model)
+	}
+	if a != nil && err == nil && o.Place != "" && a.Status == string(status.Queued) {
+		f.placeQueued(a, o.Place)
+	}
+	if err == nil {
+		f.sessionOpen(a)
+	}
+	return a, err
+}
+
+// agentWorktree gives the agent its own worktree and branch for a spawn into
+// a git repo (DESIGN §4, ADR-39). A dir outside git simply has none. When git
+// refuses (no commit yet, the branch is checked out elsewhere), the spawn
+// falls back to dir with a logged warning rather than failing: a usable agent
+// in a shared checkout beats no agent at all. inRepo says the dir was a git
+// repo whatever came of the worktree, which is what makes it a code task for
+// the playbook level (ADR-57).
+func (f *Fleet) agentWorktree(name, dir string) (w *board.Worktree, inRepo bool) {
+	log := logx.For("fleet")
+	got, err := worktree.Create(dir, name)
+	switch {
+	case errors.Is(err, worktree.ErrNoRepo):
+		log.Debug("no worktree: not a git repo", "agent", name, "dir", dir)
+		return nil, false
+	case err != nil:
+		log.Warn("worktree failed; spawning in the dir itself", "agent", name, "dir", dir, "err", err)
+		return nil, true
+	}
+	log.Info("worktree", "agent", name, "path", got.Path, "branch", got.Branch)
+	return &board.Worktree{Path: got.Path, Branch: got.Branch, Repo: got.Repo}, true
+}
+
+// effortLevel resolves a spawn's effort argument to a playbook level: what
+// the spawn asked for, else the default for whether this is a code task with
+// a worktree of its own (ADR-57). An unparseable value cannot reach here from
+// SpawnWith, so a stale board entry simply falls back to the default.
+func effortLevel(effort string, code bool) playbook.Level {
+	if effort != "" {
+		if l, err := playbook.ParseLevel(effort); err == nil {
+			return l
+		}
+		logx.For("fleet").Warn("unknown effort; using the default", "effort", effort)
+	}
+	return playbook.DefaultLevel(code)
+}
+
+// contextKey picks the profile's ContextArgs entry for an agent (ADR-60): a
+// leader's own entry when the profile has one, else its effort level.
+func contextKey(p tools.Profile, lvl playbook.Level, leader bool) string {
+	if _, ok := p.ContextArgs["leader"]; ok && leader {
+		return "leader"
+	}
+	return string(lvl)
+}
