@@ -56,6 +56,7 @@ var agentToolDefs = []tool{
 	{"fleet_inbox", "Read your unread messages (marks them read), or with all=true the last N.", obj(nil, map[string]any{
 		"all": map[string]any{"type": "boolean", "description": "show the last N messages, read or not"}, "limit": map[string]any{"type": "integer", "description": "N for all=true (default 20)"}})},
 	reportToolDef,
+	sidepaneToolDef,
 	instructionsToolDef,
 	helpToolDef,
 }
@@ -130,6 +131,8 @@ func (s *Server) agentCall(name string, raw json.RawMessage) (string, error) {
 		return "sent to " + strings.Join(rcpt, ", "), nil
 	case "fleet_report":
 		return s.report(me, a)
+	case "fleet_sidepane":
+		return s.panelCall(me, false, raw)
 	case "fleet_wait":
 		return s.agentWait(me, a)
 	case "fleet_help":

@@ -24,6 +24,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/graph"
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/mail"
+	"github.com/sturlabragason/fleet/internal/panels"
 	"github.com/sturlabragason/fleet/internal/playbook"
 	"github.com/sturlabragason/fleet/internal/prefs"
 	"github.com/sturlabragason/fleet/internal/runs"
@@ -951,6 +952,9 @@ func (f *Fleet) Close(name string) error {
 	logx.For("fleet").Info("closed", "agent", name)
 	f.forgetMail(name)
 	f.forgetHook(name)
+	if n, err := panels.DropOwner(f.Home, name); err != nil || n > 0 {
+		logx.For("fleet").Info("dropped side pane panels", "agent", name, "n", n, "err", err)
+	}
 	if err := os.RemoveAll(tools.PluginDir(f.Home, name)); err != nil {
 		logx.For("fleet").Warn("remove plugin dir", "agent", name, "err", err)
 	}

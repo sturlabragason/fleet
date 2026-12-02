@@ -40,7 +40,7 @@ type View struct {
 	CheckFilter func(words []string) error
 }
 
-var views = []View{boardView}
+var views = []View{boardView, panelsView}
 
 // Register adds a view (DESIGN §15 Extensions): an extension calls it from
 // init. A second view with a taken name panics, at start-up.

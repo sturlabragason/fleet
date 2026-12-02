@@ -71,6 +71,7 @@ var toolMetas = map[string]toolMeta{
 	"fleet_msg_send":         rw("Send message"),
 	"fleet_access_request":   rw("Request access"),
 	"fleet_report":           rw("Report upward"),
+	"fleet_sidepane":         rw("Side pane panel"),
 	"fleet_squad_send":       rw("Send to squad agent"),
 	"fleet_squad_spawn":      rw("Spawn squad agent"),
 	// Marks what it returns as read: a retried call would come back empty.
