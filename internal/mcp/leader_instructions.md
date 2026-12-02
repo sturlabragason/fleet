@@ -13,6 +13,8 @@ squad → you → admiral → user. The admiral sees your summary, not your agen
   `fleet_inbox`. `fleet_squad_send` answers their questions
   (`force=true` if stale text in its input box refuses it).
 - To wait for your agents use `fleet_wait` in a call of its own, never `sleep` or repeated `fleet_squad_reports`.
+- Fleet state in bulk (stale or duplicate items, what a closed agent left): the `fleet-recipes`
+  skill has tested `fleet <cmd> --json | jq` scripts, one shell call instead of many tool calls.
 - A recycle wake ("<name> has compacted N times / spent X AIC") means: ask it for result.md,
   `fleet_squad_close` it, spawn a fresh one with result.md and the brief. A fresh agent per round
   beats "NEW TASK round N".
