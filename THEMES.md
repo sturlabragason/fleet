@@ -75,6 +75,38 @@ them all on a mock wall.
 
 All seven sources are MIT-licensed; the licence text below applies to each.
 
+## Neon themes
+
+Fifteen more dark themes in purples, hot pinks, electric yellow and neon green, hand-tuned the
+same way (`internal/theme/neon_palettes.go`, which says per theme which roles are adapted to reach
+fleet's contrast floors). `synthwave-glow` is SynthWave '84 hand-tuned beside the imported
+`synthwave-84`, and `tokyo-night-storm` is the storm variant beside the imported `tokyo-night`.
+`neon-acid`, `cyberpunk`, `outrun`, `hotline` and `bubblegum` are fleet's own: Cyberpunk-Neon is
+CC-BY-SA-4.0 and the Outrun VS Code theme has no licence, so neither's colours are copied. Panda
+was left out for the same reason (no licence).
+
+| fleet name | Theme | Source | Copyright | Licence |
+|---|---|---|---|---|
+| `laserwave` | LaserWave | `Jaredk3nt/laserwave` | (c) 2019 Jared Jones | MIT |
+| `fairy-floss` | Fairy Floss, on a deeper ground | `sailorhg/fairyfloss` | (c) 2015 sailorhg | MIT |
+| `vaporwave` | Vaporwave | `this-fifo/vaporwave-theme-vscode` | (c) 2019 this-fifo | MIT |
+| `tokyo-night-storm` | Tokyo Night Storm | `folke/tokyonight.nvim` | (c) Folke Lemaitre | Apache-2.0 |
+| `rose-pine-moon` | Rosé Pine Moon | `rose-pine/rose-pine-theme` | (c) 2023 Rosé Pine | MIT |
+| `moonlight` | Moonlight II | `atomiks/moonlight-vscode-theme` | (c) 2018 atomiks | MIT |
+| `spaceduck` | Spaceduck | `pineapplegiant/spaceduck` | (c) 2020 Guillermo Rodriguez | MIT |
+| `challenger-deep` | Challenger Deep | `challenger-deep-theme/vim` | (c) 2016 Challenger Deep | MIT |
+| `fluoromachine` | Fluoromachine | `maxmx03/fluoromachine.nvim` | (c) 2023 maxmx03 | MIT |
+| `synthwave-glow` | SynthWave '84, glow colours | `robb0wen/synthwave-vscode` | (c) 2019 Robb Owen | MIT |
+| `neon-acid` | fleet's own | - | - | - |
+| `cyberpunk` | fleet's own | - | - | - |
+| `outrun` | fleet's own | - | - | - |
+| `hotline` | fleet's own | - | - | - |
+| `bubblegum` | fleet's own | - | - | - |
+
+The MIT text below applies to the MIT sources. Tokyo Night is under the Apache License 2.0
+(https://www.apache.org/licenses/LICENSE-2.0); fleet uses its colour values only, with this
+attribution.
+
 ## MIT licence
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and

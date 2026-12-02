@@ -441,7 +441,10 @@ local preferences (never committed): ~/.config/fleet/config.toml ($FLEET_CONFIG 
   are re-read live, so a change takes effect without restarting fleet;
   [defaults] theme picks the TUI palette: lane (default), catppuccin,
   stealth, neon-drive, phosphor, graphite, eight vivid ones (mocha-vivid,
-  aura, eldritch, cyberdream, moonfly, poimandres, horizon, ultraviolet) or
+  aura, eldritch, cyberdream, moonfly, poimandres, horizon, ultraviolet),
+  fifteen neon ones (laserwave, fairy-floss, vaporwave, tokyo-night-storm,
+  rose-pine-moon, moonlight, spaceduck, challenger-deep, fluoromachine,
+  synthwave-glow, neon-acid, cyberpunk, outrun, hotline, bubblegum) or
   one of 20 VS Code themes (shades-of-purple, dracula, ...; see THEMES.md) --
   set it with fleet theme <name>, or press T in the overview to preview and
   save one;

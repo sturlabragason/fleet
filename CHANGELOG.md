@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-02
 
+- Fifteen neon themes in purples, hot pinks, electric yellow and neon green on dark grounds: `laserwave`, `fairy-floss`, `vaporwave`, `tokyo-night-storm`, `rose-pine-moon`, `moonlight`, `spaceduck`, `challenger-deep`, `fluoromachine`, `synthwave-glow`, and fleet's own `neon-acid`, `cyberpunk`, `outrun`, `hotline` and `bubblegum`. Switch with `fleet theme <name>` (ADR-201).
 - Eight new dark, colourful themes: `mocha-vivid` (Catppuccin Mocha darker and more saturated), `aura`, `eldritch`, `cyberdream`, `moonfly`, `poimandres`, `horizon` and `ultraviolet`. `fleet theme` lists every theme by number, `fleet theme <name|number>` switches to one live (or ask the admiral: "use theme 3"), and `fleet theme preview page.html` draws them all on a mock wall (ADR-201).
 - A stray `q` or Ctrl-C no longer kills the overview pane: the first press says "press q again to quit", and an overview that quits or crashes on the wall is started again within seconds (ADR-265).
 - `docs/adr-index.md` lists every ADR on one line (number, status, title, what it decided), so an agent finds an ADR with a grep there and reads it with `fleet design ADR-N` instead of grepping all of DESIGN.md; `make adr-index` regenerates it and CI fails when it is stale (ADR-264).

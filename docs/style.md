@@ -272,6 +272,8 @@ seconds, agents keep running. `fleet theme preview page.html` draws every theme 
 [defaults]
 theme = "stealth"   # lane (default), catppuccin, stealth, neon-drive, phosphor, graphite,
                     # mocha-vivid, aura, eldritch, cyberdream, moonfly, poimandres, horizon, ultraviolet
+                    # laserwave, fairy-floss, vaporwave, tokyo-night-storm, rose-pine-moon, moonlight, spaceduck, challenger-deep,
+                    # fluoromachine, synthwave-glow, neon-acid, cyberpunk, outrun, hotline, bubblegum
                     # or a VS Code theme: shades-of-purple, dracula, github-light, ...
 ```
 
@@ -319,6 +321,21 @@ as the floor (ADR-174). Sources, licences and the themes left out are in
 | `poimandres` | `#1b1e28` | Teal `#5de4c7` | `#fffac2` | `#f07aa8` | White `#ffffff` | Ice blues and teal on slate |
 | `horizon` | `#1c1e26` | `#29d398` | Peach `#fab795` | `#ec6a88` | Cyan `#6be4e6` | Warm rose and cyan |
 | `ultraviolet` | `#0f0a1a` | `#3dffa8` | `#ffd23f` | `#ff4f7b` | Lilac `#e9d5ff` | Neon on violet-black, fleet's own |
+| `laserwave` | `#27212e` | `#74dfc4` | `#ffe261` | `#ff5a8f` | Ice `#b4dce7` | Hot pink and teal on plum |
+| `fairy-floss` | `#2a2438` | Mint `#c2ffdf` | `#fff352` | `#ff5a8c` | Lilac `#e6e0ff` | Candy pastels on a deepened ground |
+| `vaporwave` | `#1a1c24` | `#09f7a0` | `#fffb96` | `#ff5a72` | Sky `#94d0ff` | Mint, pink and pale yellow on slate |
+| `tokyo-night-storm` | `#24283b` | `#9ece6a` | `#e0af68` | `#f7768e` | Cyan `#7dcfff` | Tokyo Night's lighter storm navy |
+| `rose-pine-moon` | `#232136` | Foam `#9ccfd8` | Gold `#f6c177` | `#eb6f92` | Iris `#c4a7e7` | Muted rose, gold and iris on dusk |
+| `moonlight` | `#222436` | `#c3e88d` | `#ffc777` | `#ff757f` | Cyan `#86e1fc` | Pastel neon on deep blue |
+| `spaceduck` | `#0f111b` | `#5ccc96` | `#f2ce00` | `#ff5a33` | Blue `#00a3cc` | Purple, green and yellow in deep space |
+| `challenger-deep` | `#1e1c31` | `#95ffa4` | `#ffe9aa` | `#ff8080` | Aqua `#aaffe4` | Bright pastels on ink |
+| `fluoromachine` | `#241b2f` | `#72f1b8` | `#ffcc00` | `#ff5a63` | Cyan `#61e2ff` | Fluorescent pink and purple |
+| `synthwave-glow` | `#262335` | `#72f1b8` | `#fede5d` | `#ff5f6b` | Cyan `#36f9f6` | SynthWave '84 with its glow colours |
+| `neon-acid` | `#0a0a0a` | Acid `#39ff14` | `#ffe600` | `#ff3b3b` | Cyan `#00f0ff` | Acid green, hot pink, yellow, purple on black, fleet's own |
+| `cyberpunk` | `#0b0c1a` | `#00ff9f` | `#fcee0a` | `#ff2a55` | Cyan `#00f0ff` | Neon pink, cyan and yellow on night blue, fleet's own |
+| `outrun` | `#120b22` | `#2de2a6` | `#ffd319` | `#ff2975` | Cyan `#00e5ff` | Magenta and cyan sunset grid, fleet's own |
+| `hotline` | `#140814` | `#4dffb4` | `#fff04d` | `#ff3355` | Cyan `#2ee6ff` | Hot pink and cyan on black magenta, fleet's own |
+| `bubblegum` | `#1a0f1f` | `#7dffc8` | `#fff27a` | `#ff4d6d` | Sky `#9fe8ff` | Candy pinks and grape on plum, fleet's own |
 
 Every theme keeps the rules below, and `internal/theme`'s palette test enforces the measurable
 half of them: each role clears its floor on its own theme's base, `gone` stays dimmer than `idle`

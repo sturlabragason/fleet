@@ -11,7 +11,11 @@
 # TUI colour palette (ADR-55, ADR-166): "lane" (the default, the house
 # brand), "catppuccin", "stealth", "neon-drive", "phosphor" or "graphite",
 # one of eight vivid themes ("mocha-vivid", "aura", "eldritch", "cyberdream",
-# "moonfly", "poimandres", "horizon", "ultraviolet"), or one of 20 VS Code
+# "moonfly", "poimandres", "horizon", "ultraviolet"), one of fifteen neon
+# themes ("laserwave", "fairy-floss", "vaporwave", "tokyo-night-storm",
+# "rose-pine-moon", "moonlight", "spaceduck", "challenger-deep",
+# "fluoromachine", "synthwave-glow", "neon-acid", "cyberpunk", "outrun",
+# "hotline", "bubblegum"), or one of 20 VS Code
 # themes such as "shades-of-purple", "dracula" or "github-light" (ADR-174,
 # THEMES.md). An unknown name stops fleet rather than falling back silently.
 # `fleet theme <name|number>` sets it and a running fleet redraws within a few
