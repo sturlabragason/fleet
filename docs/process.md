@@ -91,3 +91,8 @@ releases, the modules, the agent CLIs, the MCP and ACP specs, tmux, git, systemd
 golangci-lint against a baseline of what was already seen or decided, takes the green grouped
 Dependabot PRs through a `fleet/` branch and `fleet merge`, and publishes a decision page only when
 something is new (ADR-224).
+
+## Running an agent in GitHub Actions
+
+`scripts/gha-agent.sh dispatch` runs locally after a task guard, triggering a single agent turn as a GitHub Actions workflow. The job holds no write token. The result comes back as an age-encrypted git bundle artifact. The laptop collects and applies this bundle into a `fleet/<agent>` branch. Before anything is pushed, the laptop runs the full public check.
+
