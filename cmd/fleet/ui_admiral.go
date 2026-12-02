@@ -17,11 +17,11 @@ func (b *backend) SupCtx() (string, string) {
 	}
 	b.syncAdmiralProfile()
 	b.syncOtherCtx()
-	used, max, ok := supervisor.CurrentFill(b.f.Home, b.f.T, mainTarget())
+	used, limit, ok := supervisor.CurrentFill(b.f.Home, b.f.T, mainTarget())
 	if !ok {
 		return "", ""
 	}
-	return fmt.Sprintf("%d%%", supervisor.Pct(used, max)), supervisor.BandFill(used, max)
+	return fmt.Sprintf("%d%%", supervisor.Pct(used, limit)), supervisor.BandFill(used, limit)
 }
 
 func (b *backend) SetSupCtx(label, color string) error {
@@ -141,8 +141,8 @@ func (b *backend) syncOtherCtx() {
 			prof = s.Profile
 		}
 		var ctx, color string
-		if used, max, ok := supervisor.CurrentFillOf(b.f.Home, b.f.T, mainTarget(), a.Name); ok {
-			ctx, color = fmt.Sprintf("%d%%", supervisor.Pct(used, max)), supervisor.BandFill(used, max)
+		if used, limit, ok := supervisor.CurrentFillOf(b.f.Home, b.f.T, mainTarget(), a.Name); ok {
+			ctx, color = fmt.Sprintf("%d%%", supervisor.Pct(used, limit)), supervisor.BandFill(used, limit)
 		}
 		want := prof + "|" + ctx + "|" + color
 		if b.otherCtx[pane] == want {

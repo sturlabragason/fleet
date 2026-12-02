@@ -63,6 +63,8 @@ func cmdWall(f *fleet.Fleet, args []string) error {
 
 // wallVerb runs one `fleet wall` verb and returns its result line ("" for
 // the verbs the tmux key bindings run silently).
+//
+//nolint:gocyclo // verb switch moved as is from up.go; a handler table is a separate change
 func wallVerb(f *fleet.Fleet, w *wall.Wall, args []string) (string, error) {
 	named := func() (name, pane string, err error) {
 		if len(args) < 2 {

@@ -11,6 +11,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/supervisor"
 )
 
+//nolint:gocyclo // flag handling moved as is from commands.go; splitting it is a separate change
 func cmdSpawn(f *fleet.Fleet, args []string) error {
 	fs := flag.NewFlagSet("spawn", flag.ContinueOnError)
 	isFake := fs.Bool("fake", false, "use the fake agent profile")
