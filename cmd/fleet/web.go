@@ -29,12 +29,13 @@ func cmdWeb(f *fleet.Fleet, args []string) error {
 	if err != nil {
 		return err
 	}
-	ln, err := net.Listen("tcp", *listen)
+	ctx := context.Background()
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", *listen)
 	if err != nil {
 		return err
 	}
 	s := web.New(f, token, *listen, strings.Split(*hosts, ","))
-	go s.WatchTheme(context.Background(), themeReloader(), time.Second)
+	go s.WatchTheme(ctx, themeReloader(), time.Second)
 	host, port, _ := net.SplitHostPort(ln.Addr().String())
 	if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() {
 		fmt.Fprintf(os.Stderr, "fleet web: listening on %s, not only on this machine: anyone who reaches it needs the token\n", ln.Addr())

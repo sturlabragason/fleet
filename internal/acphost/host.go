@@ -201,7 +201,7 @@ func run(ctx context.Context, cfg Config, start starter, tr stateTracker) error 
 	log := logx.For("acphost").With("agent", cfg.Name)
 	// The socket first: a second host for a live agent must fail before it
 	// touches the status file or the transcript.
-	ln, err := listen(SocketPath(cfg.Home, cfg.Name))
+	ln, err := listen(ctx, SocketPath(cfg.Home, cfg.Name))
 	if err != nil {
 		return err
 	}

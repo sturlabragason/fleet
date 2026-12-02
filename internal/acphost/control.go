@@ -10,6 +10,7 @@ package acphost
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -161,7 +162,7 @@ var ErrNoHost = errors.New("acp host not running")
 // Call sends one request to the agent's host and returns its response. A
 // response with OK false comes back as an error carrying Err.
 func Call(home, name string, req Request, timeout time.Duration) (Response, error) {
-	conn, err := net.DialTimeout("unix", SocketPath(home, name), timeout)
+	conn, err := (&net.Dialer{Timeout: timeout}).DialContext(context.Background(), "unix", SocketPath(home, name))
 	if err != nil {
 		return Response{}, fmt.Errorf("%w: %w", ErrNoHost, err)
 	}

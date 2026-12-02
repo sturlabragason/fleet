@@ -559,7 +559,7 @@ func TestSecondHostRefusedStaleSocketRemoved(t *testing.T) {
 	if err := os.WriteFile(p, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	ln, err := listen(p)
+	ln, err := listen(t.Context(), p)
 	if err != nil {
 		t.Fatalf("stale socket not replaced: %v", err)
 	}
@@ -677,7 +677,7 @@ func TestFirstPromptNoIdleBlipAndPromptSentHook(t *testing.T) {
 
 func TestListenRefusesLongPath(t *testing.T) {
 	p := filepath.Join(t.TempDir(), strings.Repeat("x", 120)+".sock")
-	if _, err := listen(p); err == nil || !strings.Contains(err.Error(), "too long") {
+	if _, err := listen(t.Context(), p); err == nil || !strings.Contains(err.Error(), "too long") {
 		t.Fatalf("listen = %v", err)
 	}
 }

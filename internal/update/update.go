@@ -626,7 +626,7 @@ var GH = companion.Register(companion.Spec{
 
 // Provenance says how a self-update is checked beyond its checksum: ""
 // when Attest will run gh, else why it won't.
-func Provenance() string {
+func Provenance(ctx context.Context) string {
 	if os.Getenv("FLEET_SKIP_ATTEST") == "1" {
 		return "FLEET_SKIP_ATTEST=1"
 	}
@@ -634,7 +634,7 @@ func Provenance() string {
 	if err != nil {
 		return err.Error()
 	}
-	if exec.Command(t.Path, "auth", "token").Run() != nil {
+	if exec.CommandContext(ctx, t.Path, "auth", "token").Run() != nil {
 		return "gh is not logged in"
 	}
 	return ""
@@ -645,13 +645,13 @@ func Provenance() string {
 // otherwise the checksum is all there is, as with install.sh, and the log
 // says so. FLEET_SKIP_ATTEST=1 skips it.
 func Attest(path string) error {
-	if why := Provenance(); why != "" {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	if why := Provenance(ctx); why != "" {
 		logx.For("update").Warn("provenance not checked, checksum only", "why", why)
 		return nil
 	}
 	t, _ := companion.Find(GH)
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-	defer cancel()
 	out, err := exec.CommandContext(ctx, t.Path, "attestation", "verify", path, "-R", Repo,
 		"--signer-workflow", Repo+"/.github/workflows/release.yml").CombinedOutput()
 	if err != nil {

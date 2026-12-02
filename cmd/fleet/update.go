@@ -118,7 +118,7 @@ func printUpdateStatus(f *fleet.Fleet, cfg prefs.Update, cfgErr error, ok bool, 
 	case update.VerifySums != nil:
 		fmt.Println("verified:  signed checksums")
 	default:
-		if why := update.Provenance(); why == "" {
+		if why := update.Provenance(context.Background()); why == "" {
 			fmt.Println("verified:  checksum and gh attestation")
 		} else {
 			fmt.Printf("verified:  checksum only (%s)\n", why)

@@ -26,6 +26,7 @@ func cmdExec(args []string) error {
 	if len(cmd) == 0 {
 		return fmt.Errorf("usage: fleet exec [--host H] -- <command...>")
 	}
+	ctx := context.Background()
 	cfg := prefs.Exec{}
 	if p, err := prefs.Load(); err == nil {
 		cfg = p.Exec()
@@ -40,9 +41,9 @@ func cmdExec(args []string) error {
 		return err
 	}
 	if cfg.Host == "" {
-		return runExec(sysx.ShellCommand(context.Background(), rexec.Line(cmd)))
+		return runExec(sysx.ShellCommand(ctx, rexec.Line(cmd)))
 	}
-	out, err := exec.Command("git", "-C", dir, "rev-parse", "--show-toplevel").Output()
+	out, err := exec.CommandContext(ctx, "git", "-C", dir, "rev-parse", "--show-toplevel").Output()
 	if err != nil {
 		return fmt.Errorf("fleet exec: not in a git worktree: %w", err)
 	}
@@ -50,12 +51,12 @@ func cmdExec(args []string) error {
 	if err != nil {
 		return fmt.Errorf("fleet exec: %w", err)
 	}
-	sync := exec.Command(plan.Sync[0], plan.Sync[1:]...)
+	sync := exec.CommandContext(ctx, plan.Sync[0], plan.Sync[1:]...)
 	sync.Stdout, sync.Stderr = os.Stderr, os.Stderr
 	if err := sync.Run(); err != nil {
 		return fmt.Errorf("fleet exec: copying the worktree to %s: %w", cfg.Host, err)
 	}
-	return runExec(exec.Command(plan.Run[0], plan.Run[1:]...))
+	return runExec(exec.CommandContext(ctx, plan.Run[0], plan.Run[1:]...))
 }
 
 // runExec runs c with this process's stdio and passes its exit code on.

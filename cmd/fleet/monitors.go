@@ -8,6 +8,7 @@ package main
 // the one client looking at it.
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -225,7 +226,8 @@ func openWallTerminal(f *fleet.Fleet) (string, error) {
 			return "", fmt.Errorf("no terminal found (set FLEET_TERMINAL or [integrations.terminal] path)")
 		}
 	}
-	c := exec.Command(argv[0], argv[1:]...)
+	// Detached: the terminal outlives this command, so nothing cancels it.
+	c := exec.CommandContext(context.Background(), argv[0], argv[1:]...)
 	sysx.Detach(c)
 	c.Env = sysx.DropOwner(nil)
 	if err := c.Start(); err != nil {

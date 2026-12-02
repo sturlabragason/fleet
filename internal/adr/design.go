@@ -60,8 +60,8 @@ func MainText(ctx context.Context, dir string) (string, worktree.RepoConfig, err
 
 // numbersAt returns the ADR numbers the ADR file declares at rev; a rev
 // without the file declares none.
-func numbersAt(dir, rev string, c worktree.RepoConfig) map[int]bool {
-	out, err := exec.Command("git", "-C", dir, "show", rev+":"+c.ADRFile).Output()
+func numbersAt(ctx context.Context, dir, rev string, c worktree.RepoConfig) map[int]bool {
+	out, err := exec.CommandContext(ctx, "git", "-C", dir, "show", rev+":"+c.ADRFile).Output()
 	if err != nil {
 		return map[int]bool{}
 	}
@@ -72,20 +72,21 @@ func numbersAt(dir, rev string, c worktree.RepoConfig) map[int]bool {
 // base with main does not: the numbers this branch introduces, lowest first.
 // An amendment to an existing ADR adds nothing.
 func BranchAdds(dir string) ([]int, error) {
+	ctx := context.Background() // its caller (fleet merge) predates ctx
 	c, err := worktree.LoadRepoConfig(dir)
 	if err != nil {
 		return nil, err
 	}
 	var last error
 	for _, ref := range mainRefs {
-		base, err := exec.Command("git", "-C", dir, "merge-base", "HEAD", ref).Output()
+		base, err := exec.CommandContext(ctx, "git", "-C", dir, "merge-base", "HEAD", ref).Output()
 		if err != nil {
 			last = err
 			continue
 		}
-		before := numbersAt(dir, strings.TrimSpace(string(base)), c)
+		before := numbersAt(ctx, dir, strings.TrimSpace(string(base)), c)
 		var adds []int
-		for n := range numbersAt(dir, "HEAD", c) {
+		for n := range numbersAt(ctx, dir, "HEAD", c) {
 			if !before[n] {
 				adds = append(adds, n)
 			}

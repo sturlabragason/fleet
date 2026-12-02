@@ -233,7 +233,8 @@ func startWatcher(f *fleet.Fleet) {
 			return
 		}
 	}
-	cmd := exec.Command(f.Exe, "watch")
+	// Detached: the watcher outlives this command, so nothing cancels it.
+	cmd := exec.CommandContext(context.Background(), f.Exe, "watch")
 	sysx.Detach(cmd)
 	cmd.Env = sysx.DropOwner(nil) // the watcher is fleet's, not the agent's that started it
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, nil, nil

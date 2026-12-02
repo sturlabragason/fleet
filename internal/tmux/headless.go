@@ -1,6 +1,7 @@
 package tmux
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -293,7 +294,8 @@ func (c *Client) hlNew(st *hlState, dir string, window bool, args []string) (str
 		return "", true, err
 	}
 	defer logf.Close()
-	ex := exec.Command(argv[0], argv[1:]...)
+	// Detached: the pane process outlives this call, so nothing cancels it.
+	ex := exec.CommandContext(context.Background(), argv[0], argv[1:]...)
 	ex.Dir = fl['c']
 	ex.Env = mergeEnv(os.Environ(), envs)
 	ex.Stdout, ex.Stderr = logf, logf

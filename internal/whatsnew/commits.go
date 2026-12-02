@@ -2,6 +2,7 @@ package whatsnew
 
 import (
 	"bufio"
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -45,8 +46,8 @@ func Repo() string {
 
 var featRe = regexp.MustCompile(`^feat(\([^)]*\))?!?:`)
 
-func git(repo string, args ...string) (string, error) {
-	c := exec.Command("git", append([]string{"-C", repo}, args...)...)
+func git(ctx context.Context, repo string, args ...string) (string, error) {
+	c := exec.CommandContext(ctx, "git", append([]string{"-C", repo}, args...)...)
 	c.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0")
 	b, err := c.Output()
 	return string(b), err
@@ -56,13 +57,14 @@ func git(repo string, args ...string) (string, error) {
 // does not cover: not cited by hash, not touching CHANGELOG.md, and not
 // older than the newest curated day.
 func Commits(repo string, curated []Entry) ([]Entry, error) {
+	ctx := context.Background()
 	if _, err := exec.LookPath("git"); err != nil {
 		return nil, err
 	}
 	ref := "refs/heads/main"
-	if _, err := git(repo, "rev-parse", "--verify", "-q", ref); err != nil {
+	if _, err := git(ctx, repo, "rev-parse", "--verify", "-q", ref); err != nil {
 		ref = "refs/heads/master"
-		if _, err := git(repo, "rev-parse", "--verify", "-q", ref); err != nil {
+		if _, err := git(ctx, repo, "rev-parse", "--verify", "-q", ref); err != nil {
 			return nil, nil //nolint:nilerr // a repo with neither main nor master has no commits to list
 		}
 	}
@@ -81,7 +83,7 @@ func Commits(repo string, curated []Entry) ([]Entry, error) {
 		args = append(args, "--since="+d.Format(time.RFC3339))
 	}
 	args = append(args, "--")
-	out, err := git(repo, args...)
+	out, err := git(ctx, repo, args...)
 	if err != nil {
 		return nil, err
 	}

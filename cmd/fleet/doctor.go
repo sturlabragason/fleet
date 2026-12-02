@@ -93,7 +93,7 @@ func tmuxVersion() (string, error) {
 	if _, err := exec.LookPath("tmux"); err != nil {
 		return "", err
 	}
-	out, err := exec.Command("tmux", "-V").Output()
+	out, err := exec.CommandContext(context.Background(), "tmux", "-V").Output()
 	return strings.TrimSpace(string(out)), err
 }
 

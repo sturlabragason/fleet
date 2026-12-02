@@ -2,6 +2,7 @@ package acphost
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,21 +19,21 @@ const maxSocketPath = 103
 // listen opens the control socket at path, 0600 in a 0700 dir. A socket
 // nobody answers on is a stale one from a host that died and is removed;
 // one that answers means a host already runs for this agent.
-func listen(path string) (net.Listener, error) {
+func listen(ctx context.Context, path string) (net.Listener, error) {
 	if len(path) > maxSocketPath {
 		return nil, fmt.Errorf("acp-host: socket path too long (%d bytes, max %d): %s; use a shorter FLEET_HOME", len(path), maxSocketPath, path)
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
-	if c, err := net.DialTimeout("unix", path, 500*time.Millisecond); err == nil {
+	if c, err := (&net.Dialer{Timeout: 500 * time.Millisecond}).DialContext(ctx, "unix", path); err == nil {
 		c.Close()
 		return nil, fmt.Errorf("acp-host: %s: a host is already running", path)
 	}
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
-	ln, err := net.Listen("unix", path)
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "unix", path)
 	if err != nil {
 		return nil, err
 	}

@@ -144,7 +144,7 @@ func cmdACPHost(args []string) error {
 			cfg.Resized = winch
 			// The admiral is not an agent: there is nothing to take over.
 			if exe, err := os.Executable(); err == nil && !*admiral {
-				cfg.Takeover = func(say func(string)) error { return paneTakeover(exe, logx.Home(), name, say) }
+				cfg.Takeover = func(say func(string)) error { return paneTakeover(ctx, exe, logx.Home(), name, say) }
 			}
 		}
 	}
@@ -156,10 +156,10 @@ func cmdACPHost(args []string) error {
 // the pane's process tree: a shell starts it in the background in a new
 // session and exits. Its output goes to a log; if the host is still alive
 // when that log fills, the takeover failed and the pane shows why.
-func paneTakeover(exe, home, name string, say func(string)) error {
+func paneTakeover(ctx context.Context, exe, home, name string, say func(string)) error {
 	log := filepath.Join(acphost.Dir(home), name+".takeover.log")
 	_ = os.Remove(log)
-	cmd := exec.Command("/bin/sh", "-c", `"$0" takeover "$1" >"$2" 2>&1 </dev/null &`, exe, name, log)
+	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", `"$0" takeover "$1" >"$2" 2>&1 </dev/null &`, exe, name, log)
 	sysx.Detach(cmd)
 	// The user pressed the key, not the agent: without TMUX_PANE the CLI
 	// does not take the call for one from this agent's pane (leaderScope).
