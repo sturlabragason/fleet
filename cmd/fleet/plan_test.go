@@ -20,6 +20,9 @@ func TestCLIRunPlan(t *testing.T) {
 	if !strings.Contains(out, "plan ship:") || !strings.Contains(out, "a                    write") || !strings.Contains(out, "b                    pending") {
 		t.Fatalf("run printed:\n%s", out)
 	}
+	if err := os.WriteFile(f.TodoPath("a"), []byte("- [x] do a\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := f.Report("a", "done", "did a"); err != nil {
 		t.Fatal(err)
 	}
