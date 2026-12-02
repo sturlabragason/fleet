@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-02
 
+- A stray `q` or Ctrl-C no longer kills the overview pane: the first press says "press q again to quit", and an overview that quits or crashes on the wall is started again within seconds (ADR-265).
 - `docs/adr-index.md` lists every ADR on one line (number, status, title, what it decided), so an agent finds an ADR with a grep there and reads it with `fleet design ADR-N` instead of grepping all of DESIGN.md; `make adr-index` regenerates it and CI fails when it is stale (ADR-264).
 - Tips now say what to ask the admiral in plain words instead of naming a command, for example `say "let me take over api" to continue the agent in its own tool's screen`, with a real agent's name in it; `fleet tips` still shows the command or key behind each one. Tips for features the admiral cannot do for you (capture, burst, fleet web, harness, profile registry, schedule, radar, handoff budget, pause) are gone (ADR-259).
 - Side panes: `fleet sidepane open board` puts a live view of your agents by status beside the admiral as a pinned wall tile; `close` or `toggle` takes it away, `fleet sidepane ls` lists the views, the admiral can open one with `fleet_wall action=sidepane_open`, `[sidepanes.<name>] every` sets the refresh, and side panes hide while you present. Extensions add views through `sidepane.Register` (ADR-261)

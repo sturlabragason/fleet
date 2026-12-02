@@ -60,6 +60,7 @@ type Model struct {
 	bg        backdrop    // the flowing mark behind the tiles (ADR-176)
 	juice     juice       // landing flash and today's count (ADR-247, juice.go)
 	radarOff  bool        // v: the workstream radar strip hidden (ADR-249, radar.go)
+	quitAt    time.Time   // a first q or Ctrl-C asked for the second that quits (quit.go)
 
 	themes *theme.Reloader // live reload of the theme files (ADR-201)
 }
@@ -376,6 +377,11 @@ func (m *Model) cols() int {
 }
 
 func (m *Model) key(k string) tea.Cmd {
+	armed := m.quitAt
+	m.quitAt = time.Time{}
+	if k == "ctrl+c" {
+		return m.quit(armed)
+	}
 	i := m.index()
 	n := len(m.agents)
 	move := func(d int) {
@@ -405,9 +411,6 @@ func (m *Model) key(k string) tea.Cmd {
 		return v.Key(m, k)
 	}
 	if m.help != nil {
-		if k == "ctrl+c" {
-			return tea.Quit
-		}
 		if m.help.Key(k) {
 			m.help = nil
 		}
@@ -429,8 +432,8 @@ func (m *Model) key(k string) tea.Cmd {
 		return h(m)
 	}
 	switch k {
-	case "q", "ctrl+c":
-		return tea.Quit
+	case "q":
+		return m.quit(armed)
 	case "?":
 		m.help = &keys.Viewer{View: keys.View{Overview: true, Tmux: m.be.WallEnabled()}}
 		// The backdrop goes off under the help, and a tick patch (bgpatch.go)

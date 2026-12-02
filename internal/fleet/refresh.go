@@ -216,6 +216,7 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 		f.reapDead(out, deadPanes, now, off)
 		go f.guardProcs(out, now)
 		f.watchAdmirals(panes, now)
+		f.watchOverview(panes, now)
 		f.checkNet(out, now, off)
 		f.retain(now)
 	}
