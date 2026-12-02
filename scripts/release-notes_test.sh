@@ -14,7 +14,7 @@ failed=0
 d=$tmp/r
 git init -q -b main "$d"
 mkdir -p "$d/internal/tools"
-printf 'const x = `\n[claude]\ncommand = "claude"\n[copilot]\n`\n' >"$d/internal/tools/tools.go"
+printf 'const x = `\n[claude]\ncommand = "claude"\n[copilot]\n`\n' >"$d/internal/tools/defaults.go"
 printf '# What'"'"'s new\n\n## 2026-01-01\n- Old entry (ADR-1).\n' >"$d/CHANGELOG.md"
 git -C "$d" add -A && git -C "$d" commit -q -m "feat: base" && git -C "$d" tag v1.0.0
 

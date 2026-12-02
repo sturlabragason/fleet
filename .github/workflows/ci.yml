@@ -358,7 +358,7 @@ jobs:
         env:
           FLEET_CONFIG: ${{ runner.temp }}/no-config.toml
         run: |
-          acp=$(sed -n 's/^const ClaudeACPVersion = "\(.*\)"/\1/p' internal/tools/tools.go)
+          acp=$(sed -n 's/^const ClaudeACPVersion = "\(.*\)"/\1/p' internal/tools/defaults.go)
           npm install -g --no-fund --no-audit @anthropic-ai/claude-code "@agentclientprotocol/claude-agent-acp@$acp"
           command -v claude npx
           scripts/windows-smoke.sh --claude bin/fleet.exe

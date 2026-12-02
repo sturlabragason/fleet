@@ -61,7 +61,7 @@ if [[ -n $private ]]; then
 		exit 1
 	fi
 fi
-builtin=$(git show "$rev:internal/tools/tools.go" 2>/dev/null | sed -n 's/^\[\([a-z0-9-]*\)\]$/\1/p' | paste -sd'|')
+builtin=$({ git show "$rev:internal/tools/defaults.go" || git show "$rev:internal/tools/tools.go"; } 2>/dev/null | sed -n 's/^\[\([a-z0-9-]*\)\]$/\1/p' | paste -sd'|')
 
 fail=0 n=0
 declare -A group=()
