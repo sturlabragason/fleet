@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-02
 
+- `fleet profiles registry` lists the agents in the public ACP registry (Cursor, Codex, OpenCode, Kiro and about 40 more), and `fleet profiles registry add <id>` writes one into `~/.fleet/tools.toml` as a profile that runs under the acp driver with fleet's tools; fleet never installs the agent, and `fleet doctor` says how to get a missing one (ADR-255).
 - A recycle hint now names a brief fleet wrote for the fresh agent, and a profile swap to a fresh admiral gets a handoff built from the old transcript: the original request and new instruction word for word, the newest turns and their outcomes until a size budget (`FLEET_HANDOFF_BUDGET`, default 4096 bytes) runs out, and the full transcript's path (ADR-256).
 - An agent that is not on full trust (mode `auto`) now gets asked before a `git push` that would run git hooks, and the question names each hook file that would run (ADR-257).
 - Fleet saves an agent's whole worktree, uncommitted and untracked files too, each time its turn ends; `fleet checkpoints <agent>` lists the saves and `fleet rollback <agent> [n]` puts the worktree back to one, undoably (ADR-252).

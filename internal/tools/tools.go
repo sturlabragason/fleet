@@ -150,6 +150,10 @@ type Profile struct {
 	// (subagents, admiral-mcp, ...; caps.go, ADR-254). Unset = its
 	// family's defaults. Read it through Can.
 	Capabilities []string
+
+	// Install says how to get the profile's command when it is not on
+	// PATH; fleet doctor shows it, and fleet never installs it (ADR-255).
+	Install string
 }
 
 // HasACP reports whether the profile can run under the acp driver.
@@ -749,6 +753,9 @@ func apply(p *Profile, sec map[string]conf.Value) {
 		if p.Capabilities == nil { // [] = none, not the family's
 			p.Capabilities = []string{}
 		}
+	}
+	if v := conf.Str(sec, "install"); v != "" {
+		p.Install = v
 	}
 }
 

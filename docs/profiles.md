@@ -15,6 +15,23 @@ A profile tells fleet how to start one tool variant: which command, which argume
 
 `fleet profiles` prints the effective list, including yours. Resume arguments are stored for park/wake, which is planned and not built yet.
 
+## From the ACP registry
+
+`fleet profiles registry` lists the agents in the public [ACP registry](https://agentclientprotocol.com) (Cursor, Codex, OpenCode, Kiro and more), how each would start here (`npx`, `uvx` or a binary for this platform) and whether that command is on your PATH. `fleet profiles registry add <id>` appends a profile for one to `~/.fleet/tools.toml`, named after the id without `-acp` (`--as NAME` picks another):
+
+```toml
+# Cursor 2026.11.30 from the ACP registry (fleet profiles registry add cursor)
+[cursor]
+command = "cursor-agent"
+acp_command = ["cursor-agent", "acp"]
+acp_mcp = "session"
+driver = "acp"
+capabilities = []
+install = "unpack https://downloads.cursor.com/... and put cursor-agent on PATH"
+```
+
+The profile runs under the acp driver with fleet's peer tools in the session; edit it like any other. Fleet never installs the agent: an `npx` or `uvx` profile fetches its package on first spawn, and for a binary `fleet doctor` prints the `install` line until the command is on PATH. `FLEET_ACP_REGISTRY` points at another copy of the index (ADR-255).
+
 ## Adding your own: `~/.fleet/tools.toml`
 
 Each `[section]` is a profile. A section with a built-in name overrides only the fields you set; a new name defines a new profile. A copy-ready file is in [examples/tools.toml](../examples/tools.toml).
@@ -39,6 +56,7 @@ Each `[section]` is a profile. A section with a built-in name overrides only the
 | `patterns` | Status pattern set: `copilot`, `claude`, `agy`, `vibe`, `pi`, `fake` or your own. Defaults to the profile name. |
 | `family` | Which tool's fleet-side behaviour the profile gets: `copilot`, `claude`, `agy`, `vibe`, `pi` or `fake`. It picks the admiral's launch, the spend parser and the default `capabilities`. Defaults to the `patterns` value, so a new tool that behaves like Claude but needs its own status patterns sets `family = "claude"` with its own `patterns` (ADR-126). |
 | `capabilities` | What the tool can do that its other keys don't show: `subagents`, `admiral-mcp` (the admiral gets fleet's MCP tools), `admiral-acp` (an admiral can run under `fleet acp-host`), `session-events` (Copilot's ACP session events) and `context-fill` (fleet reads context fill from its session files). Unset, the profile gets its family's: `copilot` has all five, `claude` has `subagents` and `admiral-mcp`, the rest none; a list, even `[]`, replaces them. `acp`, `resume`, `plan-mode`, `model-select` and `mcp` come from the `acp`/`acp_command`, `resume`, a `plan` mode, `model_args` and peer keys, and a list can't add them. `fleet profiles` shows each profile's set (ADR-254). |
+| `install` | How to get `command` when it is missing; `fleet doctor` prints it as the fix. Fleet never installs anything. Registry profiles set it (ADR-255). |
 | `acp`, `acp_mode_args` | Arguments that start the tool's ACP server instead of its TUI, and its starting modes under ACP. Only a profile with `acp` or `acp_command` can run over ACP (DESIGN §7d). |
 | `acp_command` | The whole argv under ACP, replacing `command`, `args` and the peer, extra and context args. The built-in `claude` runs the pinned claude-agent-acp adapter here (DESIGN §7d, ADR-76). |
 | `acp_env` | Extra env under ACP only. `{command_path}` is the profile's `command` found in `~/.local/bin` or on PATH. |

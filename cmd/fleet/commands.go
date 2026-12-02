@@ -347,6 +347,10 @@ var usage = `usage:
                                             a red batch is bisected to the failing branch, which is
                                             reported with its output while the rest land (ADR-206)
   fleet profiles                            list tool profiles (~/.fleet/tools.toml)
+  fleet profiles registry [--json]          list the ACP registry's agents (FLEET_ACP_REGISTRY overrides its URL)
+  fleet profiles registry add [--as NAME] <id>
+                                            append a profile for that agent to ~/.fleet/tools.toml: its ACP
+                                            server under the acp driver; never installs it (ADR-255)
   fleet kagent acp [--context CTX] [--agent NS/NAME] [--url URL]
                                             ACP adapter of the kagent profile: an agent in a Kubernetes
                                             cluster over kagent's A2A gateway (ADR-145)
@@ -720,7 +724,10 @@ func cmdWake(f *fleet.Fleet, rest []string) error {
 	return nil
 }
 
-func cmdProfiles(f *fleet.Fleet, _ []string) error {
+func cmdProfiles(f *fleet.Fleet, args []string) error {
+	if len(args) > 0 && args[0] == "registry" {
+		return cmdProfilesRegistry(f, args[1:])
+	}
 	for _, n := range tools.Names(f.Profiles) {
 		p := f.Profiles[n]
 		argv, _ := p.Argv(tools.Vars{Fleet: "fleet", Name: "<name>", ID: "<id>", PeerMCP: "<peer-mcp>", PeerMCPClaude: "<peer-mcp>"}, tools.Launch{})

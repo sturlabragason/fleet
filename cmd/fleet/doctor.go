@@ -458,6 +458,9 @@ func checkProfiles(env doctorEnv, pr *prefs.Prefs, userTools []string, ps map[st
 		if err := f.CheckCommand(n, p, driver); err != nil {
 			c.Level, c.Detail = levelWarn, err.Error()+" (driver "+driver+role+")"
 			c.Fix = "install it, or set its command in tools.toml"
+			if p.Install != "" {
+				c.Fix = p.Install + " (fleet never installs it)"
+			}
 			if n == admiral {
 				c.Level = levelFail
 				c.Fix += ", or pick another admiral: fleet --admiral-profile NAME up"
