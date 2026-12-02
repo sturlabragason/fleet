@@ -134,21 +134,6 @@ func LastSession(path string) string {
 	return id
 }
 
-// LastLine returns the text of the newest entry worth showing on a tile:
-// agent text, a question, a tool call or an error, as one short line.
-func LastLine(path string) string {
-	line := ""
-	_ = eachFromEnd(path, func(e Entry) bool {
-		switch e.Kind {
-		case KindAgent, KindPermission, KindTool, KindError, KindUser:
-			line = summary(e)
-			return line == ""
-		}
-		return true
-	})
-	return line
-}
-
 // LastAgentText returns the text of the transcript's newest agent message,
 // or "" when there is none.
 func LastAgentText(path string) string {

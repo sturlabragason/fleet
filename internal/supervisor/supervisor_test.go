@@ -113,25 +113,25 @@ func TestNotes(t *testing.T) {
 func TestHandoffRotationKeeps20(t *testing.T) {
 	home := t.TempDir()
 	for i := range 25 {
-		if err := WriteHandoff(home, fmt.Sprintf("handoff %d", i)); err != nil {
+		if err := WriteHandoffOf(home, Main, fmt.Sprintf("handoff %d", i)); err != nil {
 			t.Fatal(err)
 		}
 		time.Sleep(2 * time.Millisecond)
 	}
-	es, _ := os.ReadDir(filepath.Join(Dir(home), "handoffs"))
+	es, _ := os.ReadDir(filepath.Join(DirOf(home, Main), "handoffs"))
 	if len(es) != 20 {
 		t.Fatalf("kept %d", len(es))
 	}
-	b, _ := os.ReadFile(filepath.Join(Dir(home), "handoffs", es[len(es)-1].Name()))
+	b, _ := os.ReadFile(filepath.Join(DirOf(home, Main), "handoffs", es[len(es)-1].Name()))
 	if strings.TrimSpace(string(b)) != "handoff 23" {
 		t.Errorf("newest rotated: %q", b)
 	}
-	text, mt, ok := ReadHandoff(home)
+	text, mt, ok := ReadHandoffOf(home, Main)
 	if !ok || text != "handoff 24" || time.Since(mt) > time.Minute {
 		t.Fatalf("read %q %v %v", text, mt, ok)
 	}
-	WriteHandoff(home, strings.Repeat("x", 10000))
-	if text, _, _ := ReadHandoff(home); !strings.HasPrefix(text, strings.Repeat("x", HandoffCap())+"\n…[truncated: the whole handoff is ") || !strings.HasSuffix(text, "handoff.md]") {
+	WriteHandoffOf(home, Main, strings.Repeat("x", 10000))
+	if text, _, _ := ReadHandoffOf(home, Main); !strings.HasPrefix(text, strings.Repeat("x", HandoffCap())+"\n…[truncated: the whole handoff is ") || !strings.HasSuffix(text, "handoff.md]") {
 		t.Errorf("cap: %d", len(text))
 	}
 }
@@ -184,13 +184,13 @@ func TestFillCapsTail(t *testing.T) {
 
 func TestLockSerialises(t *testing.T) {
 	home := t.TempDir()
-	unlock, err := Lock(home)
+	unlock, err := LockOf(home, Main)
 	if err != nil {
 		t.Fatal(err)
 	}
 	got := make(chan struct{})
 	go func() {
-		u, _ := Lock(home)
+		u, _ := LockOf(home, Main)
 		close(got)
 		u()
 	}()
@@ -211,13 +211,13 @@ func TestHandoffNamesSortByTime(t *testing.T) {
 	home := t.TempDir()
 	mt := time.Date(2026, 11, 4, 21, 0, 0, 0, time.Local)
 	for i := range 3 { // same mtime every time: names collide
-		WriteHandoff(home, fmt.Sprintf("h%d", i))
-		os.Chtimes(filepath.Join(Dir(home), "handoff.md"), mt, mt)
+		WriteHandoffOf(home, Main, fmt.Sprintf("h%d", i))
+		os.Chtimes(filepath.Join(DirOf(home, Main), "handoff.md"), mt, mt)
 	}
-	es, _ := os.ReadDir(filepath.Join(Dir(home), "handoffs"))
+	es, _ := os.ReadDir(filepath.Join(DirOf(home, Main), "handoffs"))
 	var got []string
 	for _, e := range es {
-		b, _ := os.ReadFile(filepath.Join(Dir(home), "handoffs", e.Name()))
+		b, _ := os.ReadFile(filepath.Join(DirOf(home, Main), "handoffs", e.Name()))
 		got = append(got, strings.TrimSpace(string(b)))
 	}
 	if strings.Join(got, ",") != "h0,h1" {
@@ -244,7 +244,7 @@ func TestLegacySupervisorDirMigrates(t *testing.T) {
 	if err := Save(home, s); err != nil {
 		t.Fatal(err)
 	}
-	if err := WriteHandoff(home, "next"); err != nil {
+	if err := WriteHandoffOf(home, Main, "next"); err != nil {
 		t.Fatal(err)
 	}
 	// an old binary reading the old path sees the new files
@@ -272,8 +272,8 @@ func TestFreshAdmiralDirGetsLegacyLink(t *testing.T) {
 // A field a newer fleet adds to session.json survives Load and Save (ADR-62).
 func TestSessionKeepsUnknownKeys(t *testing.T) {
 	home := t.TempDir()
-	os.MkdirAll(Dir(home), 0o755)
-	os.WriteFile(filepath.Join(Dir(home), "session.json"), []byte(`{"session_id":"s1","generation":2,"k_sess":1}`), 0o644)
+	os.MkdirAll(DirOf(home, Main), 0o755)
+	os.WriteFile(filepath.Join(DirOf(home, Main), "session.json"), []byte(`{"session_id":"s1","generation":2,"k_sess":1}`), 0o644)
 	s, ok := Load(home)
 	if !ok {
 		t.Fatal("not loaded")
@@ -282,7 +282,7 @@ func TestSessionKeepsUnknownKeys(t *testing.T) {
 	if err := Save(home, s); err != nil {
 		t.Fatal(err)
 	}
-	b, _ := os.ReadFile(filepath.Join(Dir(home), "session.json"))
+	b, _ := os.ReadFile(filepath.Join(DirOf(home, Main), "session.json"))
 	if !strings.Contains(string(b), `"k_sess"`) || !strings.Contains(string(b), `"generation": 3`) {
 		t.Fatalf("session.json: %s", b)
 	}
@@ -293,7 +293,7 @@ func TestSessionKeepsUnknownKeys(t *testing.T) {
 // (ADR-62).
 func TestPinnedNotes(t *testing.T) {
 	home := t.TempDir()
-	if err := AppendPinned(home, "", "User rule: never push"); err != nil {
+	if err := AppendPinnedScoped(home, Main, "", "User rule: never push", PinScope{}); err != nil {
 		t.Fatal(err)
 	}
 	for i := range 40 {
@@ -318,7 +318,7 @@ func TestNotesTaggedByAdmiral(t *testing.T) {
 	t.Cleanup(func() { now = time.Now })
 	AppendNote(home, "a1", "main note")
 	AppendNoteBy(home, "print", "a2", "print note")
-	AppendPinnedBy(home, "print", "", "print rule")
+	AppendPinnedScoped(home, "print", "", "print rule", PinScope{})
 	got := TailNotes(home, 30)
 	want := []string{"2026-11-07T21:40 [a1] main note", "2026-11-07T21:40 @print [a2] print note", "2026-11-07T21:40 @print print rule"}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
@@ -326,16 +326,6 @@ func TestNotesTaggedByAdmiral(t *testing.T) {
 	}
 	if pins := Pinned(home); len(pins) != 1 || pins[0] != "2026-11-07T21:40 @print print rule" {
 		t.Fatalf("pinned %q", pins)
-	}
-	for line, w := range map[string]string{
-		want[0]: Main, want[1]: "print", want[2]: "print",
-		"2026-11-04T21:40 old line without a tag": Main,
-		"2026-11-04T21:40 @":                      Main,
-		"":                                        Main,
-	} {
-		if got := NoteWriter(line); got != w {
-			t.Errorf("NoteWriter(%q) = %q, want %q", line, got, w)
-		}
 	}
 }
 

@@ -26,9 +26,6 @@ const LabelMax = 60
 
 var optionRe = regexp.MustCompile(`^\s*([❯>])?\s*(\d)\.\s+(.+)$`)
 
-// ParseMenu finds a menu in the bottom Window lines of text; see Set.Menu.
-func ParseMenu(text string) (Menu, bool) { return Set{}.Menu(text) }
-
 // Menu finds the bottom-most run of options numbered 1, 2, … with a cursor
 // on one of them, skipping transcript lines so a numbered list the agent
 // wrote is not taken for a prompt. When there is no numbered menu it looks

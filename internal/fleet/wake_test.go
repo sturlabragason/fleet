@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/mail"
 	"github.com/sturlabragason/fleet/internal/supervisor"
 )
@@ -265,16 +266,16 @@ func TestWakeRealPane(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.T.SetPaneOption(pane, "@role", "sup")
-	for i := 0; i < 50 && !f.supPane().Idle; i++ {
+	for i := 0; i < 50 && !f.admiralView(board.Main).Idle; i++ {
 		time.Sleep(50 * time.Millisecond)
 	}
 	f.T.SendKeys(pane, "-l", "half typed")
-	for i := 0; i < 50 && f.supPane().Input == ""; i++ {
+	for i := 0; i < 50 && f.admiralView(board.Main).Input == ""; i++ {
 		time.Sleep(50 * time.Millisecond)
 	}
 	f.Report("a", "blocked", "need creds")
 	f.DeliverWake()
-	if v := f.supPane(); v.Input != "half typed" {
+	if v := f.admiralView(board.Main); v.Input != "half typed" {
 		t.Fatalf("user input changed to %q", v.Input)
 	}
 	// A fresh admiral with an empty box gets the wake, submitted.
@@ -285,12 +286,12 @@ func TestWakeRealPane(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.T.SetPaneOption(pane, "@role", "sup")
-	for i := 0; i < 50 && !f.supPane().Idle; i++ {
+	for i := 0; i < 50 && !f.admiralView(board.Main).Idle; i++ {
 		time.Sleep(50 * time.Millisecond)
 	}
 	f.DeliverWake()
 	out, _ := f.T.Capture(pane, 0)
-	if !strings.Contains(out, "> "+ReportLine("a", "blocked", "need creds")) || f.supPane().Input != "" {
+	if !strings.Contains(out, "> "+ReportLine("a", "blocked", "need creds")) || f.admiralView(board.Main).Input != "" {
 		t.Fatalf("wake not typed and submitted:\n%s", out)
 	}
 }

@@ -41,7 +41,7 @@ func testFleet(t *testing.T) *fleet.Fleet {
 
 func TestResetWithoutSupPane(t *testing.T) {
 	f := testFleet(t)
-	if _, err := resetSupervisor(f, false); err == nil || err.Error() != "no admiral pane; run fleet up" {
+	if _, err := resetSupervisorOf(f, supervisor.Main, false); err == nil || err.Error() != "no admiral pane; run fleet up" {
 		t.Fatalf("err %v", err)
 	}
 }
@@ -59,7 +59,7 @@ func TestResetRespawnsSupervisor(t *testing.T) {
 	started := time.Now().Add(-time.Hour)
 	supervisor.Save(f.Home, supervisor.Session{SessionID: "old-id", Profile: "sup2", PaneID: sup, Started: started, Generation: 1})
 
-	gen, err := resetSupervisor(f, false)
+	gen, err := resetSupervisorOf(f, supervisor.Main, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,17 +80,17 @@ func TestResetRespawnsSupervisor(t *testing.T) {
 	if !ok || s.Generation != 2 || s.Previous != "old-id" || s.PaneID != sup || !s.Started.After(started) || s.Profile != "sup2" {
 		t.Errorf("session %+v", s)
 	}
-	h, _, ok := supervisor.ReadHandoff(f.Home)
+	h, _, ok := supervisor.ReadHandoffOf(f.Home, supervisor.Main)
 	if !ok || !strings.Contains(h, "Manual reset at") || !strings.Contains(h, "Previous session: old-id.") {
 		t.Errorf("stub handoff %q", h)
 	}
 
 	// --handoff with a fresh handoff keeps it (no stub) and bumps the generation.
-	supervisor.WriteHandoff(f.Home, "open question: deploy web-nav?")
-	if gen, err := resetSupervisor(f, true); err != nil || gen != 3 {
+	supervisor.WriteHandoffOf(f.Home, supervisor.Main, "open question: deploy web-nav?")
+	if gen, err := resetSupervisorOf(f, supervisor.Main, true); err != nil || gen != 3 {
 		t.Fatalf("second reset gen=%d err=%v", gen, err)
 	}
-	if h, _, _ := supervisor.ReadHandoff(f.Home); h != "open question: deploy web-nav?" {
+	if h, _, _ := supervisor.ReadHandoffOf(f.Home, supervisor.Main); h != "open question: deploy web-nav?" {
 		t.Errorf("handoff overwritten: %q", h)
 	}
 }
@@ -132,7 +132,7 @@ func TestSupervisorCmdBootPrompt(t *testing.T) {
 func TestConfirmResetQuotesExe(t *testing.T) {
 	f := testFleet(t)
 	f.T.Run("new-session", "-d", "-s", "x", "sleep 30")
-	if _, err := f.T.Run(append([]string{"bind-key", "-n", "M-R"}, confirmResetArgs("/tmp/my fleet")...)...); err != nil {
+	if _, err := f.T.Run(append([]string{"bind-key", "-n", "M-R"}, confirmResetArgsOf("/tmp/my fleet", supervisor.Main)...)...); err != nil {
 		t.Fatal(err)
 	}
 	out, _ := f.T.Run("list-keys", "-T", "root", "M-R")

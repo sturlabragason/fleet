@@ -99,15 +99,15 @@ func TestTopLevelProfile(t *testing.T) {
 }
 
 func TestAdmiralMCPArgs(t *testing.T) {
-	got := admiralMCPArgs(tools.Profile{Patterns: "claude"}, "/opt/fleet")
+	got := admiralMCPArgsOf(tools.Profile{Patterns: "claude"}, "/opt/fleet", "", supervisor.Main)
 	want := []string{"--mcp-config", `{"mcpServers":{"fleet":{"args":["mcp","--admiral","main"],"command":"/opt/fleet","type":"stdio"}}}`, "--strict-mcp-config", "--tools", "", "--allowedTools=mcp__fleet"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("claude: %v", got)
 	}
-	if got := admiralMCPArgs(tools.Profile{Patterns: "copilot"}, "x"); !reflect.DeepEqual(got, supervisorMCPArgs(tools.Profile{Patterns: "copilot"})) {
+	if got := admiralMCPArgsOf(tools.Profile{Patterns: "copilot"}, "x", "", supervisor.Main); !reflect.DeepEqual(got, supervisorMCPArgs(tools.Profile{Patterns: "copilot"})) {
 		t.Errorf("copilot: %v", got)
 	}
-	if got := admiralMCPArgs(tools.Profile{Patterns: "agy"}, "x"); got != nil {
+	if got := admiralMCPArgsOf(tools.Profile{Patterns: "agy"}, "x", "", supervisor.Main); got != nil {
 		t.Errorf("agy: %v", got)
 	}
 }
@@ -321,11 +321,11 @@ func TestSwapAdmiralEndToEnd(t *testing.T) {
 	}
 	agPid := paneFmt(t, f, ag.PaneID, "#{pane_pid}")
 
-	if _, err := swapAdmiral(f, "nope"); err == nil || err.Error() != `no profile "nope"; kept fake` {
+	if _, err := swapAdmiralOf(f, supervisor.Main, "nope"); err == nil || err.Error() != `no profile "nope"; kept fake` {
 		t.Fatalf("unknown: %v", err)
 	}
 
-	msg, err := swapAdmiral(f, "envy")
+	msg, err := swapAdmiralOf(f, supervisor.Main, "envy")
 	if err != nil || msg != "admiral → envy · gen 2 (handoff written)" {
 		t.Fatalf("swap: %q %v", msg, err)
 	}
@@ -342,7 +342,7 @@ func TestSwapAdmiralEndToEnd(t *testing.T) {
 	if sc := paneFmt(t, f, sup, "#{pane_start_command}"); !strings.Contains(sc, "sleep 303") || !strings.Contains(sc, "fleet_brief") {
 		t.Errorf("start command %q", sc)
 	}
-	h, _, _ := supervisor.ReadHandoff(f.Home)
+	h, _, _ := supervisor.ReadHandoffOf(f.Home, supervisor.Main)
 	if !strings.HasPrefix(h, "Admiral profile swap at ") || !strings.Contains(h, ": fake → envy. Previous session: old-id (resume: n/a).") || !strings.Contains(h, "admiral was here") {
 		t.Errorf("handoff %q", h)
 	}
@@ -360,7 +360,7 @@ func TestSwapAdmiralEndToEnd(t *testing.T) {
 	// A profile that dies at once: envy can't resume, so a fresh envy admiral
 	// comes back and session.json records it; the choice is left alone.
 	envyID := s.SessionID
-	_, err = swapAdmiral(f, "broken")
+	_, err = swapAdmiralOf(f, supervisor.Main, "broken")
 	if err == nil || err.Error() != "admiral profile broken failed to start; kept envy" {
 		t.Fatalf("broken: %v", err)
 	}
@@ -380,14 +380,14 @@ func TestSwapAdmiralEndToEnd(t *testing.T) {
 	if got := paneFmt(t, f, sup, "#{@fleet_admiral_profile}"); got != "envy" {
 		t.Errorf("border profile after restore %q", got)
 	}
-	if h, _, _ := supervisor.ReadHandoff(f.Home); !strings.Contains(h, "envy → broken") {
+	if h, _, _ := supervisor.ReadHandoffOf(f.Home, supervisor.Main); !strings.Contains(h, "envy → broken") {
 		t.Errorf("failed swap must leave its handoff: %q", h)
 	}
 	// The retry must not keep the failed swap's automatic handoff.
-	if _, err := swapAdmiral(f, "sup2"); err != nil {
+	if _, err := swapAdmiralOf(f, supervisor.Main, "sup2"); err != nil {
 		t.Fatal(err)
 	}
-	if h, _, _ := supervisor.ReadHandoff(f.Home); strings.Contains(h, "envy → broken") || !strings.Contains(h, ": envy → sup2.") {
+	if h, _, _ := supervisor.ReadHandoffOf(f.Home, supervisor.Main); strings.Contains(h, "envy → broken") || !strings.Contains(h, ": envy → sup2.") {
 		t.Errorf("retry reused the auto handoff: %q", h)
 	}
 }
@@ -397,11 +397,11 @@ func TestSwapAdmiralEndToEnd(t *testing.T) {
 func TestFailedSwapResumeRestore(t *testing.T) {
 	f, sup := admiralFleet(t)
 	supervisor.Save(f.Home, supervisor.Session{SessionID: "sess-1", Profile: "res", PaneID: sup, Started: time.Now().Add(-time.Hour), Generation: 4})
-	before, _ := os.ReadFile(filepath.Join(supervisor.Dir(f.Home), "session.json"))
-	if _, err := swapAdmiral(f, "broken"); err == nil {
+	before, _ := os.ReadFile(filepath.Join(supervisor.DirOf(f.Home, supervisor.Main), "session.json"))
+	if _, err := swapAdmiralOf(f, supervisor.Main, "broken"); err == nil {
 		t.Fatal("broken started")
 	}
-	after, _ := os.ReadFile(filepath.Join(supervisor.Dir(f.Home), "session.json"))
+	after, _ := os.ReadFile(filepath.Join(supervisor.DirOf(f.Home, supervisor.Main), "session.json"))
 	if string(before) != string(after) {
 		t.Errorf("session.json changed:\n%s\n%s", before, after)
 	}
@@ -427,13 +427,13 @@ func TestResumeDiesFreshFallback(t *testing.T) {
 	if paneFmt(t, f, sup, "#{pane_dead}") != "0" || !strings.Contains(sc, "--sid "+s.SessionID) {
 		t.Errorf("fresh admiral not running: %q", sc)
 	}
-	if h, _, _ := supervisor.ReadHandoff(f.Home); !strings.HasPrefix(h, swapPrefix) || !strings.Contains(h, "flaky → flaky. Previous session: sess-1") {
+	if h, _, _ := supervisor.ReadHandoffOf(f.Home, supervisor.Main); !strings.HasPrefix(h, swapPrefix) || !strings.Contains(h, "flaky → flaky. Previous session: sess-1") {
 		t.Errorf("fallback handoff %q", h)
 	}
 
 	// Swap to broken: the resume restore of flaky dies too, so fresh again.
 	freshID := s.SessionID
-	if _, err := swapAdmiral(f, "broken"); err == nil || strings.Contains(err.Error(), "restore failed") {
+	if _, err := swapAdmiralOf(f, supervisor.Main, "broken"); err == nil || strings.Contains(err.Error(), "restore failed") {
 		t.Fatalf("broken: %v", err)
 	}
 	s, _ = supervisor.Load(f.Home)
@@ -446,15 +446,15 @@ func TestKeptHandoff(t *testing.T) {
 	home := t.TempDir()
 	f := &fleet.Fleet{Home: home}
 	old := supervisor.Session{Started: time.Now().Add(-time.Minute)}
-	supervisor.WriteHandoff(home, "open: deploy")
-	if got := keptHandoff(f, old); got != "open: deploy" {
+	supervisor.WriteHandoffOf(home, supervisor.Main, "open: deploy")
+	if got := keptHandoffOf(f, supervisor.Main, old); got != "open: deploy" {
 		t.Errorf("own handoff: %q", got)
 	}
-	supervisor.WriteHandoff(home, swapPrefix+" 2026-11-05 09:30: a → b. Previous session: x (resume: n/a).")
-	if got := keptHandoff(f, old); got != "" {
+	supervisor.WriteHandoffOf(home, supervisor.Main, swapPrefix+" 2026-11-05 09:30: a → b. Previous session: x (resume: n/a).")
+	if got := keptHandoffOf(f, supervisor.Main, old); got != "" {
 		t.Errorf("auto handoff kept: %q", got)
 	}
-	if got := keptHandoff(f, supervisor.Session{Started: time.Now().Add(time.Minute)}); got != "" {
+	if got := keptHandoffOf(f, supervisor.Main, supervisor.Session{Started: time.Now().Add(time.Minute)}); got != "" {
 		t.Errorf("older handoff kept: %q", got)
 	}
 }
@@ -480,7 +480,7 @@ func TestRestartResumesSameSession(t *testing.T) {
 	if got := supervisor.LoadChoice(f.Home); got != "res" {
 		t.Errorf("choice %q", got)
 	}
-	if msg, err := swapAdmiral(f, "res"); err != nil || msg != "admiral restarted on res (resumed sess-1)" {
+	if msg, err := swapAdmiralOf(f, supervisor.Main, "res"); err != nil || msg != "admiral restarted on res (resumed sess-1)" {
 		t.Errorf("profile <current>: %q %v", msg, err)
 	}
 }

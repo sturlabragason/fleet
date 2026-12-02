@@ -188,7 +188,7 @@ func TestAutoCloseDone(t *testing.T) {
 // with the admiral profile's patterns.
 func TestSupPaneIdleByPatterns(t *testing.T) {
 	f, _ := mailFleet(t)
-	if v := f.supPane(); v.Pane != "" {
+	if v := f.admiralView(board.Main); v.Pane != "" {
 		t.Fatalf("no main window, got pane %q", v.Pane)
 	}
 	supervisor.Save(f.Home, supervisor.Session{Profile: "cat"}) // patterns "fake"
@@ -200,9 +200,9 @@ func TestSupPaneIdleByPatterns(t *testing.T) {
 	var idle bool
 	for i := 0; i < 50 && !idle; i++ {
 		time.Sleep(50 * time.Millisecond)
-		idle = f.supPane().Idle
+		idle = f.admiralView(board.Main).Idle
 	}
-	if v := f.supPane(); v.Pane != pane || !v.Idle || !v.Box || v.Input != "" {
+	if v := f.admiralView(board.Main); v.Pane != pane || !v.Idle || !v.Box || v.Input != "" {
 		t.Fatalf("sup pane %+v, want %q idle with an empty box", v, pane)
 	}
 }

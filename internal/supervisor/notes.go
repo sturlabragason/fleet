@@ -27,20 +27,12 @@ func AppendNoteBy(home, admiral, agent, text string) error {
 	return appendLine(home, notesPath(home), line)
 }
 
-// AppendPinned adds a standing rule: the same line to decisions.log, which
-// keeps the full history, and to pinned.log, which fleet_brief shows whole
-// (ADR-62). The brief shows only the last 30 notes, so a rule the user set
-// days ago would otherwise drop out of a new admiral's memory. Unpinning is
-// deleting the line from pinned.log.
-func AppendPinned(home, agent, text string) error { return AppendPinnedBy(home, Main, agent, text) }
-
-// AppendPinnedBy is AppendPinned written by one admiral.
-func AppendPinnedBy(home, admiral, agent, text string) error {
-	return AppendPinnedScoped(home, admiral, agent, text, PinScope{})
-}
-
-// AppendPinnedScoped is AppendPinnedBy for a pin with a topic (a route)
-// and/or an end date (ADR-241).
+// AppendPinnedScoped adds a standing rule written by one admiral: the same
+// line to decisions.log, which keeps the full history, and to pinned.log,
+// which fleet_brief shows whole (ADR-62). The brief shows only the last 30
+// notes, so a rule the user set days ago would otherwise drop out of a new
+// admiral's memory. Unpinning is deleting the line from pinned.log. sc gives
+// the pin an optional topic (a route) and/or an end date (ADR-241).
 func AppendPinnedScoped(home, admiral, agent, text string, sc PinScope) error {
 	if err := sc.check(); err != nil {
 		return err
@@ -113,14 +105,4 @@ func readLines(path string) []string {
 		return nil
 	}
 	return strings.Split(s, "\n")
-}
-
-// NoteWriter is the admiral a decisions.log or pinned.log line was written
-// by: the `@name` after the timestamp, main when there is none.
-func NoteWriter(line string) string {
-	f := strings.Fields(line)
-	if len(f) > 1 && strings.HasPrefix(f[1], "@") && len(f[1]) > 1 {
-		return f[1][1:]
-	}
-	return Main
 }

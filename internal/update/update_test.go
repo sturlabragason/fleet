@@ -52,7 +52,7 @@ func TestAsset(t *testing.T) {
 }
 
 func TestEligible(t *testing.T) {
-	if ok, _ := Eligible("v1.2.3", Channel); !ok {
+	if ok, _ := EligibleFor("v1.2.3", Channel, ""); !ok {
 		t.Fatal("release build must be eligible")
 	}
 	for _, c := range [][2]string{
@@ -61,8 +61,8 @@ func TestEligible(t *testing.T) {
 		{"v1.2.3-4-gabc1234", Channel},  // not a tag
 		{"", Channel},                   // no version
 	} {
-		if ok, why := Eligible(c[0], c[1]); ok || why == "" {
-			t.Errorf("Eligible(%q, %q) = %v %q, want a reason to skip", c[0], c[1], ok, why)
+		if ok, why := EligibleFor(c[0], c[1], ""); ok || why == "" {
+			t.Errorf("EligibleFor(%q, %q) = %v %q, want a reason to skip", c[0], c[1], ok, why)
 		}
 	}
 	if ok, why := EligibleFor("v1.65.1+custom.abc", "", ""); ok || why == "" {

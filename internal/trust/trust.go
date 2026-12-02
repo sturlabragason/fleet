@@ -64,12 +64,6 @@ func Mark(command string, env map[string]string, dir string) (Result, error) {
 	return m(home, lookup(env), filepath.Clean(dir))
 }
 
-// Supported reports whether Mark knows the tool that command runs.
-func Supported(command string) bool {
-	_, ok := markers[toolOf(command)]
-	return ok
-}
-
 // toolOf maps a profile command to a tool name: the base name without a
 // path or a .exe suffix, so "~/.local/bin/claude" is still claude.
 func toolOf(command string) string {

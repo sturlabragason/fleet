@@ -361,9 +361,6 @@ func TestPromptTurnWritesStatusTranscriptAndPane(t *testing.T) {
 			t.Fatalf("pane lacks %q:\n%s", want, out)
 		}
 	}
-	if got := LastLine(TranscriptPath(r.home, "a1")); got != "* Read file" {
-		t.Fatalf("LastLine = %q", got)
-	}
 }
 
 func TestPermissionAnswerAndCancel(t *testing.T) {

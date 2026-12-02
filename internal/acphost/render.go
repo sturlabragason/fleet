@@ -50,19 +50,6 @@ func render(e Entry) string {
 	return ""
 }
 
-// summary is an entry as one line, for a tile's last line.
-func summary(e Entry) string {
-	switch e.Kind {
-	case KindAgent, KindUser, KindError:
-		return clip(lastLine(e.Text))
-	case KindPermission:
-		return "? " + clip(firstLine(e.Title))
-	case KindTool:
-		return "* " + clip(firstLine(e.Title))
-	}
-	return ""
-}
-
 func clip(s string) string {
 	s = strings.TrimRight(s, "\n ")
 	if r := []rune(s); len(r) > maxLine {
@@ -75,14 +62,6 @@ func firstLine(s string) string {
 	s = strings.TrimSpace(s)
 	if before, _, ok := strings.Cut(s, "\n"); ok {
 		return before
-	}
-	return s
-}
-
-func lastLine(s string) string {
-	s = strings.TrimSpace(s)
-	if i := strings.LastIndexByte(s, '\n'); i >= 0 {
-		return strings.TrimSpace(s[i+1:])
 	}
 	return s
 }

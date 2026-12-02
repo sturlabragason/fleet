@@ -20,12 +20,9 @@ func HandoffCap() int { return sessions.HandoffBudget() }
 
 func handoffPath(home, name string) string { return filepath.Join(DirOf(home, name), "handoff.md") }
 
-// WriteHandoff writes admiral/handoff.md, moving the previous one to
-// admiral/handoffs/<timestamp>.md and keeping the last 20 of those.
-func WriteHandoff(home, text string) error { return WriteHandoffOf(home, Main, text) }
-
-// WriteHandoffOf is WriteHandoff for one admiral: a reset of print never
-// hands it main's plans.
+// WriteHandoffOf writes one admiral's handoff.md, moving the previous one to
+// handoffs/<timestamp>.md and keeping the last 20 of those. Each admiral has
+// its own: a reset of print never hands it main's plans.
 func WriteHandoffOf(home, name, text string) error {
 	dir, err := mkdirOf(home, name)
 	if err != nil {
@@ -67,10 +64,8 @@ func prune(dir string) {
 	}
 }
 
-// ReadHandoff returns the latest handoff (capped at HandoffCap) and its time.
-func ReadHandoff(home string) (string, time.Time, bool) { return ReadHandoffOf(home, Main) }
-
-// ReadHandoffOf is ReadHandoff for one admiral.
+// ReadHandoffOf returns one admiral's latest handoff (capped at HandoffCap)
+// and its time.
 func ReadHandoffOf(home, name string) (string, time.Time, bool) {
 	st, err := os.Stat(handoffPath(home, name))
 	if err != nil {

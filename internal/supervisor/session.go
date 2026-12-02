@@ -39,12 +39,10 @@ type Session struct {
 	extra jsonx.Extra
 }
 
-// Dir is <home>/admiral. A <home>/supervisor dir from before ADR-26 is moved
-// there and left as a symlink, so older binaries share the same files.
-func Dir(home string) string { return DirOf(home, Main) }
-
 // DirOf is the directory of one admiral: main keeps <home>/admiral, any
-// other admiral has <home>/admirals/<name> (DESIGN §6.12).
+// other admiral has <home>/admirals/<name> (DESIGN §6.12). For main, a
+// <home>/supervisor dir from before ADR-26 is moved there and left as a
+// symlink, so older binaries share the same files.
 func DirOf(home, name string) string {
 	if isMain(name) {
 		return legacy.MoveDir(filepath.Join(home, "admiral"), filepath.Join(home, "supervisor"))

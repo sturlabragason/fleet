@@ -17,10 +17,8 @@ import (
 	"github.com/sturlabragason/fleet/internal/tools"
 )
 
-// confirmResetArgs is the tmux command behind M-R and the overview's R.
-func confirmResetArgs(exe string) []string { return confirmResetArgsOf(exe, supervisor.Main) }
-
-// confirmResetArgsOf is confirmResetArgs for admiral adm.
+// confirmResetArgsOf is the tmux command behind M-R and the overview's R
+// for admiral adm.
 func confirmResetArgsOf(exe, adm string) []string {
 	flag, label := "", "admiral"
 	if adm != supervisor.Main {
@@ -185,13 +183,8 @@ func supLine(s supervisor.Session, used, max int, ok bool, now time.Time) string
 
 func kTok(n int) string { return fmt.Sprintf("%dk", (n+500)/1000) }
 
-// resetSupervisor replaces the admiral with a fresh session (DESIGN.md §6.5
+// resetSupervisorOf replaces admiral adm with a fresh session (DESIGN.md §6.5
 // Reset steps 1–4) and returns the new generation.
-func resetSupervisor(f *fleet.Fleet, handoff bool) (int, error) {
-	return resetSupervisorOf(f, supervisor.Main, handoff)
-}
-
-// resetSupervisorOf is resetSupervisor for admiral adm.
 func resetSupervisorOf(f *fleet.Fleet, adm string, handoff bool) (int, error) {
 	if err := refuseExternal(f, adm, "reset"); err != nil {
 		return 0, err

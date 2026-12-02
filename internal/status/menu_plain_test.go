@@ -84,7 +84,7 @@ func TestPlainMenuNoFalsePositives(t *testing.T) {
 			t.Errorf("%s/%s: menu in a non-waiting screen: %+v", set, name, m)
 		}
 	}
-	if _, ok := ParseMenu("❯ write me a haiku about tmux\n"); ok {
+	if _, ok := (Set{}).Menu("❯ write me a haiku about tmux\n"); ok {
 		t.Error("input box taken for a menu")
 	}
 }
@@ -92,20 +92,20 @@ func TestPlainMenuNoFalsePositives(t *testing.T) {
 // A ❯ run needs two option lines and exactly one cursor; box rules and
 // over-long lines are not options.
 func TestPlainMenuShape(t *testing.T) {
-	if _, ok := ParseMenu("❯ yes\n"); ok {
+	if _, ok := (Set{}).Menu("❯ yes\n"); ok {
 		t.Error("single option taken for a menu")
 	}
-	if _, ok := ParseMenu("❯ yes\n❯ no\n"); ok {
+	if _, ok := (Set{}).Menu("❯ yes\n❯ no\n"); ok {
 		t.Error("two cursors taken for a menu")
 	}
-	if _, ok := ParseMenu("❯ ─────────\n  ─────────\n"); ok {
+	if _, ok := (Set{}).Menu("❯ ─────────\n  ─────────\n"); ok {
 		t.Error("box rule taken for options")
 	}
 	long := strings.Repeat("x", plainMax+1)
-	if _, ok := ParseMenu("❯ yes\n  " + long + "\n"); ok {
+	if _, ok := (Set{}).Menu("❯ yes\n  " + long + "\n"); ok {
 		t.Error("over-long line taken for an option")
 	}
-	m, ok := ParseMenu("Trust this folder?\n\n❯ No, exit\n  Yes, proceed\n")
+	m, ok := Set{}.Menu("Trust this folder?\n\n❯ No, exit\n  Yes, proceed\n")
 	if !ok || m.Options[1] != "2. Yes, proceed" || m.Question != "Trust this folder?" {
 		t.Fatalf("plain menu: %v %+v", ok, m)
 	}

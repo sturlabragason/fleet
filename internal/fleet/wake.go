@@ -10,7 +10,6 @@ import (
 	"unicode"
 
 	"github.com/sturlabragason/fleet/internal/acphost"
-	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/mail"
 	"github.com/sturlabragason/fleet/internal/status"
@@ -680,11 +679,9 @@ func (f *Fleet) syncBadge(snap *tmux.Snapshot) {
 	}
 }
 
-// setOpt sets a global tmux option, or unsets it for "", and reports a change.
-func (f *Fleet) setOpt(name, want string) bool { return f.setOptIn(nil, name, want) }
-
-// setOptIn is setOpt comparing against snap's value when it carries the
-// option, so only a change runs tmux.
+// setOptIn sets a global tmux option, or unsets it for "", and reports a
+// change. It compares against snap's value when it carries the option, so
+// only a change runs tmux.
 func (f *Fleet) setOptIn(snap *tmux.Snapshot, name, want string) bool {
 	have, ok := snap.Global(name)
 	if !ok {
@@ -700,10 +697,6 @@ func (f *Fleet) setOptIn(snap *tmux.Snapshot, name, want string) bool {
 	}
 	return true
 }
-
-// supPane finds the @role=sup pane in fleet:main and reads it with the
-// admiral profile's status patterns (default copilot).
-func (f *Fleet) supPane() AdmiralView { return f.admiralView(board.Main) }
 
 // boxView is the pane fleet may type a wake into for an inbox: the admiral
 // pane for the admiral, the agent's own pane for a leader (ADR-53). A

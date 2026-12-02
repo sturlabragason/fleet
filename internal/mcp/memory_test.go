@@ -124,7 +124,7 @@ func TestNoteBriefHandoff(t *testing.T) {
 	if *resets != 1 {
 		t.Errorf("resets %d", *resets)
 	}
-	if h, _, ok := supervisor.ReadHandoff(home); !ok || h != "asked user about deploy; waiting" {
+	if h, _, ok := supervisor.ReadHandoffOf(home, supervisor.Main); !ok || h != "asked user about deploy; waiting" {
 		t.Errorf("handoff.md %q", h)
 	}
 	if _, isErr := callText(t, s, "fleet_handoff", map[string]any{}); !isErr || *resets != 1 {

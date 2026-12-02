@@ -51,9 +51,6 @@ func TestAppendPinnedScoped(t *testing.T) {
 			if err != nil || len(got) != 1 || got[0] != c.want {
 				t.Fatalf("got %v %q", err, got)
 			}
-			if w := NoteWriter(got[0]); w != "print" {
-				t.Errorf("writer %q", w)
-			}
 		})
 	}
 }

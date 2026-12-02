@@ -86,16 +86,12 @@ func warnAdmiral(f *fleet.Fleet, warns []string) {
 	}
 }
 
-// admiralMCPArgs wires the fleet MCP server into the admiral per CLI:
+// admiralMCPArgsOf wires the fleet MCP server into the admiral per CLI:
 // copilot-pattern profiles get the lean supervisor flags, claude-pattern
 // ones an --mcp-config with fleet (stdio), no built-in tools (--tools "")
 // and the fleet tools pre-approved (ADR-135). --allowedTools is written with
 // = so the variadic option can't swallow a positional boot prompt after it.
-func admiralMCPArgs(p tools.Profile, exe string) []string {
-	return admiralMCPArgsOf(p, exe, "", supervisor.Main)
-}
-
-// admiralMCPArgsOf wires the fleet MCP server of admiral adm, whose args carry
+// It wires the fleet MCP server of admiral adm, whose args carry
 // --admiral adm (main included), so it never has to guess who it serves
 // (DESIGN §6.12). Claude gets the config inline. Copilot reads the workspace
 // .mcp.json of the dir it starts in: main keeps the shared supervisor/.mcp.json
@@ -305,15 +301,10 @@ func profileList(f *fleet.Fleet, cur string) string {
 	return b.String()
 }
 
-// swapAdmiral moves the admiral to profile name (DESIGN §6.10): a resume
+// swapAdmiralOf moves admiral adm to profile name (DESIGN §6.10): a resume
 // restart for the same profile, else a handoff and a fresh session. If the
 // new admiral dies within the start wait, the old one is restored and
 // session.json and the last choice stay as they were.
-func swapAdmiral(f *fleet.Fleet, name string) (string, error) {
-	return swapAdmiralOf(f, supervisor.Main, name)
-}
-
-// swapAdmiralOf is swapAdmiral for admiral adm.
 func swapAdmiralOf(f *fleet.Fleet, adm, name string) (string, error) {
 	log := logx.For("admiral")
 	d := holdForDraft(f, adm)
@@ -398,13 +389,9 @@ func swapAdmiralOf(f *fleet.Fleet, adm, name string) (string, error) {
 // swapPrefix starts every automatic swap handoff.
 const swapPrefix = "Admiral profile swap at"
 
-// keptHandoff returns the handoff the old admiral wrote during its run, if
+// keptHandoffOf returns the handoff the old admiral adm wrote during its run, if
 // any. An automatic swap handoff (a failed earlier swap) is not kept: the pane
 // tail is fresher.
-func keptHandoff(f *fleet.Fleet, old supervisor.Session) string {
-	return keptHandoffOf(f, supervisor.Main, old)
-}
-
 func keptHandoffOf(f *fleet.Fleet, adm string, old supervisor.Session) string {
 	h, at, ok := supervisor.ReadHandoffOf(f.Home, adm)
 	if !ok || old.Started.IsZero() || at.Before(old.Started) || strings.HasPrefix(h, swapPrefix) {

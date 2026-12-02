@@ -105,13 +105,6 @@ func Newer(a, b string) bool {
 	return false
 }
 
-// Eligible says whether this binary may upgrade itself, and why not. Only a
-// release build (main.channel = "release" and a vX.Y.Z tag) does: a make
-// build, a go install or a dirty tree is the user's own and is left alone.
-func Eligible(version, channel string) (bool, string) {
-	return EligibleFor(version, channel, "")
-}
-
 // EligibleFor says whether this binary may upgrade itself with an optional
 // local build_command. Either a release build (main.channel = "release") or a
 // build with build_command configured is eligible, provided version parses as

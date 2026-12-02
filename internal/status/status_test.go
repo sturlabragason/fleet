@@ -88,7 +88,7 @@ func TestMenu(t *testing.T) {
 	if _, ok := cp.Menu("  1. first step   ┃\n  2. second   ┃\n ❯ \n"); ok {
 		t.Error("transcript list taken for a menu")
 	}
-	if _, ok := ParseMenu("1. a\n2. b\n"); ok {
+	if _, ok := (Set{}).Menu("1. a\n2. b\n"); ok {
 		t.Error("list without cursor taken for a menu")
 	}
 	if got := Cut("abcdef", 4); got != "abc…" {

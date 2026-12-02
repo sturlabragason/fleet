@@ -33,9 +33,6 @@ func TestTailAndLastSessionAcrossBlocks(t *testing.T) {
 	if n := len(Tail(path, 1000)); n != 203 {
 		t.Fatalf("Tail(all) = %d entries", n)
 	}
-	if got := LastLine(path); got != "last words" {
-		t.Fatalf("LastLine = %q", got)
-	}
 	tx, _ = openTranscript(path)
 	_ = tx.add(Entry{Kind: KindTool, Title: "Run ls"})
 	tx.close()

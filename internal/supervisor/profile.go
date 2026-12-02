@@ -23,10 +23,7 @@ func LoadChoiceOf(home, name string) string {
 	return strings.TrimSpace(line)
 }
 
-// SaveChoice persists the admiral profile choice as one line.
-func SaveChoice(home, profile string) error { return SaveChoiceOf(home, Main, profile) }
-
-// SaveChoiceOf is SaveChoice for one admiral.
+// SaveChoiceOf persists one admiral's profile choice as one line.
 func SaveChoiceOf(home, name, profile string) error {
 	if _, err := mkdirOf(home, name); err != nil {
 		return err

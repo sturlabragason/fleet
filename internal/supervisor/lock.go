@@ -7,11 +7,9 @@ import (
 	"github.com/sturlabragason/fleet/internal/sysx"
 )
 
-// Lock takes an exclusive lock on admiral/reset.lock so concurrent resets
-// (M-R, overview R, fleet_handoff) run one at a time. Call unlock when done.
-func Lock(home string) (unlock func(), err error) { return LockOf(home, Main) }
-
-// LockOf is Lock for one admiral (admirals/<name>/reset.lock).
+// LockOf takes an exclusive lock on one admiral's reset.lock so concurrent
+// resets (M-R, overview R, fleet_handoff) run one at a time. Call unlock when
+// done.
 func LockOf(home, name string) (unlock func(), err error) { return lockOf(home, name, 0) }
 
 // TryLockOf is LockOf that fails at once when another process holds it.

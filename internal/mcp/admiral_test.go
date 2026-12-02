@@ -26,7 +26,7 @@ func TestAdmiralProfileTool(t *testing.T) {
 	if len(swapped) != 1 || swapped[0] != "copilot" {
 		t.Errorf("SwapProfile calls: %v", swapped)
 	}
-	if h, _, _ := supervisor.ReadHandoff(s.F.Home); !strings.Contains(h, "user wants claude next") {
+	if h, _, _ := supervisor.ReadHandoffOf(s.F.Home, supervisor.Main); !strings.Contains(h, "user wants claude next") {
 		t.Errorf("handoff %q", h)
 	}
 }
