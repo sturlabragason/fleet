@@ -38,6 +38,13 @@ ok "c takes the lock of gone agent a" at "$d" acquire c
 sed -i 's/^host=.*/host=elsewhere/' "$(git -C "$d" rev-parse --path-format=absolute --git-common-dir)/fleet-release.lock"
 printf '' >"$tmp/live"
 no "a lock from another host is not taken as gone" at "$d" acquire a
+lockf="$(git -C "$d" rev-parse --path-format=absolute --git-common-dir)/fleet-release.lock"
+rm -f "$lockf"
+ok "x acquires watching this shell" env FLEET_RELEASE_LOCK_PID=$$ bash -c "cd '$d' && '$script' acquire x"
+no "a gone agent's lock is kept while its watched process runs" at "$d" acquire a
+sed -i 's/^watch=.*/watch=999999999/' "$lockf"
+printf 'x\n' >"$tmp/live"
+ok "a lock whose watched process died is gone, though its agent lives" at "$d" acquire a
 
 # Hand-off: b leaves its commit for the holder, who sees it until origin/main has it.
 rm -f "$(git -C "$d" rev-parse --path-format=absolute --git-common-dir)/fleet-release.lock"

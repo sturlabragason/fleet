@@ -210,9 +210,5 @@ func capturedCheck(ctx context.Context, dir, cmdline string) error {
 	if err == nil {
 		return nil
 	}
-	lines := strings.Split(strings.TrimRight(out.String(), "\n"), "\n")
-	if len(lines) > queueTail {
-		lines = lines[len(lines)-queueTail:]
-	}
-	return errors.Join(fmt.Errorf("check failed: %w", err), errors.New(strings.Join(lines, "\n")))
+	return errors.Join(fmt.Errorf("check failed: %w", err), errors.New(tailLines(out.String(), queueTail)))
 }

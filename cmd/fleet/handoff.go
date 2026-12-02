@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/companion"
@@ -32,7 +31,9 @@ func mergeHandoff(ctx context.Context, name string) error {
 	head, pushed := worktree.Pushed(h.Dir, h.Branch)
 	switch {
 	case worktree.Merged(h.Dir, h.Head):
-		f.HandoffMerged(name, fmt.Sprintf("[fleet] %s is already in local main.", h.Branch))
+		if g := f.HandoffMerged(name, fmt.Sprintf("[fleet] %s is already in local main.", h.Branch)); g != "" {
+			publishBatch(ctx, f, name, h.Dir, g)
+		}
 		return nil
 	case !pushed || head != h.Head:
 		f.HandoffBack(name, h.Branch+" moved after the handoff (new commits, or not pushed as it is)", "")
@@ -71,7 +72,9 @@ func mergeHandoff(ctx context.Context, name string) error {
 		if _, derr := worktree.DeleteMergedRemote(h.Dir, h.Branch); derr != nil {
 			text += " Its remote branch was not deleted: " + derr.Error() + "."
 		}
-		f.HandoffMerged(name, text)
+		if g := f.HandoffMerged(name, text); g != "" {
+			publishBatch(ctx, f, name, h.Dir, g)
+		}
 	case res != nil && len(res.Ejected) > 0:
 		f.HandoffBack(name, "CI was green but the merge stopped: "+res.Ejected[0].Reason, "")
 	default: // main moved or is dirty: the next poll tries again
@@ -101,9 +104,5 @@ func failedLog(ctx context.Context, gh companion.Tool, dir string, id int64) str
 	if err != nil {
 		return "(failed log unreadable: " + err.Error() + "; see `gh run view " + run + " --log-failed`)"
 	}
-	lines := strings.Split(strings.TrimRight(string(out), "\n"), "\n")
-	if len(lines) > queueTail {
-		lines = lines[len(lines)-queueTail:]
-	}
-	return strings.Join(lines, "\n")
+	return tailLines(string(out), queueTail)
 }

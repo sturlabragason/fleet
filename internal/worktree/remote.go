@@ -13,6 +13,22 @@ const Remote = "origin"
 // remoteTimeout bounds one network git call (fetch, push) on a branch sweep.
 const remoteTimeout = 20 * time.Second
 
+// BaseTip is the repo's base branch (main or master) and its local head.
+func BaseTip(dir string) (base, tip string, err error) {
+	if base = baseBranch(dir); base == "" {
+		return "", "", fmt.Errorf("%s: no main or master branch", dir)
+	}
+	tip, err = revParse(dir, base)
+	return base, tip, err
+}
+
+// PushBase pushes rev to base on Remote as a fast-forward: never forced, and
+// the repo's pre-push hook runs (ADR-276).
+func PushBase(ctx context.Context, dir, base, rev string) error {
+	_, err := gitCtx(ctx, dir, "push", "--quiet", Remote, rev+":refs/heads/"+base)
+	return err
+}
+
 // RemoteBranch is one fleet/ branch on the remote (`fleet branches`, ADR-87).
 type RemoteBranch struct {
 	Branch   string `json:"branch"` // fleet/<name>, without the remote

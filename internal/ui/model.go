@@ -34,6 +34,7 @@ type Model struct {
 	rowOff    int                  // first row line shown in tier mode
 	unfold    bool                 // idle agents shown instead of behind the fold chip
 	queuePos  map[string]int       // queued agent -> 1-based start position
+	ciWait    map[string]bool      // agents whose handed-off branch waits on CI (ADR-267)
 	onWall    map[string]bool
 	pinned    map[string]bool
 	teams     map[string]team.Info
@@ -76,6 +77,7 @@ type agentsMsg struct {
 	reports int
 	offline time.Time
 	threads []fleet.ThreadRef
+	ciWait  map[string]bool
 	adms    []AdmiralInfo
 	badgeBy string
 	ext     []any // extPoll's result
@@ -159,7 +161,11 @@ func (m *Model) poll() tea.Cmd {
 		if tb, ok := be.(ThreadsBackend); ok {
 			ths = tb.Threads()
 		}
-		return agentsMsg{events: tail.next(), ext: extPoll(be), offline: off, threads: ths, adms: adms, badgeBy: by, agents: as, onWall: be.OnWall(), pinned: be.Pinned(), teams: be.Teams(), target: be.Target(), supCtx: [2]string{l, c}, reports: be.Reports(), err: err}
+		var ci map[string]bool
+		if cb, ok := be.(CIWaitBackend); ok {
+			ci = cb.CIWait()
+		}
+		return agentsMsg{ciWait: ci, events: tail.next(), ext: extPoll(be), offline: off, threads: ths, adms: adms, badgeBy: by, agents: as, onWall: be.OnWall(), pinned: be.Pinned(), teams: be.Teams(), target: be.Target(), supCtx: [2]string{l, c}, reports: be.Reports(), err: err}
 	}
 }
 
@@ -223,6 +229,7 @@ func (m *Model) Update(msg tea.Msg) (_ tea.Model, cmd tea.Cmd) {
 		m.reports = msg.reports
 		m.offline = msg.offline
 		m.threads = msg.threads
+		m.ciWait = msg.ciWait
 		m.adms, m.badgeBy = msg.adms, msg.badgeBy
 		extApply(m, msg.ext)
 		m.setAgents(msg.agents) // tiers need the wall and teams

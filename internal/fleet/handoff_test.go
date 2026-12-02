@@ -91,3 +91,46 @@ func TestHandoffBackForClosedAgentBlocks(t *testing.T) {
 		t.Fatalf("report %q told %q", got, *told)
 	}
 }
+
+// ADR-276: the repo's last handoff to land hands the card's publish grant
+// back to the caller, and its report says fleet publishes; while another
+// handoff in the repo waits, or with no grant, it stays with the admiral.
+func TestHandoffMergedPublishesLastOfBatch(t *testing.T) {
+	for _, tc := range []struct {
+		name, grant, other, want, says string
+	}{
+		{"last, may release", PublishRelease, "", PublishRelease, "pushes main and releases the batch"},
+		{"last, may push", PublishPush, "", PublishPush, "fleet now pushes main itself"},
+		{"last, no grant", "", "", "", "push and release it as its may allows"},
+		{"another waits", PublishRelease, "w2", "", "Still waiting on CI here: w2."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f, dir, _, _ := gateFleet(t, "pro")
+			f.Store.Update(func(b *board.Board) error {
+				setHandoff(b, "w", &board.Handoff{Branch: "fleet/wh", Dir: dir, Since: time.Now(), Publish: tc.grant})
+				if tc.other != "" {
+					setHandoff(b, tc.other, &board.Handoff{Branch: "fleet/w2", Dir: dir, Since: time.Now()})
+				}
+				return nil
+			})
+			if got := f.HandoffMerged("w", "[fleet] merged."); got != tc.want {
+				t.Errorf("grant %q, want %q", got, tc.want)
+			}
+			if got := lastReport(t, f); !strings.HasPrefix(got, "done: ") || !strings.Contains(got, tc.says) {
+				t.Errorf("report %q, want it to say %q", got, tc.says)
+			}
+		})
+	}
+}
+
+func TestPublishGrant(t *testing.T) {
+	for may, want := range map[string]string{"merge-local": "", "merge-local push-main": PublishPush, "Release push-main": PublishRelease} {
+		a := &board.Agent{Card: &board.Card{May: strings.Fields(may)}}
+		if got := publishGrant(a); got != want {
+			t.Errorf("may %q: %q, want %q", may, got, want)
+		}
+	}
+	if got := publishGrant(&board.Agent{}); got != "" {
+		t.Errorf("no card: %q", got)
+	}
+}

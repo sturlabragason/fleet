@@ -835,3 +835,18 @@ func TestRemoteBadgeOnTile(t *testing.T) {
 		t.Error("a local agent has a badge")
 	}
 }
+
+// An agent whose pushed branch fleet watches CI for says so on its tile
+// (ADR-267), and only that agent.
+func TestTileCIWaitMark(t *testing.T) {
+	zone.NewGlobal()
+	m := New(&fakeBE{}, "")
+	m.Update(tea.WindowSizeMsg{Width: 160, Height: 9})
+	m.ciWait = map[string]bool{"c1": true}
+	for name, want := range map[string]bool{"c1": true, "c2": false} {
+		a := &board.Agent{Name: name, Profile: "copilot", Status: "idle"}
+		if got := strings.Contains(ansi.Strip(m.tile(a, m.cfg.TileW)), "ci-wait"); got != want {
+			t.Errorf("%s: ci-wait shown %v, want %v", name, got, want)
+		}
+	}
+}
