@@ -39,8 +39,8 @@ func (f *Fleet) TipSignals(now time.Time) tips.Signals {
 		if st := a.Shown(); (st == "error" || st == "stuck") && s.Broken == "" {
 			s.Broken = a.Name
 		}
-		if !a.RecycleTold.IsZero() && now.Sub(a.RecycleTold) < time.Hour {
-			s.Recycled = true
+		if s.Agent == "" {
+			s.Agent = a.Name
 		}
 	}
 	if s.OpenAsks > 0 {

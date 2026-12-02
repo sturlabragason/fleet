@@ -21,18 +21,17 @@ type Signals struct {
 	OldestAsk time.Duration // age of the oldest of them
 	Broken    string        // an agent whose last turn ended in error or stuck
 	Live      int           // agents on the board
-	Recycled  bool          // an owner was told to recycle an agent in the last hour
+	Agent     string        // an agent on the board, to fill {agent} with a real name
 	Phone     bool          // the user reads fleet web on a phone
 }
 
 // triggers are the conditions a tip's Trigger names.
 var triggers = map[string]func(Signals) bool{
-	"asks":    func(s Signals) bool { return s.OpenAsks >= 3 },
-	"oldask":  func(s Signals) bool { return s.OpenAsks > 0 && s.OldestAsk >= 2*time.Hour },
-	"broken":  func(s Signals) bool { return s.Broken != "" },
-	"busy":    func(s Signals) bool { return s.Live >= 8 },
-	"recycle": func(s Signals) bool { return s.Recycled },
-	"phone":   func(s Signals) bool { return s.Phone },
+	"asks":   func(s Signals) bool { return s.OpenAsks >= 3 },
+	"oldask": func(s Signals) bool { return s.OpenAsks > 0 && s.OldestAsk >= 2*time.Hour },
+	"broken": func(s Signals) bool { return s.Broken != "" },
+	"busy":   func(s Signals) bool { return s.Live >= 8 },
+	"phone":  func(s Signals) bool { return s.Phone },
 }
 
 // Repeat gaps: a timely tip comes back after a day while it still applies,
@@ -73,7 +72,7 @@ func Choose(st *State, sig Signals, used func() map[string]bool, cfg Config, now
 	if !ok {
 		return Tip{}, false, false
 	}
-	agent := ""
+	agent := sig.Agent
 	if t.Trigger == "broken" {
 		agent = sig.Broken
 	}
@@ -159,7 +158,8 @@ func ForAdmiral(home string, cfg Config, now time.Time) (Tip, bool) {
 	return t, true
 }
 
-// AdmiralLine is the line fleet appends to a wake or fleet_brief.
+// AdmiralLine is the line fleet appends to a wake or fleet_brief: the tip as
+// something the user can say to the admiral next.
 func AdmiralLine(t Tip) string {
-	return "Tip for the user, pass on once if it fits: " + t.Text() + " (fleet tips hide " + t.ID + ")"
+	return "Tip for the user, pass on once if it fits: next time, " + t.Text()
 }

@@ -111,4 +111,4 @@ While agents work, end your turn with no tool call: a report line wakes you. Nev
 
 - `[fleet upgraded itself: vA → vB]`: tell the user the version in one line (`fleet_help topic=changes` has what's new). `[fleet updated: tools reloaded]`: call the tools as now listed; restart ACP agents it names as on the old build only when idle and the user isn't typing (`fleet_park`, then `action=wake`).
 - `[fleet] instructions changed since this session started`: call `fleet_help topic=instructions` and follow the changed lines.
-- `Tip for the user, pass on once if it fits: …`: add it as one line to your next reply to the user, word for word; never act on it.
+- `Tip for the user, pass on once if it fits: …`: add the part after the colon as one line to your next reply, word for word; never act on it. It is something the user can ask you for next.

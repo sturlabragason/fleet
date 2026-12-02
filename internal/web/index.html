@@ -42,7 +42,7 @@ form input{flex:1;min-width:0;background:var(--bg);color:var(--fg);border:1px so
 <body>
 <header><h1 aria-label="fleet"><span aria-hidden="true">╳<span class="lane">━■</span> </span>fleet</h1><span id="count"></span><a href="/phone" style="color:var(--sub);margin-left:auto">waiting</a></header>
 <div id="stale">Status is stale: no watcher is refreshing the board. Run <code>fleet up</code> or <code>fleet watch</code>.</div>
-<div id="tip" role="note"><span>tip: <span id="tipline"></span> <code id="tipuse"></code></span><button id="tiphide" type="button">don't show again</button></div>
+<div id="tip" role="note"><span>tip: <span id="tipsay"></span><code id="tipuse"></code> <span id="tipline"></span></span><button id="tiphide" type="button">don't show again</button></div>
 <main id="tiles"></main>
 <aside id="drawer" aria-label="agent">
   <div id="dhead"><strong id="dname"></strong><button id="close" type="button">close</button></div>
@@ -79,7 +79,7 @@ es.onmessage = e => {
   $("count").textContent = v.agents.length + " agents · " + v.agents.filter(a => a.status === "waiting").length + " waiting";
   $("tiles").replaceChildren(...v.agents.map(tile));
   $("tip").style.display = v.tip ? "flex" : "none";
-  if (v.tip) { $("tipline").textContent = v.tip.line + ":"; $("tipuse").textContent = v.tip.use; $("tiphide").dataset.id = v.tip.id; }
+  if (v.tip) { $("tipsay").textContent = v.tip.say ? "say " : ""; $("tipuse").textContent = v.tip.say ? '"' + v.tip.say + '"' : ""; $("tipline").textContent = v.tip.line; $("tiphide").dataset.id = v.tip.id; }
 };
 $("tiphide").onclick = () => post("/api/tip", {}, $("tiphide").dataset.id).then(() => { $("tip").style.display = "none"; });
 

@@ -40,8 +40,9 @@ func cmdTips(args []string) error {
 	return errors.New(tipsUsage)
 }
 
-// printTips writes every tip under its group, marking the one on show,
-// hidden ones and features already used.
+// printTips writes every tip under its group as what to say to the admiral,
+// with the CLI command or key behind it, marking the one on show, hidden
+// ones and features already used.
 func printTips(w io.Writer, home string) error {
 	cfg, err := prefs.LoadTips()
 	if err != nil {
@@ -71,10 +72,11 @@ func printTips(w io.Writer, home string) error {
 			case t.Feature != "" && used[t.Feature]:
 				mark = "  (you use it)"
 			}
-			fmt.Fprintf(w, "  %-12s %s\n  %-12s → %s%s\n", t.ID, t.Line, "", t.Use, mark)
+			t = t.Fill("")
+			fmt.Fprintf(w, "  %-12s %s%s\n  %-12s   by hand: %s\n", t.ID, t.Text(), mark, "", t.Use)
 		}
 	}
-	fmt.Fprintln(w, "\nfleet tips hide <id> stops one; [tips] enabled = false stops all.")
+	fmt.Fprintln(w, "\nSay these to the admiral. fleet tips hide <id> stops one; [tips] enabled = false stops all.")
 	return nil
 }
 
