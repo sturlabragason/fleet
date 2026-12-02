@@ -381,12 +381,13 @@ func TestResolveLayersOntoEveryLevel(t *testing.T) {
 }
 
 // Heavy checks run in CI on the agent's pushed branch (ADR-69, ADR-149): pro
-// and standard push only their own fleet/ branch and test locally by package
-// only when CI can't.
+// and standard push only their own fleet/ branch, hand it to fleet's CI merge
+// instead of waiting on CI (ADR-267), and test locally by package only when
+// CI can't.
 func TestProAndStandardPushOnlyTheirBranch(t *testing.T) {
 	for _, l := range []Level{Pro, Standard} {
 		txt := Text(l)
-		for _, want := range []string{"git push -u origin fleet/<name>", "never push main", "run the changed packages' tests", "gh run watch"} {
+		for _, want := range []string{"git push -u origin fleet/<name>", "never push main", "run the changed packages' tests", "fleet merges on green CI"} {
 			if !strings.Contains(strings.ToLower(txt), strings.ToLower(want)) {
 				t.Errorf("%s playbook lost %q", l, want)
 			}

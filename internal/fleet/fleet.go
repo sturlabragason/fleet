@@ -72,6 +72,9 @@ type Fleet struct {
 	// CloseLater schedules closing an agent after its report returns; nil =
 	// tmux run-shell (tests replace it).
 	CloseLater func(name string) error
+	// RunHandoff starts one CI poll of an agent's handoff (ADR-267); nil =
+	// `fleet merge --handoff` through tmux run-shell (tests replace it).
+	RunHandoff func(name string) error
 	// Tell delivers fleet's own reply to an agent, such as a refused done
 	// (ADR-160); nil = Queue (tests replace it).
 	Tell func(name, text string) error

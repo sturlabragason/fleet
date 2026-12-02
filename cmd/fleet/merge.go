@@ -35,8 +35,12 @@ func cmdMerge(args []string) error {
 		worktree.RepoConfigFile+", else "+worktree.DefaultMergeCheck+"; empty skips)")
 	retries := fs.Int("retries", 3, "attempts when main moves during the run")
 	queue := fs.Bool("queue", false, "land several branches in one checked batch, bisecting a red one (ADR-206)")
+	handoff := fs.String("handoff", "", "poll CI once for this agent's handed-off branch and merge it on green (ADR-267; fleet runs it)")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if *handoff != "" {
+		return mergeHandoff(context.Background(), *handoff)
 	}
 	cfg, err := repoConfig(*dir)
 	if err != nil {

@@ -207,6 +207,7 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 		if !off { // wakes, closes and hints wait for the network (ADR-110)
 			f.deliverWake(leadersOf(out), snap)
 			f.sweepDone(out, now)
+			f.sweepHandoffs(now) // CI polls need the network too
 			f.checkRecycle(out, now)
 			f.resurface(out, now)
 			f.watchPages(now)

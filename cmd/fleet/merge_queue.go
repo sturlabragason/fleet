@@ -46,32 +46,41 @@ func mergeQueue(ctx context.Context, dir string, branches []string, check string
 		fmt.Println("fleet merge: no ready branches to queue")
 		return nil
 	}
+	res, err := runQueue(ctx, top, items, check, cfg)
+	if res != nil {
+		printQueueResult(res)
+	}
+	if err != nil {
+		return fail(err)
+	}
+	if len(res.Ejected) > 0 {
+		return exitCode(1)
+	}
+	return nil
+}
+
+// runQueue lands items on main with the queue (ADR-206), records each merge
+// and rebuilds the code graph when anything landed.
+func runQueue(ctx context.Context, top string, items []worktree.QueueItem, check string, cfg worktree.RepoConfig) (*worktree.QueueResult, error) {
 	opts := worktree.QueueOptions{Dir: top, Items: items, AppendOnly: cfg.AppendOnly, Ignore: resultFiles(),
 		Log: func(s string) { fmt.Fprintln(os.Stderr, "fleet merge:", s) }}
 	if strings.TrimSpace(check) != "" {
 		if err := checkRunnable(top, check); err != nil {
-			return fail(err)
+			return nil, err
 		}
 		opts.Check = func(d string) error { return capturedCheck(ctx, d, check) }
 	}
 	opts.Check = withADRIndexCheck(opts.Check)
 	res, err := worktree.Queue(opts)
 	if res != nil {
-		printQueueResult(res)
 		for _, b := range res.Merged {
 			recordMerge(b)
 		}
+		if len(res.Merged) > 0 {
+			rebuildGraph(res.BaseDir)
+		}
 	}
-	if err != nil {
-		return fail(err)
-	}
-	if len(res.Merged) > 0 {
-		rebuildGraph(res.BaseDir)
-	}
-	if len(res.Ejected) > 0 {
-		return exitCode(1)
-	}
-	return nil
+	return res, err
 }
 
 // readyBranches are the local fleet/ branches not yet on main, pushed as they
@@ -104,15 +113,22 @@ func readyBranches(ctx context.Context, top string) (ready, skipped []string, er
 
 // ciVerdict is "" when every CI run on head finished green, else why not.
 func ciVerdict(ctx context.Context, gh companion.Tool, dir, branch, head string) string {
+	why, _ := ciState(ctx, gh, dir, branch, head)
+	return why
+}
+
+// ciState is ciVerdict with the id of the first failed run, 0 when none failed.
+func ciState(ctx context.Context, gh companion.Tool, dir, branch, head string) (why string, failed int64) {
 	var runs []struct {
+		ID         int64  `json:"databaseId"`
 		HeadSha    string `json:"headSha"`
 		Status     string `json:"status"`
 		Conclusion string `json:"conclusion"`
 	}
 	err := gh.JSON(ctx, companion.Opts{Dir: dir, Timeout: 30 * time.Second}, &runs,
-		"run", "list", "--branch", branch, "--limit", "20", "--json", "headSha,status,conclusion")
+		"run", "list", "--branch", branch, "--limit", "20", "--json", "databaseId,headSha,status,conclusion")
 	if err != nil {
-		return "CI status unreadable: " + err.Error()
+		return ciUnreadable + err.Error(), 0
 	}
 	seen := 0
 	for _, r := range runs {
@@ -122,16 +138,22 @@ func ciVerdict(ctx context.Context, gh companion.Tool, dir, branch, head string)
 		seen++
 		switch {
 		case r.Status != "completed":
-			return "CI still running on its head"
+			return ciRunning, 0
 		case r.Conclusion != "success" && r.Conclusion != "skipped" && r.Conclusion != "neutral":
-			return "CI " + r.Conclusion + " on its head"
+			return "CI " + r.Conclusion + " on its head", r.ID
 		}
 	}
 	if seen == 0 {
-		return "no CI run on its head"
+		return ciNoRun, 0
 	}
-	return ""
+	return "", 0
 }
+
+const (
+	ciUnreadable = "CI status unreadable: "
+	ciRunning    = "CI still running on its head"
+	ciNoRun      = "no CI run on its head"
+)
 
 func printQueuePlan(items []worktree.QueueItem, skipped []string, check string, asJSON bool) error {
 	if asJSON {

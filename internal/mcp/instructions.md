@@ -86,6 +86,7 @@ Time matters here: do not spend time that can be avoided, and the earlier a corr
 - One owner per area. Agents whose work overlaps must be able to message each other: if `fleet_mail action=access` says they can't, ask the user before putting them in one team or granting the pair. Name one coordinator. Merge order comes from branch state (`fleet touching`), not from the coordinator's reply; a coordinator breaks ties only.
 - Put everything for an idle agent in one `fleet_send`, and let `fleet_wait` run at its default.
 - Dependent tasks or a cross-vendor review: `fleet_spawn` with `plan`; `fleet_status plan=NAME` shows it.
+- A done with "handed to CI merge" needs nothing from you: fleet merges it on green CI and reports `done` with whether the repo's batch is complete (then push and release per its `may`); a red run goes back to the agent, and "CI handoff gave up" comes to you as blocked (ADR-267).
 - Small batches: one reviewable change per agent; finish and merge before spawning more. Assign one ADR number per agent in the spawn prompt before the batch starts; otherwise they collide.
 - Keep a RAID log with `fleet_note`, one line each: `risk:`, `assumption:`, `issue:` or `decision:`, from reports as they come.
 

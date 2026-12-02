@@ -37,10 +37,7 @@ func Candidates(dir string) ([]Candidate, error) {
 			continue
 		}
 		c := Candidate{Branch: f[0], Head: f[1]}
-		if len(f) == 3 {
-			up, err := revParse(dir, f[2])
-			c.Pushed = err == nil && up == c.Head
-		}
+		c.Pushed = len(f) == 3 && pushedAt(dir, c.Head, f[2])
 		cs = append(cs, c)
 	}
 	heads := make([]string, len(cs))
@@ -51,6 +48,21 @@ func Candidates(dir string) ([]Candidate, error) {
 		cs[i].Merged = m
 	}
 	return cs, nil
+}
+
+// Pushed is branch's head commit when its remote-tracking ref is at that
+// same commit, the test Candidates uses (ADR-267).
+func Pushed(dir, branch string) (head string, ok bool) {
+	out, err := git(dir, "for-each-ref", "--format=%(objectname) %(upstream)", "refs/heads/"+branch)
+	if f := strings.Fields(out); err == nil && len(f) == 2 && pushedAt(dir, f[0], f[1]) {
+		return f[0], true
+	}
+	return "", false
+}
+
+func pushedAt(dir, head, upstream string) bool {
+	up, err := revParse(dir, upstream)
+	return err == nil && up == head
 }
 
 // OrderQueue reads each branch's head and changed-file count against the base

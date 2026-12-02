@@ -54,10 +54,15 @@ func (f *Fleet) Report(me, state, summary string) (note string, err error) {
 	}
 	reply := ""
 	var left []todo.Item
+	var handoff *board.Handoff
 	if state == "done" {
 		left = f.queueClose(me, summary)
-		if g := f.doneGate(me, summary, left); g.state != "" {
+		g := f.doneGate(me, summary, left)
+		if g.state != "" {
 			state, summary, reply = g.state, g.summary, g.reply
+		}
+		if handoff = g.handoff; handoff != nil {
+			summary += "\n" + HandoffNote(handoff)
 		}
 	}
 	// A squad member reports to its leader, everyone else to the admiral
@@ -71,6 +76,7 @@ func (f *Fleet) Report(me, state, summary string) (note string, err error) {
 	err = f.Store.Update(func(b *board.Board) error {
 		if a, ok := b.Agents[me]; ok {
 			a.Report = &board.Report{State: state, Summary: sum, At: time.Now()}
+			setHandoff(b, me, handoff) // any later report replaces a pending one
 			if hasProg {
 				a.SetProgress(prog)
 			}

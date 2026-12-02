@@ -31,6 +31,7 @@ func Refused(note string) bool { return strings.HasPrefix(note, DoneRefused) }
 // and reply, when set, goes back to the agent.
 type gateVerdict struct {
 	state, summary, reply string
+	handoff               *board.Handoff // set: a done let through as a CI handoff (ADR-267)
 }
 
 // doneGate checks a done report against the agent's own work (ADR-160)
@@ -58,6 +59,12 @@ func (f *Fleet) doneGate(me, summary string, left []todo.Item) gateVerdict {
 	uncommitted := strings.Contains(reason, "uncommitted changes")
 	if reviewOnly(a) && !uncommitted {
 		reason = "" // its committed branch waits for the user's review, not a merge
+	}
+	if h := handoffFor(a, reason, merge, time.Now()); h != nil {
+		if a.DoneBounces > 0 {
+			f.resetBounces(me)
+		}
+		return gateVerdict{handoff: h}
 	}
 	switch {
 	case reason != "" && !merge && !uncommitted:

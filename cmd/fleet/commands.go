@@ -350,6 +350,9 @@ var usage = `usage:
                                             scratch worktree, check once, fast-forward local main;
                                             a red batch is bisected to the failing branch, which is
                                             reported with its output while the rest land (ADR-206)
+  fleet merge --handoff AGENT               one CI poll of the branch AGENT handed over with its
+                                            done report: merge on green, send red back (ADR-267;
+                                            fleet runs it once a minute)
   fleet profiles                            list tool profiles (~/.fleet/tools.toml)
   fleet profiles registry [--json]          list the ACP registry's agents (FLEET_ACP_REGISTRY overrides its URL)
   fleet profiles registry add [--as NAME] <id>

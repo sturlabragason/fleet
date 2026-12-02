@@ -457,6 +457,9 @@ type Board struct {
 	// it maintains have its shape, so a newer reader can tell and migrate.
 	Schema int               `json:"schema"`
 	Agents map[string]*Agent `json:"agents"`
+	// Handoffs are the pushed branches fleet merges on green CI, by agent
+	// name (ADR-267). Board-level, so a handoff outlives its agent's close.
+	Handoffs map[string]*Handoff `json:"handoffs,omitempty"`
 	// LegacyClosed is the "closed" key of a board.json written before
 	// ADR-113, or by an older build still running. The records now live in
 	// closed.json (see closed.go); the next Update moves these there. Use
