@@ -84,7 +84,7 @@ complete, and it also pushes every integration command towards becoming a tool.
 ## 2. Problems
 
 **P1. The tool family is inferred from other fields.** `Profile.Patterns` names a status
-pattern set, but code reads it as "which tool is this": `cmd/fleet/up.go:79`, `:89`, `:128`,
+pattern set, but code reads it as "which tool is this": `cmd/fleet/admiral_launch.go:62`, `:72`, `:126`,
 `cmd/fleet/admiral_profile.go:111-114`, `:168`, `internal/fleet/info.go:227` and
 `internal/spend/cache.go:159`. `internal/fleet/acp.go:212` compares the command's base name
 instead, and `internal/tools/plugin.go:108` reads `ACPMeta`. A user profile for a new tool that
