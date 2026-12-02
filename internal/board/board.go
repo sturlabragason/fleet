@@ -72,6 +72,10 @@ type Agent struct {
 	// NoWorktree keeps a queued agent's opt-out, so the drain starts it the
 	// way the spawn asked (DESIGN §4).
 	NoWorktree bool `json:"no_worktree,omitempty"`
+	// Errand: the spawn named effort light with no worktree, so the agent
+	// queues and counts in the max_errands lane (ADR-263). A spawn that
+	// only defaulted to light is not one.
+	Errand bool `json:"errand,omitempty"`
 	// QueueRank is a queued agent's place after a queue move (ADR-269):
 	// lower starts first. 0 sorts it by Created, after every moved agent.
 	QueueRank int64 `json:"queue_rank,omitempty"`

@@ -31,6 +31,9 @@ type Role struct {
 	// Admiral owns the agent: the admiral that spawned it ("" = main,
 	// DESIGN §6.12). A squad member takes its leader's.
 	Admiral string
+	// Errand: the spawn named effort light with no worktree, so it runs
+	// in the errand lane (ADR-263).
+	Errand bool
 }
 
 // SquadTeam is the team name a leader's squad is mirrored into: the

@@ -249,7 +249,7 @@ func TestErrandLane(t *testing.T) {
 	now := time.Now()
 	put := func(name, st, effort string, noWT bool, at time.Time) {
 		f.Store.Update(func(b *board.Board) error {
-			b.Agents[name] = &board.Agent{Name: name, Profile: "cat", Status: st, Effort: effort, NoWorktree: noWT, Created: at, StatusSince: at}
+			b.Agents[name] = &board.Agent{Name: name, Profile: "cat", Status: st, Effort: effort, NoWorktree: noWT, Errand: effort == "light" && noWT, Created: at, StatusSince: at}
 			return nil
 		})
 	}
@@ -262,14 +262,14 @@ func TestErrandLane(t *testing.T) {
 		{"w1", "standard", false, true}, // only light is an errand
 		{"l1", "light", true, true},     // a worktree makes it work
 	} {
-		a, err := f.enqueue(c.name, "cat", t.TempDir(), "", c.wt, nil, Role{}, c.effort, "tmux", "")
+		a, err := f.enqueue(c.name, "cat", t.TempDir(), "", c.wt, nil, Role{Errand: c.effort == "light" && !c.wt}, c.effort, "tmux", "")
 		if err != nil || (a != nil) != c.queued {
 			t.Errorf("%s: queued %v err %v, want queued %v", c.name, a != nil, err, c.queued)
 		}
 	}
 	put("e1", "working", "light", true, now)
 	put("e2", "working", "light", true, now)
-	if a, _ := f.enqueue("e3", "cat", t.TempDir(), "", false, nil, Role{}, "light", "tmux", ""); a == nil {
+	if a, _ := f.enqueue("e3", "cat", t.TempDir(), "", false, nil, Role{Errand: true}, "light", "tmux", ""); a == nil {
 		t.Fatal("e3 started with both errand slots busy")
 	}
 	put("e2", "idle", "light", true, now)

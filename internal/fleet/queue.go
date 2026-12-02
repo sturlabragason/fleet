@@ -41,12 +41,13 @@ func pending(st string) bool {
 }
 
 // isErrand reports whether an agent runs in the errand lane (ADR-263):
-// spawned with effort light and no worktree, not a leader, not
+// spawned naming effort light with no worktree, not a leader, not
 // interactive. Errands get their own max_errands slots, so a quick
-// question never waits on long work. The effort must be named: an adopted
-// session also has no worktree and no effort, and may be long work.
+// question never waits on long work. The effort must be named: a plain
+// no-worktree spawn defaults to light and an adopted session has no
+// effort, and either may be long work.
 func isErrand(a *board.Agent) bool {
-	return a.NoWorktree && a.Effort == "light" && !a.Leader && !a.Interactive
+	return a.Errand && a.NoWorktree && !a.Leader && !a.Interactive
 }
 
 // slots are the two lanes' caps: max_working and max_errands. With no
@@ -127,7 +128,7 @@ func (f *Fleet) enqueue(name, profile, dir, prompt string, wantWT bool, card *bo
 	return f.enqueueWith(profile, func(now time.Time, note string) *board.Agent {
 		a := &board.Agent{Name: name, Profile: profile, Patterns: f.Profiles[profile].Patterns, Dir: dir, Goal: prompt,
 			Status: string(status.Queued), Created: now, StatusSince: now, NoWorktree: !wantWT, LastLine: note, Card: card,
-			Leader: role.Leader, LeadBy: role.LeadBy, Interactive: role.Interactive, Effort: effort, Driver: boardDriver(driver), Model: model}
+			Leader: role.Leader, LeadBy: role.LeadBy, Interactive: role.Interactive, Errand: role.Errand, Effort: effort, Driver: boardDriver(driver), Model: model}
 		a.SetOwner(role.Admiral)
 		return a
 	})
@@ -240,7 +241,7 @@ func (f *Fleet) claimQueued(b *board.Board, now time.Time, low bool, sl slots, g
 // poll never waits on tmux or the tool's ready check.
 func (f *Fleet) startQueued(a *board.Agent) {
 	start := func() error {
-		_, err := f.launch(a.Name, a.Profile, a.Dir, a.Goal, true, !a.NoWorktree, a.Card, Role{Leader: a.Leader, LeadBy: a.LeadBy, Interactive: a.Interactive, Admiral: a.Admiral}, a.Effort, queuedDriver(a), a.Model)
+		_, err := f.launch(a.Name, a.Profile, a.Dir, a.Goal, true, !a.NoWorktree, a.Card, Role{Leader: a.Leader, LeadBy: a.LeadBy, Interactive: a.Interactive, Admiral: a.Admiral, Errand: a.Errand}, a.Effort, queuedDriver(a), a.Model)
 		return err
 	}
 	if a.SessionID != "" { // a queued resume (ADR-95)

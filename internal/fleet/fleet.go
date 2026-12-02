@@ -290,11 +290,9 @@ func (f *Fleet) SpawnWith(o SpawnOpts, name, profile, dir, prompt string) (*boar
 			return nil, err
 		}
 	}
-	if o.Effort == "" && !wt {
-		// What launch records anyway; set now so the queue puts it in the
-		// same lane it will count in once running (ADR-263).
-		o.Effort = string(playbook.DefaultLevel(false))
-	}
+	// Only a spawn that names effort light is an errand (ADR-263): a plain
+	// no-worktree spawn defaults to light too, but may be long work.
+	o.Role.Errand = !wt && o.Effort == string(playbook.Light)
 	o.Model = strings.TrimSpace(o.Model)
 	if _, err := f.pickModel(profile, f.Profiles[profile], o.Model); err != nil {
 		return nil, err
@@ -679,7 +677,7 @@ func (f *Fleet) start(name, profile string, p tools.Profile, dir, goal, secret, 
 	a := &board.Agent{Name: name, Profile: profile, Patterns: p.Patterns, Dir: dir, Goal: goal, SessionID: id,
 		PaneID: pane, Status: string(status.Unknown), Created: now, StatusSince: now, LastChange: now,
 		Baseline: ex.Base, Worktree: ex.Worktree, NoWorktree: ex.NoWorktree, Card: ex.Card, Effort: ex.Effort, Model: ex.Model,
-		Leader: ex.Role.Leader, LeadBy: ex.Role.LeadBy, Interactive: ex.Role.Interactive, Driver: ex.Driver,
+		Leader: ex.Role.Leader, LeadBy: ex.Role.LeadBy, Interactive: ex.Role.Interactive, Errand: ex.Role.Errand, Driver: ex.Driver,
 		FleetVersion: Version, Config: ex.Config}
 	if a.ACP() {
 		a.ACPServer, a.Where = p.ACPLabel(), p.Where()
