@@ -134,7 +134,7 @@ func TestAdmiralLaunchBootPrompt(t *testing.T) {
 	if strings.Contains(sl.Cmd, "fleet_brief") || sl.Paste != supervisor.BootPrompt {
 		t.Errorf("no prompt_args: paste instead: %s %q", sl.Cmd, sl.Paste)
 	}
-	sl, _ = admiralLaunch(f, "copilot", "sess-9", "")
+	sl, _ = admiralLaunchOf(f, supervisor.Main, "copilot", "sess-9", "")
 	if !strings.Contains(sl.Cmd, "--resume sess-9") || strings.Contains(sl.Cmd, "--session-id") || sl.ID != "sess-9" {
 		t.Errorf("resume: %s", sl.Cmd)
 	}
@@ -174,7 +174,7 @@ func TestAdmiralLaunchNeedsCommand(t *testing.T) {
 func TestAdmiralStartsInteractive(t *testing.T) {
 	f := testFleet(t)
 	for _, resume := range []string{"", "sess-9"} {
-		sl, _ := admiralLaunch(f, "copilot", resume, "")
+		sl, _ := admiralLaunchOf(f, supervisor.Main, "copilot", resume, "")
 		if !strings.Contains(sl.Cmd, "--mode interactive") || strings.Contains(sl.Cmd, "--autopilot") {
 			t.Errorf("copilot (resume %q): %s", resume, sl.Cmd)
 		}
@@ -233,7 +233,7 @@ func TestPickModel(t *testing.T) {
 	if got := pickable(ps); !reflect.DeepEqual(got, []string{"claude", "copilot"}) {
 		t.Errorf("pickable %v", got)
 	}
-	a := pickPopupArgs(&fleet.Fleet{Exe: "/opt/my fleet", Profiles: ps})
+	a := pickPopupArgsOf(&fleet.Fleet{Exe: "/opt/my fleet", Profiles: ps}, supervisor.Main)
 	if want := tmuxCmdString([]string{"display-popup", "-E", "-b", "rounded", "-w", fitW(44), "-h", fitH(6), "-T", " admiral profile ", "'/opt/my fleet' admiral profile --pick"}); a[2] != want {
 		t.Errorf("popup %q", a)
 	}

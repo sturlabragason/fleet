@@ -55,15 +55,11 @@ func supervisorCmdOf(f *fleet.Fleet, adm, prof, boot string) (supLaunch, error) 
 	return admiralLaunchOf(f, adm, prof, "", boot)
 }
 
-// admiralLaunch builds the admiral command; a non-empty resumeID resumes that
-// session with the profile's resume args instead of starting a new one.
-func admiralLaunch(f *fleet.Fleet, prof, resumeID, boot string) (supLaunch, error) {
-	return admiralLaunchOf(f, supervisor.Main, prof, resumeID, boot)
-}
-
-// admiralLaunchOf is admiralLaunch for admiral adm. Its MCP server learns who
-// it serves from --admiral in its own config (claude: inline; copilot: the
-// admiral's .mcp.json) and, for a non-main admiral, FLEET_ADMIRAL_NAME.
+// admiralLaunchOf builds the command for admiral adm; a non-empty resumeID
+// resumes that session with the profile's resume args instead of starting a
+// new one. Its MCP server learns who it serves from --admiral in its own
+// config (claude: inline; copilot: the admiral's .mcp.json) and, for a
+// non-main admiral, FLEET_ADMIRAL_NAME.
 func admiralLaunchOf(f *fleet.Fleet, adm, prof, resumeID, boot string) (supLaunch, error) {
 	p, ok := f.Profiles[prof]
 	if !ok {

@@ -134,9 +134,6 @@ func Text(l Level) string {
 	return worker
 }
 
-// Default returns the built-in pro playbook.
-func Default() string { return worker }
-
 // Resolve returns the effective playbook for an agent working in dir at
 // effort level l: the built-in text for that level, then <home>/worker.md,
 // then the nearest .fleet/worker.md at or above dir within the repo. The

@@ -31,15 +31,15 @@ func fixture(t *testing.T) (home, root, repo string) {
 }
 
 func TestDefaultIsEmbedded(t *testing.T) {
-	if !strings.HasPrefix(Default(), "# Fleet worker playbook") {
-		t.Fatalf("default: %.40q", Default())
+	if !strings.HasPrefix(Text(Pro), "# Fleet worker playbook") {
+		t.Fatalf("default: %.40q", Text(Pro))
 	}
 }
 
 func TestResolveBuiltInOnly(t *testing.T) {
 	home, _, repo := fixture(t)
 	text, src := Resolve(Pro, home, repo)
-	if text != Default() || !reflect.DeepEqual(src, []string{BuiltIn + " (pro)"}) {
+	if text != Text(Pro) || !reflect.DeepEqual(src, []string{BuiltIn + " (pro)"}) {
 		t.Fatalf("got %v", src)
 	}
 }
@@ -50,7 +50,7 @@ func TestResolveHomeAndRepoAppend(t *testing.T) {
 	rf := filepath.Join(repo, ".fleet", "worker.md")
 	put(t, hf, "HOME RULE\n")
 	text, src := Resolve(Pro, home, repo)
-	if !strings.HasPrefix(text, Default()[:20]) || !strings.HasSuffix(text, "\n\nHOME RULE") {
+	if !strings.HasPrefix(text, Text(Pro)[:20]) || !strings.HasSuffix(text, "\n\nHOME RULE") {
 		t.Fatalf("home append: %q", text[len(text)-30:])
 	}
 	if !reflect.DeepEqual(src, []string{BuiltIn + " (pro)", hf}) {
@@ -191,7 +191,7 @@ func TestCompose(t *testing.T) {
 const timeRule = "Time matters here: do not spend time that can be avoided, and the earlier a correct result is obtained, the better."
 
 func TestDefaultCarriesStandingRules(t *testing.T) {
-	d := Default()
+	d := Text(Pro)
 	if !strings.Contains(d, timeRule) {
 		t.Error("worker playbook lost the time rule")
 	}
@@ -243,7 +243,7 @@ func TestInjectedPlaybookCarriesSubagentModelRule(t *testing.T) {
 
 // The playbook is paid for on every spawn, so DESIGN §4 pins its size.
 func TestDefaultStaysShort(t *testing.T) {
-	if n := strings.Count(strings.TrimSpace(Default()), "\n") + 1; n > 42 {
+	if n := strings.Count(strings.TrimSpace(Text(Pro)), "\n") + 1; n > 42 {
 		t.Errorf("playbook grew to %d lines; DESIGN §4 budgets about 42", n)
 	}
 }
@@ -286,10 +286,10 @@ func TestTextPerLevel(t *testing.T) {
 		}
 		seen[txt] = l
 	}
-	if Text(Pro) != Default() {
+	if Text(Pro) != worker {
 		t.Error("pro must be the full built-in playbook")
 	}
-	if Text(Level("nonsense")) != Default() {
+	if Text(Level("nonsense")) != Text(Pro) {
 		t.Error("an unknown level must fall back to pro")
 	}
 }

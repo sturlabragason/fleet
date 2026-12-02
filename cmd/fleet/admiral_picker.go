@@ -36,10 +36,7 @@ func pickable(ps map[string]tools.Profile) []string {
 	return out
 }
 
-// pickPopupArgs is the tmux display-popup that runs the picker.
-func pickPopupArgs(f *fleet.Fleet) []string { return pickPopupArgsOf(f, supervisor.Main) }
-
-// pickPopupArgsOf is pickPopupArgs for admiral adm.
+// pickPopupArgsOf is the tmux display-popup that runs the picker for admiral adm.
 func pickPopupArgsOf(f *fleet.Fleet, adm string) []string {
 	name, flag := " admiral profile ", ""
 	if adm != supervisor.Main {

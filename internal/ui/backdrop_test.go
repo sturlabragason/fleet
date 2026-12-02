@@ -14,18 +14,6 @@ import (
 	"github.com/sturlabragason/fleet/internal/logo"
 )
 
-// TestBgRow: the backdrop starts with a reset and writes one escape per
-// colour change, blanks without one.
-func TestBgRow(t *testing.T) {
-	m := New(&fakeBE{}, "")
-	m.bg.esc = []string{"<0>", "<1>"}
-	var b strings.Builder
-	m.bgRow(&b, []logo.FlowCell{{R: 'c'}, {R: 'd', Col: 1}, {R: ' ', Col: -1}, {R: 'e', Col: 1}})
-	if want := "\x1b[0m<0>c<1>d e\x1b[0m"; b.String() != want {
-		t.Errorf("bgRow = %q, want %q", b.String(), want)
-	}
-}
-
 // TestFrameReuse: after a backdrop tick the overview's rows are reused, not
 // redrawn; any other message redraws them.
 func TestFrameReuse(t *testing.T) {

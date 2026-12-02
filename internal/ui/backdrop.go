@@ -246,11 +246,6 @@ func (m *Model) bgCells() []logo.FlowCell {
 	return m.bg.cells
 }
 
-// bgRow writes crisp cells after a reset, one escape per colour change.
-func (m *Model) bgRow(b *strings.Builder, cells []logo.FlowCell) {
-	logo.WriteBackdropSpan(b, cells, nil, m.bg.esc, false, "")
-}
-
 // bgShown reports whether the backdrop belongs on screen now, how bright open
 // areas are, and whether the whole pane below the header is a reading panel
 // that uses blurred glass across the full width (ADR-183). The theme picker

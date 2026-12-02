@@ -198,7 +198,7 @@ func TestPromoteMatchesVariant(t *testing.T) {
 
 func TestRulesAnchorsInPlaybook(t *testing.T) {
 	for _, r := range Rules {
-		if !strings.Contains(playbook.Default(), r.Anchor) {
+		if !strings.Contains(playbook.Text(playbook.Pro), r.Anchor) {
 			t.Errorf("rule anchor %q is no longer in the worker playbook; update retro.Rules", r.Anchor)
 		}
 	}
