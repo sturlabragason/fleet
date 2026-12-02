@@ -394,6 +394,9 @@ var usage = `usage:
   fleet capture [--admiral NAME] ["text"]   tell the admiral from anywhere (ADR-250): no text opens a one-line
                                             prompt (fuzzel, rofi, wofi, zenity or kdialog); bind it to a desktop
                                             hotkey (docs/keys.md). Logged to ~/.fleet/capture.log first
+  fleet tips [--json] | hide <id|current> | unhide <id>
+                                            every feature tip, grouped (ADR-259); one shows on the status line
+                                            when it helps, a click on it or hide stops it; [tips] enabled = false
   fleet changes [--json]                    what's new in fleet: its latest features, newest first (Alt-g)
   fleet version                             the release tag and commit this binary was built from
   fleet logo [--no-anim]                    play the start-up banner again (ADR-171)
@@ -453,6 +456,9 @@ func run(args []string) error {
 		return fmt.Errorf("%s", usage)
 	}
 	cmd, rest := args[0], args[1:]
+	if cmd != "away" || !slices.Contains(rest, "--seen") { // the pane-focus hook, not the user
+		noteUse(commandName(cmd))
+	}
 	if cmd == "fakeagent" {
 		if code := fake.Main(rest, os.Stdin, os.Stdout, os.Stderr); code != 0 {
 			os.Exit(code)

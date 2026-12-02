@@ -10,6 +10,7 @@ import (
 
 	aifleet "github.com/sturlabragason/fleet"
 	"github.com/sturlabragason/fleet/internal/keys"
+	"github.com/sturlabragason/fleet/internal/tools"
 	"github.com/sturlabragason/fleet/internal/whatsnew"
 )
 
@@ -65,12 +66,18 @@ func fitDim(n int, dim string) string {
 	return fmt.Sprintf("#{?#{e|<:#{client_%s},%d},#{client_%s},%d}", dim, n, dim, n)
 }
 
+// tipStatusRange is the status-line range name around a tip (ADR-259).
+const tipStatusRange = "tip"
+
 // changesStatusClick binds a left click on the status line: on the
-// "changes" range it opens the popup, anywhere else it does what tmux does.
+// "changes" range it opens the popup, on a tip it hides that tip for good
+// (fleet tips hide current), anywhere else it does what tmux does.
 func changesStatusClick(exe string) []string {
+	hideTip := []string{"if-shell", "-F", "#{==:#{mouse_status_range}," + tipStatusRange + "}",
+		tmuxCmdString([]string{"run-shell", "-b", tools.Silent(exe + " tips hide current")}), tmuxDefaultStatusClick}
 	return []string{"bind-key", "-n", "MouseDown1Status", "if-shell", "-F",
 		"#{==:#{mouse_status_range}," + changesStatusRange + "}",
-		tmuxCmdString(changesPopupArgs(exe)), tmuxDefaultStatusClick}
+		tmuxCmdString(changesPopupArgs(exe)), tmuxCmdString(hideTip)}
 }
 
 // clickableChanges wraps the what's new hint in a status-line range so a

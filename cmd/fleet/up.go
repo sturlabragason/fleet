@@ -610,7 +610,8 @@ func tmuxCommands(f *fleet.Fleet) [][]string {
 		{"set-option", "-g", "window-status-current-format", "#[fg=" + theme.Crust + ",bg=" + theme.Select + ",bold] #I #W #[default]"},
 		// The unread-report badge (ADR-36), a steady ● in the waiting colour (ADR-81), is set by the resident poll: the watcher when live (ADR-75), else the overview.
 		// It leads the right-aligned block, so coming and going moves no window tab (ADR-182).
-		{"set-option", "-g", "status-right", statusBadge() + "#[fg=" + theme.Overlay1 + "]" + clickableChanges(keys.Hint(keys.ScopeTmux, statusRightLen-1)) + " "},
+		// A tip (ADR-259) takes the hint's place while one is up.
+		{"set-option", "-g", "status-right", statusBadge() + statusTipOrHint(keys.Hint(keys.ScopeTmux, statusRightLen-1)) + " "},
 		{"set-option", "-g", "status-right-length", strconv.Itoa(statusRightLen + badgeLen)},
 		{"set-hook", "-g", "client-resized", wallCmd("apply")},
 		{"set-hook", "-g", "client-attached", wallCmd("apply")},
@@ -719,6 +720,14 @@ const badgeLen = 50
 // the active palette.
 func statusBadge() string {
 	return "#{?" + fleet.BadgeOption + ",#[fg=" + theme.Waiting + "]#{?#{&&:#{" + fleet.MultiOption + "},#{" + fleet.BadgeByOption + "}},#{" + fleet.BadgeByOption + "}, ● #{" + fleet.BadgeOption + "} }#[default] ,}"
+}
+
+// statusTipOrHint is the tip on show (@fleet_tip, ADR-259), clickable to
+// hide it for good, else the key hint. Commas in the hint are escaped for
+// the conditional.
+func statusTipOrHint(hint string) string {
+	return "#{?" + fleet.TipOption + ",#[fg=" + theme.Subtext0 + "]#[range=user|" + tipStatusRange + "]#{" + fleet.TipOption + "}#[norange]," +
+		"#[fg=" + theme.Overlay1 + "]" + strings.ReplaceAll(clickableChanges(hint), ",", "#,") + "}"
 }
 
 // targetHook runs on pane-focus-in: a focused wall pane becomes the target

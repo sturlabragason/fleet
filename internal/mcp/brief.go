@@ -7,9 +7,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sturlabragason/fleet/internal/prefs"
 	"github.com/sturlabragason/fleet/internal/routes"
 	"github.com/sturlabragason/fleet/internal/rules"
 	"github.com/sturlabragason/fleet/internal/supervisor"
+	"github.com/sturlabragason/fleet/internal/tips"
 )
 
 // briefBudget keeps fleet_brief inline: an MCP client saves a larger tool
@@ -81,7 +83,18 @@ func (s *Server) brief() (string, error) {
 	}
 	notes := s.notesBrief(all, max(left, 0)+briefNotesFloor)
 
-	return head.String() + rs + notes + reports + ext + agents, nil
+	return head.String() + rs + notes + reports + ext + agents + s.tipBrief(), nil
+}
+
+// tipBrief is the tip on show as the brief's last line, once per tip
+// (ADR-259); "" when there is none to pass on.
+func (s *Server) tipBrief() string {
+	cfg, _ := prefs.LoadTips() // a broken config file is reported by the poll
+	t, ok := tips.ForAdmiral(s.F.Home, cfg, time.Now())
+	if !ok {
+		return ""
+	}
+	return tips.AdmiralLine(t) + "\n"
 }
 
 // unreadCount is the unread section when the headlines don't fit.

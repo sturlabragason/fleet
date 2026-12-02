@@ -394,6 +394,9 @@ func (f *Fleet) deliverWakeTo(box string, snap *tmux.Snapshot) {
 		return
 	}
 	line := wakeLineTo(box, es)
+	if f.isAdmiralBox(box) {
+		line += f.wakeTip()
+	}
 	if f.isACP(box) || f.admiralOnACP(box) {
 		if _, err := f.acpCall(box, acphost.Request{Op: acphost.OpPrompt, Text: line}); err != nil {
 			f.undelivered(box, es, prev, "acp prompt failed: "+err.Error())
@@ -671,6 +674,7 @@ func (f *Fleet) syncBadge(snap *tmux.Snapshot) {
 		multi = "1"
 	}
 	f.syncAdmiralPanes(snap)
+	changed = f.syncTip(snap, time.Now()) || changed
 	if f.setOptIn(snap, BadgeByOption, f.BadgeBy()) || f.setOptIn(snap, MultiOption, multi) || changed {
 		f.T.Run("refresh-client", "-S")
 	}

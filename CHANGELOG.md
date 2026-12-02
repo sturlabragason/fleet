@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-02
 
+- Fleet now suggests its own features when they would help: the status line shows one tip at a time (3 open questions → `fleet deck`, an agent in error → `fleet rollback <agent>`, a phone → /phone, else a slow rotation), the admiral passes each tip on once, and fleet web shows it too. Features you already use are skipped; click the tip or run `fleet tips hide <id>` to stop one, `fleet tips` lists them all, and `[tips] enabled = false` turns tips off (ADR-259).
 - `fleet deck` now also shows the admiral's own open asks; answering one tells the admiral and closes it (ADR-260).
 - A spawn without a route says which saved route fits its dir or task (ADR-260).
 - Changed default: the watcher prunes merged, clean worktrees nobody holds every 6 hours (ADR-260).

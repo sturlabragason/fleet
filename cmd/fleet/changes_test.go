@@ -267,7 +267,7 @@ func TestStatusClickKeepsTmuxDefault(t *testing.T) {
 	}
 	configure(&fleet.Fleet{T: c, Exe: "/opt/my fleet/fleet"})
 	got, _ := c.Run("list-keys", "-T", "root", "MouseDown1Status")
-	if !strings.Contains(got, "if-shell") || !strings.HasSuffix(strings.TrimSpace(got), `"`+tmuxDefaultStatusClick+`"`) {
+	if !strings.Contains(got, "if-shell") || !strings.Contains(got, tmuxDefaultStatusClick) || !strings.Contains(got, "tips hide current") {
 		t.Errorf("bound: %q", got)
 	}
 	if !strings.Contains(got, "what") || !strings.Contains(got, "new in fleet · q closes") {
@@ -276,6 +276,10 @@ func TestStatusClickKeepsTmuxDefault(t *testing.T) {
 	// The popup command string parses: running it fails only for want of a client.
 	if _, err := c.Run("if-shell", "-F", "1", changesStatusClick("'/opt/my fleet/fleet'")[6]); err != nil && (strings.Contains(err.Error(), "syntax") || strings.Contains(err.Error(), "unknown")) {
 		t.Errorf("popup command string: %v", err)
+	}
+	// The else branch (tip click, then tmux's default) parses too.
+	if _, err := c.Run("if-shell", "-F", "1", changesStatusClick("'/opt/my fleet/fleet'")[7]); err != nil && (strings.Contains(err.Error(), "syntax") || strings.Contains(err.Error(), "unknown")) {
+		t.Errorf("tip click command string: %v", err)
 	}
 }
 

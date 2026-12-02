@@ -39,7 +39,7 @@
 
     { "id": "cost", "label": "Spend and quota", "kind": "feature", "summary": "What agents cost and how much quota is left: per-session spend from the tools' own files, the day ledger, and quota-aware spawning before resets.", "paths": ["internal/spend", "internal/usage", "internal/burn"], "exclude": ["**/*_test.go"] },
 
-    { "id": "platform", "label": "Shared plumbing", "kind": "library", "summary": "Logging, config, the small TOML parser, OS calls, atomic file writes, the companion contract for external CLIs, self-update, the changelog, the browser guard and the test leak checker.", "paths": ["internal/logx", "internal/conf", "internal/prefs", "internal/sysx", "internal/fsx", "internal/companion", "internal/update", "internal/whatsnew", "internal/browser", "internal/testenv"], "exclude": ["**/*_test.go"] },
+    { "id": "platform", "label": "Shared plumbing", "kind": "library", "summary": "Logging, config, the small TOML parser, OS calls, atomic file writes, the companion contract for external CLIs, self-update, the changelog, feature tips, the browser guard and the test leak checker.", "paths": ["internal/logx", "internal/conf", "internal/prefs", "internal/sysx", "internal/fsx", "internal/companion", "internal/update", "internal/whatsnew", "internal/tips", "internal/browser", "internal/testenv"], "exclude": ["**/*_test.go"] },
 
     { "id": "ops", "label": "Build, release and site", "kind": "infra", "summary": "Makefile-driven checks, the public check and release lock, install scripts, examples and image builders.", "paths": ["scripts", "examples", "install.sh", "install.ps1"] },
 

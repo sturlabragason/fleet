@@ -69,6 +69,7 @@ func cmdWatch(f *fleet.Fleet, args []string) error {
 	// agent, run somebody's done-check or claim a queued spawn it will
 	// exit before starting.
 	f.Housekeeping = true
+	f.Tips = true
 	// The one process that renames events.jsonl (ADR-154).
 	f.RotateEvents = true
 	if netwatch.Enabled() { // outages are held, then resumed (ADR-110)

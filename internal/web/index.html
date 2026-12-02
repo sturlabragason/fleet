@@ -33,12 +33,16 @@ header h1 .lane{color:var(--select)}
 form{display:flex;gap:6px}
 form input{flex:1;min-width:0;background:var(--bg);color:var(--fg);border:1px solid var(--surface1);border-radius:4px;padding:6px;font:inherit}
 #msg{color:var(--sub);min-height:1.4em}
+#tip{display:none;gap:10px;align-items:baseline;padding:6px 16px;background:var(--bg);color:var(--sub);border-bottom:1px solid var(--surface)}
+#tip code{color:var(--fg)}
+#tip button{margin-left:auto;background:none;color:var(--dim);border:1px solid var(--surface1);border-radius:4px;padding:2px 8px;font:inherit;cursor:pointer}
 #msg.err{color:var(--error)}
 </style>
 </head>
 <body>
 <header><h1 aria-label="fleet"><span aria-hidden="true">╳<span class="lane">━■</span> </span>fleet</h1><span id="count"></span><a href="/phone" style="color:var(--sub);margin-left:auto">waiting</a></header>
 <div id="stale">Status is stale: no watcher is refreshing the board. Run <code>fleet up</code> or <code>fleet watch</code>.</div>
+<div id="tip" role="note"><span>tip: <span id="tipline"></span> <code id="tipuse"></code></span><button id="tiphide" type="button">don't show again</button></div>
 <main id="tiles"></main>
 <aside id="drawer" aria-label="agent">
   <div id="dhead"><strong id="dname"></strong><button id="close" type="button">close</button></div>
@@ -74,7 +78,10 @@ es.onmessage = e => {
   $("stale").style.display = v.stale ? "block" : "none";
   $("count").textContent = v.agents.length + " agents · " + v.agents.filter(a => a.status === "waiting").length + " waiting";
   $("tiles").replaceChildren(...v.agents.map(tile));
+  $("tip").style.display = v.tip ? "flex" : "none";
+  if (v.tip) { $("tipline").textContent = v.tip.line + ":"; $("tipuse").textContent = v.tip.use; $("tiphide").dataset.id = v.tip.id; }
 };
+$("tiphide").onclick = () => post("/api/tip", {}, $("tiphide").dataset.id).then(() => { $("tip").style.display = "none"; });
 
 function say(t, err) { $("msg").textContent = t; $("msg").className = err ? "err" : ""; }
 

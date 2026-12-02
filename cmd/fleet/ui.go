@@ -440,6 +440,7 @@ func cmdUI(f *fleet.Fleet) error {
 	// the once-a-poll housekeeping (§7, §7a).
 	f.DrainQueue = true
 	f.Housekeeping = true
+	f.Tips = true
 	if netwatch.Enabled() { // outages are held, then resumed (ADR-110)
 		f.NetProbe = netwatch.Probe
 	}

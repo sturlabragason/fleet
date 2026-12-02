@@ -28,6 +28,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/status"
 	"github.com/sturlabragason/fleet/internal/theme"
+	"github.com/sturlabragason/fleet/internal/tips"
 	"github.com/sturlabragason/fleet/internal/waits"
 	"github.com/sturlabragason/fleet/internal/watch"
 )
@@ -162,7 +163,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (s *Server) routes() map[string]http.HandlerFunc {
 	return map[string]http.HandlerFunc{
 		"GET /":            func(w http.ResponseWriter, _ *http.Request) { s.index(w) },
-		"GET /phone":       func(w http.ResponseWriter, _ *http.Request) { s.phone(w) },
+		"GET /phone":       func(w http.ResponseWriter, _ *http.Request) { s.notePhone(); s.phone(w) },
 		"GET /events":      s.events,
 		"GET /api/peek":    s.peek,
 		"GET /api/pending": func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, s.pending()) },
@@ -173,6 +174,7 @@ func (s *Server) routes() map[string]http.HandlerFunc {
 		"POST /api/keys":   func(w http.ResponseWriter, r *http.Request) { s.act(w, r, s.keys) },
 		"POST /api/choose": func(w http.ResponseWriter, r *http.Request) { s.act(w, r, s.choose) },
 		"POST /api/reply":  func(w http.ResponseWriter, r *http.Request) { s.act(w, r, s.reply) },
+		"POST /api/tip":    func(w http.ResponseWriter, r *http.Request) { s.act(w, r, s.hideTip) },
 	}
 }
 
@@ -231,9 +233,11 @@ type View struct {
 	Schema int    `json:"schema"`
 	Agents []Tile `json:"agents"`
 	Stale  bool   `json:"stale"`
+	// Tip is the tip on show, or /phone for a phone (ADR-259).
+	Tip *tips.Tip `json:"tip,omitempty"`
 }
 
-func (s *Server) view() View {
+func (s *Server) view(phone bool) View {
 	v := View{Schema: board.Schema, Agents: []Tile{}}
 	for _, a := range s.F.Store.Load().Sorted() {
 		t := Tile{Name: a.Name, Status: a.Status, Since: a.StatusSince, Line: a.LastLine,
@@ -246,6 +250,7 @@ func (s *Server) view() View {
 	}
 	b, ok := watch.ReadBeat(s.F.Home)
 	v.Stale = !ok || time.Since(b.OK) > watch.StaleAfter
+	v.Tip = s.tip(phone)
 	return v
 }
 
@@ -263,8 +268,9 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	tick := time.NewTicker(s.Poll)
 	defer tick.Stop()
 	var last []byte
+	phone := isPhone(r.UserAgent())
 	for n := 0; ; n++ {
-		data, _ := json.Marshal(s.view())
+		data, _ := json.Marshal(s.view(phone))
 		if string(data) != string(last) {
 			fmt.Fprintf(w, "data: %s\n\n", data)
 			last = data

@@ -115,6 +115,11 @@ type Fleet struct {
 	// asksNext (unix nanos) and asksBusy pace the Ask box check (asks.go).
 	asksNext atomic.Int64
 	asksBusy atomic.Bool
+	// Tips lets the resident poll move the tip rotation and set the status
+	// line's tip (ADR-259). The watcher and the overview set it.
+	Tips bool
+	// tipsNext (unix nanos) paces the tip rotation (tips.go).
+	tipsNext atomic.Int64
 	// RotateEvents makes the retention pass rotate events.jsonl. Only the
 	// watcher sets it, so one process owns the rename (ADR-154).
 	RotateEvents bool

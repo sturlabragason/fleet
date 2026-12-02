@@ -220,6 +220,15 @@ mode_args = { autopilot = "--allow-all --autopilot", plan = "--plan" }
 # agent_max = "8GB"      # park an agent above this RSS + swap, whatever its status (default: RAM/4, at least 2GB; "off")
 # agent_max_cpu = "2"    # park an idle agent burning more cores than this for 5 min (default: 2; "off")
 
+# Feature tips (ADR-259): one "did you know" line at a time on the status
+# line, fleet web and the admiral's next wake or brief, picked from what fleet
+# sees (open questions, a broken agent, a phone) or a slow rotation. Features
+# you already use are skipped; `fleet tips hide <id>` stops one for good.
+# [tips]
+# enabled = true         # false turns tips off everywhere
+# every = "30m"          # least time between two tips
+# show = "10m"           # how long one tip stays up
+
 # Confirmations (ADR-221, ADR-222). close = false lets the admiral run
 # fleet_close and fleet_team close without asking you (no dialog, no
 # confirmed=true); the reply still names uncommitted or unmerged work left
