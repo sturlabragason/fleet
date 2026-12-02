@@ -104,7 +104,7 @@ func tomlArraySpan(text, key string) (vals []string, start, end int, err error) 
 // closeBracket finds the ] that ends an array body, skipping any that falls
 // inside one of the quoted spans: a trusted path may contain a bracket.
 func closeBracket(body string, quoted [][]int) int {
-	for i := 0; i < len(body); i++ {
+	for i := range len(body) {
 		if body[i] != ']' {
 			continue
 		}

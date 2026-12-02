@@ -236,10 +236,7 @@ func resetSupervisorOf(f *fleet.Fleet, adm string, handoff bool) (int, error) {
 		return 0, err
 	}
 	setAdmiralPaneOptsOf(f, adm, pane, sl.Profile)
-	gen := old.Generation + 1
-	if gen < 2 {
-		gen = 2 // an admiral existed before this one
-	}
+	gen := max(old.Generation+1, 2) // an admiral existed before this one
 	ns := supervisor.Session{SessionID: sl.ID, Profile: sl.Profile, PaneID: pane, Started: time.Now(), Dir: sl.Dir, Generation: gen, Previous: old.SessionID, Driver: sl.Driver}
 	if err := supervisor.SaveOf(f.Home, adm, ns); err != nil {
 		return 0, err

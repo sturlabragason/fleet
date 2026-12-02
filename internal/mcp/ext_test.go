@@ -10,6 +10,7 @@ import (
 
 // withExts swaps the registry and what Register changes for one test.
 func withExts(t *testing.T, es ...Extension) {
+	t.Helper()
 	oldE, oldT, oldD := exts, extTools, toolDefs
 	oldI, oldP, oldB := Instructions, maps.Clone(CLIParity), maps.Clone(identityBound)
 	exts, extTools, toolDefs = nil, map[string]int{}, slices.Clone(toolDefs)

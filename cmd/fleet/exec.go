@@ -62,8 +62,7 @@ func cmdExec(args []string) error {
 func runExec(c *exec.Cmd) error {
 	c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
 	err := c.Run()
-	var ee *exec.ExitError
-	if errors.As(err, &ee) {
+	if ee, ok := errors.AsType[*exec.ExitError](err); ok {
 		return exitCode(ee.ExitCode())
 	}
 	return err

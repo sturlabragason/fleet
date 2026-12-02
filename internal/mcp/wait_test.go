@@ -20,6 +20,7 @@ import (
 )
 
 func fastWait(t *testing.T) {
+	t.Helper()
 	old := waitTick
 	waitTick = 10 * time.Millisecond
 	t.Cleanup(func() { waitTick = old })

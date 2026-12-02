@@ -249,7 +249,7 @@ func (n *Node) Leaves() []string {
 // Checksum is tmux's layout checksum.
 func Checksum(s string) string {
 	var csum uint16
-	for i := 0; i < len(s); i++ {
+	for i := range len(s) {
 		csum = (csum >> 1) + ((csum & 1) << 15)
 		csum += uint16(s[i])
 	}

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/sturlabragason/fleet/internal/fleet"
@@ -107,10 +108,8 @@ func checkState(state string) error {
 		return fmt.Errorf("state %q must be lower-case words joined by -", state)
 	}
 	head := status.Status(strings.SplitN(state, "-", 2)[0])
-	for _, s := range snapStates {
-		if head == s {
-			return nil
-		}
+	if slices.Contains(snapStates, head) {
+		return nil
 	}
 	var names []string
 	for _, s := range snapStates {

@@ -415,7 +415,7 @@ func safeURL(u string) bool {
 	if !strings.HasPrefix(u, "https://") && !strings.HasPrefix(u, "http://") {
 		return false
 	}
-	for i := 0; i < len(u); i++ {
+	for i := range len(u) {
 		if u[i] < 0x20 || u[i] == 0x7f {
 			return false
 		}

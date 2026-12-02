@@ -324,7 +324,7 @@ func TestOverviewLeavesWakesToLiveWatcher(t *testing.T) {
 	const watcherBadge = "2 reports: a, b"
 	a.f.T.Run("set-option", "-g", fleet.BadgeOption, watcherBadge)
 	be := &backend{f: a.f}
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		if _, err := be.Refresh(); err != nil {
 			t.Fatal(err)
 		}

@@ -383,10 +383,7 @@ func swapAdmiralOf(f *fleet.Fleet, adm, name string) (string, error) {
 	if err := startAdmiralOf(f, adm, pane, sl, old, oldName, true, ""); err != nil {
 		return "", err
 	}
-	gen := old.Generation + 1
-	if gen < 2 {
-		gen = 2
-	}
+	gen := max(old.Generation+1, 2)
 	ns := supervisor.Session{SessionID: sl.ID, Profile: name, PaneID: pane, Started: time.Now(), Dir: sl.Dir, Generation: gen, Previous: old.SessionID, Driver: sl.Driver}
 	if err := supervisor.SaveOf(f.Home, adm, ns); err != nil {
 		return "", err
@@ -504,10 +501,7 @@ func restoreAdmiralOf(f *fleet.Fleet, adm, pane string, old supervisor.Session, 
 		return err
 	}
 	setAdmiralPaneOptsOf(f, adm, pane, oldName)
-	gen := old.Generation + 1
-	if gen < 2 {
-		gen = 2
-	}
+	gen := max(old.Generation+1, 2)
 	ns := supervisor.Session{SessionID: sl.ID, Profile: oldName, PaneID: pane, Started: time.Now(), Dir: sl.Dir, Generation: gen, Previous: old.SessionID, Driver: sl.Driver}
 	if err := supervisor.SaveOf(f.Home, adm, ns); err != nil {
 		return err
@@ -648,10 +642,7 @@ func swapHandoff(from, to, prevID, resume, kept, tail string, now time.Time) str
 	if body == "" {
 		return head
 	}
-	limit := handoffCap() - len(head) - 3 // "\n\n" and WriteHandoff's final "\n"
-	if limit < 0 {
-		limit = 0
-	}
+	limit := max(handoffCap()-len(head)-3, 0) // "\n\n" and WriteHandoff's final "\n"
 	if len(body) > limit {
 		if fromTail {
 			i := len(body) - limit

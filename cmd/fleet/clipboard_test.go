@@ -71,7 +71,7 @@ func TestGuardedWlCopyReplacesThePreviousOne(t *testing.T) {
 	cc := guardedCopyCommand(os.Args[0], "wl-copy")
 	pidOf := func() int {
 		var p int
-		for i := 0; i < 100; i++ {
+		for range 100 {
 			b, _ := os.ReadFile(filepath.Join(run, "fleet-wl-copy.pid"))
 			if p, _ = strconv.Atoi(strings.TrimSpace(string(b))); p > 0 {
 				break

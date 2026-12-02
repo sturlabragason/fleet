@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -114,12 +115,7 @@ func dragCopy(t *testing.T, bind bool, role string) string {
 }
 
 func isMouseSelectKey(k string) bool {
-	for _, s := range mouseSelectKeys {
-		if s == k {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(mouseSelectKeys, k)
 }
 
 // openPTY opens a pty master and its unlocked slave, so tmux has a terminal

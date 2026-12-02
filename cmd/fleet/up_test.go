@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -63,7 +64,7 @@ func TestConfigureSetsPaneFocusHook(t *testing.T) {
 			t.Fatal(err)
 		}
 		found := false
-		for _, line := range strings.Split(hooks, "\n") {
+		for line := range strings.SplitSeq(hooks, "\n") {
 			if strings.HasPrefix(line, h.name+"[") {
 				found = true
 				if !strings.Contains(line, h.want) {
@@ -214,7 +215,7 @@ func TestMouseDragSelectsOverAppMouse(t *testing.T) {
 			t.Fatal(err)
 		}
 		var line string
-		for _, l := range strings.Split(got, "\n") {
+		for l := range strings.SplitSeq(got, "\n") {
 			if strings.Contains(l, " "+k+" ") {
 				line = l
 			}
@@ -338,10 +339,8 @@ func TestCopyCommand(t *testing.T) {
 	}
 	look := func(have ...string) func(string) (string, error) {
 		return func(b string) (string, error) {
-			for _, h := range have {
-				if h == b {
-					return "/usr/bin/" + b, nil
-				}
+			if slices.Contains(have, b) {
+				return "/usr/bin/" + b, nil
 			}
 			return "", exec.ErrNotFound
 		}

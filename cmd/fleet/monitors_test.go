@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math/rand"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/sturlabragason/fleet/internal/fleet"
@@ -15,10 +16,8 @@ func TestTerminalArgv(t *testing.T) {
 	cmd := []string{"/bin/fleet", "wall", "attach"}
 	has := func(names ...string) func(string) (string, error) {
 		return func(n string) (string, error) {
-			for _, h := range names {
-				if h == n {
-					return "/usr/bin/" + n, nil
-				}
+			if slices.Contains(names, n) {
+				return "/usr/bin/" + n, nil
 			}
 			return "", errors.New("not found")
 		}

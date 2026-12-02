@@ -112,6 +112,7 @@ func TestRestoreSkipsGonePanes(t *testing.T) {
 // winchLogger is a pane command that appends its size to file on every
 // SIGWINCH.
 func winchLogger(t *testing.T, file string) string {
+	t.Helper()
 	sh := file + ".sh"
 	script := "trap 'stty size >> " + file + "' WINCH; while :; do sleep 0.02; done\n"
 	if err := os.WriteFile(sh, []byte(script), 0o755); err != nil {

@@ -46,7 +46,7 @@ func copyCommand(getenv func(string) string, lookPath func(string) (string, erro
 }
 
 func isGNOME(desktop string) bool {
-	for _, d := range strings.Split(desktop, ":") {
+	for d := range strings.SplitSeq(desktop, ":") {
 		if strings.EqualFold(d, "GNOME") {
 			return true
 		}

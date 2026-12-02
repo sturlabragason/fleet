@@ -27,8 +27,7 @@ func main() {
 	}
 	noteAgentUse(logx.Home(), os.Args[1:], time.Now())
 	if err := run(os.Args[1:]); err != nil {
-		var code exitCode
-		if errors.As(err, &code) {
+		if code, ok := errors.AsType[exitCode](err); ok {
 			os.Exit(int(code))
 		}
 		fmt.Fprintln(os.Stderr, "fleet:", err)

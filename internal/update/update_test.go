@@ -88,6 +88,7 @@ type release struct {
 }
 
 func (r *release) serve(t *testing.T) *httptest.Server {
+	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
 		if q.Header.Get("Authorization") != "Bearer t0k" {
 			r.unauthorized.Add(1)
@@ -117,6 +118,7 @@ func (r *release) serve(t *testing.T) *httptest.Server {
 func sum(s string) string { h := sha256.Sum256([]byte(s)); return hex.EncodeToString(h[:]) }
 
 func setup(t *testing.T, r *release) (*Updater, string) {
+	t.Helper()
 	// Tests set the channel hooks themselves; a build that fills them is restored after.
 	vs, au := VerifySums, Authorize
 	VerifySums, Authorize = nil, nil
@@ -139,6 +141,7 @@ func setup(t *testing.T, r *release) (*Updater, string) {
 }
 
 func content(t *testing.T, p string) string {
+	t.Helper()
 	b, err := os.ReadFile(p)
 	if err != nil {
 		t.Fatal(err)

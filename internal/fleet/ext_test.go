@@ -4,6 +4,7 @@ import "testing"
 
 // withExts swaps the registry for one test.
 func withExts(t *testing.T, es ...Extension) {
+	t.Helper()
 	old := exts
 	exts = nil
 	t.Cleanup(func() { exts = old })

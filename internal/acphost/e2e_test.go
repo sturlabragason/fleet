@@ -46,7 +46,8 @@ type e2e struct {
 }
 
 func newE2E(t *testing.T) *e2e {
-	home, err := os.MkdirTemp("", "ah") // short: unix socket paths are limited
+	t.Helper()
+	home, err := os.MkdirTemp("", "ah") //nolint:usetesting // short: unix socket paths are limited
 	if err != nil {
 		t.Fatal(err)
 	}

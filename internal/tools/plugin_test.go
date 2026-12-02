@@ -61,6 +61,7 @@ func TestWritePlugin(t *testing.T) {
 }
 
 func jsonEqual(t *testing.T, a, b []byte) bool {
+	t.Helper()
 	var x, y any
 	if json.Unmarshal(a, &x) != nil || json.Unmarshal(b, &y) != nil {
 		return false

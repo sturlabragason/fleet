@@ -12,7 +12,7 @@ import (
 )
 
 func TestACPHostKeepsPromptFileWhenStartFails(t *testing.T) {
-	home, err := os.MkdirTemp("", "ah") // short: unix socket paths are limited
+	home, err := os.MkdirTemp("", "ah") //nolint:usetesting // short: unix socket paths are limited
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +34,7 @@ func TestACPHostKeepsPromptFileWhenStartFails(t *testing.T) {
 // A second acp-host for an agent whose host still answers must refuse
 // without consuming the prompt file meant for the running one.
 func TestACPHostDuplicateKeepsPromptFile(t *testing.T) {
-	home, err := os.MkdirTemp("/tmp", "fh") // short: unix socket paths are capped near 108 bytes
+	home, err := os.MkdirTemp("/tmp", "fh") //nolint:usetesting // short: unix socket paths are capped near 108 bytes
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -22,7 +22,7 @@ type Mem struct {
 	Ended map[string]string
 	// Closed are the items Done completed, in order.
 	Closed []todo.Item
-	Ctx   string
+	Ctx    string
 }
 
 // New is an empty store with context "work".

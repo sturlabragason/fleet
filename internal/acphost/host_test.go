@@ -248,7 +248,7 @@ func startRigOn(t *testing.T, cfg Config, conn *stubConn) *rig {
 	t.Helper()
 	t.Setenv("FLEET_CONFIG", filepath.Join(t.TempDir(), "none.toml"))
 	// unix socket paths are short-limited; keep home short.
-	home, err := os.MkdirTemp("", "ah")
+	home, err := os.MkdirTemp("", "ah") //nolint:usetesting // t.TempDir is too long for a unix socket path
 	if err != nil {
 		t.Fatal(err)
 	}

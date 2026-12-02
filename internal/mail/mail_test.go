@@ -10,7 +10,10 @@ import (
 	"testing"
 )
 
-func newStore(t *testing.T) *Store { return New(t.TempDir()) }
+func newStore(t *testing.T) *Store {
+	t.Helper()
+	return New(t.TempDir())
+}
 
 func mustSend(t *testing.T, s *Store, from, to, text string) []string {
 	t.Helper()

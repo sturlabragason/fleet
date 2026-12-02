@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"maps"
 
 	"github.com/sturlabragason/fleet/internal/fleet"
 )
@@ -51,9 +52,7 @@ func register(e extension) {
 		}
 	}
 	exts = append(exts, e)
-	for c, h := range e.Commands {
-		extCmds[c] = h
-	}
+	maps.Copy(extCmds, e.Commands)
 	if e.Usage != nil {
 		usage = e.Usage(usage)
 	}

@@ -94,7 +94,7 @@ func TestApplyNewShapesInTmux(t *testing.T) {
 		if _, err := tm("new-session", "-d", "-s", sess, "-x", "300", "-y", "80", "cat"); err != nil {
 			t.Skip("no tmux")
 		}
-		for i := 0; i < n+1; i++ { // sup + overview + n wall panes
+		for range n + 1 { // sup + overview + n wall panes
 			tm("split-window", "-t", sess, "cat")
 			tm("select-layout", "-t", sess, "even-vertical")
 		}

@@ -26,6 +26,7 @@ type rpc struct {
 }
 
 func startRPC(t *testing.T, s *Server) *rpc {
+	t.Helper()
 	inR, inW := io.Pipe()
 	outR, outW := io.Pipe()
 	go s.Serve(inR, outW)

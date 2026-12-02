@@ -7,6 +7,7 @@ import (
 )
 
 func paths(t *testing.T) (dir, nw, old string) {
+	t.Helper()
 	dir = t.TempDir()
 	return dir, filepath.Join(dir, "admiral"), filepath.Join(dir, "supervisor")
 }

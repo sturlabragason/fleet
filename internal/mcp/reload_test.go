@@ -58,12 +58,14 @@ type pipeConn struct {
 }
 
 func startServe(t *testing.T, s *Server) (*pipeConn, chan error) {
+	t.Helper()
 	inR, inW := io.Pipe()
 	return startServeOn(t, s, inR, inW)
 }
 
 // startServeOn serves r (which may wrap inR) and sends via inW.
 func startServeOn(t *testing.T, s *Server, r io.Reader, inW *io.PipeWriter) (*pipeConn, chan error) {
+	t.Helper()
 	outR, outW := io.Pipe()
 	done := make(chan error, 1)
 	go func() { done <- s.Serve(r, outW); outW.Close() }()

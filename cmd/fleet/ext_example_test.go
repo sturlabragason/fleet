@@ -3,7 +3,6 @@
 package main
 
 import (
-	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -63,10 +62,9 @@ func TestExampleExtMCP(t *testing.T) {
 
 func TestExampleExtUI(t *testing.T) {
 	f := &fleet.Fleet{Home: t.TempDir()}
-	ctx, stop := context.WithCancel(context.Background())
-	defer stop()
+	ctx := t.Context()
 	runExtUI(ctx, f)
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		example.mu.Lock()
 		ok := slices.Contains(example.ui, f)
 		example.mu.Unlock()

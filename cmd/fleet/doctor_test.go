@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -28,10 +29,8 @@ func doctorTestEnv(t *testing.T, found ...string) doctorEnv {
 		getenv:      func(k string) string { return vars[k] },
 		tmuxVersion: func() (string, error) { return "tmux 3.8", nil },
 		look: func(cmd string) error {
-			for _, f := range found {
-				if f == cmd {
-					return nil
-				}
+			if slices.Contains(found, cmd) {
+				return nil
 			}
 			return errors.New("not found")
 		},

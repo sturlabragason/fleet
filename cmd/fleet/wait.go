@@ -74,7 +74,7 @@ func runWait(ctx context.Context, w io.Writer, f *fleet.Fleet, as, adm string, f
 
 func splitList(s string) []string {
 	var out []string
-	for _, p := range strings.Split(s, ",") {
+	for p := range strings.SplitSeq(s, ",") {
 		if p = strings.TrimSpace(p); p != "" {
 			out = append(out, p)
 		}
