@@ -117,22 +117,33 @@ func ciVerdict(ctx context.Context, gh companion.Tool, dir, branch, head string)
 	return why
 }
 
+// ciRun is one row of `gh run list --json`.
+type ciRun struct {
+	ID         int64  `json:"databaseId"`
+	Branch     string `json:"headBranch"`
+	HeadSha    string `json:"headSha"`
+	Status     string `json:"status"`
+	Conclusion string `json:"conclusion"`
+}
+
 // ciState is ciVerdict with the id of the first failed run, 0 when none failed.
+// It lists recent runs unfiltered and matches branch and head here: GitHub's
+// filtered run queries (branch, head_sha, commit) can lag new runs by 15-30
+// minutes, which made the CI handoff time out on branches whose CI had started.
 func ciState(ctx context.Context, gh companion.Tool, dir, branch, head string) (why string, failed int64) {
-	var runs []struct {
-		ID         int64  `json:"databaseId"`
-		HeadSha    string `json:"headSha"`
-		Status     string `json:"status"`
-		Conclusion string `json:"conclusion"`
-	}
+	var runs []ciRun
 	err := gh.JSON(ctx, companion.Opts{Dir: dir, Timeout: 30 * time.Second}, &runs,
-		"run", "list", "--branch", branch, "--limit", "20", "--json", "databaseId,headSha,status,conclusion")
+		"run", "list", "--limit", "100", "--json", "databaseId,headBranch,headSha,status,conclusion")
 	if err != nil {
 		return ciUnreadable + err.Error(), 0
 	}
+	return ciRunsState(runs, branch, head)
+}
+
+func ciRunsState(runs []ciRun, branch, head string) (why string, failed int64) {
 	seen := 0
 	for _, r := range runs {
-		if r.HeadSha != head {
+		if r.Branch != branch || r.HeadSha != head {
 			continue
 		}
 		seen++
