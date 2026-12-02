@@ -54,6 +54,7 @@ func mergeQueue(ctx context.Context, dir string, branches []string, check string
 		}
 		opts.Check = func(d string) error { return capturedCheck(ctx, d, check) }
 	}
+	opts.Check = withADRIndexCheck(opts.Check)
 	res, err := worktree.Queue(opts)
 	if res != nil {
 		printQueueResult(res)

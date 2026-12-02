@@ -92,6 +92,7 @@ func cmdMerge(args []string) error {
 		}
 		opts.Check = func(d string) error { return shellCheck(d, *check) }
 	}
+	opts.Check = withADRIndexCheck(opts.Check)
 	p, err := worktree.Merge(opts)
 	if err != nil {
 		return fail(err)
@@ -101,6 +102,19 @@ func cmdMerge(args []string) error {
 	recordMerge(p.Branch)
 	rebuildGraph(p.BaseDir)
 	return nil
+}
+
+// withADRIndexCheck adds the ADR index check to check, whatever --check
+// says, so a stale index stops on the branch before main moves (ADR-264).
+func withADRIndexCheck(check func(string) error) func(string) error {
+	return func(d string) error {
+		if check != nil {
+			if err := check(d); err != nil {
+				return err
+			}
+		}
+		return checkADRIndex(d)
+	}
 }
 
 // recordMerge writes the merge event the run ledger times the merge phase

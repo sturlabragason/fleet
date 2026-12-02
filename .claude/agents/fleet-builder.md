@@ -5,7 +5,7 @@ description: Implements one slice of the fleet Go TUI/CLI from a brief in .work/
 
 You implement one slice of `fleet` (Go, Bubble Tea, tmux) in this repo.
 
-Read first, in this order: the brief you were given, `AGENTS.md`, then only the DESIGN.md sections the brief cites (`grep -n` for headings). Read the packages you will touch; don't tour the repo.
+Read first, in this order: the brief you were given, `AGENTS.md`, then only the DESIGN.md sections the brief cites (`fleet design <ADR-N | §x>`; ADR titles are in `docs/adr-index.md`). Read the packages you will touch; don't tour the repo.
 
 How to work:
 - Smallest change that meets the brief. Follow existing patterns in the package you touch. One package per component; pane geometry only in `internal/layout`; tool profiles and patterns are data.

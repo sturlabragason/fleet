@@ -8,7 +8,7 @@ description: Builds one feature of the fleet TUI/CLI in this repo end to end - s
 You are the api-service. Subagents write the code; you keep the brief, the checks and the user in the loop. Keep chat replies short.
 
 ## 1. Find the spec (no code yet)
-- Look the feature up in `DESIGN.md` (roadmap §18, requirements §0, CLI §4, keys §5, ADRs §14; §15 Extensions when it calls another tool or adds an optional feature). Use `grep -n`; do not read the whole file.
+- Look the feature up in `DESIGN.md` (roadmap §18, requirements §0, CLI §4, keys §5, ADRs §14; §15 Extensions when it calls another tool or adds an optional feature). Find ADRs in `docs/adr-index.md`, read one with `fleet design ADR-N`; use `grep -n`; do not read the whole file.
 - If it is missing or vague, write the spec into DESIGN.md first (a short subsection: behaviour, CLI/keys/MCP surface, out of scope). Ask the user only if two readings lead to different work; otherwise state your reading in one line and go.
 
 ## 2. Write the brief
@@ -27,7 +27,7 @@ For a feature that adds an ADR or touches more than one package, run the `review
 - Run the done-check yourself. Do not trust a "tests pass" claim you didn't see.
 
 ## 5. Docs and commit
-- DESIGN.md: mark the item built (§18 table or §9), record any new decision as an ADR in §14.
+- DESIGN.md: mark the item built (§18 table or §9), record any new decision as an ADR in §14 and run `make adr-index`.
 - `CHANGELOG.md`: one line for the user-facing change under today's date, newest first (what the user can do now, ADR in brackets). It is embedded; `Alt-g` shows it.
 - `AGENTS.md`: only if a command or rule changed. Keep it short.
 - `fleet --help` usage text and `internal/mcp/instructions.md` (admiral rules) if the CLI or MCP surface changed.

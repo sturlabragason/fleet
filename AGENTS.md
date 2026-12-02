@@ -1,6 +1,6 @@
 # fleet: agent notes
 
-The spec is DESIGN.md (requirements in §0, decisions in §14). Read the parts a change touches before changing behaviour, by section: `fleet design <ADR-N | §x | words>` (the file is bigger than a context window).
+The spec is DESIGN.md (requirements in §0, decisions in §14). Never read it whole (about 230k tokens) or list its ADRs with grep: find ADRs in `docs/adr-index.md` (one line each; `grep -i <word> docs/adr-index.md`), then read the parts a change touches one at a time with `fleet design <ADR-N | §x | words>`. A change that adds or edits an ADR title or decision runs `make adr-index` and commits the result; CI fails on a stale index.
 How docs, screenshots and colours should look is docs/style.md. Read it before changing prose, a
 README, a screenshot or anything in internal/theme.
 

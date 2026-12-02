@@ -84,6 +84,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y tmux
       - run: tmux -V
       - run: make build
+      - name: ADR index is current (ADR-264; fix with make adr-index)
+        run: bin/fleet adr index --check
       - run: go vet ./...
       - run: go build ./...
       - name: Pick the packages to test (ADR-149)

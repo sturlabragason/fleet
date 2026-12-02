@@ -205,3 +205,38 @@ func TestADRTakeHandsALeadsClaimToTheWorker(t *testing.T) {
 		t.Fatalf("dry-run still stops on ADR-51 after take:\n%s", out)
 	}
 }
+
+func TestADRIndexCheckFollowsTheADRFile(t *testing.T) {
+	repo := adrRepo(t)
+	if err := checkADRIndex(repo); err != nil {
+		t.Fatalf("a repo with no [adr] index must pass: %v", err)
+	}
+	write := func(name, text string) {
+		t.Helper()
+		p := filepath.Join(repo, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(".fleet/repo.toml", "[adr]\nindex = \"idx.md\"\n")
+	steps := []struct {
+		args  []string
+		stale bool
+	}{
+		{[]string{"index", "--check", "-C", repo}, true}, // not written yet
+		{[]string{"index", "--write", "-C", repo}, false},
+		{[]string{"index", "--check", "-C", repo}, false},
+	}
+	for _, s := range steps {
+		if err := cmdADR(s.args); (err != nil) != s.stale {
+			t.Fatalf("%v: err %v, want stale=%v", s.args, err, s.stale)
+		}
+	}
+	write("DESIGN.md", "**ADR-42: fixtures**\n\n**ADR-43: more**\nDecision: yes.\n")
+	if err := checkADRIndex(repo); err == nil {
+		t.Fatal("a new ADR must make the index stale")
+	}
+}

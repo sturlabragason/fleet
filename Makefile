@@ -3,7 +3,7 @@ GO ?= go
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null)
 LDFLAGS := -X main.version=$(VERSION)
 
-.PHONY: build tags test lint dev run install up clean-dev hooks graph
+.PHONY: build tags test lint dev run install up clean-dev hooks graph adr-index
 
 build:
 	@mkdir -p $(BIN)
@@ -39,6 +39,10 @@ up: build
 
 clean-dev:
 	tmux -L fleet-dev kill-server 2>/dev/null || true
+
+# One line per ADR in docs/adr-index.md, regenerated from DESIGN.md; CI runs --check (ADR-264).
+adr-index: build
+	$(BIN)/fleet adr index --write
 
 # Code graph of this repo for agents, outside the checkout (DESIGN §6.15, ADR-133).
 graph: build

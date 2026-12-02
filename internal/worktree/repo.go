@@ -31,6 +31,7 @@ type RepoConfig struct {
 	AppendOnly map[string]bool
 	ADRFile    string         // the file whose entries hold the ADR numbers
 	ADREntry   *regexp.Regexp // matches one entry; group 1 is its number
+	ADRIndex   string         // the generated one-line-per-ADR index (ADR-264); "" for none
 	Found      bool           // the repo has a RepoConfigFile
 }
 
@@ -88,6 +89,7 @@ func (c *RepoConfig) parse(text string) error {
 	if s := conf.Str(d["adr"], "file"); s != "" {
 		c.ADRFile = s
 	}
+	c.ADRIndex = conf.Str(d["adr"], "index")
 	if s := conf.Str(d["adr"], "entry"); s != "" {
 		re, err := regexp.Compile(s)
 		if err != nil {
