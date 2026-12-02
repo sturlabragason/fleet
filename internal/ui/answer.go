@@ -97,8 +97,6 @@ func (m *Model) gotReply(msg replyMsg) tea.Cmd {
 func (m *Model) answerKey(k string) tea.Cmd {
 	a := m.ans
 	switch {
-	case k == "ctrl+c":
-		return tea.Quit
 	case a.sending:
 		return nil
 	case a.confirm:

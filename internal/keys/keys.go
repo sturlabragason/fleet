@@ -134,7 +134,7 @@ var Bindings = []Binding{
 	{Group: Overview, Key: "v",
 		Desc: "show or hide the workstream radar strip"},
 	{Group: Overview, Key: "q", Top: 9,
-		Desc: "quit the overview"},
+		Desc: "quit the overview: press twice (the wall starts it again)"},
 	{Group: Waits, Key: "↑↓ / jk",
 		Desc: "move"},
 	{Group: Waits, Key: "← / →",

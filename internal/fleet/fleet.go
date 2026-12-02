@@ -156,6 +156,7 @@ type Fleet struct {
 	dead        deadReaper
 	procs       procGuard
 	admWatch    admiralWatch
+	ovRespawned atomic.Int64 // unix nanos of the last overview respawn (ovwatch.go)
 }
 
 // Open builds a Fleet on the default socket and ~/.fleet.

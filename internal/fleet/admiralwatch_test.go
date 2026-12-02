@@ -1,6 +1,8 @@
 package fleet
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -24,5 +26,26 @@ func TestAdmiralPaneExitReportedOnce(t *testing.T) {
 	}
 	if _, pasted := r.get(); len(pasted) != 1 || !strings.HasPrefix(pasted[0], "[fleet] admiral ops's pane exited") {
 		t.Fatalf("wake %q", pasted)
+	}
+}
+
+// TestDeadOverviewRespawns: an overview pane that quit or crashed gets its
+// process back on the next poll, at most once per ovRespawnGap.
+func TestDeadOverviewRespawns(t *testing.T) {
+	f, _ := deadFleet(t, "sleep 60", "", "")
+	runs := filepath.Join(t.TempDir(), "runs")
+	pane, err := f.T.Run("new-window", "-d", "-t", Session, "-P", "-F", "#{pane_id}", "echo x >> "+runs+"; exit 1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.T.SetPaneOption(pane, "remain-on-exit", "on")
+	f.T.SetPaneOption(pane, "@role", "ov")
+	count := func() int { b, _ := os.ReadFile(runs); return strings.Count(string(b), "x") }
+	poll(t, f, func() bool { return count() >= 2 })
+	for range 3 {
+		poll(t, f, func() bool { return true })
+	}
+	if n := count(); n != 2 {
+		t.Fatalf("overview ran %d times, want 2 (one respawn inside ovRespawnGap)", n)
 	}
 }

@@ -80,12 +80,6 @@ func (m *Model) themeKey(k string) tea.Cmd {
 		}
 		m.msg, m.msgAt = "theme unchanged: "+p.orig, m.now()
 		return m.previewTheme(p.orig)
-	case "ctrl+c": // quit, but leave the tmux chrome on the saved theme
-		m.tp = nil
-		if theme.Active().Name == p.orig {
-			return tea.Quit
-		}
-		return tea.Sequence(m.previewTheme(p.orig), tea.Quit)
 	}
 	return nil
 }

@@ -57,7 +57,7 @@ func TestThemePicker(t *testing.T) {
 		{"esc restores", []string{"T", "j", "j", "esc"}, names[0], []string{names[1], names[2], names[0]}, nil, false},
 		{"esc unmoved touches nothing", []string{"T", "esc"}, names[0], nil, nil, false},
 		{"enter saves the previewed", []string{"T", "j", "enter"}, names[1], []string{names[1]}, []string{names[1]}, false},
-		{"ctrl+c restores before quitting", []string{"T", "j", "ctrl+c"}, names[0], []string{names[1]}, nil, false},
+		{"ctrl+c restores before quitting", []string{"T", "j", "ctrl+c", "ctrl+c"}, names[0], []string{names[1]}, nil, false},
 		{"other keys stay in the picker", []string{"T", "w", "r", "x"}, names[0], nil, nil, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -139,7 +139,6 @@ var waitsKeys = map[string]func(m *Model) tea.Cmd{
 	"esc":    (*Model).waitsEsc,
 	"q":      (*Model).closeWaits,
 	"w":      (*Model).closeWaits,
-	"ctrl+c": func(*Model) tea.Cmd { return tea.Quit },
 	"up":     func(m *Model) tea.Cmd { m.wv.move(-1); return nil },
 	"k":      func(m *Model) tea.Cmd { m.wv.move(-1); return nil },
 	"down":   func(m *Model) tea.Cmd { m.wv.move(1); return nil },

@@ -460,7 +460,7 @@ The bottom tmux status line and the overview header show a short hint in plain w
 | Overview | `T` | colour theme: ↑↓ previews, ⏎ saves, Esc undoes |
 | Overview | `z` | pause or resume the moving mark |
 | Overview | `v` | show or hide the workstream radar strip |
-| Overview | **`q`** | quit the overview |
+| Overview | **`q`** | quit the overview: press twice (the wall starts it again) |
 | Waits list (w) | `↑↓ / jk` | move |
 | Waits list (w) | `← / →` | fold / unfold a group |
 | Waits list (w) | `PgUp / PgDn` | page |
@@ -3578,3 +3578,13 @@ Sections 1, 2, 4 and the state are kept whole even past the budget; only turns a
 **Rejected.** A tip on every brief or wake: it would spend admiral tokens on each call and be ignored. A model choosing tips: costs tokens for a lookup a table answers. A lock on `tips.json`: only the resident poll moves the rotation, and a lost update costs one tip. Counting the admiral's MCP calls as use: the admiral using a feature does not mean the user knows it.
 
 **Trade-offs.** The catalogue is hand-written, so a new feature needs its own tip line. Use detection misses features used only through the admiral or keys in the TUI, so such a tip may come up once before the user hides it.
+
+**ADR-265: the overview pane survives a stray q and comes back if it exits** (§5e overview; keys §5d) — accepted 2026-12-02.
+
+**Context.** The user pressed `q` by accident in the wall's overview pane; the TUI quit and remain-on-exit left a dead pane until the next `fleet up`.
+
+**Decision.** (a) In the overview, `q` or Ctrl-C only shows "press q again to quit"; a second `q` or Ctrl-C within 3 s quits, any other key starts over (`internal/ui/quit.go`). Ctrl-C is caught before any overlay, so the help, waits list, answer view and theme picker can't quit on one press either; quitting from the theme picker still puts the chrome back on the saved theme. (b) The resident poll (`watchOverview`, the watcher) runs `respawn-pane` on a dead `@role=ov` pane in the fleet session, at most once per 10 s so an overview that dies at start doesn't loop on every tick. Popups (peek, deck, changes, keys) keep their one-key `q`: they are short-lived and their pane closes with them. The status line is tmux chrome, not a process.
+
+**Rejected.** Ignoring `q` altogether: `fleet ui` run in a plain terminal still needs a way out. A shell loop around `fleet ui`: it would hide crashes from remain-on-exit and the log.
+
+**Trade-offs.** Quitting the overview on the wall is now a restart. With no watcher running a dead overview stays dead until `fleet up`, as before.

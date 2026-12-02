@@ -135,6 +135,7 @@ func TestOrderAndKeys(t *testing.T) {
 	tm.Send(tea.KeyPressMsg{Code: tea.KeyRight}) // -> charlie
 	tm.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
 	tm.Send(tea.KeyPressMsg{Code: 'q', Text: "q"})
+	tm.Send(tea.KeyPressMsg{Code: 'q', Text: "q"})
 	tm.WaitFinished(t, teatest.WithFinalTimeout(3*time.Second))
 	if len(be.shown) != 1 || be.shown[0] != "charlie" {
 		t.Errorf("shown %v", be.shown)
@@ -468,8 +469,11 @@ func TestHelpOverlay(t *testing.T) {
 	if m.help != nil {
 		t.Fatal("esc should close the overlay")
 	}
+	if press("q") != nil {
+		t.Fatal("one q without the overlay only asks for a second")
+	}
 	if cmd := press("q"); cmd == nil {
-		t.Fatal("q without the overlay quits")
+		t.Fatal("q twice without the overlay quits")
 	}
 }
 
