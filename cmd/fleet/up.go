@@ -139,6 +139,11 @@ func admiralLaunchOf(f *fleet.Fleet, adm, prof, resumeID, boot string) (supLaunc
 	}
 	logx.For("up").Info("admiral", "profile", prof, "dir", dir, "argv", argv, "resume", resumeID != "", "driver", driver)
 	sl := supLaunch{Cmd: tools.ShellCommand(argv), Dir: dir, Env: p.EnvList(), ID: id, Profile: prof, Driver: driver}
+	if driver != board.DriverACP {
+		// The tool's own screen covers it once drawn; until then the pane
+		// shows fleet's mark, not a blank (ADR-274).
+		sl.Cmd = tools.ShellCommandAfter(admiralIntro(f.Exe, name, prof), argv)
+	}
 	if p.Family() == tools.FamilyClaude {
 		sl.Env = append(sl.Env, claudeAdmiralEnv...)
 	}

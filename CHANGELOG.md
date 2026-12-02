@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-02
 
+- The admiral's pane opens on fleet's mark while its tool starts, and Copilot's start-up warnings (a missing login scope, skills that failed to load) show on fleet's status line as `fleet: <who>: …` instead of scrolling away in the tool's chat; add your own with `notice = [...]` in `patterns.toml` (ADR-274).
 - **Changed default:** bursts start and stop by themselves: when you get going after 30 quiet minutes fleet starts one, and after 30 quiet minutes it ends it at your last key press and hands the admiral its summary, which it passes on in one line; `fleet burst last` shows the last one. A burst you start by hand ends only by hand. `auto_burst = false` under `[defaults]` turns it off, `auto_burst_gap = "45m"` changes the gap (ADR-271).
 - The admiral now does small screen errands itself instead of spawning an agent: restart a dead overview, `fleet up`, re-apply the wall layout, refresh statuses, open fleet deck or open a page in your browser (blocked while you present). Add your own with `[do.<name>]` in config.toml. Light errand agents also get two slots of their own (`max_errands`), so a quick question no longer queues behind long work (ADR-263).
 - In builds with threads, `fleet away` and the pane-focus recap name the thread an agent works on and fall back to its next step, and the workstream radar heats an area by its active threads, even one with no live agent (ADR-270).

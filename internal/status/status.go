@@ -113,6 +113,7 @@ waiting = ['needs information\.', 'Do you want to', '\[y/n\]', 'Allow .* to run'
 error = ['^✖', '(?i)^error:']
 working = ['(?i)(esc (esc )?|ctrl\+c )(to )?interrupt', '(?i)^\s*([^·]{1,30} · )*\S? ?working · ', '[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]', '(?i)^\s*\S? ?thinking']
 idle = ['^\s*[>❯]\s*$', '(?i)type @ to mention', '(?i)hold to record', '(?i)^\s*(← open sidebar · )?(interactive|autopilot|plan) · ']
+notice = ['^\s*(?:\S\s+)?(Failed to load (?:\d+ )?skills?\. Run /skills.*)', '^\s*(?:\S\s+)?(Run /login again to use .*)']
 
 [claude]
 scan = 'window'
@@ -154,6 +155,9 @@ type Set struct {
 	Pending                       []*regexp.Regexp // unsubmitted input in the prompt box
 	Input                         []*regexp.Regexp // a prompt-box line; group 1 = its text
 	Placeholder                   []*regexp.Regexp // the hint an empty prompt box shows
+	// Notice lines are warnings the tool prints that fleet raises as its
+	// own notices (ADR-274); group 1 is the text, else the whole line.
+	Notice []*regexp.Regexp
 	// Scan "window" lets working, then error, win anywhere in the window,
 	// for tools that draw them above the prompt box instead of in a footer.
 	Scan string
@@ -177,7 +181,7 @@ func Load(home string) Sets {
 				continue
 			}
 			s := out[name]
-			for k, dst := range map[string]*[]*regexp.Regexp{"waiting": &s.Waiting, "error": &s.Error, "working": &s.Working, "idle": &s.Idle, "transcript": &s.Transcript, "pending": &s.Pending, "input": &s.Input, "placeholder": &s.Placeholder} {
+			for k, dst := range map[string]*[]*regexp.Regexp{"waiting": &s.Waiting, "error": &s.Error, "working": &s.Working, "idle": &s.Idle, "transcript": &s.Transcript, "pending": &s.Pending, "input": &s.Input, "placeholder": &s.Placeholder, "notice": &s.Notice} {
 				if l, ok := sec[k].([]string); ok {
 					*dst = compile(name, l)
 				}

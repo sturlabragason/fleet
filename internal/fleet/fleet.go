@@ -159,6 +159,7 @@ type Fleet struct {
 	dead        deadReaper
 	procs       procGuard
 	admWatch    admiralWatch
+	notices     noticeWatch
 	ovRespawned atomic.Int64 // unix nanos of the last overview respawn (ovwatch.go)
 }
 

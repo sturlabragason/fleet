@@ -332,6 +332,9 @@ func (f *Fleet) classify(a *board.Agent, alive, dead bool, pane, ck string, now 
 		a.LastLine = t[0]
 	}
 	screenLimit(a, f.Profiles[a.Profile], text, now)
+	if f.Housekeeping {
+		f.toolNotices(a.Name, pane, f.Patterns[a.Patterns], text)
+	}
 	st, line, rule, ok := f.Patterns[a.Patterns].MatchRule(text)
 	if ok && (st == status.Waiting || st == status.Error) && line != "" {
 		// waiting_for: the prompt, not the footer under it.

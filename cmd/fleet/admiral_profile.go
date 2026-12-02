@@ -681,3 +681,12 @@ func upSwap(f *fleet.Fleet, name string) {
 		fmt.Fprintln(os.Stderr, "fleet:", err)
 	}
 }
+
+// admiralIntro is what an admiral's tmux pane prints before its tool takes
+// the screen: fleet's still mark and one line naming the admiral (ADR-274).
+func admiralIntro(exe, name, prof string) [][]string {
+	return [][]string{
+		{exe, "logo", "--no-anim"},
+		{"printf", `\n  fleet · %s · %s · starting…\n`, name, prof},
+	}
+}

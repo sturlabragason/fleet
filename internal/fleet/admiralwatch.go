@@ -47,6 +47,7 @@ func (f *Fleet) watchAdmirals(panes []tmux.PaneInfo, now time.Time) {
 			}
 			continue
 		}
+		f.admiralNotices(name, p, now)
 		if f.followDue(name, now) {
 			f.admWatch.jobs.Go(func() {
 				f.followAdmiral(name)

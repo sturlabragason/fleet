@@ -1,0 +1,18 @@
+ ╭─────────────────────────────────────────────────────────────╮                ┃
+ │  GitHub Copilot v1.0.118                                    │                ┃
+ │  Describe a task to get started.                            │                ┃
+ ╰─────────────────────────────────────────────────────────────╯                ┃
+                                                                                ┃
+ ● Run /login again to use Connectors. Your saved GitHub authorization is       ┃
+   missing the write:plugin_gateway_connections permission.                     ┃
+                                                                                ┃
+ ● Failed to load 4 skills. Run /skills for more details.                       ┃
+                                                                                ┃
+ ● Agent said: Failed to load 4 skills earlier, now fixed.                      ┃
+                                                                                ┃
+ ~/git/fleet         [⎇ main]                  Session: 100.00 AIC used 
+╻▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+┃
+╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+ Interactive · Allow All · / comman · space hold to record Claude Opus 5
+ctx █████░░░ 57% (114k/200k)  pool ████░░░░ 54% (6.6/12G)
