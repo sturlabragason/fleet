@@ -49,6 +49,8 @@ func resumeFleet(t *testing.T, cfg, adm string) (*Fleet, string) {
 
 func TestResumeClosedAgent(t *testing.T) {
 	f, dir := resumeFleet(t, "[defaults]\nready_timeout = \"100ms\"\n", "print")
+	told := time.Date(2026, 12, 2, 19, 8, 46, 0, time.UTC)
+	f.Store.Update(func(b *board.Board) error { b.Agents["w1"].RecycleTold = told; return nil })
 	if err := f.Close("w1"); err != nil {
 		t.Fatal(err)
 	}
@@ -80,6 +82,10 @@ func TestResumeClosedAgent(t *testing.T) {
 	b = f.Store.Load()
 	if hasClosed(b, "w1") || b.Agents["w1"] == nil || b.Agents["w1"].PromptAt.IsZero() {
 		t.Errorf("board after resume: closed %v agent %+v", hasClosed(b, "w1"), b.Agents["w1"])
+	}
+	// The same session's compaction was already hinted (ADR-285).
+	if got := b.Agents["w1"].RecycleTold; !got.Equal(told) {
+		t.Errorf("recycle mark after resume: %v, want %v", got, told)
 	}
 	if f.ClosedError("w1", "x") != nil {
 		t.Error("a running agent is refused as closed")

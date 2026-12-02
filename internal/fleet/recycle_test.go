@@ -90,6 +90,49 @@ func TestRecycleTellsOwnerOnce(t *testing.T) {
 	}
 }
 
+// A compaction counts once the context refilled, the window is half full and
+// the tool did not compact at fleet's --autocompact cap; a working agent
+// waits for its next idle (ADR-284, ADR-285).
+func TestRecycleCounts(t *testing.T) {
+	claude := tools.Profile{ContextArgs: map[string][]string{"light": {"--effort", "low", "--autocompact", "250000"}, "pro": {"--autocompact=250000"}}}
+	limit := autocompactAt(claude)
+	if limit != 250_000 || autocompactAt(tools.Profile{}) != 0 {
+		t.Fatalf("autocompactAt = %d", limit)
+	}
+	for _, c := range []struct {
+		name  string
+		sp    spend.Spend
+		limit int64
+		want  int
+	}{
+		{"unknown sizes", spend.Spend{Compactions: 1}, 0, 1},
+		{"just compacted", spend.Spend{Compactions: 1, Prompt: 23_000, CompactedAt: 222_000}, limit, 0},
+		// A live false wake: compacted at 222k under the 250k cap on a
+		// 1M window, refilled to 191k.
+		{"refilled at the autocompact cap", spend.Spend{Compactions: 1, Prompt: 191_000, CompactedAt: 222_000}, limit, 0},
+		{"refilled, compacted at a smaller window", spend.Spend{Compactions: 1, Prompt: 150_000, CompactedAt: 167_000}, limit, 1},
+		{"refilled but window under half", spend.Spend{Compactions: 1, Prompt: 150_000, CompactedAt: 162_000, Context: 30}, 0, 0},
+		{"refilled and full", spend.Spend{Compactions: 2, Prompt: 150_000, CompactedAt: 162_000, Context: 75}, 0, 2},
+	} {
+		if got := recycleCompactions(c.sp, c.limit); got != c.want {
+			t.Errorf("%s: recycleCompactions = %d, want %d", c.name, got, c.want)
+		}
+	}
+	for _, c := range []struct {
+		a    board.Agent
+		want bool
+	}{
+		{board.Agent{SessionID: "s", Status: "idle"}, true},
+		{board.Agent{SessionID: "s", Status: "working"}, false},
+		{board.Agent{SessionID: "s", Status: "idle", RecycleTold: time.Now()}, false},
+		{board.Agent{Status: "idle"}, false},
+	} {
+		if got := recycleCandidate(&c.a); got != c.want {
+			t.Errorf("recycleCandidate(%+v) = %v, want %v", c.a, got, c.want)
+		}
+	}
+}
+
 func TestRecycleLine(t *testing.T) {
 	got := RecycleLine("w1", spend.Spend{AIC: 1200, HasAIC: true}, "")
 	if !strings.HasPrefix(got, "[fleet] w1 has spent 1200 AIC: hand over") {

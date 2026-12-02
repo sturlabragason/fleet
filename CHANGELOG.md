@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-02
 
+- The "hand over to a fresh agent" hint no longer fires for an agent that compacted at fleet's own `--autocompact` cap, while an agent is mid-turn, or a second time for the same session after `fleet resume` (ADR-285).
 - The "hand over to a fresh agent" hint no longer fires right after an agent's first context compaction, when its context is small again; it waits until the context has grown back near the size that made the tool compact, and says how much of a token figure is cache reads (ADR-284).
 - Every agent now works from one nested todo list fleet seeds with its goal (`~/.fleet/todo/<name>.md`); fleet refuses its done while a box is open, shows `(todo N/M)` in `fleet_status` and the list in `fleet info`, and the admiral's own list sits in its brief (ADR-283).
 - Contributors: the release workflow and `scripts/release-batch.sh` find main's CI run by matching sha, branch and event themselves, since GitHub's run filters can miss a recent run for many minutes and blocked the release.

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -12,6 +13,8 @@ import (
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/sessions"
 	"github.com/sturlabragason/fleet/internal/spend"
+	"github.com/sturlabragason/fleet/internal/status"
+	"github.com/sturlabragason/fleet/internal/tools"
 )
 
 // The recycle hint (DESIGN §7b, ADR-71). An agent whose context has been
@@ -19,12 +22,19 @@ import (
 // and that is where most credits go. Once it crosses [defaults]
 // recycle_compactions or recycle_aic its owner is told, once per agent, to
 // hand the work to a fresh agent. A compaction counts once the context has
-// refilled to near the size that triggered it (ADR-284). Fleet does nothing
-// to the agent itself.
+// refilled to near the size that triggered it (ADR-284) and the window is at
+// least RecycleContextPct full; a working agent is told at its next idle,
+// and a resumed agent keeps its told mark (ADR-285). Fleet does nothing to
+// the agent itself.
 
 // RecycleEvery is how often the overview reads every agent's spend for the
 // recycle check. The spend cache makes an unchanged session file one stat.
 var RecycleEvery = 30 * time.Second
+
+// RecycleContextPct is the context fill below which a compaction does not
+// count (ADR-285): an agent re-reading under half its window gains little
+// from a fresh agent that has to rebuild its context.
+const RecycleContextPct = 50
 
 // RecycleLine is the wake line and mail text for a recycle hint; handoff is
 // the budgeted handoff file fleet wrote for the fresh agent ("" = none).
@@ -103,13 +113,21 @@ func (f *Fleet) checkRecycle(agents []*board.Agent, now time.Time) {
 	f.lastRecycle = now
 	var cands []board.Agent
 	for _, a := range agents {
-		if a.RecycleTold.IsZero() && a.SessionID != "" {
+		if recycleCandidate(a) {
 			cands = append(cands, board.Agent{Name: a.Name, Profile: a.Profile, SessionID: a.SessionID})
 		}
 	}
 	if len(cands) > 0 {
 		go f.recycleScan(cands, now)
 	}
+}
+
+// recycleCandidate reports whether a is checked this scan: not told yet,
+// with a session, and not mid-turn. A hand-over in the middle of a turn,
+// least of all one on a steer, cuts work short; the next idle is at most a
+// turn away (ADR-285).
+func recycleCandidate(a *board.Agent) bool {
+	return a.RecycleTold.IsZero() && a.SessionID != "" && a.Status != string(status.Working)
 }
 
 // recycleScan wakes the owner of each agent that has newly crossed a
@@ -122,7 +140,7 @@ func (f *Fleet) recycleScan(agents []board.Agent, now time.Time) {
 	due := map[string]spend.Spend{}
 	for _, a := range agents {
 		sp, ok := f.SpendOf(&a)
-		if ok && r.Due(recycleCompactions(sp), sp.AIC) {
+		if ok && r.Due(recycleCompactions(sp, autocompactAt(f.Profiles[a.Profile])), sp.AIC) {
 			due[a.Name] = sp
 		}
 	}
@@ -151,12 +169,38 @@ func (f *Fleet) recycleScan(agents []board.Agent, now time.Time) {
 
 // recycleCompactions is the compaction count the recycle threshold sees: 0
 // until the context has grown back near the size that made the tool compact
-// (ADR-284), since a just-compacted agent is about as cheap as a fresh one.
-func recycleCompactions(sp spend.Spend) int {
-	if !sp.Refilled() {
+// (ADR-284), since a just-compacted agent is about as cheap as a fresh one;
+// 0 while the window is under RecycleContextPct full; and 0 when the tool
+// compacted at fleet's own --autocompact cap (cap > 0) rather than at a full
+// window (ADR-285). Claude transcripts carry no window size, and fleet runs
+// Claude at --autocompact 250000 (ADR-195), so on a 1M window its compaction
+// is that cap at work and the agent never gets past a quarter of the window.
+func recycleCompactions(sp spend.Spend, autocompact int64) int {
+	switch {
+	case !sp.Refilled(), sp.Context > 0 && sp.Context < RecycleContextPct:
+		return 0
+	case autocompact > 0 && sp.CompactedAt*100 >= autocompact*spend.RefillPct:
 		return 0
 	}
 	return sp.Compactions
+}
+
+// autocompactAt is the largest --autocompact token cap in p's context
+// args, 0 when it sets none.
+func autocompactAt(p tools.Profile) int64 {
+	var most int64
+	for _, args := range p.ContextArgs {
+		for i, a := range args {
+			v, ok := strings.CutPrefix(a, "--autocompact=")
+			if !ok && a == "--autocompact" && i+1 < len(args) {
+				v, ok = args[i+1], true
+			}
+			if n, err := strconv.ParseInt(v, 10, 64); ok && err == nil {
+				most = max(most, n)
+			}
+		}
+	}
+	return most
 }
 
 // reportRecycle files the hint in the owner's mailbox and wakes the owner

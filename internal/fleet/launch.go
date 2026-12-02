@@ -321,7 +321,7 @@ func (f *Fleet) start(name, profile string, p tools.Profile, dir, goal, secret, 
 		PaneID: pane, Status: string(status.Unknown), Created: now, StatusSince: now, LastChange: now,
 		Baseline: ex.Base, Worktree: ex.Worktree, NoWorktree: ex.NoWorktree, Card: ex.Card, Effort: ex.Effort, Model: ex.Model,
 		Leader: ex.Role.Leader, LeadBy: ex.Role.LeadBy, Interactive: ex.Role.Interactive, Errand: ex.Role.Errand, Driver: ex.Driver,
-		FleetVersion: Version, Config: ex.Config}
+		FleetVersion: Version, Config: ex.Config, RecycleTold: ex.RecycleTold}
 	if a.ACP() {
 		a.ACPServer, a.Where = p.ACPLabel(), p.Where()
 	}
@@ -373,6 +373,9 @@ type startExtra struct {
 	Resume     bool   // a resume: the name must still be free (ADR-95)
 	PromptFile string // the shell reads the embedded prompt (secret) from here (ADR-251)
 	Config     *board.RunConfig
+	// RecycleTold is a resumed agent's recycle mark: its session was hinted
+	// already and must not be again (ADR-285).
+	RecycleTold time.Time
 }
 
 // layerFamily is the tool family whose built-in layer p's agents get: p's
