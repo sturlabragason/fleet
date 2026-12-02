@@ -2,6 +2,7 @@
 # Check commits (and optionally GitHub text) before they leave this machine.
 # Usage: scripts/check-public.sh [--no-emails] <rev-list args>   e.g.  origin/main..HEAD   or   HEAD
 #        scripts/check-public.sh --gh [owner/repo]   scan issues, PRs, comments and releases on GitHub
+#        scripts/check-public.sh --text <file         scan plain text (e.g. a CI agent's task) line by line
 #
 # A commit range fails when a commit in it:
 #   - has an author or committer email that is not allowed (skip with --no-emails, e.g. for PRs)
@@ -16,7 +17,7 @@
 # scripts/public-allow (committed) holds the shared allowlist for false positives.
 set -euo pipefail
 
-usage() { echo "usage: $0 [--no-emails] <rev-list args> | --gh [owner/repo]" >&2; exit 2; }
+usage() { echo "usage: $0 [--no-emails] <rev-list args> | --gh [owner/repo] | --text" >&2; exit 2; }
 [[ $# -gt 0 ]] || usage
 root=$(git rev-parse --show-toplevel)
 info="$(git rev-parse --git-common-dir)/info"
@@ -89,6 +90,11 @@ if [[ $1 == --gh ]]; then
       --jq '.[] | . as $r | (((.name // "") + "\n" + (.body // "")) | split("\n")[] | "\($r.html_url): \(.)")'
   )
   report "denied strings in GitHub text of $repo" "$(hits <<<"$text")"
+  exit $fail
+fi
+
+if [[ $1 == --text ]]; then
+  report "denied strings in text" "$(grep -n '' | sed -E 's/^([0-9]+):/line \1: /' | hits)"
   exit $fail
 fi
 

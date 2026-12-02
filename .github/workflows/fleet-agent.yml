@@ -1,0 +1,125 @@
+name: fleet-agent
+
+# Phase 0 PoC: one fleet agent turn as one job, on this repository only. scripts/gha-agent.sh
+# dispatches it from the laptop after a local guard, and applies the result there.
+# - Logs on a public repo are public: the task and the agent's output never reach stdout; the
+#   log keeps only step names and one status line.
+# - The job holds no write token. The code comes back as a git bundle, age-encrypted to the
+#   laptop's key and kept for 1 day. The laptop runs the full public check before any push.
+# - Inputs reach shell steps through env or the event file, never inline expressions.
+run-name: fleet ${{ inputs.agent }} ${{ inputs.nonce }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      agent:
+        description: agent name ([a-z0-9-], becomes fleet/<agent> on the laptop)
+        required: true
+        type: string
+      nonce:
+        description: 12 hex digits from the dispatch script, to find this run
+        required: true
+        type: string
+      base:
+        description: branch to start from (main or fleet/<name>)
+        required: true
+        default: main
+        type: string
+      task:
+        description: the task text (already passed the local guard)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fleet-agent-${{ inputs.agent }}
+  cancel-in-progress: false
+
+jobs:
+  agent:
+    # Only this repository: a fork or copy of the workflow does nothing.
+    if: github.repository == 'sturlabragason/fleet'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    environment: fleet-agent
+    steps:
+      - name: check inputs
+        env:
+          AGENT: ${{ inputs.agent }}
+          NONCE: ${{ inputs.nonce }}
+          BASE: ${{ inputs.base }}
+        run: |
+          [[ $AGENT =~ ^[a-z0-9][a-z0-9-]{0,39}$ ]] || { echo "::error::bad agent name"; exit 1; }
+          [[ $NONCE =~ ^[0-9a-f]{12}$ ]] || { echo "::error::bad nonce"; exit 1; }
+          [[ $BASE == main || $BASE =~ ^fleet/[a-z0-9][a-z0-9-]{0,39}$ ]] || { echo "::error::bad base"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.base }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: guard the task and build the prompt
+        id: guard
+        env:
+          BASE: ${{ inputs.base }}
+          PUBLIC_DENY: ${{ secrets.PUBLIC_DENY }}
+        run: |
+          # The task is read from the event file, not env, so the step header does not print it.
+          jq -r .inputs.task "$GITHUB_EVENT_PATH" >"$RUNNER_TEMP/task.md"
+          while IFS= read -r line; do
+            ((${#line} < 12)) || echo "::add-mask::$line"
+          done <"$RUNNER_TEMP/task.md"
+          scripts/gha-agent.sh guard "$RUNNER_TEMP/task.md"
+          scripts/gha-agent.sh prompt "$RUNNER_TEMP/task.md" "$BASE" >"$RUNNER_TEMP/prompt.md"
+          # The agent can edit the checkout, so packaging runs from a copy taken now.
+          mkdir -p "$RUNNER_TEMP/bin"
+          cp scripts/gha-agent.sh "$RUNNER_TEMP/bin/"
+          echo "pkgsum=$(sha256sum <scripts/gha-agent.sh | cut -d' ' -f1)" >>"$GITHUB_OUTPUT"
+          echo "BASE_SHA=$(git rev-parse HEAD)" >>"$GITHUB_ENV"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: install the agent CLI and age
+        run: |
+          npm install -g --silent @github/copilot@1.0.118 >/dev/null
+          sudo apt-get install -y -qq age >/dev/null
+      - name: agent turn
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+        run: |
+          [[ -n $COPILOT_GITHUB_TOKEN ]] || { echo "::error::secret COPILOT_GITHUB_TOKEN is not set"; exit 1; }
+          git config user.name fleet-agent
+          git config user.email fleet-agent@users.noreply.github.com
+          rc=0
+          # The runner's command files stay out of the agent's environment.
+          env -u GITHUB_ENV -u GITHUB_OUTPUT -u GITHUB_PATH -u GITHUB_STEP_SUMMARY copilot -p "$(cat "$RUNNER_TEMP/prompt.md")" --silent --no-ask-user --no-color \
+            --allow-all-tools --deny-tool 'shell(git push)' --deny-tool 'shell(gh)' \
+            --disable-builtin-mcps --secret-env-vars=COPILOT_GITHUB_TOKEN \
+            --log-dir "$RUNNER_TEMP/copilot-logs" \
+            >"$RUNNER_TEMP/reply.md" 2>"$RUNNER_TEMP/agent.err" || rc=$?
+          echo "fleet-agent: agent exited $rc"
+          git -c core.hooksPath=/dev/null add -A
+          if { git log -p "$BASE_SHA..HEAD"; git diff --cached; cat "$RUNNER_TEMP/reply.md"; } | grep -qF -- "$COPILOT_GITHUB_TOKEN"; then
+            echo "::error::the agent's output contains the model token; nothing is uploaded"
+            exit 1
+          fi
+      - name: package the result (no model, no model token)
+        env:
+          RECIPIENT: ${{ vars.FLEET_AGENT_AGE_RECIPIENT }}
+          PKGSUM: ${{ steps.guard.outputs.pkgsum }}
+        run: |
+          [[ $(sha256sum <"$RUNNER_TEMP/bin/gha-agent.sh" | cut -d' ' -f1) == "$PKGSUM" ]] ||
+            { echo "::error::the packaging script changed during the agent turn"; exit 1; }
+          "$RUNNER_TEMP/bin/gha-agent.sh" package --base-sha "$BASE_SHA" --reply "$RUNNER_TEMP/reply.md" \
+            --out "$RUNNER_TEMP/out" --recipient "$RECIPIENT"
+      - name: check the result is ciphertext
+        run: |
+          [[ $(head -c 21 "$RUNNER_TEMP/out/result.tar.age") == age-encryption.org/v1 ]] ||
+            { echo "::error::result is not age ciphertext; nothing is uploaded"; rm -rf "$RUNNER_TEMP/out"; exit 1; }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fleet-agent-${{ inputs.nonce }}
+          path: ${{ runner.temp }}/out/result.tar.age
+          retention-days: 1
+          if-no-files-found: error

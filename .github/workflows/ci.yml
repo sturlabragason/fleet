@@ -46,6 +46,7 @@ jobs:
       - run: scripts/release-notes_test.sh
       - run: scripts/release-lock_test.sh
       - run: scripts/install_test.sh
+      - run: sudo apt-get install -y -qq age >/dev/null && scripts/gha-agent_test.sh
       - name: check-public on the new commits
         env:
           PUBLIC_DENY: ${{ secrets.PUBLIC_DENY }}
