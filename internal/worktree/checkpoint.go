@@ -107,7 +107,9 @@ func worktreeTree(ctx context.Context, top string) (string, error) {
 	}
 	defer os.RemoveAll(tmp)
 	idx := filepath.Join(tmp, "index")
-	// The copy keeps the index's stat cache, so add doesn't hash every file.
+	// The copy keeps the index's stat cache, so add doesn't hash every file,
+	// and its mtime, so git's racy-entry check still re-hashes a file
+	// rewritten at the same size in the second its entry was written.
 	if src, err := gitCtx(ctx, top, "rev-parse", "--path-format=absolute", "--git-path", "index"); err == nil {
 		if err := copyFile(strings.TrimSpace(src), idx); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return "", fmt.Errorf("checkpoint index: %w", err)
@@ -138,7 +140,14 @@ func copyFile(src, dst string) error {
 		out.Close() //nolint:gosec // the copy error is the one to report
 		return err
 	}
-	return out.Close()
+	if err := out.Close(); err != nil {
+		return err
+	}
+	fi, err := in.Stat()
+	if err != nil {
+		return err
+	}
+	return os.Chtimes(dst, fi.ModTime(), fi.ModTime())
 }
 
 func ckptRef(agent string, n int) string { return ckptRefs + agent + "/" + strconv.Itoa(n) }
