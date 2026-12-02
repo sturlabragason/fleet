@@ -460,7 +460,7 @@ The bottom tmux status line and the overview header show a short hint in plain w
 | Overview | `T` | colour theme: ↑↓ previews, ⏎ saves, Esc undoes |
 | Overview | `z` | pause or resume the moving mark |
 | Overview | `v` | show or hide the workstream radar strip |
-| Overview | **`q`** | quit the overview: press twice (the wall starts it again) |
+| Overview | **`q`** | press twice to quit; the wall restarts it |
 | Waits list (w) | `↑↓ / jk` | move |
 | Waits list (w) | `← / →` | fold / unfold a group |
 | Waits list (w) | `PgUp / PgDn` | page |
