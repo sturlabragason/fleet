@@ -57,7 +57,9 @@ jobs:
           if [[ $DRY_RUN != true ]] && tag=$(git describe --tags --exact-match --match 'v*' HEAD 2>/dev/null); then
             echo "::error::$sha is already released as $tag; another publisher got there first"; exit 1
           fi
-          ci=$(gh run list -R "$GITHUB_REPOSITORY" -w ci.yml -c "$sha" --json conclusion -q '[.[] | select(.conclusion == "success")] | length')
+          # Match branch and sha in jq: GitHub's head_sha and branch filters
+          # (-c, -b) can return nothing for a recent run for many minutes.
+          ci=$(gh run list -R "$GITHUB_REPOSITORY" -w ci.yml -L 200 --json headSha,headBranch,conclusion -q "[.[] | select(.headSha == \"$sha\" and .headBranch == \"main\" and .conclusion == \"success\")] | length")
           if [[ $ci == 0 ]]; then
             if [[ $DRY_RUN == true ]]; then
               echo "::warning::no green ci.yml run on $sha yet; a real release would stop here"

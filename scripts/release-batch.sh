@@ -25,18 +25,19 @@ remote_tag() {
 	git ls-remote --tags origin 'v*' | awk -v c="$rel" '$1 == c { sub("refs/tags/", "", $2); sub(/\^\{\}$/, "", $2); print $2; exit }'
 }
 
-# run_for <since> <gh run list args...>: the id of the newest run on $rel created at or after
-# since (UTC, ISO 8601; "" for any), waiting up to 5 minutes for it to appear.
+# run_for <since> <workflow> <event> [branch]: the id of the newest run of workflow on $rel
+# for event (and branch), created at or after since (UTC, ISO 8601; "" for any), waiting up
+# to 5 minutes for it to appear. Event and branch are matched in jq: GitHub's --event,
+# --branch and --commit filters can return nothing for a recent run for many minutes.
 run_for() {
-	local since=$1 id
-	shift
+	local since=$1 wf=$2 ev=$3 br=${4:-} id
 	for _ in $(seq 30); do
-		id=$(gh run list "$@" -L 20 --json databaseId,headSha,createdAt \
-			-q "[.[] | select(.headSha == \"$rel\" and .createdAt >= \"$since\")][0].databaseId")
+		id=$(gh run list --workflow "$wf" -L 100 --json databaseId,headSha,headBranch,event,createdAt \
+			-q "[.[] | select(.headSha == \"$rel\" and .event == \"$ev\" and (\"$br\" == \"\" or .headBranch == \"$br\") and .createdAt >= \"$since\")][0].databaseId")
 		[[ -n $id ]] && { echo "$id"; return 0; }
 		sleep 10
 	done
-	echo "no run on $short for: $*" >&2
+	echo "no $wf run on $short for $ev ${br:-}" >&2
 	return 1
 }
 
@@ -51,11 +52,11 @@ publish() {
 	scripts/release-notes.sh "$rel" >/dev/null # the private deny list in .git/info
 	git push --quiet origin "$rel:refs/heads/main" >&2
 	local ci rr start
-	ci=$(run_for "" --workflow ci.yml --branch main --event push)
+	ci=$(run_for "" ci.yml push main)
 	gh run watch "$ci" --exit-status --interval 30 >/dev/null
 	start=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 	gh workflow run release.yml -f dry_run=false >&2
-	rr=$(run_for "$start" --workflow release.yml --event workflow_dispatch)
+	rr=$(run_for "$start" release.yml workflow_dispatch)
 	gh run watch "$rr" --exit-status --interval 30 >/dev/null
 	echo "released $(remote_tag) from $short (CI run $ci, release run $rr)"
 }
