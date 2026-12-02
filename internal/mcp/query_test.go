@@ -86,6 +86,11 @@ func TestQuerySources(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := New(f, nil)
+	// A build that registers the thread store extension lists real threads.
+	noThreads := "threads: not in this build\n"
+	if _, ok := extTools[threadTool]; ok {
+		noThreads = ""
+	}
 
 	for _, tc := range []struct {
 		q        map[string]any
@@ -106,7 +111,7 @@ func TestQuerySources(t *testing.T) {
 			want: []string{"notes: 1\n", "risk: CI flakes", "agents: no field \"kind\""}},
 		{q: map[string]any{"select": "reports", "limit": 1},
 			want: []string{"reports: 2\n", "| b | blocked |", "… 1 more"}, notWant: []string{"shipped"}},
-		{q: map[string]any{"select": "threads"}, exactOut: "threads: not in this build\n"},
+		{q: map[string]any{"select": "threads"}, exactOut: noThreads},
 		{q: map[string]any{"select": "todos"}, want: []string{"todos: "}},
 		{q: map[string]any{"select": "nope"}, want: []string{"nope: no such source"}},
 		{q: map[string]any{"select": "agents", "where": "status=working"}, exactOut: "agents: none match\n"},
