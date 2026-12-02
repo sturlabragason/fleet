@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-02
 
+- Decision pages have a Close without action button with an optional reason, and every card a Reject option: a closed page is taken off the page, leaves `fleet_brief` and the deck, and is not asked again (ADR-278).
 - A checkpoint no longer misses an edit that keeps a file's size and lands in the same second as its last commit, so `fleet rollback` restores what was really on disk.
 - Fleet now pushes main, and releases, by itself once a repo's last CI handoff has merged and the card's `may` has `push-main` or `release`: no publisher agent takes a slot. A repo names its release command as `release` in `.fleet/repo.toml`. The overview tile says `ci-wait` while fleet watches an agent's CI (ADR-276).
 - An answer you send from a decision page is never dropped: it goes to the agent that made the page (resumed, or a fresh one in its place if it closed), stays at the top of the admiral's brief, and comes back to the admiral until the work is done. While you are at the keyboard, fleet also follows up on your requests and tells the admiral, in one short list, which ones stalled on the way to merged, pushed and released (ADR-268).

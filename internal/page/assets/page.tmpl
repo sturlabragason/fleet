@@ -33,7 +33,7 @@
 
 {{if or .B.Decisions .B.Defaults}}<form id="f" data-page="{{.B.Page}}" data-decision="{{.Decision}}" data-version="{{.Version}}">
 <h2 id="decide">Your decisions</h2>
-<p class="meta">My recommendation is preselected. Pick another option, or write your own answer in the box: your text overrides the pick. Submit sends everything at once.</p>
+<p class="meta">My recommendation is preselected. Pick another option, Reject, or write your own answer in the box: your text overrides the pick. Submit sends everything at once. To drop the whole page, use Close without action at the end.</p>
 {{$n := 0}}{{range .Groups}}{{with .Name}}<h3>{{.}}</h3>{{end}}
 {{range .Decisions}}{{$n = plus $n 1}}{{$d := .}}<fieldset class="card" data-key="{{.ID}}">
 <legend><span class="num">{{$n}}</span> {{.Question}}</legend>
@@ -43,6 +43,7 @@
 {{with .Consequence}}<span class="c">{{inline .}}</span>{{end}}
 {{with .Cost}}<span class="c"><i>Cost</i> {{inline .}}</span>{{end}}
 {{with .Risk}}<span class="c"><i>Risk</i> {{inline .}}</span>{{end}}</label>{{end}}
+{{if not (.HasOption "reject")}}<label class="opt reject"><input type="radio" name="{{.ID}}" value="reject"><b>Reject</b><span class="c">None of these: nothing is done about it.</span></label>{{end}}
 {{if not .Recommend}}<label class="opt"><input type="radio" name="{{.ID}}" value="later" checked><b>Decide later</b><span class="c">Nothing changes until you pick.</span></label>{{end}}</div>
 {{with .Why}}<p class="why"><b>{{if $d.Recommend}}Why I recommend it:{{else}}No recommendation:{{end}}</b> {{inline .}}</p>{{end}}
 <label class="free">Your own answer (overrides the pick)<textarea rows="1" maxlength="500" placeholder="optional"></textarea></label>
@@ -54,6 +55,8 @@
 <textarea id="reply" rows="2" readonly aria-label="Your answer as one line"></textarea>
 <p><button type="submit" form="sendf" id="send" class="primary">Submit</button> <span id="rescue" hidden><button type="button" id="recheck">Check again</button> <button type="button" id="copy">Copy answers</button> <button type="button" id="download">Download</button></span></p>
 <p class="meta" id="status" role="status">Submit hands your answers to the agent once. Nothing is published or sent anywhere else.</p>
+<div class="dismiss"><label>Not needed? Reason (optional)<input type="text" id="why" maxlength="500" placeholder="one line, sent instead of your answers"></label>
+<p><button type="submit" form="sendf" id="dismiss">Close without action</button> <span class="meta">Closes this page: nobody acts on it and it is not asked again.</span></p></div>
 </div>
 </form>
 <form id="sendf" method="post"><input type="hidden" name="token" value="{{.Token}}"></form>{{end}}

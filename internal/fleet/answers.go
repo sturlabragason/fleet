@@ -31,13 +31,38 @@ const (
 )
 
 // takeAnswers files each new answer as open and hands it to its page's
-// agent, then follows every open answer up (followAnswers).
+// agent, then follows every open answer up (followAnswers). A dismissed
+// answer is closed instead (dismissAnswer).
 func (f *Fleet) takeAnswers(ctx context.Context, as []pages.Answer, now time.Time) {
 	for _, a := range as {
+		if why, ok := a.Dismissed(); ok {
+			f.dismissAnswer(ctx, a, why, now)
+			continue
+		}
 		o := f.routeAnswer(ctx, pages.Open{Answer: a}, f.pageAuthorOf(a.Page), now)
 		f.saveAnswer(o)
 	}
 	f.followAnswers(ctx, now)
+}
+
+// pageTake is pages.Take; tests replace it.
+var pageTake = pages.Take
+
+// dismissAnswer handles Close without action (ADR-278): it takes the answer
+// off the page, so the page shows it was received and no one acts on it,
+// closes the page's open answer and deck card, and tells no one.
+func (f *Fleet) dismissAnswer(ctx context.Context, a pages.Answer, why string, now time.Time) {
+	log := logx.For("pages")
+	if _, _, err := pageTake(ctx, a.Page); err != nil {
+		log.Warn("dismissed answer left on the page", "page", a.Page, "err", err)
+	}
+	if _, _, err := pages.CloseOpen(f.Home, a.Page); err != nil {
+		log.Warn("open answer of a dismissed page not closed", "page", a.Page, "err", err)
+	}
+	if _, err := deck.DropPage(f.Home, a.Page, now); err != nil {
+		log.Warn("dismissed page left on the deck", "page", a.Page, "err", err)
+	}
+	log.Info("page closed without action", "page", a.Page, "why", why)
 }
 
 // routeAnswer hands o to agent who: on the board it gets the answer as its
