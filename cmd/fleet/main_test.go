@@ -21,5 +21,6 @@ func TestMain(m *testing.M) {
 	}
 	playbook.Ceiling = os.TempDir()
 	fleet.WakeSettle = 0 // wakes typed at once in tests (ADR-93)
+	fleet.NoTips = true  // the watcher tests compare wake lines exactly (ADR-259)
 	os.Exit(testenv.Main(m))
 }

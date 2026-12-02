@@ -20,6 +20,10 @@ const TipOption = "@fleet_tip"
 // the run ledger are files, so not on every poll.
 const tipEvery = 20 * time.Second
 
+// NoTips turns tips off in this process whatever the config says; tests
+// that run the resident poll set it so wakes stay exact.
+var NoTips bool
+
 // TipSignals is what the board says that can make a tip timely.
 func (f *Fleet) TipSignals(now time.Time) tips.Signals {
 	var s tips.Signals
@@ -48,7 +52,7 @@ func (f *Fleet) TipSignals(now time.Time) tips.Signals {
 // syncTip moves the tip rotation and sets TipOption to the tip on show. It
 // reports a change of the option.
 func (f *Fleet) syncTip(snap *tmux.Snapshot, now time.Time) bool {
-	if !f.Tips || now.UnixNano() < f.tipsNext.Load() {
+	if !f.Tips || NoTips || now.UnixNano() < f.tipsNext.Load() {
 		return false
 	}
 	f.tipsNext.Store(now.Add(tipEvery).UnixNano())
@@ -73,6 +77,9 @@ func StatusTip(t tips.Tip) string {
 // wakeTip is the tip line a wake to the admiral carries, once per tip; ""
 // when there is none to pass on.
 func (f *Fleet) wakeTip() string {
+	if NoTips {
+		return ""
+	}
 	cfg, _ := prefs.LoadTips() // a broken config file is reported by the poll
 	t, ok := tips.ForAdmiral(f.Home, cfg, time.Now())
 	if !ok {
