@@ -145,8 +145,12 @@ func gitKeep(ctx context.Context, dir string, args ...string) (string, error) {
 
 // gitIn is gitKeep with in as git's stdin.
 func gitIn(ctx context.Context, dir string, in io.Reader, args ...string) (string, error) {
+	return gitInEnv(ctx, dir, in, nil, args...)
+}
+
+// gitCmd is git in dir without inherited GIT_DIR-style variables, plus env.
+func gitCmd(ctx context.Context, dir string, env []string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
-	cmd.Stdin = in
 	for _, e := range os.Environ() {
 		switch k, _, _ := strings.Cut(e, "="); k {
 		case "GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE":
@@ -154,6 +158,14 @@ func gitIn(ctx context.Context, dir string, in io.Reader, args ...string) (strin
 			cmd.Env = append(cmd.Env, e)
 		}
 	}
+	cmd.Env = append(cmd.Env, env...)
+	return cmd
+}
+
+// gitInEnv is gitIn with env added to git's environment.
+func gitInEnv(ctx context.Context, dir string, in io.Reader, env []string, args ...string) (string, error) {
+	cmd := gitCmd(ctx, dir, env, args...)
+	cmd.Stdin = in
 	out, err := cmd.Output()
 	if err != nil {
 		var ee *exec.ExitError

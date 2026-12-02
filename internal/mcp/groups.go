@@ -43,10 +43,11 @@ var toolGroups = []toolGroup{
 			{"request", "fleet_access_request", ""}, {"respond", "fleet_access_respond", ""}, {"revoke", "fleet_access_revoke", ""},
 		}},
 	{name: "fleet_repo", by: "action", title: "Repo hygiene",
-		intro: "A repo's agent worktrees, fleet/ branches, files touched by other worktrees and ADR numbers; action picks the job.",
+		intro: "A repo's agent worktrees, fleet/ branches, files touched by other worktrees, ADR numbers and an agent's turn checkpoints and rollback; action picks the job.",
 		actions: []groupAction{
 			{"touching", "fleet_touching", ""}, {"worktrees", "fleet_worktrees", ""}, {"branches", "fleet_branches", ""},
 			{"adr_list", "fleet_adr", "list"}, {"adr_claim", "fleet_adr", "claim"}, {"adr_release", "fleet_adr", "release"},
+			{"checkpoints", "fleet_checkpoints", ""}, {"rollback", "fleet_rollback", ""},
 		}},
 	{name: "fleet_help", by: "topic", title: "Tool help",
 		actions: []groupAction{

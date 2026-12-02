@@ -6,6 +6,10 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
+## 2026-12-02
+
+- Fleet saves an agent's whole worktree, uncommitted and untracked files too, each time its turn ends; `fleet checkpoints <agent>` lists the saves and `fleet rollback <agent> [n]` puts the worktree back to one, undoably (ADR-252).
+
 ## 2026-12-01
 
 - A tool profile can list `capabilities` (`subagents`, `admiral-mcp`, `admiral-acp`, `session-events`, `context-fill`) in tools.toml, so a new tool gets fleet's admiral wiring or session events without pretending to be `copilot` or `claude`; `fleet profiles` shows what each profile can do (ADR-254).

@@ -81,6 +81,7 @@ func (f *Fleet) Report(me, state, summary string) (note string, err error) {
 		return "", err
 	}
 	if state == "done" {
+		f.checkpointAgent(me) // before an auto-close (ADR-252)
 		f.queueNext(me, summary)
 	}
 	if reply != "" {

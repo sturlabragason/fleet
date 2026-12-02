@@ -60,6 +60,8 @@ var CLIParity = map[string]string{
 	"exec":            "agent: runs a build or test from its own worktree",
 	"worktrees":       "fleet_repo action=worktrees",
 	"branches":        "fleet_repo action=branches",
+	"checkpoints":     "fleet_repo action=checkpoints",
+	"rollback":        "fleet_repo action=rollback",
 	"adr":             "fleet_repo action=adr_list",
 	"run":             "fleet_spawn",
 	"design":          "agent: prints one part of the repo's DESIGN.md for an agent working in it (ADR-195)",

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"maps"
 	"os"
-	"os/exec"
 	"path"
 	"slices"
 	"sort"
@@ -551,15 +550,7 @@ func contains(wt, sha string) bool {
 // gitEnv is git with extra environment, for the commands that would otherwise
 // open an editor.
 func gitEnv(dir string, env []string, args ...string) (string, error) {
-	cmd := exec.CommandContext(context.Background(), "git", append([]string{"-C", dir}, args...)...)
-	for _, e := range os.Environ() {
-		switch k, _, _ := strings.Cut(e, "="); k {
-		case "GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE":
-		default:
-			cmd.Env = append(cmd.Env, e)
-		}
-	}
-	cmd.Env = append(cmd.Env, env...)
+	cmd := gitCmd(context.Background(), dir, env, args...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return string(out), fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))

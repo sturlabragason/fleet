@@ -40,6 +40,7 @@ var toolMetas = map[string]toolMeta{
 	"fleet_instructions":   ro("Fleet instructions"),
 	"fleet_brief":          ro("Session brief"),
 	"fleet_recall":         ro("Recall a topic"),
+	"fleet_checkpoints":    ro("Agent checkpoints"),
 	"fleet_admirals":       ro("List admirals"),
 	"fleet_agents":         ro("List agents"),
 	"fleet_squad_status":   ro("Squad status"),
@@ -83,6 +84,7 @@ var toolMetas = map[string]toolMeta{
 	"fleet_admiral_close": destructive("Close admiral", true, false),
 	"fleet_route":         destructive("Request routes", false, false), // rm
 	"fleet_worktrees":     destructive("Agent worktrees", false, false),
+	"fleet_rollback":      destructive("Roll back agent worktree", false, false),
 	// These reach origin: a close deletes the agent's merged fleet/ branch there.
 	"fleet_close":       destructive("Close agent", true, true),
 	"fleet_squad_close": destructive("Close squad agent", true, true),

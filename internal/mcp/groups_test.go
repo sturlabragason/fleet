@@ -71,6 +71,8 @@ var groupCases = []struct {
 	{"fleet_repo", map[string]any{"action": "adr_list", "dir": "/r"}, true},
 	{"fleet_repo", map[string]any{"action": "adr_claim", "dir": "/r", "agent": "x"}, false},
 	{"fleet_repo", map[string]any{"action": "adr_release", "dir": "/r", "number": 7}, false},
+	{"fleet_repo", map[string]any{"action": "checkpoints", "name": "a"}, true},
+	{"fleet_repo", map[string]any{"action": "rollback", "name": "a", "number": 2}, false},
 	{"fleet_help", map[string]any{"tool": "fleet_send"}, true},
 	{"fleet_help", map[string]any{"topic": "changes"}, true},
 	{"fleet_help", map[string]any{"topic": "instructions"}, false},

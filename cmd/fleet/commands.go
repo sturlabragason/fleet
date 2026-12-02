@@ -292,6 +292,13 @@ var usage = `usage:
                                             live or parked agent holds, copying untracked result files to
                                             ~/.fleet/results/<repo>/<worktree>/ first (git's own refusal
                                             guards other uncommitted work; never --force)
+  fleet checkpoints [--json] <agent>      the agent's turn checkpoints, newest first: its worktree
+                                            (uncommitted and untracked files too) saved when a turn
+                                            ends, on refs/fleet/ckpt/<agent>/<n>; the last 20 are kept
+  fleet rollback [--force] <agent> [n]      put the agent's worktree back to checkpoint n (default: the
+                                            one before now). Saves the current state first and prints
+                                            the rollback that undoes it; HEAD stays. Refused while the
+                                            agent is working unless --force
   fleet branches [--repo DIR] [--json] [--prune]
                                             the repo's fleet/ branches on origin, merged or not, and the
                                             agent on each. --prune deletes the merged ones (by ancestry or

@@ -52,7 +52,7 @@ func modelParamDesc(profilesTool string) string {
 // toolDefs are the admiral's tools. The built-in ones are all in this
 // initializer, which runs before any init(), so an extension's Register sees
 // every one of them; extension tools follow.
-var toolDefs = slices.Concat(baseToolDefs, cliToolDefs, []tool{instructionsToolDef, routeToolDef}, admiralToolDefs, []tool{waitToolDef, batchToolDef, queryToolDef, helpToolDef})
+var toolDefs = slices.Concat(baseToolDefs, cliToolDefs, checkpointToolDefs, []tool{instructionsToolDef, routeToolDef}, admiralToolDefs, []tool{waitToolDef, batchToolDef, queryToolDef, helpToolDef})
 
 var baseToolDefs = []tool{
 	{"fleet_status", "List all agents: name, team, profile, driver (acp or tmux), status, progress (a 10-cell bar, percent and ETA: the agent's own progress line; Σ a leader's squad roll-up, ADR-237), running subagents, on_wall, age, spend so far, what it waits for, and where it runs (a where column, local or cluster:<context>, once an agent runs off this machine). Ends with the fleet-wide spend. Start here. plan=NAME shows that plan's tasks instead (\"*\": every plan, ADR-203).", obj(nil, map[string]any{
@@ -237,7 +237,7 @@ var identityBound = map[string]bool{
 	"fleet_admirals": true, "fleet_msg_send": true, "fleet_inbox": true,
 	"fleet_access_request": true, "fleet_access_respond": true, "fleet_access_revoke": true,
 	"fleet_takeover": true, "fleet_recall": true, "fleet_route": true, "fleet_worktrees": true, "fleet_branches": true, "fleet_admiral_add": true,
-	"fleet_admiral_close": true,
+	"fleet_admiral_close": true, "fleet_checkpoints": true, "fleet_rollback": true,
 }
 
 // call runs one admiral tool and shapes its reply (shape.go), so every

@@ -68,6 +68,7 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 	var stuck []stuckNote
 	var silent []stuckNote
 	var resume []string
+	var ckpts []turnCheckpoint
 	resumeAt := map[string]time.Time{}
 	// Only the overview claims and reports stuck episodes, so a one-shot
 	// `fleet ls` or the admiral's MCP server -- which now drain the queue
@@ -130,6 +131,9 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 				if newTurn(a, prev, next, now) {
 					a.TurnAt = now
 				}
+				if f.Housekeeping && turnEnded(a, prev, next) {
+					ckpts = append(ckpts, turnCheckpoint{a.Name, a.Worktree.Path})
+				}
 				a.Status, a.StatusSince = next, now
 				logx.For("status").Info("transition", "agent", a.Name, "from", prev, "to", next, "line", a.LastLine)
 				f.Store.AppendEvent(board.Event{Time: now, Agent: a.Name, From: prev, To: next})
@@ -173,6 +177,9 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 		} else {
 			go f.startQueued(claimed)
 		}
+	}
+	for _, c := range ckpts {
+		f.goOrRun(func() { f.checkpoint(c.name, c.dir) })
 	}
 	for _, n := range stuck {
 		go f.reportStuck(n)

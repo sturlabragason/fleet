@@ -3484,6 +3484,16 @@ Basis: WCAG 2.2 SC 2.2.2 Pause, Stop, Hide (W3C Recommendation), https://www.w3.
 
 **Trade-offs.** The shell drops the prompt's trailing newlines. The prompt sits on disk under `~/.fleet` until the next spawn of that name, like the board's goal.
 
+**ADR-252: turn checkpoints on hidden git refs, and `fleet rollback`** (§4 worktrees, §6 supervisor; idea from t3code's checkpointing) — accepted 2026-12-02.
+
+**Context.** An agent's turn can leave its worktree worse than it found it: a bad refactor, deleted files, a half-applied plan. The only way back was git, and only for what the agent had committed; uncommitted and untracked work had no undo.
+
+**Decision.** (a) When an agent with a worktree ends a turn (working to idle, as the overview or `fleet watch` sees it) or reports done, fleet saves the whole worktree, tracked, staged, unstaged and untracked files but not ignored ones, as a commit: `git add -A` into a copy of the index under a temp `GIT_INDEX_FILE`, `write-tree`, `commit-tree` with HEAD as parent and fleet as author. The agent's index, HEAD and files are never touched. The commit goes on `refs/fleet/ckpt/<agent>/<n>`, which no branch, log or default push shows; `update-ref` with an empty old value only creates, so two processes can't take one number. A turn that changed nothing makes no checkpoint, and the last 20 are kept. A failure is logged, never fatal. (b) `fleet checkpoints <agent>` lists them; `fleet rollback <agent> [n]` (default: the one before the current state) first saves the current state as a checkpoint, then restores the checkpoint's files into the index and worktree (`git restore --source`), removes untracked files the checkpoint doesn't have (not ignored ones), and resets the index to HEAD. HEAD stays. It prints the rollback that undoes it, and is refused while the agent is working unless `--force`. A default rollback steps back from the newest earlier checkpoint with the current files, so a second one goes back another turn rather than undoing the first; the printed undo does that. (c) The admiral gets both as `fleet_repo action=checkpoints|rollback`, run through the CLI so the two can't drift.
+
+**Rejected.** `git stash create` (leaves out untracked files, and `-u` stashes touch the worktree); moving HEAD back on rollback (rewrites the agent's branch; its commits are already safe in git, and the rollback shows as uncommitted changes against them instead); checkpoints in a separate repo or under `~/.fleet` (git already stores and dedupes the objects).
+
+**Trade-offs.** The staged/unstaged split is not kept: after a rollback everything is unstaged. A large untracked tree that isn't ignored is hashed at every turn end.
+
 **ADR-253: a phone page for answering waiting agents** (§5f web view; uses ADR-167's answer path) — accepted 2026-12-01.
 
 **Context.** `fleet web` already let a phone steer agents: the peek drawer showed a menu as buttons that called `Choose`, plus a send box and key buttons. To answer a prompt you had to find the waiting tile among all agents, open a drawer sized for a laptop, and read the prompt out of the pane. There was no approve/deny for a waiting line without a menu, and no text answer to an open question report that went through the overview's answer checks.

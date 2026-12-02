@@ -23,7 +23,7 @@ var batchActions = map[string][]string{
 	"fleet_sessions": nil, "fleet_profiles": nil, "fleet_changes": nil, "fleet_touching": nil,
 	"fleet_reports": nil, "fleet_inbox": nil, "fleet_access": nil, "fleet_admirals": nil,
 	"fleet_worktrees": nil, "fleet_branches": nil, "fleet_query": nil, "fleet_help": nil,
-	"fleet_route": {"", "list", "show"}, "fleet_team": {"list"}, "fleet_adr": {"list"}, "fleet_thread": {"list", "show"},
+	"fleet_checkpoints": nil, "fleet_route": {"", "list", "show"}, "fleet_team": {"list"}, "fleet_adr": {"list"}, "fleet_thread": {"list", "show"},
 }
 
 // Registered in init: the handler calls s.call, which reads toolHandlers.
