@@ -81,22 +81,14 @@ func (c *Cache) File(path string, k Kind) (Spend, bool) {
 		return e.total(), e.size > 0
 	}
 	r := scan(p, buf, e.last)
-	model, ctx := r.add.Model, r.add.Context
 	if r.hasSnap {
 		at := e.acc
 		at.Add(r.atSnap)
 		e.snap, e.at, e.has = r.snap, at, true
 	}
+	latest := e.acc
 	e.acc.Add(r.add)
-	if model != "" {
-		e.acc.Model = model
-	}
-	if ctx > 0 {
-		e.acc.Context = ctx
-	}
-	if r.add.Quota != nil {
-		e.acc.Quota = r.add.Quota
-	}
+	e.acc.keepLatest(latest, r.add)
 	if r.limitSet {
 		e.acc.Limit = r.add.Limit
 	}

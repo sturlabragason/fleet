@@ -5,6 +5,7 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -34,7 +35,15 @@ func TestRecycleTellsOwnerOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for id, body := range map[string][]byte{"big": src, "small": src[:strings.Index(string(src), "session.compaction_complete")]} {
+	// "big" refilled to 150k of the 162k it compacted at; "fresh" has just
+	// compacted to 18k and is no dearer than a fresh agent (ADR-284).
+	refill := `{"type": "session.usage_record", "data": {"usage": {"model": "claude-opus-5", "inputTokens": 150000, "outputTokens": 100, "cacheReadTokens": 140000, "maxPromptTokens": 200000, "copilotUsage": {"totalNanoAiu": 1000000000.0}}}, "id": "r9"}` + "\n"
+	bodies := map[string][]byte{
+		"big":   append(slices.Clone(src), refill...),
+		"fresh": src,
+		"small": src[:strings.Index(string(src), "session.compaction_complete")],
+	}
+	for id, body := range bodies {
 		os.MkdirAll(filepath.Join(sessions, id), 0o755)
 		os.WriteFile(filepath.Join(sessions, id, "events.jsonl"), body, 0o644)
 	}
@@ -42,6 +51,7 @@ func TestRecycleTellsOwnerOnce(t *testing.T) {
 	f.Store.Update(func(b *board.Board) error {
 		b.Agents["a1"] = &board.Agent{Name: "a1", Profile: "cp", SessionID: "big"}
 		b.Agents["a2"] = &board.Agent{Name: "a2", Profile: "cp", SessionID: "small"}
+		b.Agents["a3"] = &board.Agent{Name: "a3", Profile: "cp", SessionID: "fresh"}
 		return nil
 	})
 	hints := func() (n int, text string) {
@@ -83,6 +93,10 @@ func TestRecycleTellsOwnerOnce(t *testing.T) {
 func TestRecycleLine(t *testing.T) {
 	got := RecycleLine("w1", spend.Spend{AIC: 1200, HasAIC: true}, "")
 	if !strings.HasPrefix(got, "[fleet] w1 has spent 1200 AIC: hand over") {
+		t.Fatal(got)
+	}
+	got = RecycleLine("w2", spend.Spend{Compactions: 1, Calls: 30, Input: 60, Output: 50_000, CacheRead: 1_900_000, CacheWrite: 50_000}, "")
+	if !strings.HasPrefix(got, "[fleet] w2 has compacted once / spent 2.0M tok (1.9M of it cache reads): hand over") {
 		t.Fatal(got)
 	}
 }

@@ -18,7 +18,9 @@ import (
 // compacted again and again re-reads a nearly full context on every turn,
 // and that is where most credits go. Once it crosses [defaults]
 // recycle_compactions or recycle_aic its owner is told, once per agent, to
-// hand the work to a fresh agent. Fleet does nothing to the agent itself.
+// hand the work to a fresh agent. A compaction counts once the context has
+// refilled to near the size that triggered it (ADR-284). Fleet does nothing
+// to the agent itself.
 
 // RecycleEvery is how often the overview reads every agent's spend for the
 // recycle check. The spend cache makes an unchanged session file one stat.
@@ -37,6 +39,9 @@ func RecycleLine(name string, sp spend.Spend, handoff string) string {
 	}
 	sp.Compactions = 0 // already said, not again as ⟲N
 	what += "spent " + sp.Short()
+	if !sp.HasAIC && sp.CacheRead > 0 {
+		what += " (" + spend.Tokens(sp.CacheRead) + " of it cache reads)"
+	}
 	line := "[fleet] " + name + " " + what + ": hand over to a fresh agent — have it write result.md, close it, respawn with result.md plus a brief."
 	if handoff != "" {
 		line += " Brief: " + handoff
@@ -117,7 +122,7 @@ func (f *Fleet) recycleScan(agents []board.Agent, now time.Time) {
 	due := map[string]spend.Spend{}
 	for _, a := range agents {
 		sp, ok := f.SpendOf(&a)
-		if ok && r.Due(sp.Compactions, sp.AIC) {
+		if ok && r.Due(recycleCompactions(sp), sp.AIC) {
 			due[a.Name] = sp
 		}
 	}
@@ -142,6 +147,16 @@ func (f *Fleet) recycleScan(agents []board.Agent, now time.Time) {
 	for _, name := range tell {
 		f.reportRecycle(name, due[name])
 	}
+}
+
+// recycleCompactions is the compaction count the recycle threshold sees: 0
+// until the context has grown back near the size that made the tool compact
+// (ADR-284), since a just-compacted agent is about as cheap as a fresh one.
+func recycleCompactions(sp spend.Spend) int {
+	if !sp.Refilled() {
+		return 0
+	}
+	return sp.Compactions
 }
 
 // reportRecycle files the hint in the owner's mailbox and wakes the owner

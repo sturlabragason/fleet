@@ -2,6 +2,7 @@ package spend
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -20,7 +21,7 @@ func TestCopilotFixture(t *testing.T) {
 		t.Fatal("copilot fixture not read")
 	}
 	want := Spend{Calls: 3, Input: 200, Output: 1000, CacheRead: 55004, CacheWrite: 5000,
-		AIC: 12.80125, HasAIC: true, Model: "claude-opus-5", Context: 15}
+		AIC: 12.80125, HasAIC: true, Model: "claude-opus-5", Context: 15, Prompt: 30000}
 	if got != want {
 		t.Fatalf("got %+v want %+v", got, want)
 	}
@@ -55,7 +56,8 @@ func TestCopilotCompactions(t *testing.T) {
 	os.WriteFile(path, src, 0o600)
 	os.Chtimes(path, timeZero, timeZero)
 	got, _ = c.File(path, Copilot)
-	if got.Compactions != 2 || got.Context != 9 || got.Calls != 3 || got.Model != "claude-opus-5" {
+	if got.Compactions != 2 || got.Context != 9 || got.Calls != 3 || got.Model != "claude-opus-5" ||
+		got.Prompt != 18000 || got.CompactedAt != 162000 || got.Refilled() {
 		t.Fatalf("got %+v", got)
 	}
 	if got.AIC != 36 || got.Input != 3*143000+1500 {
@@ -95,13 +97,45 @@ func TestClaudeCompactions(t *testing.T) {
 	}
 }
 
+// A fresh Claude agent read two big files, auto-compacted at 222k and went
+// on at 80k: the compaction is real but the context is not full again, so
+// it does not count for the recycle hint until it is (ADR-284). Sizes are
+// from a real transcript; a sidechain call never sets the context size.
+func TestClaudeRefill(t *testing.T) {
+	call := func(id string, cached int64, side bool) string {
+		return fmt.Sprintf(`{"type":"assistant","isSidechain":%t,"message":{"id":"%s","model":"claude-opus-5-5","usage":{"input_tokens":2,"cache_read_input_tokens":%d,"cache_creation_input_tokens":500,"output_tokens":100}}}`+"\n", side, id, cached)
+	}
+	boundary := `{"type":"system","subtype":"compact_boundary","uuid":"b1","compactMetadata":{"trigger":"auto","preTokens":222357,"postTokens":22950}}` + "\n"
+	path := filepath.Join(t.TempDir(), "s.jsonl")
+	c := NewCache()
+	for i, step := range []struct {
+		add      string
+		prompt   int64
+		refilled bool
+	}{
+		{call("m1", 214985, false), 215487, true},
+		{boundary, 22950, false},
+		{call("m2", 80045, false) + call("m3", 190000, true), 80547, false},
+		{call("m4", 178000, false), 178502, true},
+	} {
+		f, _ := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+		f.WriteString(step.add)
+		f.Close()
+		os.Chtimes(path, timeZero, time.Unix(int64(i+1), 0))
+		got, _ := c.File(path, Claude)
+		if got.Prompt != step.prompt || got.Refilled() != step.refilled {
+			t.Fatalf("step %d: prompt %d refilled %v, want %d %v (%+v)", i, got.Prompt, got.Refilled(), step.prompt, step.refilled, got)
+		}
+	}
+}
+
 func TestClaudeFixture(t *testing.T) {
 	// Both files hold the same session: a reply split over two content-block
 	// lines (one message, counted once), a second reply, and an API error
 	// with model <synthetic> that is not a call. One has the running total
 	// newer Claude Code keeps; the two must agree.
 	want := Spend{Calls: 2, Input: 10, Output: 340, CacheRead: 27000, CacheWrite: 3500,
-		Uncredited: 30850, Model: "claude-sonnet-5"}
+		Uncredited: 30850, Model: "claude-sonnet-5", Prompt: 15506}
 	got, ok := NewCache().File("testdata/claude-transcript.jsonl", Claude)
 	if !ok {
 		t.Fatal("claude fixture not read")
