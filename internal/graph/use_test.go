@@ -95,20 +95,26 @@ func TestMapNote(t *testing.T) {
 	t.Setenv("FLEET_GRAPHIFY", "off")
 	repo, wt := gitRepo(t)
 	home := t.TempDir()
-	if got := MapNote(t.Context(), home, t.TempDir()); got != "" {
+	if got := MapNote(t.Context(), home, t.TempDir(), nil); got != "" {
 		t.Errorf("outside a repo: %q", got)
 	}
-	if got := MapNote(t.Context(), home, wt); !strings.Contains(got, "graphify is not installed") {
-		t.Errorf("no graph, no graphify: %q", got)
+	if got := MapNote(t.Context(), home, wt, nil); !strings.Contains(got, "graphify is not installed") || strings.Contains(got, "Repo instructions") {
+		t.Errorf("no graph, no graphify, no AGENTS.md: %q", got)
+	}
+	builds := 0
+	build := func() bool { builds++; return true }
+	write(t, filepath.Join(repo, "AGENTS.md"), "rules")
+	if got := MapNote(t.Context(), home, wt, build); builds != 1 || !strings.Contains(got, MapBuilding) || !strings.HasPrefix(got, "Repo instructions: AGENTS.md") {
+		t.Errorf("no graph, build started (%d): %q", builds, got)
 	}
 	freshGraph(t, home, repo)
 	out := Dir(home, repo)
-	got := MapNote(t.Context(), home, wt)
-	if !strings.Contains(got, "GRAPH_REPORT.md") || strings.Contains(got, "floorplan") || !strings.Contains(got, "fleet merge --dry-run") {
-		t.Errorf("graph, no floorplan: %q", got)
+	got := MapNote(t.Context(), home, wt, build)
+	if builds != 1 || !strings.Contains(got, "GRAPH_REPORT.md") || strings.Contains(got, "floorplan") || !strings.Contains(got, "fleet merge --dry-run") {
+		t.Errorf("graph, no floorplan (builds %d): %q", builds, got)
 	}
 	write(t, FloorplanQuery(out), "")
-	if got := MapNote(t.Context(), home, wt); !strings.Contains(got, FloorplanQuery(out)+" find") {
+	if got := MapNote(t.Context(), home, wt, nil); !strings.Contains(got, FloorplanQuery(out)+" find") {
 		t.Errorf("graph and floorplan: %q", got)
 	}
 }

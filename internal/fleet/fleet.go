@@ -4,6 +4,7 @@
 package fleet
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -138,6 +139,9 @@ type Fleet struct {
 	// SummaryModel replaces the model behind PeekSummary; nil builds the
 	// CLI backend from the [summary] section of config.toml. Tests set it.
 	SummaryModel summary.Model
+	// BuildGraph starts a background build of dir's code graph and says
+	// whether it did (ADR-282); nil = never (tests). Open sets it.
+	BuildGraph func(ctx context.Context, dir string) bool
 	// LookCmd reports whether a profile's command can be run; nil = look
 	// in ~/.local/bin, PATH and a login shell (tests replace it).
 	LookCmd func(cmd string) error
@@ -170,7 +174,20 @@ func Open() (*Fleet, error) {
 	if r, err := filepath.EvalSymlinks(exe); err == nil {
 		exe = r
 	}
-	return New(tmux.New(Socket), home, exe)
+	f, err := New(tmux.New(Socket), home, exe)
+	if f != nil {
+		f.BuildGraph = func(ctx context.Context, dir string) bool {
+			if !graph.AutoBuild(f.Prefs) {
+				return false
+			}
+			if err := graph.StartBuild(ctx, f.Exe, dir); err != nil {
+				logx.For("graphify").Warn("graph build at spawn not started", "dir", dir, "err", err)
+				return false
+			}
+			return true
+		}
+	}
+	return f, err
 }
 
 // New builds a Fleet from parts (used by tests).

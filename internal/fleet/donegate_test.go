@@ -2,14 +2,17 @@ package fleet
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/sturlabragason/fleet/internal/board"
+	"github.com/sturlabragason/fleet/internal/graph"
 	"github.com/sturlabragason/fleet/internal/mail"
 	"github.com/sturlabragason/fleet/internal/runs"
+	"github.com/sturlabragason/fleet/internal/sysx"
 )
 
 // gateFleet is mailFleet with one more agent, "w", alone in a fresh repo
@@ -189,5 +192,60 @@ func TestSpawnReviewOnlyNeedsWorktree(t *testing.T) {
 	}
 	if _, ok := f.Store.Load().Agents["burn-x"]; ok {
 		t.Fatal("refused spawn left a board entry")
+	}
+}
+
+// ADR-282: a code change with no code-map read since spawn goes back once,
+// naming the changed files; a read on record, a docs-only change or no graph
+// lets the done through, and the second done passes.
+func TestDoneGateCodeMapRead(t *testing.T) {
+	for _, tc := range []struct {
+		name, file  string
+		graph, read bool
+		bounce      bool
+	}{
+		{"code, no read", "main.go", true, false, true},
+		{"code, read", "main.go", true, true, false},
+		{"docs only", "notes.md", true, false, false},
+		{"no graph", "main.go", false, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f, dir, told, _ := gateFleet(t, "pro")
+			if tc.graph {
+				root, _ := graph.Root(dir)
+				out := graph.Dir(f.Home, root)
+				os.MkdirAll(out, 0o755)
+				os.WriteFile(filepath.Join(out, "graph.json"), nil, 0o644)
+				b, _ := exec.Command("git", "-C", dir, "rev-parse", "HEAD").Output()
+				head := strings.TrimSpace(string(b))
+				os.WriteFile(filepath.Join(out, "fleet-graph.json"), []byte(`{"root":"`+root+`","commit":"`+head+`","schema_version":1}`), 0o644)
+			}
+			if tc.read {
+				t.Setenv(sysx.OwnerEnv, OwnerTag(f.Home, "w"))
+				graph.Record(f.Home, "recall", false, 1)
+			}
+			os.WriteFile(filepath.Join(dir, tc.file), []byte("package x"), 0o644)
+			git(t, dir, "add", tc.file)
+			git(t, dir, "commit", "-q", "-m", "x")
+			note, err := f.Report("w", "done", "shipped")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := Refused(note); got != tc.bounce {
+				t.Fatalf("refused = %v, want %v: %q", got, tc.bounce, note)
+			}
+			if !tc.bounce {
+				return
+			}
+			if a := f.Store.Load().Agents["w"]; !strings.Contains(note, "fleet recall "+tc.file) || len(*told) != 1 || a.DoneBounces != 0 || !a.MapNudged {
+				t.Fatalf("reply %q told %q bounces %d nudged %v", note, *told, a.DoneBounces, a.MapNudged)
+			}
+			if note, _ := f.Report("w", "done", "shipped"); Refused(note) || !strings.HasPrefix(lastReport(t, f), "done: ") {
+				t.Fatalf("second done: %q / %q", note, lastReport(t, f))
+			}
+			if f.Store.Load().Agents["w"].MapNudged {
+				t.Fatal("nudge not reset by the done that passed")
+			}
+		})
 	}
 }

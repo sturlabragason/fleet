@@ -284,7 +284,7 @@ func Resolve(home, dir string, words []string) Lookup {
 	sort.Strings(l.Files)
 	if g != nil {
 		l.UsedBy = g.deps().UsedBy(l.Files)
-		Record(home, "recall", true, len(l.Files))
+		Record(home, "recall", false, len(l.Files)) // asked for, not automatic (ADR-282)
 	}
 	return l
 }

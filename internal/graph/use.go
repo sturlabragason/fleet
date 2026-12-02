@@ -85,37 +85,69 @@ func Record(home, use string, auto bool, n int) {
 	}
 }
 
-// Reads counts the reads since t by use, for doctor.
-func Reads(home string, since time.Time) map[string]int {
+// ReadsBy counts agent's reads since t: the ones it ran itself, and the
+// automatic ones inside the fleet commands it ran (ADR-282). Reads are
+// stamped to the second, so since is too.
+func ReadsBy(home, agent string, since time.Time) int {
+	since, n := since.Truncate(time.Second), 0
+	eachRead(home, func(r Read) {
+		if r.Agent == agent && !r.At.Before(since) {
+			n++
+		}
+	})
+	return n
+}
+
+// eachRead calls fn for every line of reads.jsonl.
+func eachRead(home string, fn func(Read)) {
 	f, err := os.Open(readsFile(home))
 	if err != nil {
-		return nil
+		return
 	}
 	defer f.Close()
-	m := map[string]int{}
 	sc := bufio.NewScanner(f)
 	for sc.Scan() {
 		var r Read
-		if json.Unmarshal(sc.Bytes(), &r) == nil && !r.At.Before(since) {
-			m[r.Use]++
+		if json.Unmarshal(sc.Bytes(), &r) == nil {
+			fn(r)
 		}
 	}
+}
+
+// Reads counts the reads since t by use, for doctor.
+func Reads(home string, since time.Time) map[string]int {
+	m := map[string]int{}
+	eachRead(home, func(r Read) {
+		if !r.At.Before(since) {
+			m[r.Use]++
+		}
+	})
 	return m
 }
 
-// MapNote tells a code agent where the repo's code map is and when to use it
-// (ADR-207): orientation before a change, blast radius before a merge. In a
-// repo with no fresh graph it says how to get one, so the map is never
-// skipped in silence. Empty outside a git repo.
-func MapNote(ctx context.Context, home, dir string) string {
-	if _, err := Root(dir); err != nil {
+// MapNote tells a code agent where the repo's instructions and code map are
+// and when to use them (ADR-207, ADR-282): orientation before a change, blast
+// radius before a merge. In a repo with no fresh graph, build (when set)
+// starts one in the background and the note says so; else it says how to
+// get one, so the map is never skipped in silence. Empty outside a git repo.
+func MapNote(ctx context.Context, home, dir string, build func() bool) string {
+	root, err := Root(dir)
+	if err != nil {
 		return ""
+	}
+	var b strings.Builder
+	if f := RulesFile(root); f != "" {
+		fmt.Fprintf(&b, "Repo instructions: %s at the repo root; read it before your first edit.\n", f)
 	}
 	out, err := Fresh(ctx, home, dir)
 	if err != nil {
-		return "Code map: " + MapMissing(err) + "\n"
+		if build != nil && build() {
+			b.WriteString("Code map: " + MapBuilding + "\n")
+		} else {
+			b.WriteString("Code map: " + MapMissing(err) + "\n")
+		}
+		return b.String()
 	}
-	var b strings.Builder
 	b.WriteString("Code map (from main, rebuilt after each merge):\n")
 	report := filepath.Join(out, "GRAPH_REPORT.md")
 	if HasFloorplan(out) {
@@ -124,7 +156,23 @@ func MapNote(ctx context.Context, home, dir string) string {
 		fmt.Fprintf(&b, "- Orientation before a change: hubs and clusters in %s.\n", report)
 	}
 	b.WriteString("- Blast radius: `fleet recall <file|pkg.Func>` (what uses it, who changed it) before you edit; `fleet touching <files>` and `fleet merge --dry-run` before you merge.\n")
+	b.WriteString("- A done with code changes and none of these runs goes back to you once (ADR-282).\n")
 	return b.String()
+}
+
+// MapBuilding is the code-map line for a repo whose graph fleet started
+// building at spawn (ADR-282).
+const MapBuilding = "fleet is building this repo's graph now, in the background; `fleet recall`, `fleet touching` and `fleet merge --dry-run` use it once it is there."
+
+// RulesFile is the agent instructions file at root fleet points agents to:
+// AGENTS.md, else CLAUDE.md, else "".
+func RulesFile(root string) string {
+	for _, f := range []string{"AGENTS.md", "CLAUDE.md"} {
+		if exists(filepath.Join(root, f)) {
+			return f
+		}
+	}
+	return ""
 }
 
 // MapMissing says why a repo has no usable code map (err from Fresh) and

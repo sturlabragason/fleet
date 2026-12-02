@@ -100,6 +100,9 @@ type Agent struct {
 	// DoneBounces counts the done reports fleet sent back because the
 	// agent's own work was left behind (ADR-160).
 	DoneBounces int `json:"done_bounces,omitempty"`
+	// MapNudged is set when fleet sent a done back because the agent did
+	// not read the code map (ADR-282); once per task, apart from DoneBounces.
+	MapNudged bool `json:"map_nudged,omitempty"`
 	// TweaksShown are the queued tweaks (item UUIDs) fleet's last refusal
 	// of a done listed: the refusal gives each one's text, so they have
 	// reached the agent (ADR-164).

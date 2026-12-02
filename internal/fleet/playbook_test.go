@@ -310,7 +310,7 @@ func TestSpawnDefaultsToProInARepo(t *testing.T) {
 	f, out := argvFleet(t, "")
 	dir := repo(t)
 	// a code spawn ends on the code map note (ADR-207); here there is no graph
-	want := strings.TrimRight(playbook.Compose(playbook.Text(playbook.Pro), "fix the bug"), "\n") + "\n\n" + graph.MapNote(t.Context(), f.Home, dir)
+	want := strings.TrimRight(playbook.Compose(playbook.Text(playbook.Pro), "fix the bug"), "\n") + "\n\n" + graph.MapNote(t.Context(), f.Home, dir, nil)
 	if _, err := f.Spawn("pb10", "pa", dir, "fix the bug"); err != nil {
 		t.Fatal(err)
 	}

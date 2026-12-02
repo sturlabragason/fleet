@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-02
 
+- Code agents are now held to the code map: a spawn into a repo with no fresh graph starts building one, the spawn note points to the repo's AGENTS.md, and a done with code changes but no `fleet recall`, `fleet touching` or `fleet merge --dry-run` since spawn goes back to the agent once with the command to run (ADR-282).
 - **Changed default:** `fleet sidepane open board` (and `fleet_wall action=sidepane_open`) opens the view in a full-height column on the right edge, across the wall from the admiral column, instead of as a wall tile, so it no longer takes a wall slot; Alt-v (or `fleet sidepane fold`, `fleet_wall action=sidepane_fold`) folds the column to a thin strip and back (ADR-261).
 - `fleet deck` (and `fleet_wall` action=deck) shows its first card at once instead of a blank window while it asks the artifact host about saved pages; page cards join when they load (ADR-245).
 - `fleet retro trial --skill NAME` tests a skill by turning it off for half of new spawns: the ledger then shows whether agents do as well without it, and `fleet retro promote` keeps it off when they do (ADR-204).

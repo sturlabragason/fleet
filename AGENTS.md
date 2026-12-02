@@ -13,12 +13,13 @@ README, a screenshot or anything in internal/theme.
 - Live dev loop: make dev (tmux -L fleet-dev; rebuild + restart on save)
 - End-to-end check with fake agents: fleet spawn --fake a1 && fleet ls --json
 
-# Code map (graphify + floorplan, ADR-128, ADR-207)
+# Code map (graphify + floorplan, ADR-128, ADR-207, ADR-282)
 Both live outside the repo in `~/.fleet/graphs/<repo-slug>/` (`fleet graph --path` prints it; fleet sets `$GRAPHIFY_OUT` to it in spawned agents). Never commit `graphify-out/` or `floorplan/`.
 - graphify is the code knowledge graph (a companion CLI): `graph.json` plus `GRAPH_REPORT.md` (hubs, clusters). `fleet recall`, `fleet touching` and `fleet merge` read it for blast radius, so use those commands rather than graphify itself.
 - floorplan is the architecture map built on top of the graph by `scripts/fleet-floorplan`: `floorplan/index.html` for people, `floorplan/query.mjs` for agents. Its parts come from `.fleet/floorplan/architecture.json` (committed, hand-written).
 - Consult: before a change, `node $GRAPHIFY_OUT/floorplan/query.mjs find "<words>"` or `show <file>`, and `fleet recall <file|pkg.Func>` before editing; `fleet touching <files>` and `fleet merge --dry-run` before merging.
-- Regenerate: fleet rebuilds both after each merge to main. When the spawn note says the map is missing or stale, run `fleet graph` (or `make graph`) in the background. When you add or move a package, update `.fleet/floorplan/architecture.json` in the same commit.
+- Enforced: a done with code changes and no `fleet recall`, `fleet touching` or `fleet merge --dry-run` since spawn goes back once (ADR-282).
+- Regenerate: fleet rebuilds both after each merge to main, and at spawn when the map is missing or stale; `fleet graph` (or `make graph`) builds it by hand. When you add or move a package, update `.fleet/floorplan/architecture.json` in the same commit.
 
 # Rules that can't have exceptions
 - Only use tmux sockets `fleet`, `fleet-dev`, `fleet-test-*`. Never touch the default tmux server or any running copilot/claude/agy/vibe process.

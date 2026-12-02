@@ -42,7 +42,8 @@ type gateVerdict struct {
 // the admiral as blocked at once. The work check lets through what fleet
 // can't attribute: no spawn baseline, a checkout shared with another agent,
 // git state it can't read, a remote agent and an agent the user is talking
-// to. The queue check lets through a remote agent (fleet's reply may not
+// to. A code change with no code-map read goes back once (ADR-282, mapGate).
+// The queue check lets through a remote agent (fleet's reply may not
 // reach it) and a done with a "queue:" line, the agent's stated exception
 // (stop, safety, lost permission, urgent).
 func (f *Fleet) doneGate(me, summary string, left []todo.Item) gateVerdict {
@@ -60,8 +61,13 @@ func (f *Fleet) doneGate(me, summary string, left []todo.Item) gateVerdict {
 	if reviewOnly(a) && !uncommitted {
 		reason = "" // its committed branch waits for the user's review, not a merge
 	}
+	if !uncommitted && !superseded(summary) && !sharedDir(b, a) && f.userBlocker(a) == "" {
+		if v, ok := f.mapBounce(a, summary); ok {
+			return v
+		}
+	}
 	if h := handoffFor(a, reason, merge, time.Now()); h != nil {
-		if a.DoneBounces > 0 {
+		if a.DoneBounces > 0 || a.MapNudged {
 			f.resetBounces(me)
 		}
 		return gateVerdict{handoff: h}
@@ -82,7 +88,7 @@ func (f *Fleet) doneGate(me, summary string, left []todo.Item) gateVerdict {
 		reply = queueText(left)
 	}
 	if reason == "" {
-		if a.DoneBounces > 0 {
+		if a.DoneBounces > 0 || a.MapNudged {
 			f.resetBounces(me)
 		}
 		return gateVerdict{}
@@ -165,13 +171,14 @@ func queueText(left []todo.Item) string {
 	return b.String()
 }
 
-// resetBounces clears the refusal count once a done passes clean, so the
-// agent's next task starts with its full MaxDoneBounces. The run keeps its
+// resetBounces clears the refusal count and the code-map nudge once a done
+// passes clean, so the agent's next task starts with its full
+// MaxDoneBounces and its own nudge. The run keeps its
 // lifetime refusals as done_refused events (ADR-187).
 func (f *Fleet) resetBounces(me string) {
 	if err := f.Store.Update(func(b *board.Board) error {
 		if a := b.Agents[me]; a != nil {
-			a.DoneBounces = 0
+			a.DoneBounces, a.MapNudged = 0, false
 		}
 		return nil
 	}); err != nil {

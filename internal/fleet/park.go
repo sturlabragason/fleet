@@ -314,7 +314,7 @@ func (f *Fleet) Wake(name string, force bool) (*board.Agent, error) {
 		if cur, ok := b.Agents[name]; ok {
 			cur.Created, cur.Report, cur.UserAt = old.Created, old.Report, old.UserAt
 			cur.PromptAt, cur.NoReportTold, cur.TurnAt = old.PromptAt, old.NoReportTold, old.TurnAt
-			cur.RecycleTold, cur.DoneBounces = old.RecycleTold, old.DoneBounces
+			cur.RecycleTold, cur.DoneBounces, cur.MapNudged = old.RecycleTold, old.DoneBounces, old.MapNudged
 			cur.SubLogOffset, cur.SubKnown = old.SubLogOffset, old.SubKnown
 			cur.Progress, cur.ProgressLog, cur.TaskAt = old.Progress, old.ProgressLog, old.TaskAt
 			a = cur

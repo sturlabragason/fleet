@@ -7,14 +7,12 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/adr"
 	"github.com/sturlabragason/fleet/internal/board"
-	"github.com/sturlabragason/fleet/internal/companion"
 	"github.com/sturlabragason/fleet/internal/graph"
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/prefs"
@@ -164,25 +162,18 @@ func flagSet(fs *flag.FlagSet, name string) bool {
 	return set
 }
 
-// graphAfterMerge: rebuild the code graph in the background when the build
-// mode is "merge" and graphify is usable (DESIGN §6.15).
-func graphAfterMerge(mode string, found bool) bool { return mode == "merge" && found }
-
-// rebuildGraph starts `fleet graph -C dir` detached. It never fails the merge.
+// rebuildGraph starts `fleet graph -C dir` detached when fleet builds graphs
+// on its own (graph.AutoBuild). It never fails the merge.
 func rebuildGraph(dir string) {
 	pr, _ := prefs.Load()
-	_, err := companion.Find(graph.Spec)
-	if !graphAfterMerge(graph.BuildMode(pr), err == nil) {
+	if !graph.AutoBuild(pr) {
 		return
 	}
 	exe, err := os.Executable()
-	if err != nil {
-		logx.For("graphify").Warn("graph rebuild not started", "err", err)
-		return
+	if err == nil {
+		err = graph.StartBuild(context.Background(), exe, dir)
 	}
-	cmd := exec.Command(exe, "graph", "-C", dir)
-	sysx.Detach(cmd)
-	if err := cmd.Start(); err != nil {
+	if err != nil {
 		logx.For("graphify").Warn("graph rebuild not started", "err", err)
 		return
 	}
