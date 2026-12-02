@@ -7,11 +7,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"os"
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/sturlabragason/fleet/internal/logx"
 
 	"github.com/sturlabragason/fleet/internal/companion"
 )
@@ -147,7 +148,7 @@ func KeepToken(ctx context.Context, get func(context.Context) (string, error), w
 			}
 			if err := putToken(ctx, get, write); err != nil {
 				if ctx.Err() == nil {
-					slog.Warn("github token refresh", "component", "kagent", "err", err)
+					logx.For("kagent").Warn("github token refresh", "err", err)
 				}
 				continue
 			}

@@ -48,7 +48,7 @@ func TestInitTakesSlogDefault(t *testing.T) {
 	old := slog.Default()
 	t.Cleanup(func() { slog.SetDefault(old); log.SetOutput(os.Stderr) })
 	Init()
-	slog.Warn("bare warning", "component", "ui")
+	slog.Warn("bare warning", "component", "ui") //nolint:sloglint // the test is that a bare slog call lands in the log file
 	if tty.Len() != 0 {
 		t.Errorf("written to the terminal: %q", tty.String())
 	}

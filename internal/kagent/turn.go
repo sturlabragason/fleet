@@ -5,9 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"regexp"
 	"strings"
+
+	"github.com/sturlabragason/fleet/internal/logx"
 
 	"github.com/sturlabragason/fleet/internal/acp"
 )
@@ -228,7 +229,7 @@ func (b *Bridge) fileReport(ctx context.Context, reply string) {
 		return
 	}
 	if err := b.Report(ctx, m[1], m[2]); err != nil {
-		slog.Warn("kagent report", "component", "kagent", "err", err)
+		logx.For("kagent").Warn("kagent report", "err", err)
 	}
 }
 

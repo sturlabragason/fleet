@@ -2,7 +2,6 @@
 package logx
 
 import (
-	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -11,7 +10,7 @@ import (
 
 var (
 	once sync.Once
-	base *slog.Logger = slog.New(slog.NewTextHandler(io.Discard, nil))
+	base = slog.New(slog.DiscardHandler)
 )
 
 // Home returns the fleet state dir (~/.fleet or $FLEET_HOME).
