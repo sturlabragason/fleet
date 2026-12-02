@@ -39,6 +39,12 @@ type Spend struct {
 	// latest value, not a sum. Only `fleet spend --json` carries it; fleet
 	// info has its own context figure.
 	Context int `json:"context_pct,omitempty"`
+	// Prompt is how many tokens the last main-agent call read, its context
+	// size, and CompactedAt how large the context was when the tool last
+	// compacted it (0 = unknown). Latest values like Context; see Refilled
+	// (ADR-284).
+	Prompt      int64 `json:"prompt_tokens,omitempty"`
+	CompactedAt int64 `json:"compacted_at_tokens,omitempty"`
 	// Quota is the Copilot account's premium allowance at the last call
 	// that reported it (nil: never reported). Like Model it is the latest
 	// value, not a sum.
@@ -240,6 +246,7 @@ func copilotLine(b []byte) (record, bool) {
 			Success    bool  `json:"success"`
 			TokenLimit int64 `json:"tokenLimit"`
 			PostTokens int64 `json:"postCompactionTokens"`
+			PreTokens  int64 `json:"preCompactionTokens"`
 			// The summarising call, billed but never a usage_record (ADR-79).
 			Used *struct {
 				InputTokens      int64 `json:"inputTokens"`
@@ -280,6 +287,7 @@ func copilotLine(b []byte) (record, bool) {
 		}
 		if ev.Data.Success {
 			sp.Compactions, sp.Context = 1, percent(ev.Data.PostTokens, ev.Data.TokenLimit)
+			sp.Prompt, sp.CompactedAt = ev.Data.PostTokens, ev.Data.PreTokens
 		}
 		if !sp.Any() && sp.Compactions == 0 {
 			return record{}, false
@@ -292,9 +300,9 @@ func copilotLine(b []byte) (record, bool) {
 	u := ev.Data.Usage
 	// A subagent call runs in its own context, so only the agent's own
 	// calls say how full its context is.
-	ctx := 0
+	ctx, prompt := 0, int64(0)
 	if u.InteractionType != "conversation-subagent" {
-		ctx = percent(u.InputTokens, u.MaxPromptTokens)
+		ctx, prompt = percent(u.InputTokens, u.MaxPromptTokens), u.InputTokens
 	}
 	// inputTokens already contains the cached ones; keep each in one field.
 	fresh := max(u.InputTokens-u.CacheReadTokens-u.CacheWriteTokens, 0)
@@ -302,7 +310,7 @@ func copilotLine(b []byte) (record, bool) {
 		Calls: 1, Input: fresh, Output: u.OutputTokens,
 		CacheRead: u.CacheReadTokens, CacheWrite: u.CacheWriteTokens,
 		AIC: u.CopilotUsage.TotalNanoAIU / nanoAIU, HasAIC: true, Model: u.Model,
-		Context: ctx,
+		Context: ctx, Prompt: prompt,
 	}, id: ev.ID}, true
 }
 
@@ -319,8 +327,11 @@ func claudeLine(b []byte) (record, bool) {
 		Type     string `json:"type"`
 		Subtype  string `json:"subtype"`
 		UUID     string `json:"uuid"`
+		Side     bool   `json:"isSidechain"`
 		Metadata struct {
-			Trigger string `json:"trigger"`
+			Trigger    string `json:"trigger"`
+			PreTokens  int64  `json:"preTokens"`
+			PostTokens int64  `json:"postTokens"`
 		} `json:"compactMetadata"`
 		APIError string `json:"apiError"`
 		Params   struct {
@@ -355,7 +366,8 @@ func claudeLine(b []byte) (record, bool) {
 		if ev.Subtype != "compact_boundary" || ev.Metadata.Trigger == "idle" {
 			return record{}, false
 		}
-		return record{sp: Spend{Compactions: 1}, id: ev.UUID}, true
+		m := ev.Metadata
+		return record{sp: Spend{Compactions: 1, Prompt: m.PostTokens, CompactedAt: m.PreTokens}, id: ev.UUID}, true
 	case "cost-state":
 		if len(ev.ModelUsage) == 0 {
 			return record{}, false
@@ -378,11 +390,15 @@ func claudeLine(b []byte) (record, bool) {
 			return record{}, false
 		}
 		u := ev.Message.Usage
-		return record{sp: Spend{
+		sp := Spend{
 			Calls: 1, Input: u.InputTokens, Output: u.OutputTokens,
 			CacheRead: u.CacheReadTokens, CacheWrite: u.CacheCreationTokens,
 			Model: ev.Message.Model,
-		}, id: ev.Message.ID}, true
+		}
+		if !ev.Side {
+			sp.Prompt = u.InputTokens + u.CacheReadTokens + u.CacheCreationTokens
+		}
+		return record{sp: sp, id: ev.Message.ID}, true
 	}
 	return record{}, false
 }
@@ -507,18 +523,9 @@ func scan(p parser, buf []byte, lastID string) result {
 		case r.sp.Calls > 0:
 			out.add.Limit, out.limitSet = nil, true
 		}
-		model, ctx, quota := r.sp.Model, out.add.Context, out.add.Quota
-		if r.sp.Context > 0 {
-			ctx = r.sp.Context
-		}
-		if r.sp.Quota != nil {
-			quota = r.sp.Quota
-		}
+		latest := out.add
 		out.add.Add(r.sp)
-		if model != "" {
-			out.add.Model = model
-		}
-		out.add.Context, out.add.Quota = ctx, quota
+		out.add.keepLatest(latest, r.sp)
 	}
 	return out
 }
