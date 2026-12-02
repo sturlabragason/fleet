@@ -160,6 +160,13 @@ var usage = `usage:
                                             count the admiral's and agents' fleet tool calls from
                                             tooluse.jsonl (tool and action, never arguments), so a review
                                             sees which features get used (ADR-260)
+  fleet perf [--since 14d] [--by instr|model|kind|admiral|day|week] [--json]
+                                            how the admiral and the agents perform: the admiral's replies
+                                            from its session logs (median and p90 words, lines, share over
+                                            the 3-line budget, bullets, time from a request to its spawn)
+                                            and the agents' run scorecard, grouped by the instructions hash
+                                            (agents: playbook) or model, so a change shows as a new row
+                                            (ADR-277)
   fleet estimate [--effort light|standard|pro] [--backtest [--last N]] [--json]
                                             wall-clock estimate (p10/p50/p90 minutes, spawn to first
                                             done) from past runs at that effort level, with median
@@ -555,6 +562,7 @@ var fleetCmds = map[string]func(f *fleet.Fleet, args []string) error{
 	"spawn":      cmdSpawn,
 	"run":        cmdRun,
 	"recall":     cmdRecall,
+	"perf":       cmdPerf,
 	"trix":       cmdTrix,
 	"bag-o-trix": cmdTrix,
 	"day":        cmdDay,

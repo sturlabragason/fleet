@@ -266,3 +266,4 @@ One line per ADR in file order: number, status, title, gist of the decision. Fin
 - ADR-273 [accepted] size the working cap from live RAM and CPU, under a hard ceiling: `internal/capacity.Estimate` computes safe slots from one…
 - ADR-276 [accepted] fleet pushes and releases a batch itself once its last CI handoff lands, and the tile says ci-wait
 - ADR-275 [accepted] CI keeps fresh per-job Go caches, runs the tests once under -race, and skips code-only jobs on a docs-only branch
+- ADR-277 [accepted] `fleet perf` measures the admiral's replies from its session logs, by instructions hash and model, beside the agents' scorecard

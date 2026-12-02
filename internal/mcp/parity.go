@@ -26,6 +26,7 @@ var CLIParity = map[string]string{
 	"schedule":        "user: installs systemd user timers on the user's machine (ADR-211); a timer runs `fleet schedule run`, and missed runs reach the admiral as open items",
 	"estimate":        "user: tunes the estimator and shows its calibration (ADR-208); fleet shows the admiral only the agents' own progress ETAs (ADR-243)",
 	"stats":           "user: counts fleet's own interventions for tuning its policy (ADR-154); the admiral needs no tool",
+	"perf":            "user: the admiral's and agents' performance report for the user and the weekly sprint review (ADR-277); the admiral needs no tool",
 	"retro":           "user: playbook trials are started and promoted by a human only, so no agent tool (ADR-204)",
 	"send":            "fleet_send",
 	"deck":            "user: the decision deck the user answers questions in (ADR-245); the admiral answers an agent with fleet_send",

@@ -153,7 +153,7 @@ func (b *builder) claude(l []byte) {
 				b.end(bl.ToolUseID, bl.IsError)
 			}
 		}
-		if t := userText(e.Message.Content); !e.IsMeta && !strings.HasPrefix(t, "[Request interrupted") {
+		if t := UserText(e.Message.Content); !e.IsMeta && !strings.HasPrefix(t, "[Request interrupted") {
 			b.user(t)
 		}
 	case "assistant":

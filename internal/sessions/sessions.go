@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -44,6 +45,8 @@ type Opts struct {
 	Board    map[string]bool // session IDs already on the board
 	SkipBusy bool            // leave out sessions in use (adopt)
 	Store    string          // only this session_path pattern ("" = all)
+	Since    time.Time       // only sessions updated at or after this time
+	Dirs     []string        // only sessions run in one of these dirs (nil = any)
 }
 
 // IDRe is what a session ID looks like: 8+ chars so process scans stay specific.
@@ -76,7 +79,16 @@ func List(profiles map[string]tools.Profile, o Opts) ([]Session, error) {
 	scanned := false
 	var out []Session
 	for _, c := range candidates(profiles, o.Store) {
+		if c.mtime.Before(o.Since) {
+			break // candidates come newest first
+		}
+		if !o.inDirs(c) {
+			continue
+		}
 		s := parse(c)
+		if len(o.Dirs) > 0 && !slices.Contains(o.Dirs, s.Dir) {
+			continue
+		}
 		s.OnBoard = o.Board[s.ID]
 		if !o.All && (!s.HasPrompt || s.OnBoard) {
 			continue
@@ -121,6 +133,16 @@ func Lookup(profiles map[string]tools.Profile, id, store string) []Session {
 		out[i] = parse(c)
 	}
 	return out
+}
+
+// inDirs rules out a Claude transcript from outside o.Dirs before it is
+// parsed: Claude names a project folder after its dir, every character
+// other than a letter or digit turned into '-'.
+func (o Opts) inDirs(c cand) bool {
+	if len(o.Dirs) == 0 || !strings.HasSuffix(c.path, ".jsonl") {
+		return true
+	}
+	return slices.ContainsFunc(o.Dirs, func(d string) bool { return filepath.Base(filepath.Dir(c.path)) == claudeProject(d) })
 }
 
 func (s Session) matches(words []string) bool {
@@ -336,7 +358,7 @@ func parseClaude(s *Session) string {
 				s.Branch = e.GitBranch
 			}
 			if prompt == "" && !e.IsMeta {
-				prompt = userText(e.Message.Content)
+				prompt = UserText(e.Message.Content)
 			}
 		}
 		return true
@@ -350,9 +372,9 @@ func parseClaude(s *Session) string {
 	return prompt
 }
 
-// userText is the text of a user message (string or [{type:text}]); empty for
+// UserText is the text of a user message (string or [{type:text}]); empty for
 // tool results and wrapped command/caveat messages.
-func userText(raw json.RawMessage) string {
+func UserText(raw json.RawMessage) string {
 	var str string
 	if json.Unmarshal(raw, &str) != nil {
 		var parts []struct{ Type, Text string }

@@ -127,6 +127,12 @@ func TestList(t *testing.T) {
 	if got, _ := List(ps, Opts{Store: cop + "/{id}"}); ids(got) != "c-named-0001 c-prompt-0002" {
 		t.Errorf("store: %s", ids(got))
 	}
+	if got, _ := List(ps, Opts{Since: time.Now().Add(-6 * time.Hour)}); ids(got) != "c-named-0001 k-title-0001 c-prompt-0002 k-array-0003" {
+		t.Errorf("since: %s", ids(got))
+	}
+	if got, _ := List(ps, Opts{Dirs: []string{"/src/ledger", "/src/orch"}}); ids(got) != "k-title-0001 c-prompt-0002 k-array-0003 k-string-002" {
+		t.Errorf("dirs: %s", ids(got))
+	}
 }
 
 func TestLookup(t *testing.T) {
