@@ -34,6 +34,11 @@ func TestAdmiralPaneExitReportedOnce(t *testing.T) {
 func TestDeadOverviewRespawns(t *testing.T) {
 	f, _ := deadFleet(t, "sleep 60", "", "")
 	runs := filepath.Join(t.TempDir(), "runs")
+	// Set before the window exists: the pane exits at once, and a window
+	// gone before its own remain-on-exit is set never respawns.
+	if _, err := f.T.Run("set-option", "-gw", "remain-on-exit", "on"); err != nil {
+		t.Fatal(err)
+	}
 	pane, err := f.T.Run("new-window", "-d", "-t", Session, "-P", "-F", "#{pane_id}", "echo x >> "+runs+"; exit 1")
 	if err != nil {
 		t.Fatal(err)
