@@ -7,12 +7,15 @@
 // voids this tab's token, a lost sign-in sends the POST to the login page and
 // a deleted page takes nothing. When Submit can't work, the page says why
 // before the click and offers check again, copy and download.
+// ADR-278: Close without action sends the reason as "dismiss" and every card
+// as rejected, so the agent and fleet close the page and do nothing.
 (() => {
   const f = document.getElementById('f');
   if (!f) return;
   const $ = id => document.getElementById(id);
   const out = $('reply'), send = $('send'), status = $('status'), note = $('note'), sendf = $('sendf');
   const live = $('live'), liveText = $('live-text'), reload = $('reload'), rescue = $('rescue');
+  const dismiss = $('dismiss'), why = $('why');
   const sets = () => [...f.querySelectorAll('fieldset[data-key]')];
   const q = s => '"' + s.trim().replace(/"/g, "'") + '"';
   function fields() {
@@ -30,6 +33,15 @@
       if (t && t.value.trim()) o.push([k + '.text', t.value.trim()]);
     }
     if (note.value.trim()) o.push(['note', note.value.trim()]);
+    return o;
+  }
+  // dismissFields is the Close without action answer: the reason, every card rejected, every default unticked.
+  function dismissFields() {
+    const o = [['decision', f.dataset.decision], ['dismiss.text', why.value.trim() || 'closed without action']];
+    for (const fs of sets()) {
+      const k = fs.dataset.key;
+      o.push([k, k === 'defaults' ? [...fs.querySelectorAll('input.d')].map((_, i) => i + 1).join('+') : 'reject']);
+    }
     return o;
   }
   function build() {
@@ -66,7 +78,7 @@
         ? [...fs.querySelectorAll('input.d')].map(c => c.checked)
         : { pick: r ? r.value : '', text: t ? t.value : '' };
     }
-    patch({ decision: f.dataset.decision, saved: Date.now(), cards, note: note.value, ...extra });
+    patch({ decision: f.dataset.decision, saved: Date.now(), cards, note: note.value, why: why.value, ...extra });
   }
   function restore(rec) {
     if (!rec.cards || (rec.sent && rec.decision !== f.dataset.decision)) return false; // answered an older round
@@ -84,6 +96,7 @@
       if (t) t.value = c.text || '';
     }
     note.value = rec.note || '';
+    why.value = rec.why || '';
     return true;
   }
 
@@ -97,7 +110,7 @@
   const lines = {
     checking: ['ok', () => 'Checking that Submit can reach the agent…'],
     open: ['ok', () => 'Open: Submit works until the agent republishes or deletes this page.' + kept],
-    answered: ['ok', () => `Answered at ${hm(load().sent)}. To change it, tell the agent in chat.`],
+    answered: ['ok', () => `${load().closing ? 'Closed without action' : 'Answered'} at ${hm(load().sent)}. To change it, tell the agent in chat.`],
     updated: ['bad', () => `The agent updated this page at ${hm(newer)}, after you opened it, so Submit here would be refused. Reload to get the new version: what you typed comes back.`],
     signedout: ['bad', () => 'Your sign-in has lapsed, so Submit would fail. Reload to sign in again: what you typed comes back.'],
     offline: ['bad', () => 'You are offline, so Submit would fail. Press Check again when you are back online.' + kept],
@@ -114,7 +127,7 @@
     liveText.textContent = text();
     reload.hidden = s !== 'updated' && s !== 'signedout';
     rescue.hidden = tone === 'ok' && !failed;
-    if (s === 'answered') send.disabled = true;
+    if (s === 'answered') send.disabled = dismiss.disabled = true;
   }
   const sentHere = () => { const r = load(); return !!r.sent && r.sentVersion === f.dataset.version; };
   async function check() {
@@ -158,24 +171,26 @@
   f.addEventListener('change', () => { build(); save(); });
   if (online) sendf.action = '/_answer/' + name;
   sendf.addEventListener('submit', e => {
+    const closing = e.submitter === dismiss, label = closing ? 'Close without action' : 'Submit';
     build();
     save();
     if (state !== 'open' || Date.now() - checked > 45000 || !navigator.onLine) {
       // Not known to be open: check now and let the user press again, so the POST stays a real click.
       e.preventDefault();
       check().then(() => {
-        if (state === 'open') say('Checked again: the page is still open. Press Submit again.', 'ok');
+        if (state === 'open') say(`Checked again: the page is still open. Press ${label} again.`, 'ok');
         else { failed = true; show(state); say(lines[state][1](), 'bad'); }
       });
       return;
     }
     sendf.querySelectorAll('input:not([name=token])').forEach(i => i.remove());
-    for (const [k, v] of fields()) {
+    for (const [k, v] of closing ? dismissFields() : fields()) {
       const i = document.createElement('input');
       i.type = 'hidden'; i.name = k; i.value = v; sendf.append(i);
     }
-    save({ y: window.scrollY });
-    send.disabled = true; send.textContent = 'Sending…';
+    save({ y: window.scrollY, closing });
+    send.disabled = dismiss.disabled = true;
+    (closing ? dismiss : send).textContent = closing ? 'Closing…' : 'Sending…';
   });
 
   const rec = load(), back = new URLSearchParams(location.search);
@@ -189,9 +204,11 @@
     const err = back.get('send_error');
     if (!err || err === 'duplicate') {
       patch({ sent: Number(back.get('sent')) * 1000 || Date.now(), sentVersion: f.dataset.version });
-      send.disabled = true; send.textContent = 'Sent ✓';
+      send.disabled = dismiss.disabled = true;
+      if (rec.closing) dismiss.textContent = 'Closed ✓'; else send.textContent = 'Sent ✓';
       say(err ? 'An answer was already sent for this version of the page. To change it, tell the agent in chat.'
-        : 'Sent and saved. The agent takes it; if it has finished, fleet hands it to the admiral within a couple of minutes. You can close this page.', 'ok');
+        : rec.closing ? 'Closed without action. Nobody acts on this page and it is not asked again. You can close this tab.'
+          : 'Sent and saved. The agent takes it; if it has finished, fleet hands it to the admiral within a couple of minutes. You can close this page.', 'ok');
     } else {
       failed = true;
       say('The server did not accept the answer. What you typed is kept: press Check again and Submit, or copy your answers and paste them to the agent.', 'bad');
@@ -206,7 +223,7 @@
     addEventListener('offline', () => show('offline'));
     addEventListener('pageshow', e => { // back from a refused Submit: the cached page still says Sending…
       if (!e.persisted) return;
-      send.disabled = false; send.textContent = 'Submit';
+      send.disabled = dismiss.disabled = false; send.textContent = 'Submit'; dismiss.textContent = 'Close without action';
       check();
     });
   }

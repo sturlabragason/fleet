@@ -7,6 +7,10 @@ merge_check = "make build && go vet ./..."
 # it when the agent reports done.
 done_check = "make build && go vet ./..."
 
+# Run in the main checkout to push and release a batch once its last CI
+# handoff has landed and the card may release (ADR-276).
+release = "scripts/release-batch.sh"
+
 # Files every parallel agent appends to: a conflict there keeps both sides.
 [[append_only]]
 path = "CHANGELOG.md"

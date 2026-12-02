@@ -32,7 +32,11 @@ type RepoConfig struct {
 	ADRFile    string         // the file whose entries hold the ADR numbers
 	ADREntry   *regexp.Regexp // matches one entry; group 1 is its number
 	ADRIndex   string         // the generated one-line-per-ADR index (ADR-264); "" for none
-	Found      bool           // the repo has a RepoConfigFile
+	// Release is the command fleet runs in the main checkout to push and
+	// release a batch whose last CI handoff landed, when the card may
+	// release (ADR-276); "" means fleet only pushes main.
+	Release string
+	Found   bool // the repo has a RepoConfigFile
 }
 
 // DefaultRepoConfig is fleet's own layout (ADR-48, ADR-50): CHANGELOG.md
@@ -86,6 +90,7 @@ func (c *RepoConfig) parse(text string) error {
 	if s := conf.Str(d[""], "done_check"); s != "" {
 		c.DoneCheck = s
 	}
+	c.Release = conf.Str(d[""], "release")
 	if s := conf.Str(d["adr"], "file"); s != "" {
 		c.ADRFile = s
 	}

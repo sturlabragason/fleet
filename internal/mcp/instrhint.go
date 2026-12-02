@@ -6,8 +6,6 @@ package mcp
 // text differs.
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -16,6 +14,7 @@ import (
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/logx"
+	"github.com/sturlabragason/fleet/internal/perf"
 )
 
 const (
@@ -32,10 +31,7 @@ var instructionsToolDef = tool{"fleet_instructions", "Return what changed in the
 	"full": map[string]any{"type": "boolean", "description": "the whole text instead of the changed lines"}})}
 
 // instructionsHash is a short hash of an instructions text.
-func instructionsHash(text string) string {
-	sum := sha256.Sum256([]byte(text))
-	return hex.EncodeToString(sum[:])[:12]
-}
+func instructionsHash(text string) string { return perf.Hash(text) }
 
 // rulesText is the instructions the client holds: what initialize sends, or
 // for an admiral with the rules in its system prompt, those rules.

@@ -126,6 +126,12 @@ ready_timeout = "15s"
 # max_working, so a quick question never queues behind long work (ADR-263).
 # 0 = errands share max_working.
 # max_errands = 2
+# Size the cap from the machine instead (ADR-273): the working cap becomes the
+# capacity line's safe estimate from fleet_status, the lower of free RAM over
+# [memory] min_free (1 GiB per agent) and the agents' CPU quota (2 per core,
+# held at the agents working while CPU pressure is 25% or more), never over
+# this ceiling. 0 = off: max_working stays fixed.
+# max_working_auto = 16
 # Which agents may message each other without asking (DESIGN §6.6, ADR-34).
 # "team": the same team, or the same repo (any worktree) when neither has a team.
 #         Other pairs ask, and you or the target agent decide. Teams can be

@@ -56,7 +56,7 @@ type slots struct{ work, errands int }
 
 func (f *Fleet) slots() slots {
 	p := f.livePrefs()
-	return slots{work: p.MaxWorking(), errands: p.MaxErrands()}
+	return slots{work: f.workCap(p), errands: p.MaxErrands()}
 }
 
 // lane is the lane an agent queues and counts in: true for the errand

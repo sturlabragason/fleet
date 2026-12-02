@@ -111,3 +111,34 @@ func TestLinesAndState(t *testing.T) {
 		t.Fatalf("Lines:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+func TestEstimate(t *testing.T) {
+	const gib = 1 << 30
+	tests := []struct {
+		name          string
+		m             Machine
+		safe, ceiling int
+		binding       string
+		adaptive      int
+	}{
+		{"cpu binds: 6 cores, 12 GiB spare", Machine{Busy: 8, Avail: 16 * gib, MinFree: 4 * gib, Cores: 6, Pressure: 5}, 12, 30, "cpu", 12},
+		{"ram binds: 2 GiB spare", Machine{Busy: 4, Avail: 6 * gib, MinFree: 4 * gib, Cores: 8, Pressure: 5}, 6, 30, "ram", 6},
+		{"under the floor holds at busy", Machine{Busy: 5, Avail: 3 * gib, MinFree: 4 * gib, Cores: 8, Pressure: 5}, 5, 30, "ram", 5},
+		{"hot cpu holds at busy", Machine{Busy: 14, Avail: 16 * gib, MinFree: 4 * gib, Cores: 6, Pressure: 37}, 12, 30, "cpu", 12},
+		{"hot cpu below the core budget", Machine{Busy: 3, Avail: 16 * gib, MinFree: 4 * gib, Cores: 6, Pressure: 30}, 3, 30, "cpu", 3},
+		{"no memory reading: cpu only", Machine{Busy: 2, Cores: 4, Pressure: -1}, 8, 30, "cpu", 8},
+		{"ceiling caps the adaptive cap", Machine{Busy: 1, Avail: 32 * gib, Cores: 16, Pressure: 0}, 32, 10, "cpu", 10},
+		{"never under one", Machine{Avail: gib, MinFree: 4 * gib, Cores: 4}, 1, 30, "ram", 1},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			s := Estimate(tc.m)
+			if s.Safe != tc.safe || s.Binding != tc.binding {
+				t.Errorf("Estimate = %d bound by %s (%s), want %d by %s", s.Safe, s.Binding, s.Why, tc.safe, tc.binding)
+			}
+			if got := Adaptive(s, tc.ceiling); got != tc.adaptive {
+				t.Errorf("Adaptive = %d, want %d", got, tc.adaptive)
+			}
+		})
+	}
+}

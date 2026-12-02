@@ -8,7 +8,7 @@ description: Cuts a fleet release - public check, fast-forward push of main, CI 
 You are the **designated publisher**. Nobody else pushes. The worker playbook forbids pushing; this
 skill is the exception a spawn prompt grants: for the version the user named, or, when your card's `may`
 has `release`, for the batch's next version once CI is green on main's head (ADR-129).
-A feature agent merges into local main and reports `done`; it never tags. Release once per batch
+A feature agent merges into local main and reports `done`; it never tags. When a repo's last CI handoff lands and its card may `release`, fleet runs these steps itself through `scripts/release-batch.sh` with no publisher agent (ADR-276); this skill is for a release by hand or one that script reported blocked. Release once per batch
 of merged changes, not once per merge: per-merge releases raced each other and cost retractions.
 
 Local-only, never committed: `PUBLISHING.md` (the original cutover record, in the main checkout and

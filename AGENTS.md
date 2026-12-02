@@ -32,7 +32,7 @@ Both live outside the repo in `~/.fleet/graphs/<repo-slug>/` (`fleet graph --pat
 - One package per component (DESIGN.md §15), each with a _test.go. Small files.
 - Extend through what exists (DESIGN.md §15 Extensions, ADR-126): an external CLI fleet calls is a companion (`internal/companion` Spec, `[integrations.<name>]`, doctor line, never installed by fleet); an optional feature fills an existing `Register` seam. No new plugin mechanism. `internal/companion/arch_test.go` fails on an external binary run any other way.
 - A user-facing feature or fix adds one line to CHANGELOG.md (newest first, under today's date) in the same commit. It is embedded in the binary and is what `Alt-g` shows (DESIGN.md §5d).
-- A package whose tests start tmux servers or processes has `func TestMain(m *testing.M) { os.Exit(testenv.Main(m)) }`; it fails the run if anything is left running (ADR-83).
+- A package whose tests start tmux servers or processes has `func TestMain(m *testing.M) { os.Exit(testenv.Main(m)) }`; it fails the run if anything is left running (ADR-83), or if a test wrote to a git repo or ran a user tool under the real home dir (ADR-280). A package whose tests run a Fleet uses `os.Exit(fleet.Hermetic(m))` instead, so a spawn with no dir starts in a temp dir.
 - Pane geometry lives only in internal/layout.
 - Tool profiles and status patterns are data (~/.fleet/tools.toml, patterns), not code.
 - Log with slog and a "component" attribute (`logx.For`; `sloglint` rejects bare `slog.Info`). Recover and log panics in the TUI loop.

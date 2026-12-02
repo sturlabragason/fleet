@@ -19,6 +19,7 @@ import (
 
 	"github.com/sturlabragason/fleet/internal/companion"
 	"github.com/sturlabragason/fleet/internal/fsx"
+	"github.com/sturlabragason/fleet/internal/page"
 )
 
 // Spec is the artifact CLI: `artifact list` and `artifact answer --peek`.
@@ -38,11 +39,22 @@ var prefixes = []string{"decide-", "viz-"}
 
 // Answer is the newest untaken answer of one page.
 type Answer struct {
-	Page     string  `json:"page"`
-	Decision string  `json:"decision"`
-	Line     string  `json:"line"`
-	T        float64 `json:"t"`
+	Page     string            `json:"page"`
+	Decision string            `json:"decision"`
+	Line     string            `json:"line"`
+	Text     map[string]string `json:"text,omitempty"`
+	T        float64           `json:"t"`
 }
+
+// Dismissed is the reason the user gave with Close without action, and
+// whether they pressed it (ADR-278): such an answer asks for no work.
+func (a Answer) Dismissed() (string, bool) {
+	why, ok := a.Text[page.Dismiss]
+	return why, ok
+}
+
+// Sent is when the answer was sent.
+func (a Answer) Sent() time.Time { return time.Unix(int64(a.T), 0) }
 
 // state is home/pages.json: per page, the time of the last answer handed on.
 type state struct {
@@ -80,7 +92,7 @@ func Poll(ctx context.Context, home string, now time.Time) ([]Answer, error) {
 			errs = append(errs, err)
 			continue
 		}
-		if !ok || a.T <= seen[name] || now.Sub(time.Unix(int64(a.T), 0)) < Grace {
+		if !ok || a.T <= seen[name] || now.Sub(a.Sent()) < Grace {
 			continue
 		}
 		seen[name] = a.T
@@ -127,6 +139,16 @@ func peek(ctx context.Context, t companion.Tool, name string) (Answer, bool, err
 		a.Page = name
 	}
 	return a, true, nil
+}
+
+// Untaken reports whether page still holds an answer no one has taken.
+func Untaken(ctx context.Context, page string) (bool, error) {
+	t, err := companion.Find(Spec)
+	if err != nil {
+		return false, fmt.Errorf("find artifact: %w", err)
+	}
+	_, ok, err := peek(ctx, t, page)
+	return ok, err
 }
 
 // load reads the state; seed is true when there is none yet.

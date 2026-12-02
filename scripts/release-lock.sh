@@ -39,9 +39,17 @@ age() {
 	echo $(($(date +%s) - ${t:-0}))
 }
 
-# The holder is gone when the lock was taken on this host and fleet no longer knows the agent.
+# The holder is gone when the lock was taken on this host and fleet no longer knows the agent,
+# A lock that names a process to watch is gone exactly when that process is: fleet's batch
+# release (ADR-276) sets FLEET_RELEASE_LOCK_PID, as it outlives the agent it publishes for.
 gone() {
 	[[ $(sed -n 's/^host=//p' "$lock" 2>/dev/null) == "$(hostname)" ]] || return 1
+	local w
+	w=$(sed -n 's/^watch=//p' "$lock" 2>/dev/null)
+	if [[ -n $w ]]; then
+		if kill -0 "$w" 2>/dev/null; then return 1; fi
+		return 0
+	fi
 	command -v fleet >/dev/null || return 1
 	! fleet info "$1" >/dev/null 2>&1
 }
@@ -50,6 +58,7 @@ write() {
 	local tmp
 	tmp=$(mktemp "$lock.XXXXXX")
 	printf 'agent=%s\npid=%s\ntime=%s\nhost=%s\n' "$1" "$PPID" "$(date +%s)" "$(hostname)" >"$tmp"
+	[[ -z ${FLEET_RELEASE_LOCK_PID:-} ]] || echo "watch=$FLEET_RELEASE_LOCK_PID" >>"$tmp"
 	# ln is atomic and fails if the lock exists: two publishers can't both win.
 	if ln "$tmp" "$lock" 2>/dev/null; then rm -f "$tmp"; return 0; fi
 	rm -f "$tmp"

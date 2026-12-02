@@ -153,6 +153,17 @@ func (b *backend) Threads() []fleet.ThreadRef { return b.f.Threads() }
 
 // ActWait is ⏎ in the w view: the row goes to its owner (ADR-177).
 func (b *backend) ActWait(it waits.Item, to string) (string, error) { return b.f.ActWait(it, to) }
+
+// CIWait is the agents with a pending CI handoff (ADR-267).
+func (b *backend) CIWait() map[string]bool {
+	hs := b.f.Store.Load().Handoffs
+	out := make(map[string]bool, len(hs))
+	for n := range hs {
+		out[n] = true
+	}
+	return out
+}
+
 func (b *backend) OfflineSince() time.Time {
 	if off, since := b.f.Offline(); off {
 		return since
@@ -258,6 +269,7 @@ func (b *backend) ToggleAll() (string, error) {
 	defer b.acted()
 	return b.w.ToggleAll()
 }
+
 // QueueMove reorders the spawn queue (ADR-269).
 func (b *backend) QueueMove(name, place string) error {
 	_, err := b.f.QueueMove(name, place)

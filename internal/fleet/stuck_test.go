@@ -5,6 +5,7 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -16,9 +17,9 @@ import (
 
 // stuckFleet spawns one agent whose pane prints a working screen and then
 // goes quiet for good, with the given [defaults] config on top of
-// playbook = false. It returns the fleet, the agent name and the panes keys
-// were pressed into.
-func stuckFleet(t *testing.T, cfg string) (*Fleet, *[]string) {
+// playbook = false. It returns once that screen is up, with the fleet and a
+// func that lists the keys pressed so far.
+func stuckFleet(t *testing.T, cfg string) (*Fleet, func() []string) {
 	t.Helper()
 	home := t.TempDir()
 	path := filepath.Join(home, "config.toml")
@@ -50,10 +51,26 @@ patterns = "fake"
 		return nil
 	}
 	f.SupPane = func() AdmiralView { return AdmiralView{} } // never idle: no typing
-	if _, err := f.Spawn("a1", "frozen", home, ""); err != nil {
+	a, err := f.Spawn("a1", "frozen", home, "")
+	if err != nil {
 		t.Fatal(err)
 	}
-	return f, &keyed
+	// Under load sh can take longer than stuck_after to print; a blank pane
+	// that still is a stuck episode of its own, and the printf that follows
+	// ends it and starts a second one.
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		if text, _ := tc.Capture(a.PaneID, 0); strings.Contains(text, "esc to interrupt") {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the frozen pane never printed its working screen")
+		}
+	}
+	return f, func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Clone(keyed)
+	}
 }
 
 // refreshUntilStuck polls until a1 is stuck, then refreshes a few more times.
@@ -99,13 +116,13 @@ func TestRefreshStuckReportsOnceAndDoesNotPause(t *testing.T) {
 
 	rs := stuckReports(t, f)
 	if len(rs) != 1 {
-		t.Fatalf("got %d stuck reports, want 1", len(rs))
+		t.Fatalf("got %d stuck reports, want 1: %+v", len(rs), rs)
 	}
 	if !strings.Contains(rs[0].Text, "no screen change") {
 		t.Errorf("report text: %q", rs[0].Text)
 	}
-	if len(*keyed) != 0 {
-		t.Errorf("stuck must not interrupt by default, keys sent: %v", *keyed)
+	if got := keyed(); len(got) != 0 {
+		t.Errorf("stuck must not interrupt by default, keys sent: %v", got)
 	}
 	a := f.Store.Load().Agents["a1"]
 	if !a.Stuck.Stuck() || !a.Stuck.Notified {
@@ -130,7 +147,7 @@ func TestRefreshStuckInterruptOptIn(t *testing.T) {
 	f.Refresh()
 	time.Sleep(100 * time.Millisecond)
 
-	if got := *keyed; len(got) != 1 || got[0] != "Escape" {
+	if got := keyed(); len(got) != 1 || got[0] != "Escape" {
 		t.Fatalf("keys sent: %v, want one Escape", got)
 	}
 	if rs := stuckReports(t, f); len(rs) != 1 || !strings.Contains(rs[0].Text, "Escape sent") {

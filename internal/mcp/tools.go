@@ -56,7 +56,7 @@ func modelParamDesc(profilesTool string) string {
 var toolDefs = slices.Concat(baseToolDefs, cliToolDefs, checkpointToolDefs, []tool{instructionsToolDef, routeToolDef}, admiralToolDefs, []tool{waitToolDef, batchToolDef, queryToolDef, helpToolDef})
 
 var baseToolDefs = []tool{
-	{"fleet_status", "List all agents: name, team, profile, driver (acp or tmux), status, progress (a 10-cell bar, percent and ETA: the agent's own progress line; Σ a leader's squad roll-up, ADR-237), running subagents, on_wall, age, spend so far, what it waits for, and where it runs (a where column, local or cluster:<context>, once an agent runs off this machine). Ends with the fleet-wide spend. Start here. plan=NAME shows that plan's tasks instead (\"*\": every plan, ADR-203).", obj(nil, map[string]any{
+	{"fleet_status", "List all agents: name, team, profile, driver (acp or tmux), status, progress (a 10-cell bar, percent and ETA: the agent's own progress line; Σ a leader's squad roll-up, ADR-237), running subagents, on_wall, age, spend so far, what it waits for, and where it runs (a where column, local or cluster:<context>, once an agent runs off this machine). Ends with the fleet-wide spend and a capacity line: the safe number of working agents from live RAM and CPU, what binds it and the cap in force (ADR-273). Start here. plan=NAME shows that plan's tasks instead (\"*\": every plan, ADR-203).", obj(nil, map[string]any{
 		"plan": str("a plan name to show its tasks, or \"*\" for every plan")})},
 	{"fleet_peek", "Show the last N lines (default 20, max 80) of one agent's screen, without box borders and blank runs (raw=true: as captured). last_message=true returns the agent's last reply from its session log instead. summary=true returns about 5 lines from a cheap model (what it is doing, what it waits for, any error) and costs a model call, so prefer it over long screens and don't poll it. Peek only for detail; fleet_info has the facts.", obj([]string{"name"}, map[string]any{
 		"name": str("agent name"), "lines": map[string]any{"type": "integer", "description": "lines to return (default 20, max 80)"},
@@ -117,7 +117,7 @@ var baseToolDefs = []tool{
 	{"fleet_note", "Save one line to the decisions log: a user decision, preference or promise, or a RAID entry starting risk:, assumption:, issue: or decision:. Survives an admiral reset. pin=true for a standing user rule: fleet_brief always shows pinned notes, not just the last 30; topic=<route> shows the pin with that route (fleet_route show) instead of in every brief, until=YYYY-MM-DD archives it after that day. rule=true also adds it to every new spawn's playbook. open=promise|ask|request (or text starting \"promise:\", \"ask:\", \"request:\") also makes it an open task (if the build has a todo store), listed in fleet_brief until done=<id> closes it.", obj(nil, map[string]any{
 		"text": str("the note, one line; with done, the outcome (optional)"), "agent": str("optional agent the note is about"), "restore": str("id of an archived task to open again (fleet_brief file=archived lists them)"),
 		"open":  map[string]any{"type": "string", "enum": []string{"promise", "ask", "request"}, "description": "also an open task: your promise, your ask waiting on the user, or the user's request or question in flight"},
-		"done":  str("id of an open task or queue item to close (the 8 characters in [ ])"),
+		"done":  str("id of an open task or queue item to close (the 8 characters in [ ]), or page:<page> for an open page answer"),
 		"ctx":   str("the user's context for the task; default: from the agent's dir, else the configured default"),
 		"pin":   map[string]any{"type": "boolean", "description": "a standing rule, always shown in fleet_brief"},
 		"topic": str("with pin: the route the pin is about; shown by fleet_route show, counted in fleet_brief"),
@@ -349,6 +349,7 @@ func (s *Server) statusCall(a args) (string, error) {
 		return s.F.PlanStatus(strings.TrimPrefix(a.Plan, "*"))
 	}
 	st, err := s.status(a.shape)
+	st += s.F.CapacityLine() + "\n"
 	if l := s.F.AccountLines(); len(l) > 0 {
 		st = strings.Join(l, "\n") + "\n" + st
 	}

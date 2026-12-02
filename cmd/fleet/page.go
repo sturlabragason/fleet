@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/companion"
 	"github.com/sturlabragason/fleet/internal/deck"
 	"github.com/sturlabragason/fleet/internal/logx"
@@ -92,11 +93,15 @@ func publishPage(ctx context.Context, b page.Brief, replace bool) (string, error
 	}
 	res := string(out)
 	name, home := pageAuthor()
-	if err := deck.SavePage(home, b, name, time.Now()); err != nil {
+	saved := deck.Saved{Brief: b, Author: name, Published: time.Now()}
+	if a, ok := board.NewStore(home).Load().Agents[name]; ok && name != "" {
+		saved.Dir, saved.Profile, saved.Card = a.Dir, a.Profile, a.Card
+	}
+	if err := deck.SavePage(home, saved); err != nil {
 		fmt.Fprintf(os.Stderr, "warning: the page's cards are not in fleet deck: %v\n", err)
 	}
 	if page.Asks(b) {
-		res += "Submit stays open until this page is republished or deleted; there is no timer. An answer no agent takes within a minute goes to the admiral.\n"
+		res += "Submit stays open until this page is republished or deleted; there is no timer. An answer no agent takes within a minute goes to this agent's next prompt (or a resumed or fresh agent once it closed) and stays open in fleet until that agent reports done.\n"
 	}
 	return res, nil
 }

@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 )
 
 // Brief is the whole page. Text fields are plain text: a blank line starts a
@@ -107,6 +108,11 @@ type Decision struct {
 	Options   []Option `json:"options"`
 	Recommend string   `json:"recommend,omitempty"`
 	Why       string   `json:"why,omitempty"`
+}
+
+// HasOption reports whether d offers an option with id.
+func (d Decision) HasOption(id string) bool {
+	return slices.ContainsFunc(d.Options, func(o Option) bool { return o.ID == id })
 }
 
 // Option is one answer to a decision.

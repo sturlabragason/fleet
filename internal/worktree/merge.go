@@ -550,6 +550,9 @@ func contains(wt, sha string) bool {
 // gitEnv is git with extra environment, for the commands that would otherwise
 // open an editor.
 func gitEnv(dir string, env []string, args ...string) (string, error) {
+	if err := guard(dir, args); err != nil {
+		return "", err
+	}
 	cmd := gitCmd(context.Background(), dir, env, args...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {

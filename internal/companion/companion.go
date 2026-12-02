@@ -19,6 +19,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/sturlabragason/fleet/internal/testenv"
 )
 
 // Spec is what an adapter declares about the tool it calls.
@@ -177,6 +179,7 @@ type Opts struct {
 	// Clean runs the tool with only PATH, HOME and GRAPHIFY_* from the
 	// process env, plus Env, so no model API key reaches it.
 	Clean bool
+	probe bool // a version probe, which a test run may make of a real tool
 }
 
 // DefaultTimeout bounds a call whose Opts give none.
@@ -215,6 +218,13 @@ func sub(args []string) string {
 }
 
 func execRun(ctx context.Context, path string, args []string, o Opts) ([]byte, error) {
+	// A test run never calls the user's own tools (~/.local/bin/artifact
+	// would poll the real artifact host): it gives a fake in a temp dir.
+	if !o.probe {
+		if err := testenv.Refuse("run", path); err != nil {
+			return nil, err
+		}
+	}
 	timeout := o.Timeout
 	if timeout <= 0 {
 		timeout = DefaultTimeout
@@ -303,7 +313,7 @@ func probe(path string, argv []string) string {
 	if ok {
 		return v
 	}
-	out, _ := Runner(context.Background(), path, argv, Opts{Timeout: 5 * time.Second})
+	out, _ := Runner(context.Background(), path, argv, Opts{Timeout: 5 * time.Second, probe: true})
 	v = versionRe.FindString(string(out))
 	probeMu.Lock()
 	probeCache[key] = v

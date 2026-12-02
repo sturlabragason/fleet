@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sturlabragason/fleet/internal/mail"
+	"github.com/sturlabragason/fleet/internal/pages"
 	"github.com/sturlabragason/fleet/internal/prefs"
 	"github.com/sturlabragason/fleet/internal/routes"
 	"github.com/sturlabragason/fleet/internal/rules"
@@ -42,10 +44,11 @@ const maxBriefNotes = 30
 // fresh admiral most needs, and they got none (ADR-188).
 const briefNotesFloor = 1536
 
-// brief is the handoff, the open asks, the pinned notes that fit, then the unread report
+// brief is the open page answers, the handoff, the open asks, the pinned notes that fit, then the unread report
 // headlines, extensions, routes, recent notes and agents within briefBudget.
 func (s *Server) brief() (string, error) {
 	var head strings.Builder
+	head.WriteString(s.answersBrief(time.Now()))
 	if h, at, ok := supervisor.ReadHandoffOf(s.F.Home, s.Me()); ok {
 		fmt.Fprintf(&head, "## Handoff (%s)\n%s\n\n", at.Format("2006-01-02 15:04"), h)
 	} else {
@@ -84,6 +87,37 @@ func (s *Server) brief() (string, error) {
 	notes := s.notesBrief(all, max(left, 0)+briefNotesFloor)
 
 	return head.String() + rs + notes + reports + ext + agents + s.tipBrief(), nil
+}
+
+// briefAnswersMax bounds the open page answers section.
+const briefAnswersMax = 2 << 10
+
+// answersBrief is the page answers still open (ADR-268), first in the
+// brief because each is the user's time already spent; "" when none, and
+// for an admiral other than the main one, which page answers never reach.
+func (s *Server) answersBrief(now time.Time) string {
+	if s.box() != mail.Admiral {
+		return ""
+	}
+	open, err := pages.OpenAnswers(s.F.Home)
+	const h = "## Page answers still open (top priority; fleet_note done=page:<page> closes one)\n"
+	switch {
+	case err != nil:
+		return h + "unreadable: " + err.Error() + "\n\n"
+	case len(open) == 0:
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString(h)
+	for i, o := range open {
+		l := "- " + o.Brief(now) + "\n"
+		if b.Len()+len(l) > briefAnswersMax {
+			fmt.Fprintf(&b, "(%d more in answers.json in the fleet home)\n", len(open)-i)
+			break
+		}
+		b.WriteString(l)
+	}
+	return b.String() + "\n"
 }
 
 // tipBrief is the tip on show as the brief's last line, once per tip

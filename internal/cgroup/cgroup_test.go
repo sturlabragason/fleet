@@ -89,3 +89,27 @@ func TestReclaimCache(t *testing.T) {
 		t.Error("no memory.stat: no error")
 	}
 }
+
+func TestCPUQuotaAndPressure(t *testing.T) {
+	d := fakeRoots(t, "")
+	slice := filepath.Join(fsRoot, "user.slice", "copilot.slice")
+	scope := filepath.Join(slice, "tmux-spawn-1.scope")
+	write(t, filepath.Join(scope, "cpu.max"), "max 100000\n")
+	write(t, filepath.Join(slice, "cpu.max"), "600000 100000\n")
+	write(t, filepath.Join(fsRoot, "user.slice", "cpu.max"), "800000 100000\n")
+	write(t, filepath.Join(slice, "cpu.pressure"), "some avg10=1.34 avg60=14.48 avg300=9.00 total=1\nfull avg10=0.10 avg60=2.68 avg300=4.59 total=1\n")
+	if c, at, ok := CPUQuota(scope); !ok || c != 6 || at != slice {
+		t.Errorf("CPUQuota = %v %q %v, want 6 at the slice", c, at, ok)
+	}
+	if _, _, ok := CPUQuota(filepath.Join(fsRoot, "other.slice")); ok {
+		t.Error("CPUQuota found a quota where none is set")
+	}
+	if p, err := CPUPressure(slice); err != nil || p != 14.48 {
+		t.Errorf("CPUPressure = %v, %v; want 14.48", p, err)
+	}
+	PressureFile = filepath.Join(d, "missing")
+	t.Cleanup(func() { PressureFile = "/proc/pressure/cpu" })
+	if _, err := CPUPressure(""); err == nil {
+		t.Error("CPUPressure read a missing file")
+	}
+}

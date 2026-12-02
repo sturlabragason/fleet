@@ -379,6 +379,9 @@ func (m *Model) tileSized(a *board.Agent, tw, th int) string {
 	if a.Plan != "" {
 		st += " · plan " + a.Plan
 	}
+	if m.ciWait[a.Name] {
+		st += " · ci-wait"
+	}
 	if noReport != "" {
 		st += " · no report"
 	}

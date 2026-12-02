@@ -12,6 +12,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/deck"
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/mail"
+	"github.com/sturlabragason/fleet/internal/page"
 	"github.com/sturlabragason/fleet/internal/pages"
 )
 
@@ -21,7 +22,7 @@ import (
 // is forgotten. Without the artifact companion the deck is the questions.
 func (f *Fleet) DeckCards(ctx context.Context, now time.Time) ([]deck.Card, error) {
 	cards := deck.Questions(f.Waits(now))
-	pc, err := f.deckPageCards(ctx)
+	pc, err := f.deckPageCards(ctx, now)
 	cards = append(cards, pc...)
 	open := map[string]bool{}
 	for _, c := range cards {
@@ -40,7 +41,7 @@ func (f *Fleet) DeckCards(ctx context.Context, now time.Time) ([]deck.Card, erro
 	return deck.Order(cards, st), err
 }
 
-func (f *Fleet) deckPageCards(ctx context.Context) ([]deck.Card, error) {
+func (f *Fleet) deckPageCards(ctx context.Context, now time.Time) ([]deck.Card, error) {
 	saved, err := deck.Pages(f.Home)
 	if len(saved) == 0 {
 		return nil, err
@@ -66,7 +67,8 @@ func (f *Fleet) deckPageCards(ctx context.Context) ([]deck.Card, error) {
 			answered = a
 		}
 		if !live || answered {
-			errs = append(errs, deck.DropPage(f.Home, s.Brief.Page))
+			_, derr := deck.DropPage(f.Home, s.Brief.Page, now)
+			errs = append(errs, derr)
 			continue
 		}
 		out = append(out, deck.PageCards(s)...)
@@ -155,6 +157,10 @@ func (f *Fleet) TakeDeckPage(ctx context.Context, now time.Time) error {
 	var st deck.State
 	if err := deck.Update(f.Home, func(s *deck.State) { st = *s; s.Keys = nil }); err != nil {
 		return err
+	}
+	if _, ok := a.Text[page.Dismiss]; ok { // Close without action: the cards stay on the deck
+		logx.For("deck").Info("deck page closed without action")
+		return nil
 	}
 	cards, cerr := f.DeckCards(ctx, now)
 	byID := map[string]deck.Card{}

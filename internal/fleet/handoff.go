@@ -2,6 +2,7 @@ package fleet
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -48,7 +49,27 @@ func handoffFor(a *board.Agent, reason string, merge bool, now time.Time) *board
 	if url, _ := gitOut(dir, "config", "--get", "remote."+worktree.Remote+".url"); !strings.Contains(url, "github.com") {
 		return nil // fleet reads CI through gh; elsewhere the agent merges itself
 	}
-	return &board.Handoff{Branch: a.Worktree.Branch, Head: head, Dir: dir, Since: now}
+	return &board.Handoff{Branch: a.Worktree.Branch, Head: head, Dir: dir, Since: now, Publish: publishGrant(a)}
+}
+
+// PublishRelease and PublishPush are the card grants that let fleet push
+// main, and release, once a repo's last CI handoff has landed (ADR-276).
+const (
+	PublishRelease = "release"
+	PublishPush    = "push-main"
+)
+
+// publishGrant is the widest publish grant on a's card, "" for none.
+func publishGrant(a *board.Agent) string {
+	if a.Card == nil {
+		return ""
+	}
+	for _, g := range []string{PublishRelease, PublishPush} {
+		if slices.ContainsFunc(a.Card.May, func(m string) bool { return strings.EqualFold(m, g) }) {
+			return g
+		}
+	}
+	return ""
 }
 
 // HandoffNote is appended to a done report fleet took as a CI handoff.
@@ -122,29 +143,69 @@ func (f *Fleet) runHandoff(name string) error {
 
 // HandoffMerged ends name's handoff after its branch reached main: a done
 // report to its reader, which says whether other handoffs in the repo still
-// wait, so the batch's push and release can follow.
-func (f *Fleet) HandoffMerged(name, text string) {
-	b := f.Store.Load()
-	h := b.Handoffs[name]
-	if h == nil {
-		return
+// wait. It returns the card's publish grant when none do: the batch is in,
+// and the caller pushes (and releases) it (ADR-276). "" otherwise.
+func (f *Fleet) HandoffMerged(name, text string) string {
+	mains := map[string]string{} // handoff dir -> main checkout, read before the board lock
+	for _, o := range f.Store.Load().Handoffs {
+		if _, ok := mains[o.Dir]; !ok {
+			mains[o.Dir], _ = worktree.Main(o.Dir)
+		}
 	}
-	main, _ := worktree.Main(h.Dir)
+	var h *board.Handoff
 	var waiting []string
-	for n, o := range b.Handoffs {
-		if n == name {
-			continue
+	// One update decides and drops the handoff, so of two merges landing at
+	// once exactly one sees the repo's batch complete.
+	if err := f.Store.Update(func(b *board.Board) error {
+		if h = b.Handoffs[name]; h == nil {
+			return nil
 		}
-		if m, _ := worktree.Main(o.Dir); m == main {
-			waiting = append(waiting, n)
+		waiting = nil
+		for n, o := range b.Handoffs {
+			m, ok := mains[o.Dir]
+			if !ok { // handed off since the read above
+				m, _ = worktree.Main(o.Dir)
+			}
+			if n != name && m == mains[h.Dir] {
+				waiting = append(waiting, n)
+			}
 		}
+		setHandoff(b, name, nil)
+		return nil
+	}); err != nil || h == nil {
+		if err != nil {
+			logx.For("fleet").Warn("CI handoff not ended", "agent", name, "err", err)
+		}
+		return ""
 	}
-	if len(waiting) == 0 {
-		text += " No other CI handoffs wait in this repo: the batch is in local main; push and release it as its may allows."
-	} else {
+	slices.Sort(waiting)
+	grant := ""
+	switch {
+	case len(waiting) > 0:
 		text += fmt.Sprintf(" Still waiting on CI here: %s.", strings.Join(waiting, ", "))
+	case h.Publish == "":
+		text += " No other CI handoffs wait in this repo: the batch is in local main; push and release it as its may allows."
+	default:
+		grant = h.Publish
+		what := "pushes main"
+		if grant == PublishRelease {
+			what = "pushes main and releases the batch"
+		}
+		text += " No other CI handoffs wait in this repo: fleet now " + what +
+			" itself (may: " + grant + ") and reports when it is out; don't publish it yourself."
 	}
 	f.endHandoff(name, "done", text)
+	return grant
+}
+
+// Published files how a batch's push or release went as name's report: a
+// quiet done when it worked, blocked (and a wake) when not (ADR-276).
+func (f *Fleet) Published(name, text string, err error) {
+	if err != nil {
+		f.fileReport(name, "blocked", text, true)
+		return
+	}
+	f.fileReport(name, "done", text, false)
 }
 
 // HandoffBack ends name's handoff and sends the work back to the agent: CI
@@ -180,6 +241,12 @@ func (f *Fleet) HandoffStuck(name, why string) {
 
 // endHandoff drops the handoff and files the outcome as name's report.
 func (f *Fleet) endHandoff(name, state, text string) {
+	f.fileReport(name, state, text, state != "progress")
+}
+
+// fileReport drops name's handoff, if any, and files text as its report;
+// wake also wakes the reader.
+func (f *Fleet) fileReport(name, state, text string, wake bool) {
 	if err := f.Store.Update(func(b *board.Board) error {
 		setHandoff(b, name, nil)
 		if a := b.Agents[name]; a != nil {
@@ -197,7 +264,7 @@ func (f *Fleet) endHandoff(name, state, text string) {
 		logx.For("fleet").Warn("CI handoff report failed", "agent", name, "err", err)
 		return
 	}
-	if state != "progress" {
+	if wake {
 		f.wakeBox(up, m.ID, name, state, ReportLineTo(up, name, state, text))
 	}
 }

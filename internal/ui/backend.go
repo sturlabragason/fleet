@@ -36,6 +36,12 @@ type ThreadsBackend interface {
 	Threads() []fleet.ThreadRef
 }
 
+// CIWaitBackend names the agents whose pushed branch fleet is watching CI
+// for (ADR-267): their tiles say ci-wait instead of a bare idle.
+type CIWaitBackend interface {
+	CIWait() map[string]bool
+}
+
 // PollBackend is a Backend that can answer one poll more cheaply: ForPoll
 // returns the backend the poll's reads go to (cmd/fleet hands back one that
 // reads the watcher's shared tmux snapshot, ADR-98). Key actions keep
