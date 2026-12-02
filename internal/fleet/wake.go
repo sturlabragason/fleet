@@ -645,10 +645,10 @@ func Badge(ms []mail.Msg) string {
 			names = append(names, m.From)
 		}
 	}
-	switch {
-	case n == 0:
+	switch n {
+	case 0:
 		return ""
-	case n == 1:
+	case 1:
 		return "1 report: " + names[0]
 	}
 	list := strings.Join(names, ", ")

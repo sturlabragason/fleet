@@ -1113,7 +1113,7 @@ func TestArgvIdenticalAcrossAgents(t *testing.T) {
 				continue // an adapter takes none of the tool's flags (ADR-76)
 			}
 			j := strings.Join(argv, " ")
-			if !(strings.Index(j, "alpha") < strings.Index(j, "mid") && strings.Index(j, "mid") < strings.Index(j, "zeta")) {
+			if strings.Index(j, "alpha") >= strings.Index(j, "mid") || strings.Index(j, "mid") >= strings.Index(j, "zeta") {
 				t.Errorf("%s: MCP servers not sorted: %q", name, argv)
 			}
 			// peer and plugin come before the user MCP switches, then hooks.

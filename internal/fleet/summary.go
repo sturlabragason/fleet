@@ -25,7 +25,7 @@ func (f *Fleet) Summarizer() (*summary.Summarizer, error) {
 	if f.summarizer == nil {
 		// Built once and never mutated afterwards, so PeekSummary is safe
 		// to call from a TUI command goroutine.
-		var m summary.Model = f.SummaryModel
+		m := f.SummaryModel
 		if m == nil {
 			m = &summary.CLI{Command: cfg.Command, Args: cfg.Args, Model: cfg.Model, Timeout: cfg.Timeout}
 		}

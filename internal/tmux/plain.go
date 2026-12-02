@@ -39,7 +39,7 @@ func Plain(s string) string {
 			i = j
 		case c == 0x1b && i+1 < len(s) && s[i+1] == ']': // OSC, e.g. a hyperlink
 			j := i + 2
-			for j < len(s) && s[j] != 0x07 && !(s[j] == 0x1b && j+1 < len(s) && s[j+1] == '\\') {
+			for j < len(s) && s[j] != 0x07 && (s[j] != 0x1b || j+1 >= len(s) || s[j+1] != '\\') {
 				j++
 			}
 			if j < len(s) && s[j] == 0x1b {

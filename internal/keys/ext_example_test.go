@@ -8,7 +8,7 @@ import (
 )
 
 func TestExampleExtBinding(t *testing.T) {
-	var at, q int = -1, -1
+	at, q := -1, -1
 	for i, b := range Bindings {
 		if b.Group == Overview && b.Key == "e" {
 			at = i

@@ -193,7 +193,7 @@ func ANSIToHTML(in string) string {
 			i = j + 1
 		case ']', 'P', '_': // OSC/DCS/APC: up to BEL or ST
 			j := i + 2
-			for j < len(in) && in[j] != 0x07 && !(in[j] == 0x1b && j+1 < len(in) && in[j+1] == '\\') {
+			for j < len(in) && in[j] != 0x07 && (in[j] != 0x1b || j+1 >= len(in) || in[j+1] != '\\') {
 				j++
 			}
 			if j < len(in) && in[j] == 0x1b {

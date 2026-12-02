@@ -404,8 +404,8 @@ func TestSweepDoneClosesIdleDone(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("idle done agent not closed")
 	}
-	f.sweep.run.Lock() // wait for the sweep to finish
-	f.sweep.run.Unlock()
+	f.sweep.run.Lock()
+	f.sweep.run.Unlock()                  //nolint:staticcheck // SA2001: waits for the sweep to finish
 	f.sweepDone(as, now.Add(time.Second)) // rate-limited
 	if len(closed) != 0 {
 		t.Fatalf("extra close: %d", len(closed))

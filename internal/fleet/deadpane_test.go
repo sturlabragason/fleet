@@ -71,7 +71,7 @@ func poll(t *testing.T, f *Fleet, ok func() bool) {
 	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
 		f.Refresh()
 		f.dead.run.Lock()
-		f.dead.run.Unlock()
+		f.dead.run.Unlock() //nolint:staticcheck // SA2001: waits for a running reap to finish
 		f.admWatch.jobs.Wait()
 		if ok() {
 			return
@@ -239,7 +239,7 @@ func TestReapDeadSkipsACPParkAndClose(t *testing.T) {
 	})
 	f.reapDead(as, panes, now, false)
 	f.dead.run.Lock()
-	f.dead.run.Unlock()
+	f.dead.run.Unlock() //nolint:staticcheck // SA2001: waits for the reap to finish
 	got := map[string]bool{}
 	for n, a := range f.Store.Load().Agents {
 		got[n] = a.Exit != nil

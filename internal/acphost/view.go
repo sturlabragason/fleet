@@ -518,7 +518,7 @@ func (v *view) body(w, n int) ([]string, int) {
 		for _, l := range slices.Backward(ls) {
 			rev = append(rev, l)
 		}
-		if i > 0 && !(compact(b.kind) && compact(v.blocks[i-1].kind)) {
+		if i > 0 && (!compact(b.kind) || !compact(v.blocks[i-1].kind)) {
 			rev = append(rev, segLine{})
 		}
 	}

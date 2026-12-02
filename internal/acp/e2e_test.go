@@ -125,7 +125,7 @@ func (e *e2e) newSession() {
 	}
 }
 
-func (e *e2e) prompt(text string) (acp.StopReason, error, acp.State) {
+func (e *e2e) prompt(text string) (acp.StopReason, acp.State, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	e.tr.PromptSent()
@@ -133,7 +133,7 @@ func (e *e2e) prompt(text string) (acp.StopReason, error, acp.State) {
 	res, err := e.cl.Prompt(ctx, e.sid, text)
 	r := res.StopReason
 	e.h.pending.Store(false)
-	return r, err, e.tr.PromptDone(r, err)
+	return r, e.tr.PromptDone(r, err), err
 }
 
 func (e *e2e) logHas(want ...string) {
@@ -149,7 +149,7 @@ func (e *e2e) logHas(want ...string) {
 func TestE2EDefaultTurn(t *testing.T) {
 	e, _ := startFake(t, t.TempDir(), fake.ACPOptions{}, false, nil)
 	e.newSession()
-	r, err, st := e.prompt("hi")
+	r, st, err := e.prompt("hi")
 	if err != nil || r != acp.StopEndTurn {
 		t.Fatalf("prompt = %v, %v", r, err)
 	}
@@ -176,7 +176,7 @@ func TestE2EAsk(t *testing.T) {
 			answer := func(acp.RequestPermissionParams) acp.RequestPermissionResult { return acp.Selected(tc.option) }
 			e, _ := startFake(t, t.TempDir(), fake.ACPOptions{}, false, answer)
 			e.newSession()
-			r, err, st := e.prompt("do it [ask]")
+			r, st, err := e.prompt("do it [ask]")
 			if err != nil || r != acp.StopEndTurn || st.Status != acp.StatusIdle {
 				t.Fatalf("prompt = %v, %v, %+v", r, err, st)
 			}
@@ -201,7 +201,7 @@ func TestE2EHangCancel(t *testing.T) {
 		st  acp.State
 	}
 	res := make(chan out, 1)
-	go func() { r, err, st := e.prompt("wait [hang]"); res <- out{r, err, st} }()
+	go func() { r, st, err := e.prompt("wait [hang]"); res <- out{r, err, st} }()
 	select {
 	case <-e.h.msgs:
 	case <-time.After(5 * time.Second):
@@ -222,7 +222,7 @@ func TestE2EHangCancel(t *testing.T) {
 func TestE2ECrash(t *testing.T) {
 	e, _ := startFake(t, t.TempDir(), fake.ACPOptions{}, false, nil)
 	e.newSession()
-	r, err, _ := e.prompt("die [crash]")
+	r, _, err := e.prompt("die [crash]")
 	if !errors.Is(err, acp.ErrClosed) {
 		t.Fatalf("prompt = %v, %v; want ErrClosed", r, err)
 	}
@@ -242,7 +242,7 @@ func TestE2ECrash(t *testing.T) {
 func TestE2ECopilotEvents(t *testing.T) {
 	e, _ := startFake(t, t.TempDir(), fake.ACPOptions{}, true, nil)
 	e.newSession()
-	r, err, st := e.prompt("go [subagent]")
+	r, st, err := e.prompt("go [subagent]")
 	if err != nil || r != acp.StopEndTurn || st.Status != acp.StatusIdle {
 		t.Fatalf("prompt = %v, %v, %+v", r, err, st)
 	}
@@ -261,7 +261,7 @@ func TestE2ELoadVersusResume(t *testing.T) {
 	dir := t.TempDir()
 	first, _ := startFake(t, dir, fake.ACPOptions{}, false, nil)
 	first.newSession()
-	if _, err, _ := first.prompt("remember me"); err != nil {
+	if _, _, err := first.prompt("remember me"); err != nil {
 		t.Fatal(err)
 	}
 	if err := first.cl.CloseSession(context.Background(), first.sid); err != nil {
@@ -285,7 +285,7 @@ func TestE2ELoadVersusResume(t *testing.T) {
 			t.Errorf("ready after load: %+v", st)
 		}
 		e.sid = first.sid
-		if _, err, st := e.prompt("again"); err != nil || st.Status != acp.StatusIdle {
+		if _, st, err := e.prompt("again"); err != nil || st.Status != acp.StatusIdle {
 			t.Fatalf("prompt after load: %v %+v", err, st)
 		}
 	})
@@ -304,7 +304,7 @@ func TestE2ELoadVersusResume(t *testing.T) {
 			t.Errorf("ready after resume: %+v", st)
 		}
 		e.sid = first.sid
-		if _, err, st := e.prompt("more"); err != nil || st.Status != acp.StatusIdle {
+		if _, st, err := e.prompt("more"); err != nil || st.Status != acp.StatusIdle {
 			t.Fatalf("prompt after resume: %v %+v", err, st)
 		}
 	})
