@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/logx"
@@ -200,4 +201,28 @@ func asksAboutTrust(set status.Set) bool {
 		}
 	}
 	return false
+}
+
+// FullTrust reports whether agent runs every tool call without asking, the
+// one level a push that runs git hooks needs no question at (ADR-257).
+// toolMode is the mode the tool itself reports for this call (Claude's
+// permission_mode, which follows a mode switched in the pane); "" falls back
+// to the mode fleet started the agent in: auto, or any mode whose launch
+// args are auto's (copilot's autopilot, claude's bypass). A name fleet does
+// not know as an agent is not fleet's to gate.
+func (f *Fleet) FullTrust(agent, toolMode string) bool {
+	if toolMode != "" {
+		return toolMode == "bypassPermissions"
+	}
+	a, ok := f.Store.Load().Agents[agent]
+	if !ok {
+		return true
+	}
+	p := f.Profiles[a.Profile]
+	mode := f.Prefs.For(a.Profile).Mode
+	if mode == "" || !p.HasMode(mode) {
+		return false
+	}
+	auto := p.ModeArgs[tools.AutoMode]
+	return mode == tools.AutoMode || (len(auto) > 0 && slices.Equal(p.ModeArgs[mode], auto))
 }

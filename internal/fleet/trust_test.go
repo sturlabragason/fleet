@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/prefs"
 	"github.com/sturlabragason/fleet/internal/tools"
 )
@@ -181,4 +182,37 @@ func loadPrefs(t *testing.T, body string) *prefs.Prefs {
 		t.Fatal(err)
 	}
 	return p
+}
+
+func TestFullTrust(t *testing.T) {
+	cp := tools.Profile{Name: "cp", ModeArgs: map[string][]string{
+		"auto": {"--allow-all", "--autopilot"}, "autopilot": {"--allow-all", "--autopilot"}, "plan": {"--plan"}}}
+	tests := []struct {
+		name, config, agent, toolMode string
+		want                          bool
+	}{
+		{"tool reports bypass", "", "a1", "bypassPermissions", true},
+		{"tool reports default", "[defaults]\nmode = \"auto\"\n", "a1", "default", false},
+		{"started auto", "[defaults]\nmode = \"auto\"\n", "a1", "", true},
+		{"alias of auto", "[defaults]\nmode = \"autopilot\"\n", "a1", "", true},
+		{"plan", "[defaults]\nmode = \"plan\"\n", "a1", "", false},
+		{"tool's own mode", "", "a1", "", false},
+		{"not a fleet agent", "", "nosuch", "", true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			f := &Fleet{Home: home, Store: board.NewStore(home), Profiles: map[string]tools.Profile{cp.Name: cp},
+				Prefs: loadPrefs(t, tc.config)}
+			if err := f.Store.Update(func(b *board.Board) error {
+				b.Agents["a1"] = &board.Agent{Name: "a1", Profile: cp.Name}
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if got := f.FullTrust(tc.agent, tc.toolMode); got != tc.want {
+				t.Errorf("FullTrust(%q, %q) = %v, want %v", tc.agent, tc.toolMode, got, tc.want)
+			}
+		})
+	}
 }

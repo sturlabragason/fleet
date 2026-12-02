@@ -20,6 +20,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/status"
 	"github.com/sturlabragason/fleet/internal/sysx"
 	"github.com/sturlabragason/fleet/internal/tmux"
+	"github.com/sturlabragason/fleet/internal/trust"
 	"github.com/sturlabragason/fleet/internal/watch"
 )
 
@@ -292,6 +293,9 @@ func cmdHook(f *fleet.Fleet, args []string) error {
 	if *agent == "" {
 		return fmt.Errorf("no agent name: pass --agent or set FLEET_AGENT")
 	}
+	if strings.EqualFold(ev, "pretooluse") {
+		hookAskPush(f, *agent, p)
+	}
 	if err := status.RecordSubs(f.Home, *agent, ev, p, now); err != nil {
 		logx.For("status").Warn("hook subagents", "agent", *agent, "err", err)
 	}
@@ -377,6 +381,42 @@ func hookBlockStop(f *fleet.Fleet, agent string, p status.Payload, now time.Time
 	logx.For("status").Info("stop blocked: no report", "agent", agent)
 	f.Store.AppendEvent(board.Intervention(now, a, board.KindStopBlock, ""))
 	return true
+}
+
+// hookAskPush makes the tool ask before a shell command whose `git push`
+// would run git hooks, naming each hook file, unless the agent is on full
+// trust (ADR-257). The question is the tool's own permission prompt, so it
+// reaches whoever answers this agent's prompts today. Anything it can't read
+// lets the call through to the tool's normal permission flow.
+func hookAskPush(f *fleet.Fleet, agent string, p status.Payload) {
+	if !strings.Contains(p.Command, "push") || f.FullTrust(agent, p.PermissionMode) {
+		return
+	}
+	dir := p.Cwd
+	if dir == "" {
+		dir, _ = os.Getwd()
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	hooks := trust.PushHooks(ctx, dir, p.Command)
+	if len(hooks) == 0 {
+		return
+	}
+	logx.For("status").Info("push runs git hooks; asking first", "agent", agent, "hooks", len(hooks))
+	_, _ = hookOut.Write(status.AskJSON(pushHooksReason(hooks), p.PermissionMode != ""))
+}
+
+// pushHooksReason is the question's text: each hook by name and path.
+func pushHooksReason(hooks []trust.Hook) string {
+	parts := make([]string, len(hooks))
+	for i, h := range hooks {
+		side := ""
+		if h.Remote {
+			side = " (receiving repo)"
+		}
+		parts[i] = h.Name + side + ": " + h.Path
+	}
+	return "fleet: this git push runs git hooks: " + strings.Join(parts, "; ")
 }
 
 // hookPayload reads a tool's hook JSON from r. A terminal stdin is left

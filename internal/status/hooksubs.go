@@ -47,6 +47,11 @@ type Payload struct {
 	Recoverable bool
 	// Trigger is what started a compaction: "manual" or "auto".
 	Trigger string
+	// Command is a shell tool call's command line (tool_input.command, or
+	// Copilot's toolArgs.command), Cwd the dir it runs in, and
+	// PermissionMode Claude's current mode; "" when the tool sends none
+	// (ADR-257).
+	Command, Cwd, PermissionMode string
 }
 
 // ParsePayload reads a hook's JSON; anything it can't read is empty.
@@ -72,6 +77,10 @@ func ParsePayload(b []byte) Payload {
 		Details     string          `json:"error_details"`
 		Recoverable bool            `json:"recoverable"`
 		Trigger     string          `json:"trigger"`
+		Cwd         string          `json:"cwd"`
+		PermMode    string          `json:"permission_mode"`
+		ToolInput   json.RawMessage `json:"tool_input"`
+		ToolArgs    json.RawMessage `json:"toolArgs"`
 	}
 	if json.Unmarshal(b, &r) != nil {
 		return Payload{}
@@ -94,7 +103,28 @@ func ParsePayload(b []byte) Payload {
 		Error:            errorText(r.Error, r.Details),
 		Recoverable:      r.Recoverable,
 		Trigger:          r.Trigger,
+		Command:          commandOf(r.ToolInput, r.ToolArgs),
+		Cwd:              r.Cwd,
+		PermissionMode:   r.PermMode,
 	}
+}
+
+// commandOf reads "command" from the first tool input that has one; Copilot
+// may send its toolArgs as a JSON string holding the object.
+func commandOf(inputs ...json.RawMessage) string {
+	for _, raw := range inputs {
+		var s string
+		if json.Unmarshal(raw, &s) == nil {
+			raw = json.RawMessage(s)
+		}
+		var in struct {
+			Command string `json:"command"`
+		}
+		if json.Unmarshal(raw, &in) == nil && in.Command != "" {
+			return in.Command
+		}
+	}
+	return ""
 }
 
 // errorText is a hook's error as one line: Claude's "rate_limit" with its

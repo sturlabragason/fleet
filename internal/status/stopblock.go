@@ -66,3 +66,18 @@ func StopBlockJSON(reason string) []byte {
 	}{"block", reason})
 	return append(b, '\n')
 }
+
+// AskJSON is the PreToolUse hook output that makes the tool ask the user
+// before the call, with reason in the question (ADR-257). Claude reads it
+// under hookSpecificOutput; Copilot at the top level, and in autopilot turns
+// the ask into a denial the agent sees with the reason.
+func AskJSON(reason string, claude bool) []byte {
+	d := map[string]string{"permissionDecision": "ask", "permissionDecisionReason": reason}
+	var v any = d
+	if claude {
+		d["hookEventName"] = "PreToolUse"
+		v = map[string]any{"hookSpecificOutput": d}
+	}
+	b, _ := json.Marshal(v)
+	return append(b, '\n')
+}
