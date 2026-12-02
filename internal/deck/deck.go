@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/page"
+	"github.com/sturlabragason/fleet/internal/todo"
 	"github.com/sturlabragason/fleet/internal/waits"
 )
 
@@ -30,6 +31,9 @@ const (
 	Question = waits.Question
 	Blocked  = waits.Blocked
 	Page     = "page"
+	// Ask is an admiral's open ask (ADR-164): an answer goes to that
+	// admiral and closes the item (ADR-260).
+	Ask = todo.Ask
 )
 
 // Card is one thing to decide.
@@ -45,12 +49,19 @@ type Card struct {
 	Options   []page.Option `json:"options,omitempty"`
 	Recommend string        `json:"recommend,omitempty"`
 	Skipped   bool          `json:"skipped,omitempty"`
+	Admiral   string        `json:"admiral,omitempty"` // an Ask card's admiral
+	Ref       string        `json:"ref,omitempty"`     // an Ask card's todo id
 }
 
-// Questions is a card for each open question or block in the waits list.
+// Questions is a card for each open question or block in the waits list,
+// and for each admiral's open ask.
 func Questions(items []waits.Item) []Card {
 	var out []Card
 	for _, it := range items {
+		if it.Kind == Ask && it.Ref != "" {
+			out = append(out, Card{ID: "a/" + it.Ref, Kind: Ask, Ask: it.Ask, Since: it.Since, Admiral: it.Admiral, Ref: it.Ref})
+			continue
+		}
 		if it.Agent == "" || (it.Kind != waits.Question && it.Kind != waits.Blocked) {
 			continue
 		}
@@ -164,6 +175,9 @@ func Reply(c Card, pick, text string) string {
 	if c.Kind == Page {
 		return fmt.Sprintf("The user answered card %s of your page %s in fleet deck: %s. Take it as that card's answer; the page's Send may not come for it. (%s)",
 			c.Key, c.Page, ans, short(c.Ask))
+	}
+	if c.Kind == Ask {
+		return fmt.Sprintf("The user answered your open ask [%s] in fleet deck: %s. Fleet closed the item; act on the answer. (%s)", c.Ref, ans, short(c.Ask))
 	}
 	return fmt.Sprintf("The user answered your %s in fleet deck: %s. (%s)", c.Kind, ans, short(c.Ask))
 }

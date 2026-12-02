@@ -335,6 +335,7 @@ func (s *Server) handle(req request) (res any, rerr *rpcError) {
 		}
 		text, err := s.callTool(p.Name, p.Arguments)
 		log.Info("call", "tool", p.Name, "agent", s.Agent, "err", err)
+		s.recordUse(p.Name, p.Arguments, err)
 		if s.cur.cancelled() {
 			// No reply goes out, so no one-time note (reports, reload, upgrade) may be spent on it.
 			return nil, nil

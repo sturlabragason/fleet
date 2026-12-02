@@ -197,3 +197,28 @@ func TestScheduleOnlyThroughSetSchedule(t *testing.T) {
 		t.Fatal("SetSchedule on a missing route succeeded")
 	}
 }
+
+// ADR-260: a spawn without a route is pointed at routes for its dir first,
+// then routes whose trigger is in the prompt and whose dir holds the spawn's.
+func TestSuggest(t *testing.T) {
+	rs := []Route{
+		{Name: "code", Dir: "/r/app"},
+		{Name: "work", Dir: "/r", Triggers: []string{"ADO story"}},
+		{Name: "mail", Triggers: []string{"inbox"}},
+		{Name: "other", Dir: "/elsewhere", Triggers: []string{"inbox"}},
+	}
+	for _, tc := range []struct {
+		dir, prompt string
+		want        string
+	}{
+		{"/r/app", "fix it", "code"},
+		{"/r/app/", "file an ado story", "code work"},
+		{"/r/x", "check my Inbox", "mail"},
+		{"/q", "fix it", ""},
+		{"", "inbox", "mail other"},
+	} {
+		if got := strings.Join(Suggest(rs, tc.dir, tc.prompt), " "); got != tc.want {
+			t.Errorf("Suggest(%q, %q) = %q, want %q", tc.dir, tc.prompt, got, tc.want)
+		}
+	}
+}

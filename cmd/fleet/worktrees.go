@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -30,6 +31,7 @@ func runWorktrees(b *board.Board, bad error, args []string, out io.Writer) error
 	repo := fs.String("repo", "", "repo dir (default: the current directory)")
 	asJSON := fs.Bool("json", false, "machine-readable output")
 	prune := fs.Bool("prune", false, "remove the merged worktrees no live or parked agent holds")
+	minAge := fs.Duration("min-age", 0, "with --prune, keep worktrees created or touched more recently than this")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -68,6 +70,7 @@ func runWorktrees(b *board.Board, bad error, args []string, out io.Writer) error
 		return err
 	}
 	if *prune {
+		keepYoung(es, *minAge, time.Now())
 		for _, r := range worktree.Prune(main, es) {
 			for _, p := range r.Archived {
 				fmt.Fprintf(out, "saved %s\n", p)
@@ -174,4 +177,24 @@ func holdClosed(b *board.Board, bad error, prune bool, hold func(*board.Agent)) 
 		}
 	}
 	return nil
+}
+
+// keepYoung clears Prunable on worktrees younger than minAge, by the newer
+// mtime of the directory and its .git file: a fresh spawn's worktree sits at
+// main's head and looks merged before its agent is on the board (ADR-260).
+func keepYoung(es []worktree.Entry, minAge time.Duration, now time.Time) {
+	if minAge <= 0 {
+		return
+	}
+	for i := range es {
+		e := &es[i]
+		if !e.Prunable || e.Gone {
+			continue
+		}
+		for _, p := range []string{e.Path, filepath.Join(e.Path, ".git")} {
+			if fi, err := os.Stat(p); err != nil || now.Sub(fi.ModTime()) < minAge {
+				e.Prunable = false
+			}
+		}
+	}
 }

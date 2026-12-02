@@ -8,6 +8,10 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-02
 
+- `fleet deck` now also shows the admiral's own open asks; answering one tells the admiral and closes it (ADR-260).
+- A spawn without a route says which saved route fits its dir or task (ADR-260).
+- Changed default: the watcher prunes merged, clean worktrees nobody holds every 6 hours (ADR-260).
+- `fleet stats --tools` counts fleet tool calls by tool, agent or week from a new ledger (ADR-260).
 - A Copilot subagent waiting on an approval now turns its parent's tile to waiting and names itself there with what it asks, as `• explore: shell: go test ./...` (ADR-258).
 - `fleet profiles registry` lists the agents in the public ACP registry (Cursor, Codex, OpenCode, Kiro and about 40 more), and `fleet profiles registry add <id>` writes one into `~/.fleet/tools.toml` as a profile that runs under the acp driver with fleet's tools; fleet never installs the agent, and `fleet doctor` says how to get a missing one (ADR-255).
 - A recycle hint now names a brief fleet wrote for the fresh agent, and a profile swap to a fresh admiral gets a handoff built from the old transcript: the original request and new instruction word for word, the newest turns and their outcomes until a size budget (`FLEET_HANDOFF_BUDGET`, default 4096 bytes) runs out, and the full transcript's path (ADR-256).

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/runs"
+	"github.com/sturlabragason/fleet/internal/tooluse"
 )
 
 // statsKey picks what fleet stats groups interventions by.
@@ -32,6 +34,7 @@ func cmdStats(args []string) error {
 	since := fs.String("since", "", "only events since a duration (24h, 7d) or a date (2006-01-02)")
 	by := fs.String("by", "", "group by kind, profile or model; with --runs also effort, version, repo, week, playbook, agents_md, route or arm")
 	ledger := fs.Bool("runs", false, "score closed runs from runs.jsonl instead of counting interventions (ADR-170)")
+	tools := fs.Bool("tools", false, "count fleet tool calls from tooluse.jsonl, by tool, who (admiral or agent) or week (ADR-260)")
 	asJSON := fs.Bool("json", false, "machine-readable output: an object of counts, or with --runs a list of rows")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -46,6 +49,9 @@ func cmdStats(args []string) error {
 	}
 	if *ledger {
 		return statsRuns(os.Stdout, from, *by, *asJSON)
+	}
+	if *tools {
+		return statsTools(os.Stdout, from, *by, *asJSON)
 	}
 	if *by == "" {
 		*by = "kind"
@@ -99,6 +105,28 @@ func statsRuns(out io.Writer, from time.Time, by string, asJSON bool) error {
 		return json.NewEncoder(out).Encode(rows)
 	}
 	return runs.Write(out, rows)
+}
+
+// statsTools is fleet stats --tools: the tool-use ledger counted by tool,
+// who or week (ADR-260), tool when by is "".
+func statsTools(out io.Writer, from time.Time, by string, asJSON bool) error {
+	key, ok := tooluse.Keys[cmp.Or(by, "tool")]
+	if !ok {
+		return fmt.Errorf("--by %q: want one of %s", by, strings.Join(slices.Sorted(maps.Keys(tooluse.Keys)), ", "))
+	}
+	cs, err := tooluse.Read(logx.Home(), from)
+	if err != nil {
+		return err
+	}
+	counts := map[string]int{}
+	for _, c := range cs {
+		counts[key(c)]++
+	}
+	if len(counts) == 0 && !asJSON {
+		_, err := io.WriteString(out, "no tool calls recorded\n")
+		return err
+	}
+	return writeStats(out, counts, asJSON)
 }
 
 func writeStats(out io.Writer, counts map[string]int, asJSON bool) error {

@@ -159,3 +159,20 @@ func TestReplyNamesTheCard(t *testing.T) {
 		}
 	}
 }
+
+// ADR-260: an admiral's open ask is a card for that admiral; a followup, a
+// question with no agent and a queue item are not.
+func TestQuestionsTakeAdmiralAsks(t *testing.T) {
+	cs := Questions([]waits.Item{
+		{Kind: Ask, Admiral: "main", Ref: "ab12cd34", Ask: "send the reply?", Since: t0},
+		{Kind: "followup", Admiral: "main", Ref: "ee12cd34", Ask: "later", Since: t0},
+		{Kind: waits.Question, Ask: "no agent", Since: t0},
+		{Kind: waits.Queue, Agent: "a1", Ref: "ff12cd34", Ask: "next: x", Since: t0},
+	})
+	if len(cs) != 1 || cs[0].ID != "a/ab12cd34" || cs[0].Admiral != "main" || cs[0].Agent != "" {
+		t.Fatalf("cards: %+v", cs)
+	}
+	if r := Reply(cs[0], "yes", ""); !strings.Contains(r, "[ab12cd34]") || !strings.Contains(r, "closed the item") {
+		t.Errorf("reply: %q", r)
+	}
+}

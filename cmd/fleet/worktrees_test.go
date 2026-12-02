@@ -96,3 +96,39 @@ func TestWorktreesCommand(t *testing.T) {
 		t.Errorf("non-repo: %v", err)
 	}
 }
+
+// ADR-260: the auto-prune spares a worktree a spawn just made.
+func TestKeepYoung(t *testing.T) {
+	now := time.Now()
+	old, young := t.TempDir(), t.TempDir()
+	for _, d := range []string{old, young} {
+		if err := os.WriteFile(filepath.Join(d, ".git"), []byte("gitdir: x\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	past := now.Add(-2 * time.Hour)
+	for _, p := range []string{old, filepath.Join(old, ".git")} {
+		if err := os.Chtimes(p, past, past); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tests := []struct {
+		name   string
+		minAge time.Duration
+		want   []bool
+	}{
+		{"off", 0, []bool{true, true}},
+		{"hour", time.Hour, []bool{true, false}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			es := []worktree.Entry{{Path: old, Prunable: true}, {Path: young, Prunable: true}}
+			keepYoung(es, tc.minAge, now)
+			for i, e := range es {
+				if e.Prunable != tc.want[i] {
+					t.Errorf("%s: Prunable = %v, want %v", e.Path, e.Prunable, tc.want[i])
+				}
+			}
+		})
+	}
+}

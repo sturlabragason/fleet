@@ -113,6 +113,8 @@ func cmdWatch(f *fleet.Fleet, args []string) error {
 	hotApply(f)
 	// A release install upgrades itself; the swap above re-execs us (ADR-114).
 	startUpdater(ctx, f)
+	// Merged worktrees nobody holds go by themselves (ADR-260).
+	startPruner(ctx, f)
 	defer startCPUProfile()()
 	err := w.Run(ctx)
 	if err == nil {

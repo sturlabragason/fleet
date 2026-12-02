@@ -122,7 +122,7 @@ func routeFields(in map[string]any) (map[string]conf.Value, error) {
 // the line the spawn reply ends with: the route used, or a hint to save one.
 func (s *Server) applyRoute(a *args) (string, error) {
 	if a.Route == "" {
-		return " — no route used; if this kind of request recurs, save it with fleet_route action=set", nil
+		return s.routeHint(a.Dir, a.Prompt), nil
 	}
 	r, err := routes.Get(s.F.Home, a.Route)
 	if err != nil {
@@ -146,6 +146,16 @@ func (s *Server) applyRoute(a *args) (string, error) {
 		hint = fmt.Sprintf(" (%d pinned for it: fleet_route show %s)", n, r.Name)
 	}
 	return " — route " + r.Name + steered + hint, nil
+}
+
+// routeHint ends the reply of a spawn without a route: the routes that fit
+// its dir or prompt (ADR-260), else a hint to save one.
+func (s *Server) routeHint(dir, prompt string) string {
+	rs, err := routes.Load(s.F.Home)
+	if n := routes.Suggest(rs, dir, prompt); err == nil && len(n) > 0 {
+		return " — no route used, but route " + strings.Join(n, " or ") + " fits this dir or task: pass route= next time, so its profile, check, may and pins come along"
+	}
+	return " — no route used; if this kind of request recurs, save it with fleet_route action=set"
 }
 
 // routePins is the route's topic pins (ADR-241) for fleet_route show.

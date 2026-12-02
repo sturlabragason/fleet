@@ -151,6 +151,10 @@ var usage = `usage:
                                             score closed runs from runs.jsonl: done rate with a 95%
                                             interval, done-check passes, rework, time to done, spend per
                                             done, compactions and interventions per run (ADR-170)
+  fleet stats --tools [--since D] [--by tool|who|week] [--json]
+                                            count the admiral's and agents' fleet tool calls from
+                                            tooluse.jsonl (tool and action, never arguments), so a review
+                                            sees which features get used (ADR-260)
   fleet estimate [--effort light|standard|pro] [--backtest [--last N]] [--json]
                                             wall-clock estimate (p10/p50/p90 minutes, spawn to first
                                             done) from past runs at that effort level, with median
@@ -285,7 +289,7 @@ var usage = `usage:
                                             under ~/.fleet/graphs; --path prints its directory for
                                             GRAPHIFY_OUT. Agents get it automatically; rebuilt after
                                             fleet merge unless [integrations.graphify] build = "manual"
-  fleet worktrees [--repo DIR] [--json] [--prune]
+  fleet worktrees [--repo DIR] [--json] [--prune [--min-age DUR]]
                                             the repo's leftover worktrees under <repo>.wt/: size, merged,
                                             dirty, and which agent holds each (merged: in main by ancestry
                                             or equal patch). --prune removes the merged, clean ones no

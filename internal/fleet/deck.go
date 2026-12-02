@@ -1,6 +1,7 @@
 package fleet
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -80,6 +81,9 @@ func (f *Fleet) deckPageCards(ctx context.Context) ([]deck.Card, error) {
 // something else; the card stays.
 func (f *Fleet) DeckAnswer(c deck.Card, pick, text string, now time.Time) (string, error) {
 	msg := deck.Reply(c, pick, text)
+	if c.Kind == deck.Ask {
+		return f.deckAsk(c, msg, now)
+	}
 	to := c.Agent
 	if _, perr := f.Pane(to); to == "" || perr != nil {
 		if err := f.deckToAdmiral(c, msg); err != nil {
@@ -100,6 +104,24 @@ func (f *Fleet) DeckAnswer(c deck.Card, pick, text string, now time.Time) (strin
 	}
 	logx.For("deck").Info("answer delivered", "card", c.ID, "to", to)
 	return to, deck.Answered(f.Home, c.ID, now)
+}
+
+// deckAsk hands the answer to an admiral's open ask to that admiral and
+// closes the item (ADR-260): the deck answered it.
+func (f *Fleet) deckAsk(c deck.Card, msg string, now time.Time) (string, error) {
+	box := mail.BoxOf(c.Admiral)
+	m, err := f.Mail().ReportTo("deck", box, "question", msg)
+	if err != nil {
+		return "", fmt.Errorf("report deck answer: %w", err)
+	}
+	f.wakeBox(box, m.ID, "deck", "question", ReportLine("deck", "question", msg))
+	admiral := cmp.Or(c.Admiral, "main")
+	log := logx.For("deck")
+	if _, err := f.DoneItem(admiral, "", c.Ref, "answered in fleet deck"); err != nil {
+		log.Warn("close ask", "ref", c.Ref, "err", err)
+	}
+	log.Info("answer delivered", "card", c.ID, "to", box)
+	return "admiral " + admiral, deck.Answered(f.Home, c.ID, now)
 }
 
 func (f *Fleet) deckToAdmiral(c deck.Card, msg string) error {
