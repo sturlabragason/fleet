@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-02
 
+- `fleet deck` (and `fleet_wall` action=deck) shows its first card at once instead of a blank window while it asks the artifact host about saved pages; page cards join when they load (ADR-245).
 - `fleet retro trial --skill NAME` tests a skill by turning it off for half of new spawns: the ledger then shows whether agents do as well without it, and `fleet retro promote` keeps it off when they do (ADR-204).
 - Decision pages have a Close without action button with an optional reason, and every card a Reject option: a closed page is taken off the page, leaves `fleet_brief` and the deck, and is not asked again (ADR-278).
 - `fleet perf` shows how long the admiral's replies are and how often they break the 3-line budget, grouped by instructions hash, model, request kind or week, with the agents' scorecard below, so a change to the rules that makes replies longer shows up.

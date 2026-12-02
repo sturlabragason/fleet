@@ -57,11 +57,14 @@ func deckRun(f *fleet.Fleet, args []string) error {
 	if !ttyOut() {
 		return deckLs(f, nil)
 	}
-	cards, err := deckLoad(f)
+	// The questions are local; the saved pages need the artifact host, so
+	// they load behind the first frame.
+	cards, err := f.DeckQuestions(time.Now())
 	if err != nil {
 		return err
 	}
-	_, err = newProgram(newDeckModel(cards, deckSender(f))).Run()
+	load := func() ([]deck.Card, error) { return f.DeckCards(context.Background(), time.Now()) }
+	_, err = newProgram(newDeckModel(cards, load, deckSender(f))).Run()
 	return err
 }
 

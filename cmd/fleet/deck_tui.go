@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -16,10 +17,15 @@ import (
 // deckModel is the deck in the terminal: one card at a time, y/n/1-5 to
 // answer, s to skip it to the back, t to type an answer, by key or click.
 // An answer goes out in the background and the next card shows at once; one
-// that fails comes back at the end of the deck with the reason.
+// that fails comes back at the end of the deck with the reason. It opens on
+// the cards it has and loads the rest (the saved pages, over the network)
+// in the background, so a slow host never leaves the window blank.
 type deckModel struct {
 	cards    []deck.Card
 	send     func(c deck.Card, pick, text string) (string, error)
+	load     func() ([]deck.Card, error)
+	loading  bool
+	seen     map[string]bool
 	w        int
 	typing   bool
 	text     []rune
@@ -37,6 +43,12 @@ type deckButton struct {
 	x0, x1 int
 }
 
+// deckLoadedMsg is the whole deck, read in the background.
+type deckLoadedMsg struct {
+	cards []deck.Card
+	err   error
+}
+
 type deckSentMsg struct {
 	c    deck.Card
 	pick string
@@ -44,16 +56,67 @@ type deckSentMsg struct {
 	err  error
 }
 
-func newDeckModel(cards []deck.Card, send func(deck.Card, string, string) (string, error)) *deckModel {
-	return &deckModel{cards: cards, send: send, w: 80}
+// newDeckModel shows cards; load, when set, reads the whole deck after the
+// first frame and adds the cards not seen yet at the end.
+func newDeckModel(cards []deck.Card, load func() ([]deck.Card, error), send func(deck.Card, string, string) (string, error)) *deckModel {
+	m := &deckModel{cards: cards, send: send, load: load, loading: load != nil, seen: map[string]bool{}, w: 80}
+	for _, c := range cards {
+		m.seen[c.ID] = true
+	}
+	return m
 }
 
-func (m *deckModel) Init() tea.Cmd { return nil }
+func (m *deckModel) Init() tea.Cmd {
+	if m.load == nil {
+		return nil
+	}
+	load := m.load
+	return func() tea.Msg {
+		cards, err := load()
+		return deckLoadedMsg{cards, err}
+	}
+}
+
+// loaded adds the cards this session has not shown, so nothing comes back
+// twice: unskipped ones before the first skipped card, as deck.Order puts
+// them, skipped ones at the end. The card on screen stays, so a key pressed
+// as the load lands answers the card the user read.
+func (m *deckModel) loaded(msg deckLoadedMsg) {
+	m.loading = false
+	var fresh, skipped []deck.Card
+	for _, c := range msg.cards {
+		if m.seen[c.ID] {
+			continue
+		}
+		m.seen[c.ID] = true
+		if c.Skipped {
+			skipped = append(skipped, c)
+		} else {
+			fresh = append(fresh, c)
+		}
+	}
+	at := len(m.cards)
+	for i, c := range m.cards {
+		if c.Skipped {
+			at = i
+			break
+		}
+	}
+	if len(m.cards) > 0 {
+		at = max(at, 1)
+	}
+	m.cards = append(slices.Insert(m.cards, at, fresh...), skipped...)
+	if msg.err != nil {
+		m.note = "✗ pages: " + msg.err.Error()
+	}
+}
 
 func (m *deckModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.w = msg.Width
+	case deckLoadedMsg:
+		m.loaded(msg)
 	case tea.KeyPressMsg:
 		if m.typing {
 			return m, m.typeKey(msg)
@@ -104,6 +167,7 @@ func (m *deckModel) key(k string) tea.Cmd {
 	c := m.cards[0]
 	switch k {
 	case "s", "space":
+		c.Skipped = true
 		m.cards = append(m.cards[1:], c)
 		return m.dispatch(c, "skip", "")
 	case "t":
@@ -178,10 +242,17 @@ func (m *deckModel) draw() string {
 	body := lipgloss.NewStyle().Width(w)
 	var lines []string
 	add := func(s ...string) { lines = append(lines, s...) }
-	add(deckHead.Render(fmt.Sprintf("fleet deck · %d open · %d answered", len(m.cards), m.answered)), "")
-	if len(m.cards) == 0 {
+	head := fmt.Sprintf("fleet deck · %d open · %d answered", len(m.cards), m.answered)
+	if m.loading {
+		head += " · loading pages…"
+	}
+	add(deckHead.Render(head), "")
+	switch {
+	case len(m.cards) == 0 && m.loading:
+		add("Loading the deck…")
+	case len(m.cards) == 0:
 		add("Nothing waits on you. q quits.")
-	} else {
+	default:
 		c := m.cards[0]
 		meta := deckWho(c) + " · " + c.Kind + " · " + board.Age(time.Since(c.Since)) + " ago"
 		if c.Skipped {

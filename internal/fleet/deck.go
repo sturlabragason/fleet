@@ -41,6 +41,17 @@ func (f *Fleet) DeckCards(ctx context.Context, now time.Time) ([]deck.Card, erro
 	return deck.Order(cards, st), err
 }
 
+// DeckQuestions is the deck without the saved pages, in deck order. It
+// reads no network, so the deck can show it at once while DeckCards asks
+// the artifact host about the pages, which can take seconds.
+func (f *Fleet) DeckQuestions(now time.Time) ([]deck.Card, error) {
+	st, err := deck.Load(f.Home)
+	if err != nil {
+		return nil, err
+	}
+	return deck.Order(deck.Questions(f.Waits(now)), st), nil
+}
+
 func (f *Fleet) deckPageCards(ctx context.Context, now time.Time) ([]deck.Card, error) {
 	saved, err := deck.Pages(f.Home)
 	if len(saved) == 0 {

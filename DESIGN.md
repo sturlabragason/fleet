@@ -3440,7 +3440,7 @@ Basis: WCAG 2.2 (W3C Recommendation), read 2026-12-01. Sources: https://www.w3.o
 
 **Rejected.** A new question API for agents: reports and pages already carry the ask. Posting deck answers to the page host: the host takes answers only from the page's own Send. Waking the user per question: the deck is pulled when the user has a minute.
 
-**Trade-offs.** A page answered half in the deck and half on its page gets both; the agent sees which. Only pages published with `fleet page publish` after this change join the deck. Each `fleet deck` start costs one `artifact list` and one peek per saved page.
+**Trade-offs.** A page answered half in the deck and half on its page gets both; the agent sees which. Only pages published with `fleet page publish` after this change join the deck. Each `fleet deck` start costs one `artifact list` and one peek per saved page. The terminal deck opens on the questions and adds the page cards when those calls return, so a slow host never leaves its window blank.
 
 **ADR-246: while you were away, a 3-line catch-up on pane focus** (§6.13 digest, §5e wall hooks; uses ADR-167's waits) — accepted 2026-12-01.
 
