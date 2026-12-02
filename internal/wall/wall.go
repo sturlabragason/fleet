@@ -482,13 +482,18 @@ func (w *Wall) swapInto(incoming, slot, now string) (bool, error) {
 	return true, nil
 }
 
-// agentWindow is the window name a pane belongs in when it is off the wall.
+// agentWindow is the window name a pane belongs in when it is off the wall:
+// ag-<agent>, or sp-<view> for a side pane (sidepane.Window, ADR-261).
 func (w *Wall) agentWindow(pane string) string {
-	name, _ := w.T.Run("display-message", "-p", "-t", pane, "#{@fleet_agent}")
-	if name = strings.TrimSpace(name); name == "" {
-		return "loose"
+	out, _ := w.T.Run("display-message", "-p", "-t", pane, "#{@fleet_agent}\t#{@fleet_sidepane}")
+	name, view, _ := strings.Cut(strings.TrimRight(out, "\r\n"), "\t")
+	switch {
+	case name != "":
+		return "ag-" + name
+	case view != "":
+		return "sp-" + view
 	}
-	return "ag-" + name
+	return "loose"
 }
 
 func (w *Wall) breakOut(pane string) {

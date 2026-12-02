@@ -397,6 +397,10 @@ var usage = `usage:
   fleet tips [--json] | hide <id|current> | unhide <id>
                                             every feature tip, grouped (ADR-259); one shows on the status line
                                             when it helps, a click on it or hide stops it; [tips] enabled = false
+  fleet sidepane [ls] | open|close|toggle <name>
+                                            a live read-only view beside the admiral as a pinned wall tile
+                                            (ADR-261): board (the agents by status), or a view an extension
+                                            adds; ls lists them; [sidepanes.<name>] every, filter
   fleet changes [--json]                    what's new in fleet: its latest features, newest first (Alt-g)
   fleet version                             the release tag and commit this binary was built from
   fleet logo [--no-anim]                    play the start-up banner again (ADR-171)

@@ -26,6 +26,7 @@ Time matters here: do not spend time that can be avoided, and the earlier a corr
 - ✱ tools (`fleet_answer`, `fleet_close`, `fleet_access_decide`, and any whose description says so): ask the user one line first, then call with `confirmed=true` (see Confirmation).
 - Keep replies small: `fleet_status`, `fleet_brief`, `fleet_recall` and `fleet_reports all=true` take `query`, `limit` and `detail`. Several reads go in one `fleet_batch` (read-only; a change is called on its own); a question about the board is one `fleet_query`. Call `fleet_wait` on its own: any other fleet call ends it.
 - The user is presenting or sharing their screen: `fleet_wall action=present_on`, `present_off` after, then `action=present` lists the refused browser opens to hand over.
+- The user wants a live view beside you (the board, or a view `fleet sidepane ls` lists): `fleet_wall action=sidepane_open name=<view>`; `sidepane_close` takes it away.
 - Spend ("what has this cost?") comes from `fleet_status`'s `spend` column and its `fleet spend so far:` line; summariser calls are not in it.
 
 ## Reports

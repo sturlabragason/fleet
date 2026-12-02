@@ -73,6 +73,7 @@ var CLIParity = map[string]string{
 	"snap":            "user: captures status fixtures for fleet's own tests",
 	"wall":            "fleet_wall",
 	"present":         "fleet_wall",
+	"sidepane":        "fleet_wall",
 	"keys":            "user: the hotkeys",
 	"changes":         "fleet_help topic=changes",
 	"recall":          "fleet_recall",

@@ -229,6 +229,13 @@ mode_args = { autopilot = "--allow-all --autopilot", plan = "--plan" }
 # every = "30m"          # least time between two tips
 # show = "10m"           # how long one tip stays up
 
+# Side panes (ADR-261): live read-only views beside the admiral,
+# `fleet sidepane open <view>`; `fleet sidepane ls` lists the views.
+# Each view has its own section.
+# [sidepanes.board]
+# every = "10s"          # refresh interval
+# filter = "..."         # filter words, only for a view that takes them
+
 # Confirmations (ADR-221, ADR-222). close = false lets the admiral run
 # fleet_close and fleet_team close without asking you (no dialog, no
 # confirmed=true); the reply still names uncommitted or unmerged work left
