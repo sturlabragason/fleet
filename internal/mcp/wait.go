@@ -217,7 +217,7 @@ func (s *Server) wait(box, readWith string, a args, prompts func() []string) (st
 	ctx := s.callCtx() // the client's next line ends it (ADR-72)
 	ms := Wait(ctx, s.F.Mail(), o)
 	if ms.Empty() && ctx.Err() != nil {
-		return fmt.Sprintf("interrupted after %s by the client, nothing new", time.Since(start).Round(time.Second)), nil
+		return fmt.Sprintf("interrupted after %s by the client, nothing new", time.Since(start).Round(time.Second)), nil //nolint:nilerr // the client ending a wait is an answer, not a failure (ADR-72)
 	}
 	return RenderWait(ms, time.Since(start), readWith), nil
 }
