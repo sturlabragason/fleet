@@ -135,6 +135,8 @@ jobs:
             >"$RUNNER_TEMP/reply.json" 2>"$RUNNER_TEMP/agent.err" || rc=$?
           echo "fleet-agent: agent exited $rc"
           jq -r '.response // empty' "$RUNNER_TEMP/reply.json" >"$RUNNER_TEMP/reply.md" 2>/dev/null || true
+          # stderr goes into the encrypted reply, never the log, so a failed turn can be read later.
+          { printf '\n---\nagent exit %s, last lines of stderr:\n' "$rc"; tail -n 60 "$RUNNER_TEMP/agent.err"; } >>"$RUNNER_TEMP/reply.md"
           # Token counts only, no content, so the run's cost can be read from the log.
           jq -r --arg m "$GEMINI_MODEL" '[.stats.models[]?.tokens] |
             "fleet-agent: model=\($m) prompt=\(map(.prompt) | add) cached=\(map(.cached) | add) output=\(map(.candidates) | add) thoughts=\(map(.thoughts) | add)"' \
