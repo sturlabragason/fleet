@@ -249,3 +249,44 @@ func TestDoneGateCodeMapRead(t *testing.T) {
 		})
 	}
 }
+
+// ADR-283: a spawn seeds the agent's todo list with its goal, and a done
+// is refused while any box on it is open, then passes once all are ticked.
+func TestDoneGateRefusesOpenTodoList(t *testing.T) {
+	f, dir, told, _ := gateFleet(t, "pro")
+	if _, err := f.Spawn("y", "cat", dir, "build the thing\nmore"); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(f.TodoPath("y")); err != nil || !strings.Contains(string(b), "- [ ] build the thing\n") {
+		t.Fatalf("seeded list %q err %v", b, err)
+	}
+	path := f.TodoPath("w")
+	os.MkdirAll(filepath.Dir(path), 0o700)
+	os.WriteFile(path, []byte("- [x] plan\n  - [ ] edit the gate\n"), 0o600)
+	note, err := f.Report("w", "done", "shipped")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !Refused(note) || !strings.Contains(note, "- [ ] edit the gate") || len(*told) != 1 {
+		t.Fatalf("open list: note %q told %q", note, *told)
+	}
+	if r := f.Store.Load().Agents["w"].Report; r.State != "progress" {
+		t.Fatalf("board state %q", r.State)
+	}
+	if _, err := f.Report("w", "done", "stopped\nqueue: stop"); err != nil || len(*told) != 1 {
+		t.Fatalf("queue: exception refused: err %v told %q", err, *told)
+	}
+	os.WriteFile(path, []byte("- [x] plan\n  - [x] edit the gate\n"), 0o600)
+	if _, err := f.Report("w", "done", "shipped"); err != nil || len(*told) != 1 || !strings.HasPrefix(lastReport(t, f), "done: ") {
+		t.Fatalf("ticked: err %v told %q report %q", err, *told, lastReport(t, f))
+	}
+}
+
+// tickTodo marks every box on name's todo list done, as an agent does before
+// it reports done (ADR-283).
+func tickTodo(t *testing.T, f *Fleet, name string) {
+	t.Helper()
+	if err := os.WriteFile(f.TodoPath(name), []byte("- [x] done\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}

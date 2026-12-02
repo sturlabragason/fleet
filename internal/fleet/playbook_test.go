@@ -66,7 +66,7 @@ func TestSpawnPrependsPlaybook(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := readArg(t, out)
-	want := playbook.Compose(playbook.Text(playbook.Light), "fix the bug")
+	want := playbook.Compose(withTodo(f, "pb1", playbook.Text(playbook.Light)), "fix the bug")
 	if got != want {
 		t.Fatalf("launch prompt:\n%.200q\nwant\n%.200q", got, want)
 	}
@@ -99,17 +99,17 @@ func TestToolLayersAppended(t *testing.T) {
 	}
 	light := strings.TrimRight(playbook.Text(playbook.Light), "\n")
 	for i, c := range []struct{ profile, want string }{
-		{"pn", playbook.Compose(light+"\n\nTool note.", "fix the bug")},
-		{"pv", playbook.Compose(light+"\n\n"+playbook.Family("vibe")+"\n\nTool note.", "fix the bug")},
-		{"pk", playbook.Compose(light+"\n\n"+playbook.Family("kagent"), "fix the bug")},
-		{"pa", playbook.Compose(light, "fix the bug")},
+		{"pn", light + "\n\nTool note."},
+		{"pv", light + "\n\n" + playbook.Family("vibe") + "\n\nTool note."},
+		{"pk", light + "\n\n" + playbook.Family("kagent")},
+		{"pa", light},
 	} {
 		os.Remove(out)
 		if _, err := f.Spawn(fmt.Sprintf("pn%d", i), c.profile, t.TempDir(), "fix the bug"); err != nil {
 			t.Fatal(err)
 		}
-		if got := readArg(t, out); got != c.want {
-			t.Errorf("%s prompt:\n%.300q\nwant\n%.300q", c.profile, got, c.want)
+		if got, want := readArg(t, out), playbook.Compose(withTodo(f, fmt.Sprintf("pn%d", i), c.want), "fix the bug"); got != want {
+			t.Errorf("%s prompt:\n%.300q\nwant\n%.300q", c.profile, got, want)
 		}
 	}
 }
@@ -124,7 +124,7 @@ func TestSpawnIgnoresLayersAboveTheTempRoot(t *testing.T) {
 	if _, err := f.Spawn("pb12", "pa", t.TempDir(), "fix the bug"); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := readArg(t, out), playbook.Compose(playbook.Text(playbook.Light), "fix the bug"); got != want {
+	if got, want := readArg(t, out), playbook.Compose(withTodo(f, "pb12", playbook.Text(playbook.Light)), "fix the bug"); got != want {
 		t.Fatalf("a layer outside the test leaked in:\n%.300q", got)
 	}
 }
@@ -233,7 +233,7 @@ func TestSpawnEffortLevel(t *testing.T) {
 	if _, err := f.SpawnWith(SpawnOpts{Effort: "pro"}, "pb5", "pa", t.TempDir(), "fix the bug"); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := readArg(t, out), playbook.Compose(playbook.Text(playbook.Pro), "fix the bug"); got != want {
+	if got, want := readArg(t, out), playbook.Compose(withTodo(f, "pb5", playbook.Text(playbook.Pro)), "fix the bug"); got != want {
 		t.Fatalf("effort=pro prompt:\n%.120q\nwant\n%.120q", got, want)
 	}
 	if _, err := f.SpawnWith(SpawnOpts{Effort: " PRO "}, "pb9", "pa", t.TempDir(), "fix the bug"); err != nil {
@@ -298,7 +298,7 @@ func TestQueuedAgentKeepsEffort(t *testing.T) {
 		return nil
 	})
 	f.startQueued(claimed)
-	if got, want := readArg(t, out), playbook.Compose(playbook.Text(playbook.Standard), "second"); got != want {
+	if got, want := readArg(t, out), playbook.Compose(withTodo(f, "pb8", playbook.Text(playbook.Standard)), "second"); got != want {
 		t.Fatalf("drained prompt:\n%.120q\nwant\n%.120q", got, want)
 	}
 }
@@ -310,7 +310,7 @@ func TestSpawnDefaultsToProInARepo(t *testing.T) {
 	f, out := argvFleet(t, "")
 	dir := repo(t)
 	// a code spawn ends on the code map note (ADR-207); here there is no graph
-	want := strings.TrimRight(playbook.Compose(playbook.Text(playbook.Pro), "fix the bug"), "\n") + "\n\n" + graph.MapNote(t.Context(), f.Home, dir, nil)
+	want := strings.TrimRight(playbook.Compose(withTodo(f, "pb10", playbook.Text(playbook.Pro)), "fix the bug"), "\n") + "\n\n" + graph.MapNote(t.Context(), f.Home, dir, nil)
 	if _, err := f.Spawn("pb10", "pa", dir, "fix the bug"); err != nil {
 		t.Fatal(err)
 	}
@@ -328,6 +328,7 @@ func TestSpawnDefaultsToProInARepo(t *testing.T) {
 	if _, err := f.Spawn("pb11", "pa", taken, "fix the bug"); err != nil {
 		t.Fatal(err)
 	}
+	want = strings.Replace(want, f.TodoPath("pb10"), f.TodoPath("pb11"), 1)
 	if got := readArg(t, out); got != want {
 		t.Fatalf("worktree fallback prompt:\n%.120q\nwant\n%.120q", got, want)
 	}
@@ -382,4 +383,9 @@ func TestContextKey(t *testing.T) {
 			t.Errorf("contextKey(%q, leader=%v) = %q, want %q", c.lvl, c.leader, got, c.want)
 		}
 	}
+}
+
+// withTodo is playbook text with the todo block a spawn of name adds (ADR-283).
+func withTodo(f *Fleet, name, text string) string {
+	return strings.TrimRight(text, "\n") + "\n\n" + todoBlock(f.TodoPath(name))
 }

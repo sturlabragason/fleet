@@ -1,0 +1,116 @@
+// Package todolist reads the one nested, in-order todo list each agent and
+// each admiral works from (ADR-283): a markdown checklist on disk under the
+// fleet home, where indentation nests a step under its parent and file
+// order is the order of work. Fleet seeds an agent's list at spawn, refuses
+// its done while a box is open and shows the list in fleet_info,
+// fleet_status and the admiral's brief.
+package todolist
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+)
+
+// Item is one checklist line: its nesting depth (0 top level), whether it
+// is ticked and its text.
+type Item struct {
+	Depth int
+	Done  bool
+	Text  string
+}
+
+// List is a todo list's items in file order.
+type List []Item
+
+// AgentPath is agent name's list.
+func AgentPath(home, name string) string { return filepath.Join(home, "todo", name+".md") }
+
+// AdmiralPath is admiral name's own list.
+func AdmiralPath(home, name string) string {
+	return filepath.Join(home, "todo", "admiral", name+".md")
+}
+
+var box = regexp.MustCompile(`^([ \t]*)[-*+] \[([ xX])\] ?(.*)$`)
+
+// Parse reads the checklist lines of a markdown text; other lines are
+// prose and ignored. A tab or two spaces is one level of nesting.
+func Parse(text string) List {
+	var l List
+	for line := range strings.SplitSeq(text, "\n") {
+		m := box.FindStringSubmatch(strings.TrimRight(line, "\r"))
+		if m == nil {
+			continue
+		}
+		ind := strings.Count(m[1], "\t")*2 + strings.Count(m[1], " ")
+		l = append(l, Item{Depth: ind / 2, Done: m[2] != " ", Text: strings.TrimSpace(m[3])})
+	}
+	return l
+}
+
+// Read is the list at path; ok is false when there is no file.
+func Read(path string) (l List, ok bool, err error) {
+	b, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("read todo list: %w", err)
+	}
+	return Parse(string(b)), true, nil
+}
+
+// Seed writes a fresh list for owner at path with goal as its one open
+// item, replacing any list a previous agent of that name left.
+func Seed(path, owner, goal string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return fmt.Errorf("todo list dir: %w", err)
+	}
+	text := "# Todo: " + owner + "\n\n- [ ] " + goal + "\n"
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		return fmt.Errorf("seed todo list: %w", err)
+	}
+	return nil
+}
+
+// Open is the items not ticked yet, in order.
+func (l List) Open() List {
+	var o List
+	for _, i := range l {
+		if !i.Done {
+			o = append(o, i)
+		}
+	}
+	return o
+}
+
+// Summary is "N/M open, next: <first open item>", or "all M done".
+func (l List) Summary() string {
+	o := l.Open()
+	if len(o) == 0 {
+		return fmt.Sprintf("all %d done", len(l))
+	}
+	return fmt.Sprintf("%d/%d open, next: %s", len(o), len(l), o[0].Text)
+}
+
+// Lines renders the list as checklist lines, at most limit of them (0 all),
+// with a "… N more" line when cut.
+func (l List) Lines(limit int) []string {
+	var out []string
+	for n, i := range l {
+		if limit > 0 && n == limit {
+			out = append(out, fmt.Sprintf("… %d more", len(l)-n))
+			break
+		}
+		mark := " "
+		if i.Done {
+			mark = "x"
+		}
+		out = append(out, strings.Repeat("  ", i.Depth)+"- ["+mark+"] "+i.Text)
+	}
+	return out
+}

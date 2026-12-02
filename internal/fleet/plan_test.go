@@ -63,6 +63,7 @@ func TestPlanStartsTasksAsDependenciesFinish(t *testing.T) {
 	if b.Agents["a"] == nil || b.Agents["b"] != nil || b.Agents["a"].Card.Stage != StageWrite {
 		t.Fatalf("after start: a=%+v b=%+v", b.Agents["a"], b.Agents["b"])
 	}
+	tickTodo(t, f, "a")
 	if _, err := f.Report("a", "done", "did a"); err != nil {
 		t.Fatal(err)
 	}
@@ -72,6 +73,7 @@ func TestPlanStartsTasksAsDependenciesFinish(t *testing.T) {
 	if f.Store.Load().Agents["b"] == nil {
 		t.Fatal("b not started after a finished")
 	}
+	tickTodo(t, f, "b")
 	if _, err := f.Report("b", "done", "did b"); err != nil {
 		t.Fatal(err)
 	}

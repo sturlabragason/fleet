@@ -9,6 +9,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -824,12 +825,14 @@ var hookEvents = []string{"Stop", "Notification", "UserPromptSubmit", "PreToolUs
 // one process only (ADR-49): fleet never edits ~/.claude/settings.json.
 func ClaudeHooks(exe, name string) string { return ClaudeSettings(exe, name, "") }
 
-// ClaudeSettings is ClaudeHooks plus, when fence is a dir, the write fence
-// (ADR-79): Write, Edit and NotebookEdit refuse paths outside the working
-// dir and fence, in every permission mode. fence is the agent's <repo>.wt/
-// dir, so its own worktree and a throwaway one beside it stay writable and
-// the main checkout, home and other repos do not.
-func ClaudeSettings(exe, name, fence string) string {
+// ClaudeSettings is ClaudeHooks plus, when fence names a dir, the write
+// fence (ADR-79): Write, Edit and NotebookEdit refuse paths outside the
+// working dir and the fence dirs, in every permission mode. The first is the
+// agent's <repo>.wt/ dir, so its own worktree and a throwaway one beside it
+// stay writable and the main checkout, home and other repos do not; the
+// rest are fleet's own files the agent edits, such as its todo list's dir
+// (ADR-283).
+func ClaudeSettings(exe, name string, fence ...string) string {
 	hooks := map[string]any{}
 	for _, e := range hookEvents {
 		cmd := map[string]any{"type": "command",
@@ -837,9 +840,9 @@ func ClaudeSettings(exe, name, fence string) string {
 		hooks[e] = []any{map[string]any{"hooks": []any{cmd}}}
 	}
 	doc := map[string]any{"hooks": hooks}
-	if fence != "" {
+	if ds := fenceDirs(fence); ds != nil {
 		doc["permissions"] = map[string]any{"blockWritesOutsideWorkingDirectories": true,
-			"additionalDirectories": []string{fence}}
+			"additionalDirectories": ds}
 	}
 	b, _ := json.Marshal(doc)
 	return string(b)
@@ -847,24 +850,34 @@ func ClaudeSettings(exe, name, fence string) string {
 
 // ClaudeFence is the Claude settings document with the write fence for
 // fence and no hooks, for an agent whose hooks are in its plugin (ADR-99);
-// "" when fence is "".
-func ClaudeFence(fence string) string {
-	if fence == "" {
+// "" when fence names no dir.
+func ClaudeFence(fence ...string) string {
+	ds := fenceDirs(fence)
+	if ds == nil {
 		return ""
 	}
 	b, _ := json.Marshal(map[string]any{"permissions": map[string]any{
-		"blockWritesOutsideWorkingDirectories": true, "additionalDirectories": []string{fence}}})
+		"blockWritesOutsideWorkingDirectories": true, "additionalDirectories": ds}})
 	return string(b)
 }
 
+// fenceDirs is the fence's non-empty dirs, nil when its first, the
+// worktree dir, is "": no fence at all.
+func fenceDirs(fence []string) []string {
+	if len(fence) == 0 || fence[0] == "" {
+		return nil
+	}
+	return slices.DeleteFunc(slices.Clone(fence), func(d string) bool { return d == "" })
+}
+
 // Fenced returns v with the Claude settings carrying the write fence for
-// dir (see ClaudeSettings); with a plugin, the fence alone (ClaudeFence).
-func (v Vars) Fenced(dir string) Vars {
+// dirs (see ClaudeSettings); with a plugin, the fence alone (ClaudeFence).
+func (v Vars) Fenced(dirs ...string) Vars {
 	switch {
 	case v.Plugin != "":
-		v.Hooks = ClaudeFence(dir)
-	case dir != "":
-		v.Hooks = ClaudeSettings(v.Fleet, v.Name, dir)
+		v.Hooks = ClaudeFence(dirs...)
+	case fenceDirs(dirs) != nil:
+		v.Hooks = ClaudeSettings(v.Fleet, v.Name, dirs...)
 	}
 	return v
 }

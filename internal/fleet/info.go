@@ -250,6 +250,9 @@ func (f *Fleet) Info(name string) (string, error) {
 	if q != "" {
 		kv("queue", q)
 	}
+	if t := f.todoInfo(name); t != "" {
+		kv("todo", t)
+	}
 	return strings.TrimRight(b.String(), "\n"), nil
 }
 

@@ -104,6 +104,8 @@ func (f *Fleet) adopt(o AdoptOpts, rec *board.Agent, claimed bool, prompt string
 		}
 		fence, goal = fenceDir(rec.Worktree, apr.FenceWrites), rec.Goal
 		model = rec.Model
+	} else {
+		f.dropTodo(name) // a list an earlier agent of this name left is not this session's (ADR-283)
 	}
 	// Adopted and resumed agents keep their model (ADR-100, ADR-112).
 	p, model, err = f.withModel(o.Profile, p, model)

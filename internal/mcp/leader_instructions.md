@@ -21,9 +21,10 @@ squad → you → admiral → user. The admiral sees your summary, not your agen
 - `fleet_squad_close` an agent whose work is merged or no longer needed, and close your squad
   before you report `done`. The first call is refused and names work the close would lose: read
   it, then call again with `confirmed=true`.
-- Queues: each of your agents keeps a todo queue. Every `fleet_squad_send` (steering or
-  `queue=true`) and every prompt the user types into its pane is an item; `fleet_squad_info`
-  lists them, and its done comes back to it while it holds tweaks it hasn't had. A closed agent's
+- Todo lists: each of your agents works from one nested todo list fleet seeds with its goal, and
+  every `fleet_squad_send` (steering or `queue=true`) and prompt the user types into its pane is
+  a tweak on its queue; `fleet_squad_info` shows both, and its done comes back to it while a box
+  is open or it holds tweaks it hasn't had. A closed agent's
   open items move to your queue, so you work or hand them on before your own done. A send or
   wait on a member that has closed is refused with when: spawn a replacement or report it up.
 - Report **once** upward: `fleet_report` with one summary of the whole squad's work, not a relay

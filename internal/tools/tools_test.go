@@ -447,6 +447,13 @@ func TestClaudeHookArgs(t *testing.T) {
 	if !fenced.Permissions.Block || len(fenced.Permissions.Dirs) != 1 || fenced.Permissions.Dirs[0] != "/src/repo.wt" || len(fenced.Hooks) == 0 {
 		t.Fatalf("fenced settings %+v", fenced)
 	}
+	// Its todo list's dir is writable too, but never fences an unfenced agent (ADR-283).
+	if got := ClaudeSettings("/bin/fleet", "a1", "/src/repo.wt", "/h/todo"); !strings.Contains(got, `"additionalDirectories":["/src/repo.wt","/h/todo"]`) {
+		t.Fatalf("fence with the todo dir: %s", got)
+	}
+	if got := ClaudeFence("", "/h/todo"); got != "" {
+		t.Fatalf("todo dir alone fenced: %s", got)
+	}
 	// Tools without hook_args are launched unchanged.
 	for _, prof := range []string{"copilot", "agy", "vibe", "fake"} {
 		if argv, _ := ps[prof].Argv(AgentVars("/bin/fleet", "a1", ""), Launch{}); indexOf(argv, "--settings") >= 0 {

@@ -491,6 +491,7 @@ func (f *Fleet) launch(name, profile, dir, prompt string, claimed, wantWT bool, 
 	if role.Interactive {
 		lead = strings.TrimSpace(lead + "\n\n" + playbook.Interactive())
 	}
+	tb := f.seedTodo(name, prompt, card, pr.Playbook)
 	switch {
 	case pr.Playbook && prompt != "":
 		trial, arm = f.trialArm(name, dir)
@@ -501,7 +502,11 @@ func (f *Fleet) launch(name, profile, dir, prompt string, claimed, wantWT bool, 
 		if lead != "" {
 			text = strings.TrimRight(text, "\n") + "\n\n" + lead
 		}
-		full = playbook.Compose(text, prompt)
+		withTodo := text // its per-agent path stays out of the fingerprint (ADR-283)
+		if tb != "" {
+			withTodo = strings.TrimRight(text, "\n") + "\n\n" + tb
+		}
+		full = playbook.Compose(withTodo, prompt)
 		pbText, pbSrc = text, src
 		logx.For("fleet").Info("playbook", "agent", name, "effort", lvl, "sources", src, "bytes", len(full)-len(prompt))
 	case lead != "" && prompt != "":
@@ -603,12 +608,13 @@ func (f *Fleet) launchVars(name, id string, p tools.Profile, pr prefs.Spawn, fen
 			v = v.WithPlugin(dir, p)
 		}
 	}
+	fences := []string{fence, filepath.Dir(f.TodoPath(name))} // the agent edits its todo list (ADR-283)
 	if acp {
 		// The host writes the status; the settings only fence (ADR-99).
-		v.Hooks = tools.ClaudeFence(fence)
+		v.Hooks = tools.ClaudeFence(fences...)
 		return v
 	}
-	return v.Fenced(fence)
+	return v.Fenced(fences...)
 }
 
 // launchArgv builds the launch argv. When the embedded prompt would make the

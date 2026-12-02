@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-02
 
+- Every agent now works from one nested todo list fleet seeds with its goal (`~/.fleet/todo/<name>.md`); fleet refuses its done while a box is open, shows `(todo N/M)` in `fleet_status` and the list in `fleet info`, and the admiral's own list sits in its brief (ADR-283).
 - Contributors: the release workflow and `scripts/release-batch.sh` find main's CI run by matching sha, branch and event themselves, since GitHub's run filters can miss a recent run for many minutes and blocked the release.
 - Fleet's CI merge handoff and `fleet merge --queue` now see a CI run as soon as it starts; they used GitHub's branch-filtered run list, which can lag new runs by 15-30 minutes, so pushed branches with CI running fell back to "no CI run started within 10m".
 - Agents can put their own panel in the side column with `fleet_sidepane` (text, a list, key-value rows or a progress bar), labelled with the agent's name and removed when it closes unless pinned; the admiral does the same with `fleet_wall action=panel_put` (ADR-281).

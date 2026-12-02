@@ -103,6 +103,7 @@ func (s *Server) statusRow(a *board.Agent, r statusRows, total *spend.Spend) []s
 	if q := r.queues[a.Name]; q > 0 {
 		st += fmt.Sprintf(" (queue %d)", q)
 	}
+	st += s.F.TodoCell(a.Name)
 	switch a.NoReportTag(time.Now()) {
 	case "1":
 		st += " (no report)"

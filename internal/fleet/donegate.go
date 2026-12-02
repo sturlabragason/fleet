@@ -34,18 +34,19 @@ type gateVerdict struct {
 	handoff               *board.Handoff // set: a done let through as a CI handoff (ADR-267)
 }
 
-// doneGate checks a done report against the agent's own work (ADR-160)
-// and its queue (ADR-164): a done that leaves uncommitted changes, an
-// unmerged branch or tweaks the agent has not had yet (left) goes back to
-// the agent, at most MaxDoneBounces times, then to the admiral as blocked.
+// doneGate checks a done report against the agent's todo list (ADR-283),
+// its own work (ADR-160) and its queue (ADR-164): a done that leaves an open
+// todo item, uncommitted changes, an unmerged branch or tweaks the agent has
+// not had yet (left) goes back to the agent, at most MaxDoneBounces times,
+// then to the admiral as blocked.
 // An agent that may not merge and has only an unmerged branch left goes to
 // the admiral as blocked at once. The work check lets through what fleet
 // can't attribute: no spawn baseline, a checkout shared with another agent,
 // git state it can't read, a remote agent and an agent the user is talking
 // to. A code change with no code-map read goes back once (ADR-282, mapGate).
-// The queue check lets through a remote agent (fleet's reply may not
+// The todo and queue checks let through a remote agent (fleet's reply may not
 // reach it) and a done with a "queue:" line, the agent's stated exception
-// (stop, safety, lost permission, urgent).
+// (jumpRule).
 func (f *Fleet) doneGate(me, summary string, left []todo.Item) gateVerdict {
 	b := f.Store.Load()
 	a := b.Agents[me]
@@ -54,6 +55,10 @@ func (f *Fleet) doneGate(me, summary string, left []todo.Item) gateVerdict {
 	}
 	if IsReadOnly(a.Card) {
 		return gateVerdict{} // it could not have left work behind
+	}
+	if open := f.todoOpen(a); len(open) > 0 && a.Where == "" && !queueException(summary) {
+		return f.bounce(me, summary, fmt.Sprintf("%d open item(s) on its todo list", len(open)), "open_todo",
+			todoText(f.TodoPath(me), open), nil)
 	}
 	merge := mayMerge(a)
 	reason, reply, code := f.workLeft(b, a, summary), "", "unmerged"
@@ -93,19 +98,31 @@ func (f *Fleet) doneGate(me, summary string, left []todo.Item) gateVerdict {
 		}
 		return gateVerdict{}
 	}
+	var shown []string
+	if code == "open_queue" {
+		shown = uuids(left) // the reply lists them
+	}
+	return f.bounce(me, summary, reason, code, reply, shown)
+}
+
+// bounce refuses agent me's done for reason: it sends reply back, at most
+// MaxDoneBounces times, then files the done as blocked for the admiral.
+// shown, when set, are the queued tweaks the reply lists (ADR-164).
+func (f *Fleet) bounce(me, summary, reason, code, reply string, shown []string) gateVerdict {
+	var a *board.Agent
 	n, over := 0, false
 	if err := f.Store.Update(func(b *board.Board) error {
-		if a := b.Agents[me]; a != nil {
+		if a = b.Agents[me]; a != nil {
 			if over = a.DoneBounces >= MaxDoneBounces; !over {
 				a.DoneBounces++
-				if code == "open_queue" {
-					a.TweaksShown = uuids(left) // the reply below lists them
+				if shown != nil {
+					a.TweaksShown = shown
 				}
 			}
 			n = a.DoneBounces
 		}
 		return nil
-	}); err != nil {
+	}); err != nil || a == nil {
 		logx.For("fleet").Warn("done gate not recorded", "agent", me, "err", err)
 		return gateVerdict{}
 	}
@@ -166,8 +183,7 @@ func queueText(left []todo.Item) string {
 	for _, i := range left {
 		b.WriteString("\n- " + i.Line())
 	}
-	b.WriteString("\nWork them in order, then report done again. Only a stop, a safety issue, lost permission or an" +
-		" urgent: message lets you report done with them open: then add a line \"queue: <which>\".")
+	b.WriteString("\nWork them in order, then report done again. " + jumpRule)
 	return b.String()
 }
 

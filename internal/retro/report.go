@@ -96,7 +96,7 @@ var Rules = []Rule{
 	{Anchor: "Escalate early", Kinds: []string{board.KindStuckWake}},
 	{Anchor: "Report with `fleet_report`", Kinds: []string{board.KindStopBlock, board.KindNoReportWake}},
 	{Anchor: "Done means committed and merged", Kinds: []string{board.KindDoneRefused + ":uncommitted", board.KindDoneRefused + ":unmerged"}},
-	{Anchor: "Queue: treat your work as a todo queue", Kinds: []string{board.KindDoneRefused + ":open_queue"}},
+	{Anchor: "Todo: work from your one todo list", Kinds: []string{board.KindDoneRefused + ":open_todo", board.KindDoneRefused + ":open_queue"}},
 }
 
 // Theme is a word that recurs across retro: lines, with one example.

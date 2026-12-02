@@ -14,6 +14,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/rules"
 	"github.com/sturlabragason/fleet/internal/supervisor"
 	"github.com/sturlabragason/fleet/internal/tips"
+	"github.com/sturlabragason/fleet/internal/todolist"
 )
 
 // briefBudget keeps fleet_brief inline: an MCP client saves a larger tool
@@ -56,6 +57,7 @@ func (s *Server) brief() (string, error) {
 	}
 	head.WriteString(s.handoverBrief())
 	head.WriteString(s.todoBrief())
+	head.WriteString(s.listBrief())
 	pins := supervisor.Pins(s.F.Home)
 	pinned, topics := splitPins(pins)
 	head.WriteString(pinnedBrief(pinned, topics, briefBudget-briefNotices-briefReserve-briefNotesFloor-head.Len()))
@@ -276,4 +278,19 @@ func splitPins(ps []supervisor.Pin) (global []string, topics string) {
 		fmt.Fprintf(&b, "%d %s for %s: fleet_route show %s\n", n[t], map[bool]string{true: "pin", false: "pins"}[n[t] == 1], t, t)
 	}
 	return global, b.String()
+}
+
+// listBrief is the admiral's own nested todo list (ADR-283): the one list it
+// works from, in order, with the path it edits.
+func (s *Server) listBrief() string {
+	path := todolist.AdmiralPath(s.F.Home, s.Me())
+	l, ok, err := todolist.Read(path)
+	h := "## Your todo list (" + path + ")\n"
+	switch {
+	case err != nil:
+		return h + "unreadable: " + err.Error() + "\n\n"
+	case !ok || len(l) == 0:
+		return h + "none yet: write one before your next action\n\n"
+	}
+	return h + l.Summary() + "\n" + strings.Join(l.Lines(25), "\n") + "\n\n"
 }
