@@ -263,12 +263,15 @@ A palette is a set of *roles*, not of shades (ADR-55). `theme.Working`, `theme.W
 `Text`/`Subtext0`/`Overlay2-0` mean the same thing in every theme; only the hex changes. There is
 no `theme.Yellow` any more, because yellow means nothing on a grey theme.
 
-Six hand-tuned palettes ship, plus 20 taken from the most-installed VS Code themes. Set one in `~/.config/fleet/config.toml` and run `fleet up` again: the tmux
-chrome re-colours and the overview pane restarts, agents keep running.
+Fourteen hand-tuned palettes ship, plus 20 taken from the most-installed VS Code themes. `fleet theme`
+lists them by number and `fleet theme <name|number>` sets one in `~/.config/fleet/config.toml` (the
+admiral does the same with `fleet_admiral action=theme`); a running fleet redraws within a few
+seconds, agents keep running. `fleet theme preview page.html` draws every theme on a mock wall.
 
 ```toml
 [defaults]
-theme = "stealth"   # lane (default), catppuccin, stealth, neon-drive, phosphor, graphite
+theme = "stealth"   # lane (default), catppuccin, stealth, neon-drive, phosphor, graphite,
+                    # mocha-vivid, aura, eldritch, cyberdream, moonfly, poimandres, horizon, ultraviolet
                     # or a VS Code theme: shades-of-purple, dracula, github-light, ...
 ```
 
@@ -308,11 +311,21 @@ as the floor (ADR-174). Sources, licences and the themes left out are in
 | `neon-drive` | `#0b0f2a` | Cyan `#00e5ff` | `#ffd166` | `#ff3864` | Magenta `#ff2bd1` | A night-drive dashboard; the loudest |
 | `phosphor` | `#06110a` | `#33ff77` | Amber `#ffc044` | `#ff3b2f` | White `#ffffff` | Green CRT: attention is the only thing that is not green |
 | `graphite` | `#0d0d0f` | Grey `#a8a8b0` | White `#ffffff` | `#ff2200` | Amber `#ffa000` | Greys only: white means answer me, red means it died |
+| `mocha-vivid` | `#11111b` | `#7cf29c` | `#ffd97a` | `#ff6b9a` | Lavender `#a8b4ff` | Mocha one step darker, every accent saturated |
+| `aura` | `#15141b` | Mint `#61ffca` | `#ffca85` | `#ff6767` | Purple `#a277ff` | Purple, mint and pink on violet-black |
+| `eldritch` | `#171928` | `#37f499` | `#f1fc79` | `#f16c75` | Cyan `#04d1f9` | Neon cyan and pink on deep indigo |
+| `cyberdream` | `#16181a` | `#5eff6c` | `#f1ff5e` | `#ff6e5e` | Cyan `#5ef1ff` | Full-saturation neon on charcoal |
+| `moonfly` | `#080808` | Emerald `#36c692` | `#e3c78a` | `#ff5d5d` | White `#ffffff` | Bright accents on near-black |
+| `poimandres` | `#1b1e28` | Teal `#5de4c7` | `#fffac2` | `#f07aa8` | White `#ffffff` | Ice blues and teal on slate |
+| `horizon` | `#1c1e26` | `#29d398` | Peach `#fab795` | `#ec6a88` | Cyan `#6be4e6` | Warm rose and cyan |
+| `ultraviolet` | `#0f0a1a` | `#3dffa8` | `#ffd23f` | `#ff4f7b` | Lilac `#e9d5ff` | Neon on violet-black, fleet's own |
 
 Every theme keeps the rules below, and `internal/theme`'s palette test enforces the measurable
 half of them: each role clears its floor on its own theme's base, `gone` stays dimmer than `idle`
 and `idle` dimmer than `text`, the unfocused-pane step (`Overlay2`) sits exactly between `Overlay1`
-and `Text`, and nothing else may equal `theme.Select`. Add a palette and the test covers it.
+and `Text`, nothing else may equal `theme.Select`, each team colour reaches 3:1 and stays apart
+from the other five, and working, waiting, error and idle stay apart from each other. Add a
+palette and the test covers it.
 
 Team colours come from the active palette (`theme.TeamPalette`, `theme.TeamHex`). Phosphor and
 Graphite cannot offer six distinguishable hues, so their six teams are steps on the theme's own

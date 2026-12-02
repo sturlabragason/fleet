@@ -404,6 +404,9 @@ var usage = `usage:
   fleet changes [--json]                    what's new in fleet: its latest features, newest first (Alt-g)
   fleet version                             the release tag and commit this binary was built from
   fleet logo [--no-anim]                    play the start-up banner again (ADR-171)
+  fleet theme [<name|number>]               list the colour themes, numbered (* = in use), or set one in
+                                            config.toml; a running fleet redraws in a few seconds (ADR-201)
+  fleet theme preview [file.html]           one HTML page with every theme on a mock wall, by number
   fleet update [--check | --now]            auto-upgrade state of a release install; --check asks GitHub for
                                             the latest release, --now installs it at once (ADR-114)
   fleet doctor [--json]                     pre-flight check: tmux version, UTF-8 locale, ~/.local/bin on
@@ -437,9 +440,11 @@ local preferences (never committed): ~/.config/fleet/config.toml ($FLEET_CONFIG 
   [defaults] max_working and the [memory] RAM guard (guard, min_free, check_every)
   are re-read live, so a change takes effect without restarting fleet;
   [defaults] theme picks the TUI palette: lane (default), catppuccin,
-  stealth, neon-drive, phosphor, graphite, or one of 20 VS Code themes
-  (shades-of-purple, dracula, github-light, ...; see THEMES.md) -- set it
-  and run fleet up again, or press T in the overview to preview and save one;
+  stealth, neon-drive, phosphor, graphite, eight vivid ones (mocha-vivid,
+  aura, eldritch, cyberdream, moonfly, poimandres, horizon, ultraviolet) or
+  one of 20 VS Code themes (shades-of-purple, dracula, ...; see THEMES.md) --
+  set it with fleet theme <name>, or press T in the overview to preview and
+  save one;
   [defaults] animation = false keeps the start-up banner and the header
   logo still (both also off under NO_COLOR and FLEET_NO_ANIM; the banner also
   in CI, outside a terminal and inside tmux);
@@ -453,7 +458,9 @@ func run(args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := loadTheme(); err != nil {
+	// fleet theme is how a bad [defaults] theme gets fixed, so it runs on
+	// the default palette instead of stopping.
+	if err := loadTheme(); err != nil && (len(args) == 0 || args[0] != "theme") {
 		return err
 	}
 	if len(args) == 0 {
@@ -519,6 +526,7 @@ var statelessCmds = map[string]func(args []string) error{
 	"version":   cmdVersion,
 	"--version": cmdVersion,
 	"logo":      cmdLogo,
+	"theme":     cmdTheme,
 	"doctor":    cmdDoctor,
 	"present":   cmdPresent,
 	// clip-clean is run by tmux's copy-command on each selection (ADR-28).

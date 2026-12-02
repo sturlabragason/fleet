@@ -40,6 +40,8 @@ var cliToolDefs = []tool{
 		"client": map[string]any{"type": "string", "enum": []string{"claude-desktop"}, "description": "an MCP client outside tmux to hook up as this admiral (ADR-159)"}, "confirmed": confirmedProp})},
 	{"fleet_admiral_close", "Close another admiral (main only, only when the user asks): its pane closes and its agents and unread reports come to main.", obj([]string{"name"}, map[string]any{
 		"name": str("admiral name")})},
+	{"fleet_theme", "Fleet's colour theme, only when the user asks to see or change it: without name, the numbered list (* = in use); with a name or a number from that list (\"use theme 3\", \"use Tokyo Night\": tokyo-night), it sets [defaults] theme and every pane redraws in a few seconds. `fleet theme preview` writes a page with every theme on a mock wall.", obj(nil, map[string]any{
+		"name": str("theme name or list number; empty to list")})},
 	{"fleet_changes", "What's new in fleet: the running version and its latest changelog lines, newest first. Use when the user asks what changed, or after [fleet updated] or [fleet upgraded itself].", obj(nil, map[string]any{
 		"limit": map[string]any{"type": "integer", "description": "lines to return (default 15)"}})},
 	{"fleet_recall", "What was the user doing on a topic, without spawning: the agent reports and notes that mention it, and the matching Copilot CLI and Claude Code sessions on this machine (through cass, when installed), newest first, with the agent and repo. Without query: the day digest (what waits on the user, what got done by area, what is on the board, sessions outside fleet). Use for \"where was I on X\", \"what did we decide about X\", \"what happened today\". With dir, a query naming code (a path, pkg.Func, an exported name) also lists the commits to it on main and which agent merged each, for \"what touched X\".", obj(nil, map[string]any{
@@ -179,6 +181,14 @@ func (s *Server) cliCall(name string, a args) (string, error) {
 			return "", fmt.Errorf("only main closes an admiral; ask main or the user")
 		}
 		return cliResult(s.runFleet(ctx, "", "admiral", "close", a.Name))
+	case "fleet_theme":
+		argv := []string{"theme"}
+		if n := strings.TrimSpace(a.Name); n == "preview" {
+			return "", fmt.Errorf("preview writes an HTML page: run fleet theme preview <file.html> in a shell and publish the file")
+		} else if n != "" {
+			argv = append(argv, n)
+		}
+		return cliResult(s.runFleet(ctx, "", argv...))
 	case "fleet_recall":
 		return s.recall(ctx, a)
 	}

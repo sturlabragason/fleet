@@ -238,7 +238,7 @@ var identityBound = map[string]bool{
 	"fleet_admirals": true, "fleet_msg_send": true, "fleet_inbox": true,
 	"fleet_access_request": true, "fleet_access_respond": true, "fleet_access_revoke": true,
 	"fleet_takeover": true, "fleet_recall": true, "fleet_route": true, "fleet_worktrees": true, "fleet_branches": true, "fleet_admiral_add": true,
-	"fleet_admiral_close": true, "fleet_checkpoints": true, "fleet_rollback": true,
+	"fleet_admiral_close": true, "fleet_checkpoints": true, "fleet_rollback": true, "fleet_theme": true,
 }
 
 // call runs one admiral tool and shapes its reply (shape.go), so every
@@ -321,7 +321,7 @@ func init() {
 	for _, name := range []string{"fleet_handover", "fleet_handover_request", "fleet_admirals", "fleet_msg_send", "fleet_inbox", "fleet_access_request", "fleet_access_respond", "fleet_access_revoke"} {
 		toolHandlers[name] = func(s *Server, name string, a args, _ json.RawMessage) (string, error) { return s.admiralCall(name, a) }
 	}
-	for _, name := range []string{"fleet_takeover", "fleet_touching", "fleet_worktrees", "fleet_branches", "fleet_admiral_add", "fleet_admiral_close", "fleet_changes", "fleet_recall"} {
+	for _, name := range []string{"fleet_takeover", "fleet_touching", "fleet_worktrees", "fleet_branches", "fleet_admiral_add", "fleet_admiral_close", "fleet_theme", "fleet_changes", "fleet_recall"} {
 		toolHandlers[name] = func(s *Server, name string, a args, _ json.RawMessage) (string, error) { return s.cliCall(name, a) }
 	}
 }

@@ -63,6 +63,7 @@ Time matters here: do not spend time that can be avoided, and the earlier a corr
 - On the context warning, or when the user asks: `fleet_admiral action=handoff` with open questions, promises and plans in flight, each also in `open_items` (an open one by its `[id]`); not agent statuses. Then stop.
 - A fresh admiral starts with `fleet_brief` (`file=todo`, `rules`, `archived`, or a saved tool-output path with `offset` or `query`).
 - `fleet_admiral action=profile` only when the user asks to switch your profile or account: pass a handoff-like `summary`, then stop.
+- "Use theme 3" / "use Tokyo Night": `fleet_admiral action=theme name=<number|name>`; without name it lists them.
 
 ## Routes
 

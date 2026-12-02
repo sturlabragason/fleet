@@ -9,12 +9,13 @@
 
 [defaults]
 # TUI colour palette (ADR-55, ADR-166): "lane" (the default, the house
-# brand), "catppuccin", "stealth", "neon-drive", "phosphor" or "graphite", or
-# one of 20 VS Code themes such as "shades-of-purple", "dracula" or
-# "github-light" (ADR-174, THEMES.md). An unknown name stops fleet rather
-# than falling back silently. Resolved at start-up: change it and run
-# `fleet up` again — the tmux chrome is re-set and the overview pane restarts,
-# agents keep running. Your own theme, a built-in with some colours replaced,
+# brand), "catppuccin", "stealth", "neon-drive", "phosphor" or "graphite",
+# one of eight vivid themes ("mocha-vivid", "aura", "eldritch", "cyberdream",
+# "moonfly", "poimandres", "horizon", "ultraviolet"), or one of 20 VS Code
+# themes such as "shades-of-purple", "dracula" or "github-light" (ADR-174,
+# THEMES.md). An unknown name stops fleet rather than falling back silently.
+# `fleet theme <name|number>` sets it and a running fleet redraws within a few
+# seconds, agents keep running; `fleet theme` lists them. Your own theme, a built-in with some colours replaced,
 # is a file themes/<name>.toml beside this one (docs/style.md, ADR-201).
 # theme = "lane"
 # Motion (ADR-171, ADR-173, ADR-176): `fleet up` draws the fleet mark in with

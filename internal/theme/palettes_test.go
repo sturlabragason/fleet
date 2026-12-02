@@ -1,8 +1,11 @@
 package theme
 
 import (
+	"fmt"
+	"html/template"
 	"reflect"
 	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -71,6 +74,36 @@ func TestPaletteContrast(t *testing.T) {
 		// resting Overlay1 and Text (ADR-37).
 		if c2, c1, ct := Contrast(p.Overlay2, p.Base), Contrast(p.Overlay1, p.Base), Contrast(p.Text, p.Base); !(c1 < c2 && c2 < ct) {
 			t.Errorf("%s: overlay1 %.1f, overlay2 %.1f, text %.1f: not one step apart", name, c1, c2, ct)
+		}
+	}
+}
+
+// Every theme has six team accents a ◆ mark can show (WCAG 1.4.11 non-text
+// contrast, 3:1), no two of which pass for one, and its four main statuses
+// are told apart by eye (DESIGN §5c, docs/style.md §4).
+func TestPaletteAccentsAreDistinct(t *testing.T) {
+	// RGB distance: a near-duplicate is a bug; the hand-tuned themes keep
+	// Mocha's teal and sky (25 apart) and Nord's working and idle (50).
+	const minTeam, minStatus = 20, 45
+	for _, name := range Names() {
+		p := palettes[name]
+		for i, a := range p.Team {
+			if c := Contrast(a.Hex, p.Base); c < 3 {
+				t.Errorf("%s: team %q %s is %.1f:1 on base, below 3:1", name, a.Name, a.Hex, c)
+			}
+			for _, b := range p.Team[i+1:] {
+				if d := distance(a.Hex, b.Hex); d < minTeam {
+					t.Errorf("%s: teams %q and %q are %.0f apart, want %d", name, a.Name, b.Name, d, minTeam)
+				}
+			}
+		}
+		st := []Swatch{{"working", p.Working}, {"waiting", p.Waiting}, {"error", p.Error}, {"idle", p.Idle}}
+		for i, a := range st {
+			for _, b := range st[i+1:] {
+				if d := distance(a.Hex, b.Hex); d < minStatus {
+					t.Errorf("%s: %s %s and %s %s are %.0f apart, want %d", name, a.Name, a.Hex, b.Name, b.Hex, d, minStatus)
+				}
+			}
 		}
 	}
 }
@@ -161,5 +194,21 @@ func TestAdmiralSlotsAreDistinct(t *testing.T) {
 				t.Errorf("%s: slot %d (%s) equals %s", name, slot, c, what)
 			}
 		}
+	}
+}
+
+// The preview draws every theme, numbered as `fleet theme` lists them, and
+// marks the one in use.
+func TestPreviewHTML(t *testing.T) {
+	names := Names()
+	page := PreviewHTML(names, "aura")
+	for i, n := range names {
+		p, _ := Get(n)
+		if !strings.Contains(page, fmt.Sprintf(`<span class="num">%d</span><span class="lbl">%s</span>`, i+1, template.HTMLEscapeString(p.Label))) {
+			t.Errorf("preview has no card %d for %s", i+1, n)
+		}
+	}
+	if strings.Count(page, `class="card cur"`) != 1 {
+		t.Error("preview must mark exactly the theme in use")
 	}
 }

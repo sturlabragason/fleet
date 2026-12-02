@@ -66,6 +66,7 @@ var toolMetas = map[string]toolMeta{
 	"fleet_handover_request": rw("Request handover"),
 	"fleet_admiral_add":      rw("Add admiral"),
 	"fleet_admiral_profile":  rw("Switch admiral profile"),
+	"fleet_theme":            idem("Colour theme"),
 	"fleet_adr":              rw("ADR numbers"),
 	"fleet_msg_send":         rw("Send message"),
 	"fleet_access_request":   rw("Request access"),

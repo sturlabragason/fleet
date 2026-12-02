@@ -30,11 +30,12 @@ type groupAction struct {
 
 var toolGroups = []toolGroup{
 	{name: "fleet_admiral", by: "action", title: "Admirals",
-		intro: "Admirals and yourself: list them, add or close one, switch your profile, hand off to a fresh admiral, give an agent to another admiral or ask for one; action picks the job.",
+		intro: "Admirals and yourself: list them, add or close one, switch your profile, hand off to a fresh admiral, give an agent to another admiral or ask for one, or set fleet's colour theme; action picks the job.",
 		actions: []groupAction{
 			{"list", "fleet_admirals", ""}, {"add", "fleet_admiral_add", ""}, {"close", "fleet_admiral_close", ""},
 			{"profile", "fleet_admiral_profile", ""}, {"handoff", "fleet_handoff", ""},
 			{"give", "fleet_handover", ""}, {"request", "fleet_handover_request", ""},
+			{"theme", "fleet_theme", ""},
 		}},
 	{name: "fleet_mail", by: "action", title: "Admiral mail and access",
 		intro: "Mail between admirals and who may message whom; action picks the job.",

@@ -53,6 +53,28 @@ Left out of the top 20, and why:
 
 The next themes by installs took their places.
 
+## Vivid themes
+
+Eight more dark themes with saturated accents, hand-tuned to fleet's roles like `catppuccin`
+rather than mapped by `fromVSCode`, which lifts faint hues toward white and washes them out
+(`internal/theme/vivid_palettes.go`). Each uses the upstream palette's hexes where the role
+exists there; the file says per theme which roles are adapted. `ultraviolet` is fleet's own.
+`fleet theme` lists every theme by number and sets one; `fleet theme preview page.html` draws
+them all on a mock wall.
+
+| fleet name | Theme | Source | Copyright |
+|---|---|---|---|
+| `mocha-vivid` | Catppuccin Mocha, darker and more saturated | `catppuccin/catppuccin` | (c) 2021 Catppuccin |
+| `aura` | Aura Dark | `daltonmenezes/aura-theme` | (c) 2021 - * Dalton Menezes |
+| `eldritch` | Eldritch | `eldritch-theme/eldritch.nvim` | (c) 2024 Eldritch |
+| `cyberdream` | Cyberdream | `scottmckendry/cyberdream.nvim` | (c) 2023 Scott McKendry |
+| `moonfly` | Moonfly | `bluz71/vim-moonfly-colors` | (c) 2017-present vim-moonfly-colors authors |
+| `poimandres` | Poimandres | `drcmda/poimandres-theme` | (c) 2023 drcmda |
+| `horizon` | Horizon | `jolaleye/horizon-theme-vscode` | (c) 2018 Jonathan Olaleye |
+| `ultraviolet` | fleet's own | - | - |
+
+All seven sources are MIT-licensed; the licence text below applies to each.
+
 ## MIT licence
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and

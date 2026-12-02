@@ -57,6 +57,7 @@ var groupCases = []struct {
 	{"fleet_admiral", map[string]any{"action": "handoff", "summary": "s"}, false},
 	{"fleet_admiral", map[string]any{"action": "give", "name": "a", "to": "b"}, false},
 	{"fleet_admiral", map[string]any{"action": "request", "name": "a"}, false},
+	{"fleet_admiral", map[string]any{"action": "theme", "name": "aura"}, false},
 	{"fleet_mail", map[string]any{"action": "send", "to": "b", "text": "t"}, false},
 	{"fleet_mail", map[string]any{"action": "inbox"}, true},
 	{"fleet_mail", map[string]any{"action": "access", "limit": 3}, true},
@@ -274,7 +275,7 @@ func TestHelpGroups(t *testing.T) {
 	for tool, want := range map[string]string{
 		"fleet_repo":      "action=worktrees: A repo's leftover agent worktrees",
 		"fleet_worktrees": "fleet_worktrees: A repo's leftover agent worktrees",
-		"fleet_admiral":   "- action (string, required) one of [list add close profile handoff give request]",
+		"fleet_admiral":   "- action (string, required) one of [list add close profile handoff give request theme]",
 	} {
 		out, err := s.helpCall(json.RawMessage(`{"tool":"` + tool + `"}`))
 		if err != nil || !strings.Contains(out, want) {
