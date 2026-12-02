@@ -337,12 +337,7 @@ func cmdUp(f *fleet.Fleet, args []string) error {
 
 func windowExists(f *fleet.Fleet, name string) bool {
 	out, _ := f.T.Run("list-windows", "-t", fleet.Session, "-F", "#{window_name}")
-	for _, l := range strings.Split(out, "\n") {
-		if l == name {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(strings.Split(out, "\n"), name)
 }
 
 // retheme makes a theme change take effect on `fleet up` without touching a
@@ -487,11 +482,11 @@ type staleClient struct{ name, pid, session string }
 // done.
 func staleLinkClients(listing, done string) []staleClient {
 	skip := map[string]bool{}
-	for _, p := range strings.Fields(done) {
+	for p := range strings.FieldsSeq(done) {
 		skip[p] = true
 	}
 	var out []staleClient
-	for _, l := range strings.Split(listing, "\n") {
+	for l := range strings.SplitSeq(listing, "\n") {
 		c := strings.Split(l, "\t")
 		if len(c) < 6 || c[0] == "" || c[4] == "" || c[5] == "1" || skip[c[1]] {
 			continue

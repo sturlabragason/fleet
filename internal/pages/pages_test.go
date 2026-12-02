@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -17,11 +18,11 @@ func TestMain(m *testing.M) { os.Exit(testenv.Main(m)) }
 func fakeArtifact(t *testing.T, pages ...string) string {
 	t.Helper()
 	dir := t.TempDir()
-	list := ""
+	var list strings.Builder
 	for _, p := range pages {
-		list += p + "\tprivate\t2026-11-18T20:00:00Z\thttps://example.invalid/" + p + "/\n"
+		list.WriteString(p + "\tprivate\t2026-11-18T20:00:00Z\thttps://example.invalid/" + p + "/\n")
 	}
-	if err := os.WriteFile(filepath.Join(dir, "list"), []byte(list), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "list"), []byte(list.String()), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	bin := filepath.Join(dir, "artifact")

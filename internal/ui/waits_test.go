@@ -260,12 +260,12 @@ func TestWaitSorts(t *testing.T) {
 	want := map[string]string{"newest first": "dbca", "oldest first": "acbd", "by context": "cdab", "by source": "dbca"}
 	for i, s := range waitSorts {
 		v := &waitsView{all: items, sort: i}
-		got := ""
+		var got strings.Builder
 		for _, it := range v.shown() {
-			got += it.Ask
+			got.WriteString(it.Ask)
 		}
-		if got != want[s.name] {
-			t.Errorf("%s = %s, want %s", s.name, got, want[s.name])
+		if got.String() != want[s.name] {
+			t.Errorf("%s = %s, want %s", s.name, got.String(), want[s.name])
 		}
 	}
 }

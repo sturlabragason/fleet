@@ -20,7 +20,7 @@ func TestPalettesAreComplete(t *testing.T) {
 			t.Errorf("%s: name %q label %q", name, p.Name, p.Label)
 		}
 		v := reflect.ValueOf(p)
-		for i := 0; i < v.NumField(); i++ {
+		for i := range v.NumField() {
 			f := v.Type().Field(i)
 			if f.Type.Kind() != reflect.String || f.Name == "Name" || f.Name == "Label" {
 				continue
@@ -184,7 +184,7 @@ func TestAdmiralSlotsAreDistinct(t *testing.T) {
 		taken := map[string]string{p.Select: "Select", p.Working: "Working", p.Waiting: "Waiting",
 			p.Error: "Error", p.Stuck: "Stuck", p.Idle: "Idle", p.Gone: "Gone"}
 		seen := map[string]int{}
-		for slot := 0; slot <= 2; slot++ {
+		for slot := range 3 {
 			c := AdmiralColor(slot)
 			if prev, dup := seen[c]; dup {
 				t.Errorf("%s: slots %d and %d share %s", name, prev, slot, c)

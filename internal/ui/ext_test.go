@@ -16,6 +16,7 @@ func (stubView) Key(*Model, string) tea.Cmd { return nil }
 func (stubView) Lines(*Model) []string      { return nil }
 
 func withExts(t *testing.T, es ...Extension) {
+	t.Helper()
 	oldE, oldK := exts, extKeys
 	exts, extKeys = nil, map[string]func(*Model) tea.Cmd{}
 	t.Cleanup(func() { exts, extKeys = oldE, oldK })

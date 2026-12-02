@@ -66,7 +66,7 @@ func cmdACPHost(args []string) error {
 		meta = json.RawMessage(*metaJSON)
 	}
 	var drop []string
-	for _, k := range strings.Split(*unset, ",") {
+	for k := range strings.SplitSeq(*unset, ",") {
 		if k = strings.TrimSpace(k); k != "" {
 			drop = append(drop, k)
 		}

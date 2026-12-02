@@ -192,8 +192,7 @@ func rebuildGraph(dir string) {
 // fail prints the error, naming the other worktrees when it is a conflict, and
 // ends the process with status 1.
 func fail(err error) error {
-	var c *worktree.ConflictError
-	if errors.As(err, &c) {
+	if c, ok := errors.AsType[*worktree.ConflictError](err); ok {
 		fmt.Fprintln(os.Stderr, "fleet merge: "+c.Error())
 		fmt.Fprintln(os.Stderr, "fleet merge: report blocked with those files; your branch is unchanged")
 	} else {

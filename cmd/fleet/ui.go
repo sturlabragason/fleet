@@ -448,7 +448,7 @@ func insideFleet(f *fleet.Fleet) bool {
 	if tm == "" || os.Getenv("TMUX_PANE") == "" {
 		return false
 	}
-	sock := strings.SplitN(tm, ",", 2)[0]
+	sock, _, _ := strings.Cut(tm, ",")
 	return filepath.Base(sock) == fleet.Socket
 }
 
