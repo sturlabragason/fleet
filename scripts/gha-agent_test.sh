@@ -80,6 +80,17 @@ if ga dispatch --agent a1 --task-file "$tmp/task.md" --dry-run >"$tmp/out" 2>&1;
   bad "dry run refuses another origin"; else ok "dry run refuses another origin"; fi
 git -C "$d" remote set-url origin https://github.com/sturlabragason/fleet.git
 
+# The workflow keeps its safeguards and runs on the Gemini API key only, never a Copilot seat.
+wf=$src/.github/workflows/fleet-agent.yml
+missing=''
+for want in '^  contents: read$' "if: github.repository == 'sturlabragason/fleet'" 'environment: fleet-agent' \
+  'scripts/gha-agent.sh guard ' '::add-mask::' 'secrets.GEMINI_API_KEY' '"environmentVariableRedaction": {"enabled": true' \
+  'commandPrefix = \["git push", "gh"\]' 'persist-credentials: false' 'age-encryption.org/v1' 'retention-days: 1'; do
+  grep -qE -- "$want" "$wf" || missing+=" [$want]"
+done
+if grep -qiE 'copilot' "$wf"; then missing+=" [no copilot]"; fi
+if [[ -z $missing ]]; then ok "workflow safeguards"; else echo "missing:$missing" >"$tmp/out"; bad "workflow safeguards"; fi
+
 if ! command -v age >/dev/null; then
   echo "skip package/apply round trip: age is not installed"
   exit $failed
@@ -93,7 +104,7 @@ run_job() { # run_job <dir> <file> <content>: a "CI checkout" that commits one c
   git clone -q "$d" "$1"
   mkdir -p "$1/$(dirname "$2")" && echo "$3" >"$1/$2"
   git -C "$1" add -A && git -C "$1" -c user.name=fleet-agent -c user.email=agent@users.noreply.github.com \
-    commit -q -m "docs: change $2" -m "Assisted-by: GitHub Copilot"
+    commit -q -m "docs: change $2" -m "Assisted-by: Gemini CLI"
   printf 'all done\nfleet_report done: changed %s\n' "$2" >"$tmp/reply.md"
   (cd "$1" && scripts/gha-agent.sh package --base-sha "$base" --reply "$tmp/reply.md" --out "$1.out" --recipient "$recipient")
 }
@@ -104,7 +115,7 @@ if grep -q "state=done commits=1" "$tmp/out" && ! tar -tf "$tmp/job1.out/result.
 if ga apply --agent a1 "$tmp/job1.out/result.tar.age" >"$tmp/out" 2>&1 &&
   [[ $(git -C "$d" show fleet/a1:NOTES.md) == hello ]] &&
   [[ $(git -C "$d" log -1 --format=%ae fleet/a1) == t@example.org ]] &&
-  git -C "$d" log -1 --format=%B fleet/a1 | grep -q "Assisted-by: GitHub Copilot" &&
+  git -C "$d" log -1 --format=%B fleet/a1 | grep -q "Assisted-by: Gemini CLI" &&
   grep -q "fleet_report done: changed NOTES.md" "$tmp/out"; then
   ok "apply makes fleet/a1 under the local identity"; else bad "apply makes fleet/a1 under the local identity"; fi
 if ga apply --agent a1 "$tmp/job1.out/result.tar.age" >"$tmp/out" 2>&1; then

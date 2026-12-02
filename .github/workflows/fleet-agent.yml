@@ -37,6 +37,12 @@ concurrency:
   group: fleet-agent-${{ inputs.agent }}
   cancel-in-progress: false
 
+env:
+  # The cheapest Gemini API model a new key can use (Dec 2026: $0.25 in / $1.50 out per 1M
+  # tokens, free on the free tier). It shuts down 2027-05-07; gemini-3.5-flash-lite replaces it.
+  GEMINI_MODEL: gemini-3.1-flash-lite
+  GEMINI_CLI_VERSION: 0.72.0
+
 jobs:
   agent:
     # Only this repository: a fork or copy of the workflow does nothing.
@@ -82,29 +88,60 @@ jobs:
           go-version-file: go.mod
       - name: install the agent CLI and age
         run: |
-          npm install -g --silent @github/copilot@1.0.118 >/dev/null
+          npm install -g --silent "@google/gemini-cli@$GEMINI_CLI_VERSION" >/dev/null
           sudo apt-get install -y -qq age >/dev/null
+          # System settings (root-owned, or Gemini CLI skips them) override user and workspace
+          # ones. Env redaction keeps the key out of the agent's shell tools; no telemetry, MCP
+          # servers, extensions or web tools.
+          sudo install -d -m 755 /etc/gemini-cli/policies
+          sudo tee /etc/gemini-cli/settings.json >/dev/null <<'EOF'
+          {
+            "general": {"enableAutoUpdate": false, "enableAutoUpdateNotification": false},
+            "privacy": {"usageStatisticsEnabled": false},
+            "telemetry": {"enabled": false},
+            "security": {
+              "auth": {"selectedType": "gemini-api-key", "enforcedType": "gemini-api-key"},
+              "folderTrust": {"enabled": false},
+              "environmentVariableRedaction": {"enabled": true, "blocked": ["GEMINI_API_KEY"]}
+            },
+            "admin": {"mcp": {"enabled": false}, "extensions": {"enabled": false}},
+            "tools": {"exclude": ["google_web_search", "web_fetch"]},
+            "context": {"fileName": ["AGENTS.md"]}
+          }
+          EOF
+          # Admin-tier policy, above yolo mode: the agent may not push or call gh.
+          sudo tee /etc/gemini-cli/policies/fleet-agent.toml >/dev/null <<'EOF'
+          [[rule]]
+          toolName = "run_shell_command"
+          commandPrefix = ["git push", "gh"]
+          decision = "deny"
+          priority = 999
+          EOF
       - name: agent turn
         env:
-          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          [[ -n $COPILOT_GITHUB_TOKEN ]] || { echo "::error::secret COPILOT_GITHUB_TOKEN is not set"; exit 1; }
+          [[ -n $GEMINI_API_KEY ]] || { echo "::error::secret GEMINI_API_KEY is not set"; exit 1; }
           git config user.name fleet-agent
           git config user.email fleet-agent@users.noreply.github.com
           rc=0
           # The runner's command files stay out of the agent's environment.
-          env -u GITHUB_ENV -u GITHUB_OUTPUT -u GITHUB_PATH -u GITHUB_STEP_SUMMARY copilot -p "$(cat "$RUNNER_TEMP/prompt.md")" --silent --no-ask-user --no-color \
-            --allow-all-tools --deny-tool 'shell(git push)' --deny-tool 'shell(gh)' \
-            --disable-builtin-mcps --secret-env-vars=COPILOT_GITHUB_TOKEN \
-            --log-dir "$RUNNER_TEMP/copilot-logs" \
-            >"$RUNNER_TEMP/reply.md" 2>"$RUNNER_TEMP/agent.err" || rc=$?
+          env -u GITHUB_ENV -u GITHUB_OUTPUT -u GITHUB_PATH -u GITHUB_STEP_SUMMARY \
+            gemini -p "$(cat "$RUNNER_TEMP/prompt.md")" --model "$GEMINI_MODEL" \
+            --approval-mode yolo --skip-trust --output-format json \
+            >"$RUNNER_TEMP/reply.json" 2>"$RUNNER_TEMP/agent.err" || rc=$?
           echo "fleet-agent: agent exited $rc"
+          jq -r '.response // empty' "$RUNNER_TEMP/reply.json" >"$RUNNER_TEMP/reply.md" 2>/dev/null || true
+          # Token counts only, no content, so the run's cost can be read from the log.
+          jq -r --arg m "$GEMINI_MODEL" '[.stats.models[]?.tokens] |
+            "fleet-agent: model=\($m) prompt=\(map(.prompt) | add) cached=\(map(.cached) | add) output=\(map(.candidates) | add) thoughts=\(map(.thoughts) | add)"' \
+            "$RUNNER_TEMP/reply.json" 2>/dev/null || echo "fleet-agent: no token stats"
           git -c core.hooksPath=/dev/null add -A
-          if { git log -p "$BASE_SHA..HEAD"; git diff --cached; cat "$RUNNER_TEMP/reply.md"; } | grep -qF -- "$COPILOT_GITHUB_TOKEN"; then
-            echo "::error::the agent's output contains the model token; nothing is uploaded"
+          if { git log -p "$BASE_SHA..HEAD"; git diff --cached; cat "$RUNNER_TEMP/reply.json" "$RUNNER_TEMP/agent.err"; } | grep -qF -- "$GEMINI_API_KEY"; then
+            echo "::error::the agent's output contains the model key; nothing is uploaded"
             exit 1
           fi
-      - name: package the result (no model, no model token)
+      - name: package the result (no model, no model key)
         env:
           RECIPIENT: ${{ vars.FLEET_AGENT_AGE_RECIPIENT }}
           PKGSUM: ${{ steps.guard.outputs.pkgsum }}

@@ -33,7 +33,7 @@ valid_base() { [[ $1 == main || $1 =~ ^fleet/[a-z0-9][a-z0-9-]{0,39}$ ]] || die 
 secret_re="gh[pousr]_[a-z0-9]{20,}|github_pat_|\\bsk-[a-z0-9_-]{20,}|akia[0-9a-z]{16}|xox[abprs]-|-----begin [a-z ]*private key|age-secret-key-|eyj[a-z0-9_-]{10,}\\.[a-z0-9_-]{10,}|(password|passwd|secret|token|api[_-]?key)[[:space:]]*[:=][[:space:]]*[^[:space:]]{6,}"
 rules=(
   "machine path	~/|\\\$\\{?HOME\\b|\\\$\\{?XDG_[A-Z_]+|/Users/[a-z]|(^|[[:space:]\"'(=])/(root|etc|var|opt|srv|mnt|home)/"
-  "fleet state	pinned\\.log|decisions\\.log|routes\\.toml|handoffs?/|session-state|\\.copilot/|\\.claude/|\\.fleet/|fleet/config\\.toml"
+  "fleet state	pinned\\.log|decisions\\.log|routes\\.toml|handoffs?/|session-state|\\.copilot/|\\.claude/|\\.gemini/|\\.fleet/|fleet/config\\.toml"
   "secret	$secret_re"
   "hostname	\\b[a-z0-9-]+\\.(local|lan|internal|intranet|corp|home\\.arpa)\\b|\\blocalhost:[0-9]+|\\b127\\.[0-9]+\\.[0-9]+\\.[0-9]+"
   "other repo	github\\.com[/:][^/[:space:]]+/[^/[:space:]]+|git@[^[:space:]]+:|dev\\.azure\\.com|visualstudio\\.com|gitlab\\.|bitbucket\\.|\\.\\./"
@@ -75,7 +75,7 @@ checkout of $REPO on branch $base. Nobody can answer a question while you run.
 - Work only inside this checkout and only on this repository. Do not touch other repositories.
 - You have no fleet tools, no admiral and no push rights. Skip the playbook's steps about
   fleet_report, fleet merge, pushing and CI handoff. Instead commit your finished work on the
-  current branch: one commit, conventional subject, an "Assisted-by: GitHub Copilot" trailer.
+  current branch: one commit, conventional subject, an "Assisted-by: Gemini CLI" trailer.
 - Run the repo's build and static checks for what you changed (make build, go vet on the packages).
 - Never print environment variables, tokens or credentials, and never write them into a file.
 - End your final reply with exactly one line: fleet_report <done|blocked|question>: <headline>
@@ -108,7 +108,7 @@ cmd_package() {
   # The agent ran in this checkout: no hooks or fsmonitor from it run here.
   local git=(git -c core.hooksPath=/dev/null -c core.fsmonitor=false)
   if [[ -n $("${git[@]}" status --porcelain) ]]; then
-    "${git[@]}" add -A && "${git[@]}" commit -q -m "chore: uncommitted changes from the CI agent" -m "Assisted-by: GitHub Copilot"
+    "${git[@]}" add -A && "${git[@]}" commit -q -m "chore: uncommitted changes from the CI agent" -m "Assisted-by: Gemini CLI"
   fi
   git merge-base --is-ancestor "$base_sha" HEAD || die "package: HEAD does not descend from the base"
   local n state report
