@@ -118,6 +118,8 @@ func cmdWatch(f *fleet.Fleet, args []string) error {
 	startPruner(ctx, f)
 	// Bursts start and stop with the user's activity (ADR-271).
 	startAutoBurst(ctx, f)
+	// The pomodoro announces its phase changes (ADR-286).
+	startPomodoro(ctx, f)
 	defer startCPUProfile()()
 	err := w.Run(ctx)
 	if err == nil {

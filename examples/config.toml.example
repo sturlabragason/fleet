@@ -250,6 +250,14 @@ mode_args = { autopilot = "--allow-all --autopilot", plan = "--plan" }
 # every = "30m"          # least time between two tips
 # show = "10m"           # how long one tip stays up
 
+# Pomodoro (ADR-286): `fleet pomodoro start`
+# runs focus, short break, for rounds rounds, then the long break.
+# [pomodoro]
+# focus = "20m"
+# short_break = "5m"
+# long_break = "15m"
+# rounds = 4
+
 # Side panes (ADR-261): live read-only views beside the admiral,
 # `fleet sidepane open <view>`; `fleet sidepane ls` lists the views.
 # Each view has its own section.

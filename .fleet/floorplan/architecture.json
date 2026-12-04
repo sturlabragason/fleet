@@ -33,7 +33,7 @@
 
     { "id": "screens", "label": "Screens", "kind": "ui", "summary": "What the user looks at: the overview TUI, the live wall of agent panes, keys, colours and the browser front end.", "exclude": ["**/*_test.go"] },
     { "id": "screens.ui", "parent": "screens", "label": "Overview TUI", "kind": "ui", "summary": "Bubble Tea grid of agent tiles sorted by attention.", "paths": ["internal/ui"] },
-    { "id": "screens.wall", "parent": "screens", "label": "Wall and layout", "kind": "ui", "summary": "The main window: admiral, overview strip and live agent panes; all pane geometry lives in layout.", "paths": ["internal/wall", "internal/layout", "internal/sidepane", "internal/panels"] },
+    { "id": "screens.wall", "parent": "screens", "label": "Wall and layout", "kind": "ui", "summary": "The main window: admiral, overview strip and live agent panes; all pane geometry lives in layout.", "paths": ["internal/wall", "internal/layout", "internal/sidepane", "internal/panels", "internal/pomodoro"] },
     { "id": "screens.look", "parent": "screens", "label": "Keys, theme, logo", "kind": "library", "summary": "The one hotkey registry, colour palettes and state glyphs, and the fleet mark.", "paths": ["internal/keys", "internal/theme", "internal/logo"] },
     { "id": "screens.web", "parent": "screens", "label": "Web front end", "kind": "ui", "summary": "fleet web: a browser view of the board beside the TUI.", "paths": ["internal/web"] },
 

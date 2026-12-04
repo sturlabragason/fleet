@@ -36,6 +36,11 @@ var doOps = map[string]doOp{
 	"refresh":  {"refresh every agent's status and border once (fleet watch --once)", "", fleetOp("watch", "--once")},
 	"deck":     {"open fleet deck in its own window of the fleet session", "", (*Server).doDeck},
 	"open":     {"open a URL in the user's browser through the browser guard (refused while presenting, ADR-200)", "URL", (*Server).doOpen},
+	"pomodoro": {"the user's pomodoro timer in the panels side pane (ADR-286): fleet pomodoro arg", "start|pause|resume|skip|stop|status", (*Server).doPomodoro},
+}
+
+func (s *Server) doPomodoro(ctx context.Context, arg string) (string, error) {
+	return cliResult(s.runFleet(ctx, "", "pomodoro", arg))
 }
 
 // doActions are the fleet_wall actions doCall handles, sorted.
