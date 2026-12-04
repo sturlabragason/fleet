@@ -106,14 +106,15 @@ func Frame(ctx context.Context, v View, cfg Config, home string, now time.Time, 
 	if ui.Hint != "" {
 		bodyH--
 	}
-	lines, idx, hits, targets := drawRows(rows, ui.Sel, w)
-	lines, idx, top := fit(lines, idx, ui.Sel, w, bodyH)
+	fr := drawRows(rows, ui, w)
+	hits := fr.hits
+	lines, idx, top := fit(fr.lines, fr.idx, fr.sel, w, bodyH)
 	hits = hits[top : top+len(lines)]
 	if top+len(lines) < len(rows) {
 		hits[len(hits)-1] = nil // the "… more lines" line
 	}
 	sc := Screen{Text: strings.Join(append([]string{title}, lines...), "\n"), Line: append([]int{-1}, idx...),
-		Hits: append([][]Hit{nil}, hits...), Targets: targets}
+		Hits: append([][]Hit{nil}, hits...), Targets: fr.targets, Keys: fr.keys, IDs: fr.ids, Sel: fr.sel}
 	if ui.Hint != "" {
 		sc.Text += "\n" + clip(st.warn.Render(strings.ReplaceAll(ui.Hint, "\n", " ")), w)
 		sc.Line = append(sc.Line, -1)

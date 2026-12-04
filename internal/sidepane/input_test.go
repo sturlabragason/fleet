@@ -20,6 +20,7 @@ func TestParseEvents(t *testing.T) {
 		{"\x1b[<2;1;3M\x1b[<64;1;3M", nil},                                                 // right button, wheel
 		{"\x1b[<0;1;", nil},                                                                // cut short
 		{"x\x1b[C\x1bOD\x1bsq", []event{{kind: evKey, key: 'x'}, {kind: evKey, key: 'q'}}}, // arrows and Alt-s dropped whole
+		{"\x1b", []event{{kind: evClear}}},                                                 // a lone Esc
 	} {
 		if got := parseEvents([]byte(tc.in)); !slices.Equal(got, tc.want) {
 			t.Errorf("parseEvents(%q) = %v, want %v", tc.in, got, tc.want)
@@ -103,5 +104,50 @@ func TestButtonsAndKeys(t *testing.T) {
 	}
 	if want := []string{"pomodoro:pause", "pomodoro:skip", "pomodoro:skip", "pomodoro:ready"}; !slices.Equal(got, want) {
 		t.Errorf("activated %v, want %v", got, want)
+	}
+}
+
+// A selected row's own keys win over the view's; with no row selected, or
+// on a row without the key, the view's key runs; Esc drops the selection.
+func TestRowKeys(t *testing.T) {
+	var got []string
+	s := session{ui: UI{Sel: 0}, keys: map[byte]string{'s': "pomodoro:skip"}, done: make(chan string, 1), act: func(_ context.Context, target string) (string, error) {
+		got = append(got, target)
+		return "ok", nil
+	}}
+	s.screen = Screen{Line: []int{-1, 0, 1}, Targets: []string{"todo:none", "agent:a"},
+		Keys: []map[byte]string{{'s': "todo:start:u1", 'd': "todo:done:u1"}, nil}}
+	for _, e := range []event{{kind: evKey, key: 's'}, {kind: evKey, key: 'd'}, {kind: evDown}, {kind: evKey, key: 's'}, {kind: evKey, key: 'd'}, {kind: evClear}, {kind: evKey, key: 's'}} {
+		s.handle(t.Context(), e)
+		if s.busy {
+			<-s.done
+			s.busy = false
+		}
+	}
+	if want := []string{"todo:start:u1", "todo:done:u1", "pomodoro:skip", "pomodoro:skip"}; !slices.Equal(got, want) || s.ui.Sel != -1 {
+		t.Errorf("activated %v, want %v; sel %d", got, want, s.ui.Sel)
+	}
+}
+
+// The selection follows its row's ID when a row above it comes or goes
+// (a pomodoro phase falls due), picks the nearest of rows sharing the ID,
+// and clears when the row is gone.
+func TestSelectionFollowsID(t *testing.T) {
+	rows := []Row{{Text: "a", Target: "todo:none", ID: "todo:u1"}, {Text: "b", Target: "todo:none", ID: "todo:u2"}, {Text: "b again", Target: "todo:none", ID: "todo:u2"}}
+	due := append([]Row{{Text: "ready", Target: "pomodoro:start"}}, rows...)
+	for _, tc := range []struct {
+		name string
+		rows []Row
+		ui   UI
+		want int
+	}{
+		{"row above added", due, UI{Sel: 1, SelID: "todo:u2"}, 2},
+		{"nearest of two", rows, UI{Sel: 2, SelID: "todo:u2"}, 2},
+		{"gone", rows[:1], UI{Sel: 1, SelID: "todo:u2"}, -1},
+		{"no ID", rows, UI{Sel: 1}, 1},
+	} {
+		if got := drawRows(tc.rows, tc.ui, 40).sel; got != tc.want {
+			t.Errorf("%s: sel %d, want %d", tc.name, got, tc.want)
+		}
 	}
 }

@@ -30,10 +30,14 @@ type Req struct {
 
 // Row is one line of a view's body. Target, when set, is what activating
 // the row does (ADR-287, panels.ParseTarget). Buttons follow Text on the
-// same line, each clicked on its own.
+// same line, each clicked on its own. Keys are the row's own shortcuts
+// while it is selected; they win over the view's Keys (ADR-295). ID names
+// the row so the selection follows it when rows above it come and go;
+// Target when empty.
 type Row struct {
-	Text, Target string
-	Buttons      []Button
+	Text, Target, ID string
+	Buttons          []Button
+	Keys             map[byte]string
 }
 
 // Button is a clickable label drawn as [Label]; a click on it activates

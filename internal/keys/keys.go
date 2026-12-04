@@ -20,11 +20,12 @@ const (
 	Supervisor Group = "Admiral"
 	Overview   Group = "Overview"
 	Waits      Group = "Waits list (w)"
+	SidePane   Group = "Panels side pane"
 	Info       Group = "Help"
 )
 
 // Groups lists the groups in display order.
-var Groups = []Group{Panes, Wall, Supervisor, Overview, Waits, Info}
+var Groups = []Group{Panes, Wall, Supervisor, Overview, Waits, SidePane, Info}
 
 // overviewOnly reports whether g's keys work only inside the overview.
 func overviewOnly(g Group) bool { return g == Overview || g == Waits }
@@ -185,6 +186,24 @@ var Bindings = []Binding{
 		Desc: "clear the filter, then close"},
 	{Group: Waits, Key: "q / w",
 		Desc: "close"},
+	// The panels side pane reads its own keys (ADR-287, ADR-295); a selected
+	// todo's keys win over the pomodoro's.
+	{Group: SidePane, Key: "↑↓ / jk / click",
+		Desc: "select a row; click opens it"},
+	{Group: SidePane, Key: "⏎",
+		Desc: "open the row; a todo: its agent, session or page"},
+	{Group: SidePane, Key: "d",
+		Desc: "todo: mark done"},
+	{Group: SidePane, Key: "s",
+		Desc: "todo: start / stop; else: skip pomodoro phase"},
+	{Group: SidePane, Key: "o",
+		Desc: "todo: open its page or URL"},
+	{Group: SidePane, Key: "a",
+		Desc: "todo: spawn an agent on it (prompt prefilled)"},
+	{Group: SidePane, Key: "p / x",
+		Desc: "pomodoro: start, pause or resume / stop"},
+	{Group: SidePane, Key: "Esc",
+		Desc: "unselect"},
 	{Group: Info, Key: "Alt-?", Alias: "?", Tmux: []string{HelpTmuxKey}, Top: 10,
 		Desc: "this list: / filters, q closes"},
 }

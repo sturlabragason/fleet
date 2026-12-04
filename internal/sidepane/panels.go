@@ -40,8 +40,10 @@ func panelsRows(ctx context.Context, r Req) ([]Row, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows := append(pomodoroBlock(r.Home, r.Now, r.Width), todosBlock(ctx, r.Now, r.Width)...)
-	return append(rows, panelRows(Live(ps, board.NewStore(r.Home).Load().Agents), r.Now, r.Width)...), nil
+	agents := board.NewStore(r.Home).Load().Agents
+	live := func(name string) bool { _, ok := agents[name]; return ok }
+	rows := append(pomodoroBlock(r.Home, r.Now, r.Width), todosBlock(ctx, r.Now, r.Width, live)...)
+	return append(rows, panelRows(Live(ps, agents), r.Now, r.Width)...), nil
 }
 
 // Live drops the unpinned panels of agents no longer on the board, which

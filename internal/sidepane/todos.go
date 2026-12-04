@@ -33,7 +33,7 @@ var todoLive taskcli.Live
 // todosBlock is the live todos (ADR-289) under the pomodoro: what
 // the task CLI holds now, never a copy. Nothing when the task CLI is
 // missing or the block is off.
-func todosBlock(ctx context.Context, now time.Time, width int) []Row {
+func todosBlock(ctx context.Context, now time.Time, width int, live func(string) bool) []Row {
 	filter := todosFilter()
 	if filter == "off" {
 		return nil
@@ -46,7 +46,7 @@ func todosBlock(ctx context.Context, now time.Time, width int) []Row {
 		logx.For("sidepane").Warn("todos export", "err", err)
 		return []Row{{Text: st.head.Render("▸ Todos") + st.dim.Render(" · task · "+clip(companion.FirstLine(err.Error()), max(width-26, 10)))}, {}}
 	}
-	return todoRowsOf(ts, now)
+	return todoRowsOf(ts, now, live)
 }
 
 // todosFilter is [sidepanes.panels] todos, else TodosFilter.
@@ -75,9 +75,10 @@ type todoGroup struct {
 }
 
 // todoRowsOf draws the tasks grouped by top-level project, the most urgent
-// project first, each task a row whose target is its source_url (or its
-// agent), so Enter opens where it came from.
-func todoRowsOf(ts []taskcli.Task, now time.Time) []Row {
+// project first, each task a row whose target is its linked work
+// (TodoLink), so Enter opens it, and whose keys act on the task (ADR-295).
+// live says whether an agent is on the board.
+func todoRowsOf(ts []taskcli.Task, now time.Time, live func(string) bool) []Row {
 	gs := groupTodos(ts)
 	open, done := 0, 0
 	for _, g := range gs {
@@ -89,19 +90,22 @@ func todoRowsOf(ts []taskcli.Task, now time.Time) []Row {
 	}
 	rows := []Row{{Text: st.head.Render("▸ Todos") + st.dim.Render(meta)}}
 	if next := nextTodo(gs); next != nil {
-		rows = append(rows, Row{Text: "  " + st.warn.Bold(true).Render("✦ next ") + oneLine(next.Description), Target: todoTarget(*next)})
+		rows = append(rows, todoRow("  "+st.warn.Bold(true).Render("✦ next ")+oneLine(next.Description), *next, live))
 	}
 	for _, g := range gs {
-		rows = append(rows, todoGroupRows(g, now)...)
+		rows = append(rows, todoGroupRows(g, now, live)...)
 	}
-	rows = append(rows, Row{Text: st.dim.Render("  ★ high  ◆ medium  ◇ low  ▶ started · tick with task done")}, Row{})
-	return rows
+	return append(rows, Row{Text: st.dim.Render("  ★ high  ◆ medium  ◇ low  ▶ started")},
+		Row{Text: st.dim.Render("  " + TodoKeysHint)}, Row{})
 }
+
+// TodoKeysHint is the todos' key line (ADR-295).
+const TodoKeysHint = "keys on a todo: ⏎ open work · d done · s start/stop · o page/URL · a spawn agent · Esc unselect"
 
 // todoGroupRows is a project's heading with its progress, done today out
 // of open plus done today, counted from the tasks on every draw, then its
 // rows.
-func todoGroupRows(g todoGroup, now time.Time) []Row {
+func todoGroupRows(g todoGroup, now time.Time, live func(string) bool) []Row {
 	rows := []Row{{Text: "  " + st.head.Render(g.name) + " " + bar(float64(len(g.done)), float64(len(g.open)+len(g.done)), 5)}}
 	under := sharedProject(g)
 	shown := 0
@@ -109,14 +113,14 @@ func todoGroupRows(g todoGroup, now time.Time) []Row {
 		if shown == todoRows {
 			break
 		}
-		rows = append(rows, Row{Text: "    " + todoGlyph(t) + " " + todoText(t, under) + todoDue(t, now), Target: todoTarget(t)})
+		rows = append(rows, todoRow("    "+todoGlyph(t)+" "+todoText(t, under)+todoDue(t, now), t, live))
 		shown++
 	}
 	for _, t := range g.done {
 		if shown == todoRows {
 			break
 		}
-		rows = append(rows, Row{Text: "    " + st.ok.Render("✓") + " " + st.dim.Render(todoText(t, under)), Target: todoTarget(t)})
+		rows = append(rows, todoRow("    "+st.ok.Render("✓")+" "+st.dim.Render(todoText(t, under)), t, live))
 		shown++
 	}
 	if more := len(g.open) + len(g.done) - shown; more > 0 {
@@ -223,20 +227,130 @@ func todoDue(t taskcli.Task, now time.Time) string {
 	return st.dim.Render(s)
 }
 
-// todoTarget is where Enter goes: the task's source_url when it is a web
-// link a panel row may carry (ADR-287), else the fleet agent that filed it.
-func todoTarget(t taskcli.Task) string {
-	if u := strings.TrimSpace(t.SourceURL); u != "" {
-		if _, err := panels.ParseTarget(panels.TargetURL + ":" + u); err == nil {
-			return panels.TargetURL + ":" + u
+// TodoTarget prefixes the todos' own targets (ADR-295), run by the pane's
+// activator like the pomodoro's and refused in an agent's put:
+// todo:<op>:<uuid> with op done, start, stop or spawn, and NoLink and NoPage
+// for a todo with nothing to open.
+const TodoTarget = "todo:"
+
+// NoLink is the target of a todo with no linked work: Enter says so, and the
+// row draws no ↗.
+const NoLink = TodoTarget + "none"
+
+// NoPage is what o does on a todo with no page or URL.
+const NoPage = TodoTarget + "nopage"
+
+// Closed is what d and s do on a todo done today, so neither falls through
+// to the pomodoro's keys.
+const Closed = TodoTarget + "closed"
+
+// todoRow is a task's row: its link and its keys.
+func todoRow(text string, t taskcli.Task, live func(string) bool) Row {
+	r := Row{Text: text, Target: cmp.Or(TodoLink(t, live), NoLink), ID: TodoTarget + t.UUID}
+	if t.UUID == "" {
+		return r
+	}
+	op := func(o string) string { return TodoTarget + o + ":" + t.UUID }
+	r.Keys = map[byte]string{'o': cmp.Or(todoPage(t), NoPage), 'a': op("spawn"), 'd': Closed, 's': Closed}
+	if t.Status != "completed" {
+		r.Keys['d'] = op("done")
+		r.Keys['s'] = op("start")
+		if t.Active() {
+			r.Keys['s'] = op("stop")
 		}
 	}
-	if t.Agent != "" {
-		if _, err := panels.ParseTarget(panels.TargetAgent + ":" + t.Agent); err == nil {
-			return panels.TargetAgent + ":" + t.Agent
+	return r
+}
+
+// TodoAgent is the name the a key spawns a todo's agent under, so its row
+// links to it while it runs.
+func TodoAgent(uuid string) string { return "todo-" + uuid[:min(len(uuid), 8)] }
+
+// TodoLink is where Enter on a todo goes (ADR-295), the first that applies:
+// its agent while on the board (fleet_agent, a contributing session's agent,
+// or the one its a key spawned); its session to resume (fleet_session, else
+// the latest contributing session); its page or web link (todoPage); else
+// its fleet_agent, so Enter says it is gone. "" when it has none. live says
+// whether an agent is on the board.
+func TodoLink(t taskcli.Task, live func(string) bool) string {
+	sessions := todoSessions(t)
+	agents := []string{t.Agent}
+	for _, s := range slices.Backward(sessions) {
+		agents = append(agents, s[0])
+	}
+	if t.UUID != "" {
+		agents = append(agents, TodoAgent(t.UUID))
+	}
+	for _, a := range agents {
+		if a != "" && live(a) {
+			if tg := target(panels.TargetAgent, a); tg != "" {
+				return tg
+			}
+		}
+	}
+	ids := []string{t.Session}
+	for _, s := range slices.Backward(sessions) {
+		ids = append(ids, s[1])
+	}
+	for _, id := range ids {
+		if tg := target(panels.TargetSession, id); tg != "" {
+			return tg
+		}
+	}
+	return cmp.Or(todoPage(t), target(panels.TargetAgent, t.Agent))
+}
+
+// todoPage is a todo's page or web link: a "page:<name>" annotation (the
+// latest), its source_url, else the first web link in an annotation.
+func todoPage(t taskcli.Task) string {
+	for _, a := range slices.Backward(t.Annotations) {
+		if v, ok := strings.CutPrefix(strings.TrimSpace(a.Description), "page:"); ok {
+			if tg := target(panels.TargetPage, strings.TrimSpace(v)); tg != "" {
+				return tg
+			}
+		}
+	}
+	if tg := target(panels.TargetURL, strings.TrimSpace(t.SourceURL)); tg != "" {
+		return tg
+	}
+	for _, a := range t.Annotations {
+		for w := range strings.FieldsSeq(a.Description) {
+			if strings.HasPrefix(w, "http://") || strings.HasPrefix(w, "https://") {
+				if tg := target(panels.TargetURL, strings.TrimRight(w, ".,;)")); tg != "" {
+					return tg
+				}
+			}
 		}
 	}
 	return ""
+}
+
+// todoSessions are the task's contributing sessions, the "session: <name>
+// <profile> <id>" annotations fleet threads write (ADR-184), as name and
+// id, "-" read as none.
+func todoSessions(t taskcli.Task) [][2]string {
+	var out [][2]string
+	for _, a := range t.Annotations {
+		v, ok := strings.CutPrefix(a.Description, "session:")
+		f := strings.Fields(v)
+		if !ok || len(f) != 3 {
+			continue
+		}
+		out = append(out, [2]string{strings.TrimPrefix(f[0], "-"), strings.TrimPrefix(f[2], "-")})
+	}
+	return out
+}
+
+// target is kind:v when it parses as a panel target, else "".
+func target(kind, v string) string {
+	if v == "" {
+		return ""
+	}
+	tg := kind + ":" + v
+	if _, err := panels.ParseTarget(tg); err != nil {
+		return ""
+	}
+	return tg
 }
 
 // oneLine is s cleaned of escapes and control characters, on one line.

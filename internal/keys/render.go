@@ -20,6 +20,9 @@ var All = View{Tmux: true, Overview: true}
 
 // shown reports whether b works in v.
 func (b Binding) shown(v View) bool {
+	if b.Group == SidePane { // the side pane's own keys work wherever it runs
+		return true
+	}
 	if overviewOnly(b.Group) {
 		return v.Overview
 	}

@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-04
 
+- The todos in the panels side pane take keys: select one and press Enter to open its agent, session, page or URL, `d` to mark it done, `s` to start or stop it, `o` to open its link, `a` to spawn an agent on it with the prompt prefilled; the keys are listed under the todos and in `?` (ADR-295).
 - Every build now has `fleet peer` messaging between fleets, `fleet threads`, `fleet deliver`, the timew and tasks side panes, and the todo store behind `fleet_note done=` and the panels todos (ADR-294).
 - Hooks, the admiral's MCP config, the browser guard and timers always point at the installed fleet, so an upgrade that built fleet in a temp dir no longer breaks every agent once that dir is gone (ADR-293).
 - The "which admiral?" and "hand to" pickers no longer get painted over by busy agent panes on tmux 3.8; they open as popups with the same rows and number keys (ADR-292).

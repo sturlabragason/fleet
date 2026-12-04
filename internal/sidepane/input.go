@@ -2,6 +2,7 @@ package sidepane
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -18,8 +19,9 @@ type Activate func(ctx context.Context, target string) (string, error)
 
 // UI is the interactive state of a view with rows.
 type UI struct {
-	Sel  int    // the selected target, an index into Screen.Targets; -1 for none
-	Hint string // a one-line note on the last line: what the last activation did
+	Sel   int    // the selected target, an index into Screen.Targets; -1 for none
+	SelID string // the selected row's ID; when set, it places Sel on each draw
+	Hint  string // a one-line note on the last line: what the last activation did
 }
 
 // Screen is one drawn frame. Line[y] is the index into Targets of screen
@@ -30,6 +32,9 @@ type Screen struct {
 	Line    []int
 	Hits    [][]Hit
 	Targets []string
+	Keys    []map[byte]string // each target's row keys, alongside Targets
+	IDs     []string          // each target's row ID, alongside Targets
+	Sel     int               // the selected target as drawn
 }
 
 // Hit is a button drawn in columns [X0, X1) of its line.
@@ -49,6 +54,16 @@ func (s Screen) Button(x, y int) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// RowKey is the target key k activates on the row of target sel, if that
+// row has one.
+func (s Screen) RowKey(sel int, k byte) (string, bool) {
+	if sel < 0 || sel >= len(s.Keys) {
+		return "", false
+	}
+	t, ok := s.Keys[sel][k]
+	return t, ok
 }
 
 // At is the target of 0-based screen line y, if any.
@@ -72,32 +87,71 @@ const hintFor = 8 * time.Second
 const link = " ↗"
 
 func linkWidth(target string) int {
-	if target == "" {
+	if target == "" || target == NoLink {
 		return 0
 	}
 	return ansi.StringWidth(link)
 }
 
-// drawRows draws rows w columns wide: a row with a target ends in ↗ and the
-// selected one starts with ›. idx is each line's target index, -1 for none;
-// hits are each line's buttons.
-func drawRows(rows []Row, sel, w int) (lines []string, idx []int, hits [][]Hit, targets []string) {
-	lines, idx, hits = make([]string, len(rows)), make([]int, len(rows)), make([][]Hit, len(rows))
+// frameRows is drawRows' output: the lines and, per target, what the
+// screen keeps.
+type frameRows struct {
+	lines   []string
+	idx     []int   // each line's target index, -1 for none
+	hits    [][]Hit // each line's buttons
+	targets []string
+	keys    []map[byte]string
+	ids     []string
+	sel     int
+}
+
+// drawRows draws rows w columns wide: a row with a target ends in ↗ (none
+// for NoLink) and the selected one starts with ›. The selection is ui.SelID's
+// row when set (none when it is gone), else ui.Sel.
+func drawRows(rows []Row, ui UI, w int) frameRows {
+	f := frameRows{lines: make([]string, len(rows)), idx: make([]int, len(rows)), hits: make([][]Hit, len(rows))}
+	for _, r := range rows {
+		if r.Target != "" {
+			f.ids = append(f.ids, cmp.Or(r.ID, r.Target))
+		}
+	}
+	f.sel = selIndex(f.ids, ui)
 	for i, r := range rows {
-		idx[i] = -1
-		lines[i], hits[i] = drawButtons(r.Text, r.Buttons)
+		f.idx[i] = -1
+		f.lines[i], f.hits[i] = drawButtons(r.Text, r.Buttons)
 		if r.Target == "" {
 			continue
 		}
-		idx[i] = len(targets)
-		targets = append(targets, r.Target)
-		lines[i] = clip(r.Text, max(w-linkWidth(r.Target), 1)) + st.link.Render(link)
-		if idx[i] == sel {
-			lines[i] = st.link.Render("›") + ansi.TruncateLeft(lines[i], 1, "")
+		f.idx[i] = len(f.targets)
+		f.targets, f.keys = append(f.targets, r.Target), append(f.keys, r.Keys)
+		f.lines[i] = clip(r.Text, max(w-linkWidth(r.Target), 1))
+		if r.Target != NoLink {
+			f.lines[i] += st.link.Render(link)
+		}
+		if f.idx[i] == f.sel {
+			f.lines[i] = st.link.Render("›") + ansi.TruncateLeft(f.lines[i], 1, "")
 		}
 	}
-	return lines, idx, hits, targets
+	return f
 }
+
+// selIndex places the selection: ui.SelID's row, the one nearest ui.Sel
+// when several share the ID (a todo is also the ✦ next row), -1 when it is
+// gone; ui.Sel without an ID.
+func selIndex(ids []string, ui UI) int {
+	if ui.SelID == "" {
+		return ui.Sel
+	}
+	sel := -1
+	for i, id := range ids {
+		if id == ui.SelID && (sel < 0 || abs(i-ui.Sel) < abs(sel-ui.Sel)) {
+			sel = i
+		}
+	}
+	return sel
+}
+
+func abs(n int) int { return max(n, -n) }
 
 // drawButtons puts buttons after text, a space apart, and says where each
 // one landed.
@@ -119,8 +173,9 @@ const (
 	evDown
 	evEnter
 	evClick
-	evKey  // any other printable key, for View.Keys
-	evQuit // Ctrl-C: raw mode turns it into a byte, not SIGINT
+	evKey   // any other printable key, for Row.Keys and View.Keys
+	evClear // a lone Esc: drop the selection
+	evQuit  // Ctrl-C: raw mode turns it into a byte, not SIGINT
 )
 
 // event is a key or a left click at 0-based screen column x, line y.
@@ -156,6 +211,8 @@ func parseEvents(b []byte) []event {
 				evs = append(evs, e)
 			}
 			b = b[max(n-1, 0):]
+		case len(b) == 1 && b[0] == 0x1b: // Esc on its own; a sequence comes in one read
+			evs = append(evs, event{kind: evClear})
 		case b[0] == 0x1b:
 			b = b[escLen(b)-1:]
 		}
@@ -241,9 +298,8 @@ func (s *session) draw(ctx context.Context, out io.Writer, v View, cfg Config, h
 		s.ui.Hint = ""
 	}
 	s.screen = Frame(ctx, v, cfg, home, now, w, h, s.ui)
-	if n := len(s.screen.Targets); s.ui.Sel >= n {
-		s.ui.Sel = n - 1
-	}
+	s.ui.Sel = min(s.screen.Sel, len(s.screen.Targets)-1)
+	s.ui.SelID = s.screen.id(s.ui.Sel)
 	// \r\n: the pane's terminal may be raw, with no newline translation.
 	fmt.Fprint(out, "\x1b[H\x1b[2J"+crlf(s.screen.Text))
 }
@@ -264,9 +320,13 @@ func (s *session) handle(ctx context.Context, e event) {
 			s.activate(ctx, t)
 		}
 	case evKey:
-		if t, ok := s.keys[e.key]; ok {
+		if t, ok := s.screen.RowKey(s.ui.Sel, e.key); ok {
+			s.activate(ctx, t)
+		} else if t, ok := s.keys[e.key]; ok {
 			s.activate(ctx, t)
 		}
+	case evClear:
+		s.ui.Sel = -1
 	case evClick:
 		if t, ok := s.screen.Button(e.x, e.y); ok {
 			s.activate(ctx, t)
@@ -278,6 +338,15 @@ func (s *session) handle(ctx context.Context, e event) {
 	if n == 0 {
 		s.ui.Sel = -1
 	}
+	s.ui.SelID = s.screen.id(s.ui.Sel)
+}
+
+// id is target i's row ID, "" for none.
+func (s Screen) id(i int) string {
+	if i < 0 || i >= len(s.IDs) {
+		return ""
+	}
+	return s.IDs[i]
 }
 
 // activate runs target off the draw loop; one at a time.

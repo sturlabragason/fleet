@@ -33,6 +33,11 @@ func panelAct(f *fleet.Fleet) sidepane.Activate {
 		if op, ok := strings.CutPrefix(target, sidepane.PomodoroTarget); ok {
 			return pomodoroOp(ctx, f, op) // the timer's own buttons, never a panel's target
 		}
+		if strings.HasPrefix(target, sidepane.TodoTarget) {
+			msg, err := todoAct(ctx, f, target) // the todos' own keys (ADR-295), never a panel's target
+			logx.For("sidepane").Info("todo key", "target", target, "err", err)
+			return msg, err
+		}
 		t, err := panels.ParseTarget(target)
 		if err != nil {
 			return "", err

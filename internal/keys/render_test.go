@@ -24,7 +24,7 @@ func TestHelpSectionsAndRows(t *testing.T) {
 			heads = append(heads, l)
 		}
 	}
-	want := "Essentials,Panes,Wall,Admiral,Overview,Waits list (w),Help"
+	want := "Essentials,Panes,Wall,Admiral,Overview,Waits list (w),Panels side pane,Help"
 	if got := strings.Join(heads, ","); got != want {
 		t.Errorf("sections %s, want %s", got, want)
 	}
