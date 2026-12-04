@@ -8,44 +8,21 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
-	"github.com/sturlabragason/fleet/internal/companion"
+	"github.com/sturlabragason/fleet/internal/taskw"
 )
 
-// TaskSpec declares the task CLI companion binary used to read +burn tasks.
-var TaskSpec = companion.Register(companion.Spec{
-	Name:    "task",
-	Bins:    []string{"task"},
-	Env:     []string{"FLEET_TASK"},
-	Feature: "read +burn tasks for fleet burn",
-	Hint:    "install the task CLI or set FLEET_TASK",
-})
-
-// ReadTasks queries the task companion for pending items matching +tag and
-// returns them sorted by urgency descending.
+// ReadTasks exports the pending items tagged +tag and returns them sorted
+// by urgency descending.
 func ReadTasks(ctx context.Context, tag string) ([]Task, error) {
-	tool, err := companion.Find(TaskSpec)
-	if err != nil {
-		return nil, fmt.Errorf("find task companion: %w", err)
-	}
-
 	tag = strings.TrimPrefix(strings.TrimSpace(tag), "+")
 	if tag == "" {
 		tag = "burn"
 	}
-
-	out, err := tool.Run(ctx, companion.Opts{Timeout: 15 * time.Second},
-		"rc.confirmation=off",
-		"rc.verbose=nothing",
-		"+"+tag,
-		"status:pending",
-		"export",
-	)
+	out, err := taskw.Export(ctx, "+"+tag, "status:pending")
 	if err != nil {
-		return nil, fmt.Errorf("export tasks: %w", err)
+		return nil, fmt.Errorf("read +%s tasks: %w", tag, err)
 	}
-
 	return ParseTasksJSON(out)
 }
 

@@ -17,8 +17,8 @@ import (
 )
 
 // PanelsView is the view that draws the panels agents publish with
-// fleet_sidepane (ADR-281), under the pomodoro when one runs (ADR-286); a
-// put or a pomodoro start opens it.
+// fleet_sidepane (ADR-281), under the pomodoro (ADR-286) and the live
+// task todos (ADR-289); a put or a pomodoro start opens it.
 const PanelsView = "panels"
 
 var panelsView = View{Name: PanelsView, Title: "Agent panels", Line: "the panels agents publish with fleet_sidepane",
@@ -35,12 +35,13 @@ func Ensure(t *tmux.Client, w *wall.Wall, session, exe, name string) (msg string
 	return msg, err == nil, err
 }
 
-func panelsRows(_ context.Context, r Req) ([]Row, error) {
+func panelsRows(ctx context.Context, r Req) ([]Row, error) {
 	ps, err := panels.List(r.Home)
 	if err != nil {
 		return nil, err
 	}
-	return append(pomodoroBlock(r.Home, r.Now, r.Width), panelRows(Live(ps, board.NewStore(r.Home).Load().Agents), r.Now, r.Width)...), nil
+	rows := append(pomodoroBlock(r.Home, r.Now, r.Width), todosBlock(ctx, r.Now, r.Width)...)
+	return append(rows, panelRows(Live(ps, board.NewStore(r.Home).Load().Agents), r.Now, r.Width)...), nil
 }
 
 // Live drops the unpinned panels of agents no longer on the board, which

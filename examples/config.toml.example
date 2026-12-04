@@ -264,6 +264,8 @@ mode_args = { autopilot = "--allow-all --autopilot", plan = "--plan" }
 # [sidepanes.board]
 # every = "10s"          # refresh interval
 # filter = "..."         # filter words, only for a view that takes them
+# [sidepanes.panels]
+# todos = "-fleet or fleet_kind:ask"  # task filter of the live todos (ADR-289); "off" hides them
 
 # Confirmations (ADR-221, ADR-222). close = false lets the admiral run
 # fleet_close and fleet_team close without asking you (no dialog, no
