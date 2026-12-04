@@ -1,0 +1,6 @@
+[
+{"id":99,"description":"Update progress on 2.2","due":"20261126T230000Z","entry":"20261123T131120Z","modified":"20261202T102301Z","project":"acme","status":"pending","uuid":"bf09c089-66ed-444c-933f-2aeed7f484be","annotations":[{"entry":"20261202T102301Z","description":"note"}],"tags":["me","tr"],"urgency":14.0477},
+{"id":12,"description":"Follow up on open questions","entry":"20261202T102301Z","modified":"20261202T102301Z","project":"acme","status":"pending","uuid":"0b5e0c9a-1111-4c2e-9d55-1a2b3c4d5e6f","tags":["tr"],"urgency":3.1},
+{"id":7,"description":"Send the weekly note","due":"20261202T150000Z","entry":"20261201T090000Z","modified":"20261201T090000Z","project":"acme","status":"pending","uuid":"2c6f1d0b-2222-4c2e-9d55-1a2b3c4d5e6f","tags":["tr"],"urgency":9.5},
+{"id":3,"description":"Renew the domain","due":"20261210T120000Z","entry":"20261120T090000Z","modified":"20261120T090000Z","status":"pending","uuid":"3d7a2e1c-3333-4c2e-9d55-1a2b3c4d5e6f","tags":["tr"],"urgency":2}
+]

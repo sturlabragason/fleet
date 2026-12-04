@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "agents": {
+    "deck-edit": {"name": "deck-edit", "profile": "copilot", "dir": "@REPO@.wt/deck-edit", "goal": "Edit the quarterly deck", "status": "parked", "status_since": "2026-11-14T10:00:00Z", "last_change": "2026-11-14T10:00:00Z", "created": "2026-11-13T08:00:00Z", "pane_id": "", "patterns": "", "last_line": "", "hash": 0,
+      "worktree": {"path": "@REPO@.wt/deck-edit", "branch": "fleet/deck-edit", "repo": "@REPO@"}},
+    "api-fix": {"name": "api-fix", "profile": "claude", "dir": "@REPO@.wt/api-fix", "status": "working", "status_since": "2026-11-14T15:00:00Z", "last_change": "2026-11-14T15:30:00Z", "created": "2026-11-14T14:00:00Z", "pane_id": "%1", "patterns": "", "last_line": "", "hash": 0,
+      "card": {"goal": "Fix the API timeout"},
+      "worktree": {"path": "@REPO@.wt/api-fix", "branch": "fleet/api-fix", "repo": "@REPO@"}}
+  }
+}

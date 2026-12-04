@@ -1,0 +1,6 @@
+{
+  "docs-pass": {"at": "2026-11-13T12:00:00Z", "agent": {"name": "docs-pass", "profile": "copilot", "dir": "@REPO@.wt/docs-pass", "goal": "Rewrite the install docs\nwith care", "session_id": "sess-docs", "status": "idle", "created": "2026-11-12T08:00:00Z",
+    "worktree": {"path": "@REPO@.wt/docs-pass", "branch": "fleet/docs-pass", "repo": "@REPO@"}}},
+  "branch-left": {"at": "2026-11-12T09:30:00Z", "agent": {"name": "branch-left", "profile": "copilot", "dir": "@REPO@.wt/branch-left", "goal": "Build the export button", "status": "idle", "created": "2026-11-12T07:00:00Z",
+    "worktree": {"path": "@REPO@.wt/branch-left", "branch": "fleet/branch-left", "repo": "@REPO@"}}}
+}

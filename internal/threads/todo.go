@@ -1,0 +1,233 @@
+package threads
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/sturlabragason/fleet/internal/companion"
+	"github.com/sturlabragason/fleet/internal/taskw"
+	"github.com/sturlabragason/fleet/internal/todo"
+)
+
+// todoStore keeps the admiral's open items and agent queues (ADR-164) as
+// the task CLI tasks beside the threads: +fleet, fleet_admiral or
+// fleet_queue, fleet_kind and ctx, which Linked and the cards read.
+type todoStore struct {
+	c   *taskw.Client
+	cfg Config
+}
+
+// OpenTodo is fleet.Extension.Todo. A missing, old or switched-off task is
+// todo.ErrNone; in a test binary it is off unless FLEET_TASK is set, so no
+// test writes the user's own list.
+func OpenTodo() (todo.Store, error) {
+	if testing.Testing() && strings.TrimSpace(os.Getenv("FLEET_TASK")) == "" {
+		return nil, todo.ErrNone
+	}
+	c, err := taskw.Open()
+	if err != nil {
+		if ce := (*companion.Error)(nil); errors.As(err, &ce) {
+			return nil, fmt.Errorf("%w: %w", todo.ErrNone, err)
+		}
+		return nil, err
+	}
+	return &todoStore{c: c, cfg: load()}, nil
+}
+
+func item(t taskw.Task) todo.Item {
+	e, _ := time.Parse("20060102T150405Z", t.Entry)
+	it := todo.Item{UUID: t.UUID, Description: t.Description, Entry: e, Ctx: t.Ctx, Admiral: t.Admiral, Queue: t.Queue, Kind: t.Kind}
+	for _, a := range t.Annotations {
+		if c, ok := contributor(a.Description); ok {
+			it.Sessions = todo.Contribute(it.Sessions, c)
+		}
+	}
+	return it
+}
+
+// A contributing session (public ADR-184) is the annotation
+// "session: <name> <profile> <id>", "-" for a profile or id fleet does not
+// know, so `task <id> info` shows what `fleet adopt <id>` resumes.
+const sessionNote = "session:"
+
+func contributor(note string) (todo.Contributor, bool) {
+	v, ok := strings.CutPrefix(note, sessionNote)
+	f := strings.Fields(v)
+	if !ok || len(f) != 3 {
+		return todo.Contributor{}, false
+	}
+	dash := func(s string) string { return strings.TrimPrefix(s, "-") }
+	return todo.Contributor{Name: f[0], Profile: dash(f[1]), Session: dash(f[2])}, true
+}
+
+func sessionLine(c todo.Contributor) string {
+	or := func(s string) string {
+		if s = strings.Join(strings.Fields(s), "_"); s == "" {
+			return "-"
+		}
+		return s
+	}
+	return strings.Join([]string{sessionNote, or(c.Name), or(c.Profile), or(c.Session)}, " ")
+}
+
+// contribute annotates the task with each of cs it does not have yet;
+// have are the sessions it has.
+func (s *todoStore) contribute(ctx context.Context, uuid string, have, cs []todo.Contributor) error {
+	for _, c := range cs {
+		next := todo.Contribute(have, c)
+		if slices.Equal(next, have) {
+			continue
+		}
+		if err := s.c.Annotate(ctx, uuid, sessionLine(c)); err != nil {
+			return fmt.Errorf("task: note session %s on %.8s: %w", c.Name, uuid, err)
+		}
+		have = next
+	}
+	return nil
+}
+
+func (s *todoStore) export(ctx context.Context, filter ...string) ([]todo.Item, error) {
+	ts, err := s.c.Export(ctx, append([]string{"+fleet", "status:pending"}, filter...)...)
+	if err != nil {
+		return nil, err
+	}
+	is := make([]todo.Item, 0, len(ts))
+	for _, t := range ts {
+		is = append(is, item(t))
+	}
+	slices.SortStableFunc(is, func(a, b todo.Item) int { return a.Entry.Compare(b.Entry) })
+	return is, nil
+}
+
+// Add files it. An admiral item goes in project fleet.<admiral>; a queue
+// item in its agent's session project, and a tweak becomes a dependency of
+// the session, so the task CLI shows the session blocked until it is done.
+func (s *todoStore) Add(ctx context.Context, it todo.Item) (todo.Item, error) {
+	it.Description = todo.OneLine(it.Description)
+	if (it.Admiral == "") == (it.Queue == "") {
+		return it, errors.New("task: an item is the admiral's or one agent's queue")
+	}
+	var sess *taskw.Task
+	project := treeProject(it.Admiral)
+	if it.Queue != "" {
+		var err error
+		if sess, err = s.session(ctx, it.Queue); err != nil {
+			return it, err
+		}
+		project = ""
+		if sess != nil {
+			project = sess.Project
+		}
+	}
+	attrs := []string{"+fleet"}
+	for _, kv := range [][2]string{{"fleet_admiral", it.Admiral}, {"fleet_queue", it.Queue}, {"fleet_kind", it.Kind}, {"ctx", it.Ctx}, {"project", project}} {
+		if kv[1] != "" {
+			attrs = append(attrs, kv[0]+":"+kv[1])
+		}
+	}
+	u, err := s.c.Add(ctx, it.Description, attrs...)
+	if err != nil {
+		return it, err
+	}
+	it.UUID, it.Entry = u, time.Now()
+	if err := s.contribute(ctx, u, nil, it.Sessions); err != nil {
+		return it, err
+	}
+	if sess != nil && todo.Tweak(it.Kind) {
+		if err := s.c.Modify(ctx, sess.UUID, "depends:"+u); err != nil {
+			return it, fmt.Errorf("task: session depends on %s: %w", it.ID(), err)
+		}
+	}
+	return it, nil
+}
+
+func (s *todoStore) Admiral(ctx context.Context, name string) ([]todo.Item, error) {
+	return s.export(ctx, "fleet_admiral.is:"+name)
+}
+
+func (s *todoStore) Queue(ctx context.Context, agent string) ([]todo.Item, error) {
+	return s.export(ctx, "fleet_queue.is:"+agent)
+}
+
+func (s *todoStore) Queues(ctx context.Context) (map[string]int, error) {
+	is, err := s.export(ctx, "fleet_queue.any:")
+	if err != nil {
+		return nil, err
+	}
+	n := map[string]int{}
+	for _, i := range is {
+		n[i.Queue]++
+	}
+	return n, nil
+}
+
+// Done completes the one pending fleet item whose uuid starts with ref
+// (8 characters or more), noting by among its sessions first.
+func (s *todoStore) Done(ctx context.Context, ref string, by ...todo.Contributor) (todo.Item, error) {
+	ref = strings.ToLower(strings.TrimSpace(ref))
+	if len(ref) < 8 {
+		return todo.Item{}, fmt.Errorf("task: %q is not a task id (the 8 characters in [ ])", ref)
+	}
+	is, err := s.export(ctx, "(", "fleet_admiral.any:", "or", "fleet_queue.any:", ")")
+	if err != nil {
+		return todo.Item{}, err
+	}
+	var hit []todo.Item
+	for _, i := range is {
+		if strings.HasPrefix(i.UUID, ref) {
+			hit = append(hit, i)
+		}
+	}
+	if len(hit) != 1 {
+		return todo.Item{}, fmt.Errorf("task: %d open fleet items match %q", len(hit), ref)
+	}
+	it := hit[0]
+	if err := s.contribute(ctx, it.UUID, it.Sessions, by); err != nil {
+		return it, err
+	}
+	for _, c := range by {
+		it.Sessions = todo.Contribute(it.Sessions, c)
+	}
+	return it, s.c.Done(ctx, it.UUID)
+}
+
+// Hand moves the agent's queue to the leader's session (its project, and
+// its dependencies for tweaks), or with no leader to the admiral as
+// followups in fleet.<admiral>.
+func (s *todoStore) Hand(ctx context.Context, agent, leader, admiral string) (int, error) {
+	mods := []string{"fleet_queue:", "fleet_admiral:" + admiral, "fleet_kind:" + todo.Followup, "project:" + treeProject(admiral)}
+	var lead *taskw.Task
+	if leader != "" {
+		var err error
+		if lead, err = s.session(ctx, leader); err != nil {
+			return 0, err
+		}
+		mods = []string{"fleet_queue:" + leader}
+		if lead != nil {
+			mods = append(mods, "project:"+lead.Project)
+		}
+	}
+	is, err := s.Queue(ctx, agent)
+	if err != nil {
+		return 0, err
+	}
+	for n, i := range is {
+		if err := s.c.Modify(ctx, i.UUID, mods...); err != nil {
+			return n, err
+		}
+		if lead != nil && todo.Tweak(i.Kind) {
+			if err := s.c.Modify(ctx, lead.UUID, "depends:"+i.UUID); err != nil {
+				return n, err
+			}
+		}
+	}
+	return len(is), nil
+}
+
+func (s *todoStore) Context(dir string) string { return s.cfg.ctxFor(dir) }
