@@ -37,7 +37,7 @@ func TestRegisterRefusesABoundKey(t *testing.T) {
 		{"one of a slash run", Binding{Group: Overview, Key: "9"}, true},
 		{"modifier run", Binding{Group: Wall, Key: "Alt-4"}, true},
 		{"chord is not its last key", Binding{Group: Wall, Key: "Alt-3"}, false},
-		{"free key", Binding{Group: Overview, Key: "t"}, false},
+		{"free key", Binding{Group: Overview, Key: "j"}, false},
 		{"same key, other group", Binding{Group: Panes, Key: "T"}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

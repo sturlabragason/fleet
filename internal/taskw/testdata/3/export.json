@@ -1,0 +1,3 @@
+[
+{"id":1,"description":"new title with +plus and \"quotes\"","entry":"20261114T151028Z","fleet_agent":"ext-x","fleet_thread":"ext-lead","modified":"20261114T151028Z","project":"fleet.ext","start":"20261114T151028Z","status":"pending","uuid":"d18350f7-3ff5-4ea9-b86f-be32f3230b29","annotations":[{"entry":"20261114T151028Z","description":"next: write the adapter +x"}],"tags":["fleet"],"urgency":6.6}
+]

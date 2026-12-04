@@ -1,11 +1,14 @@
 package main
 
 import (
+	"context"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/playbook"
+	"github.com/sturlabragason/fleet/internal/threads"
 )
 
 // TestMain keeps spawns hermetic: the playbook's repo-layer walk stops at the
@@ -21,5 +24,10 @@ func TestMain(m *testing.M) {
 	playbook.Ceiling = os.TempDir()
 	fleet.WakeSettle = 0 // wakes typed at once in tests (ADR-93)
 	fleet.NoTips = true  // the watcher tests compare wake lines exactly (ADR-259)
+	// The day section's threads line would run the user's cass and task CLI (ADR-280).
+	cliThrSnapshot = func(context.Context, string, time.Time) (threads.View, error) { return threads.View{}, nil }
+	// The watcher's threads tidy runs them too; point both at nothing.
+	os.Setenv("FLEET_TASK", "/nonexistent/task")
+	os.Setenv("FLEET_CASS", "/nonexistent/cass")
 	os.Exit(fleet.Hermetic(m))
 }

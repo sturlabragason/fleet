@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="snapshot" content="{{.Stamp}}">
+<meta name="robots" content="noindex">
+<title>Threads</title>
+<style>
+:root{color-scheme:light;--bg:#fff;--surface-2:#f4f4f4;--text:#161616;--muted:#525252;--line:#e0e0e0;--ink:#161616;--accent:#0033cc;--accent-soft:#d0dbff;--warn:#8a5300;--bad:#c40000;--ok:#1d6b34;
+--font:"IBM Plex Sans",Arial,"Helvetica Neue",system-ui,sans-serif;--mono:"IBM Plex Mono",Consolas,ui-monospace,monospace}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:400 16px/1.5 var(--font);-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 18rem;gap:2.5rem;max-width:76rem;margin:0 auto;padding:clamp(1.25rem,4vw,3rem) clamp(1rem,4vw,2.5rem) 6rem}
+h1{font-size:clamp(2rem,1.4rem + 2vw,3rem);font-weight:300;letter-spacing:-.015em;line-height:1.05;margin:0 0 .75rem}
+.lede{font-size:1.2rem;margin:0 0 .25rem;max-width:60ch}
+.meta,.muted{color:var(--muted);font-size:.8125rem}
+.bar{display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;margin:1.25rem 0 .5rem}
+#q{font:inherit;font-size:.9375rem;padding:.4rem .6rem;border:1px solid var(--line);min-width:14rem;background:var(--bg);color:var(--text)}
+.chips{display:flex;gap:.4rem;overflow-x:auto;padding-bottom:.25rem;margin-bottom:.5rem}
+.chip{font:inherit;font-size:.8125rem;border:1px solid var(--line);background:var(--bg);padding:.2rem .55rem;cursor:pointer;white-space:nowrap;color:var(--text)}
+.chip[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}
+.chip .n,.age,.num{font-family:var(--mono);font-size:.8125rem}
+section{margin-top:2.5rem}
+h2{display:flex;justify-content:space-between;align-items:baseline;font-size:1.5rem;font-weight:300;margin:0 0 .5rem;padding-top:.75rem;border-top:1px solid var(--ink)}
+h2 .k{font-family:var(--mono);font-size:.75rem;color:var(--muted);font-weight:400}
+details.fold>summary{cursor:pointer;list-style:none}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary h2::after{content:"show";font-size:.8125rem;color:var(--accent);font-weight:400}
+details.fold[open]>summary h2::after{content:"hide"}
+h3{font-size:.9375rem;font-weight:500;margin:1.25rem 0 .25rem;display:flex;gap:.75rem;align-items:baseline}
+.note{font-size:.9375rem;color:var(--warn);margin:.25rem 0 .75rem}
+.e{display:grid;grid-template-columns:1.1rem minmax(0,1fr) auto;gap:.15rem .6rem;padding:.7rem .25rem;border-bottom:1px solid var(--line)}
+.e.cur{background:var(--surface-2)}
+.e .mk{width:.6rem;height:.6rem;margin-top:.5rem;background:var(--muted)}
+#s-waiting .mk{background:var(--warn)}#s-running .mk{background:var(--accent)}#s-quiet .mk,#s-helper .mk{background:var(--line)}
+.e .t{font-weight:500;overflow-wrap:anywhere}
+.e.full .t{font-size:1.2rem;font-weight:400}
+.e .ask{grid-column:2/4;font-size:.9375rem}
+.e.full .ask{font-size:1rem}
+.e .stp,.e .m{grid-column:2/4;color:var(--muted);font-size:.8125rem;overflow-wrap:anywhere}
+.e .lk{grid-column:2/4;display:flex;flex-wrap:wrap;gap:.25rem .9rem;font-size:.875rem}
+.e .acts{grid-column:2/4;display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.35rem;align-items:center}
+.e details{grid-column:2/4;font-size:.8125rem}
+.e details summary{cursor:pointer;color:var(--muted)}
+.e details ol{margin:.35rem 0;padding-left:1.1rem}
+.e code{font-family:var(--mono);font-size:.8125rem;background:var(--surface-2);padding:0 .25rem}
+.flag{font-size:.75rem;border:1px solid var(--warn);color:var(--warn);padding:0 .3rem;margin-left:.4rem;font-weight:400}
+.flag.letgo{border-color:var(--bad);color:var(--bad)}
+button.a{font:inherit;font-size:.8125rem;padding:.25rem .65rem;border:1px solid var(--line);background:var(--bg);color:var(--text);cursor:pointer;min-height:2rem}
+button.a:hover{border-color:var(--ink)}
+button.a[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.a .kb{font-family:var(--mono);color:var(--muted);margin-left:.3rem}
+button.a[aria-pressed=true] .kb{color:var(--line)}
+.e.pend{opacity:.55}.e.pend.letgo .t{text-decoration:line-through}
+.e.sent{display:none}
+.e input[type=checkbox]{margin:0 .25rem 0 0}
+aside{position:sticky;top:1rem;align-self:start;border-top:1px solid var(--ink);padding-top:.75rem}
+aside h2{font-size:1.1rem;border:0;padding:0;margin:0 0 .5rem}
+#tray ul{list-style:none;margin:0 0 .75rem;padding:0;font-size:.875rem;max-height:40vh;overflow:auto}
+#tray li{display:flex;justify-content:space-between;gap:.5rem;padding:.2rem 0;border-bottom:1px solid var(--line)}
+#tray li button{font:inherit;font-size:.75rem;border:0;background:none;color:var(--accent);cursor:pointer}
+#why{width:100%;font:inherit;font-size:.875rem;padding:.4rem;border:1px solid var(--line);margin-bottom:.5rem}
+#send,#copy{font:inherit;width:100%;padding:.55rem;cursor:pointer;border:1px solid var(--ink);background:var(--ink);color:var(--bg);margin-bottom:.4rem}
+#send:disabled{opacity:.4;cursor:default}
+#copy{background:var(--bg);color:var(--text)}
+#status{font-size:.8125rem;color:var(--muted)}#status.ok{color:var(--ok)}
+.keys{font-size:.75rem;color:var(--muted);margin-top:1rem;line-height:1.7}
+.keys kbd{font-family:var(--mono);border:1px solid var(--line);padding:0 .25rem}
+@media (max-width:52rem){
+ .wrap{grid-template-columns:minmax(0,1fr)}
+ aside{position:fixed;left:0;right:0;bottom:0;top:auto;background:var(--bg);padding:.6rem 1rem;border-top:1px solid var(--ink);z-index:2}
+ aside.idle{display:none}
+ #tray ul{max-height:22vh}
+ .keys{display:none}
+ button.a{min-height:44px;min-width:44px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<main>
+<h1>Threads</h1>
+<p class="lede">{{.Lede}}</p>
+<p class="meta">Snapshot {{.Snapshot}}, not live. {{.Week}}</p>
+<div class="bar"><input id="q" type="search" placeholder="Filter  /" aria-label="Filter threads"></div>
+<div class="chips" role="group" aria-label="Projects">{{range .Chips}}<button type="button" class="chip" data-area="{{.Area}}" aria-pressed="false">{{.Area}} <span class="n">{{.N}}</span></button>{{end}}</div>
+{{range .Sections}}
+<section id="s-{{.Key}}" data-n="{{.N}}">
+{{if .Fold}}<details class="fold"><summary>{{end}}
+<h2><span>{{.Name}} <span class="num">{{.Count}}</span></span>{{if not .Fold}}<span class="k">{{.N}}</span>{{end}}</h2>
+{{if .Fold}}</summary>{{end}}
+{{if not .Count}}<p class="muted">{{.Empty}}</p>{{end}}
+{{range .Groups}}
+{{if .Area}}<h3>{{.Area}} <span class="num muted">{{len .Entries}}</span> <button type="button" class="a markall" data-area="{{.Area}}">Mark all to let go</button></h3>{{end}}
+{{range .Entries}}
+<article class="e{{if .Full}} full{{end}}" id="t-{{.ID}}" data-id="{{.ID}}" data-area="{{.Area}}" data-text="{{.Text}}" data-title="{{.Title}}" tabindex="-1">
+<span class="mk" aria-hidden="true"></span>
+<span class="t">{{if .Mark}}<input type="checkbox" class="x" aria-label="Mark to let go">{{end}}{{.Title}}{{range .Flags}}<span class="flag">{{.}}</span>{{end}}<span class="flag letgo" hidden>will let go</span></span>
+<span class="age" title="since last touched">{{.Age}}</span>
+{{if .Ask}}<span class="ask">{{.Ask}}</span>{{end}}
+{{if .Stopped}}<span class="stp">stopped: {{.Stopped}}</span>{{end}}
+<span class="m">{{.Meta}}</span>
+{{if .Links}}<span class="lk">{{range .Links}}<a href="{{.URL}}" target="_blank" rel="noopener">{{.Label}} ↗</a>{{end}}</span>{{end}}
+{{if .Acts}}<span class="acts">{{range .Acts}}{{if eq . "pause"}}<button type="button" class="a" data-act="pause" aria-pressed="false">Pause<span class="kb">p</span></button>{{else if eq . "letgo"}}<button type="button" class="a" data-act="letgo" aria-pressed="false">Let go<span class="kb">l</span></button>{{else}}<button type="button" class="a" data-act="resume" aria-pressed="false">Resume<span class="kb">r</span></button>{{end}}{{end}}</span>{{end}}
+{{if or .Reports .Resume}}<details><summary>Reports and resume</summary>{{if .Reports}}<ol>{{range .Reports}}<li><span class="num">{{.Age}}</span> {{.State}}: {{.Head}}</li>{{end}}</ol>{{end}}{{if .Resume}}<p>Resume: <code>{{.Resume}}</code></p>{{end}}</details>{{end}}
+</article>
+{{end}}
+{{end}}
+{{if .Fold}}</details>{{end}}
+</section>
+{{end}}
+</main>
+<aside id="tray" class="idle" aria-label="Your changes">
+<h2>Your changes <span class="num" id="cnt">0</span></h2>
+<ul id="list"></ul>
+<input id="why" type="text" maxlength="{{.WhyMax}}" placeholder="Reason for letting go (optional)" aria-label="Reason for letting go">
+<button type="submit" form="sendf" id="send" disabled>Send to fleet</button>
+<button type="button" id="copy" hidden>Copy answer</button>
+<p id="status" role="status">Nothing changes until you press Send. fleet applies it within 30 s and republishes this page.</p>
+<p class="keys"><kbd>j</kbd>/<kbd>k</kbd> move · <kbd>Enter</kbd> reports · <kbd>o</kbd> open link · <kbd>1</kbd>–<kbd>4</kbd> section · <kbd>/</kbd> filter · <kbd>p</kbd> pause · <kbd>l</kbd> let go · <kbd>r</kbd> resume · <kbd>x</kbd> mark · <kbd>L</kbd> reason · <kbd>u</kbd> undo · <kbd>Ctrl-Enter</kbd> send</p>
+</aside>
+</div>
+<form id="sendf" method="post" data-decision="{{.Decision}}" data-max="{{.FieldMax}}"><input type="hidden" name="token" value="__ARTIFACT_SEND_TOKEN__"></form>
+<script>
+(() => {
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const sendf = $('#sendf'), send = $('#send'), copyb = $('#copy'), status = $('#status');
+  const tray = $('#tray'), list = $('#list'), why = $('#why'), q = $('#q');
+  const MAX = Number(sendf.dataset.max), names = { pause: 'Pause', letgo: 'Let go', resume: 'Resume' };
+  const pend = new Map(); // id -> act
+  let cur = null;
+  const ent = id => document.getElementById('t-' + id);
+  const visible = () => $$('article.e').filter(e => e.offsetParent !== null);
+
+  function setAct(id, act) {
+    const e = ent(id);
+    if (!e || !e.querySelector(`[data-act="${act}"]`)) return;
+    if (pend.get(id) === act) pend.delete(id); else pend.set(id, act);
+    draw();
+  }
+  function draw() {
+    list.textContent = '';
+    for (const e of $$('article.e')) {
+      const a = pend.get(e.dataset.id);
+      e.classList.toggle('pend', !!a);
+      e.classList.toggle('letgo', a === 'letgo');
+      e.querySelector('.flag.letgo').hidden = a !== 'letgo';
+      e.querySelectorAll('[data-act]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.act === a)));
+      const x = e.querySelector('input.x');
+      if (x) x.checked = a === 'letgo';
+    }
+    for (const [id, a] of pend) {
+      const li = document.createElement('li'), s = document.createElement('span'), u = document.createElement('button');
+      s.textContent = names[a] + ': ' + ent(id).dataset.title;
+      u.type = 'button'; u.textContent = 'undo'; u.onclick = () => { pend.delete(id); draw(); };
+      li.append(s, u); list.append(li);
+    }
+    $('#cnt').textContent = pend.size;
+    tray.classList.toggle('idle', pend.size === 0);
+    if (!sent) {
+      send.disabled = pend.size === 0;
+      send.textContent = pend.size ? `Send ${pend.size} change${pend.size > 1 ? 's' : ''} to fleet` : 'Send to fleet';
+    }
+  }
+  // fields packs the pending ids into the page's fields; null when they do not fit.
+  function fields() {
+    const out = { pause: [], resume: [], letgo: [], letgo2: [], letgo3: [], letgo4: [] };
+    for (const [id, a] of pend) {
+      const keys = a === 'letgo' ? ['letgo', 'letgo2', 'letgo3', 'letgo4'] : [a];
+      const k = keys.find(k => [...out[k], id].join(' ').length <= MAX);
+      if (!k) return null;
+      out[k].push(id);
+    }
+    const f = Object.entries(out).filter(([, v]) => v.length).map(([k, v]) => [k, v.join(' ')]);
+    if (why.value.trim()) f.push(['why', why.value.trim()]);
+    return f;
+  }
+  const line = f => 'threads: ' + f.map(([k, v]) => k + ' "' + v.replace(/"/g, "'") + '"').join(', ');
+
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button[data-act]');
+    if (b) { const a = b.closest('article'); cur = a; setAct(a.dataset.id, b.dataset.act); return; }
+    const x = e.target.closest('input.x');
+    if (x) { const id = x.closest('article').dataset.id; if (x.checked !== (pend.get(id) === 'letgo')) setAct(id, 'letgo'); return; }
+    const m = e.target.closest('button.markall');
+    if (m) { markArea(m); return; }
+    const c = e.target.closest('.chip');
+    if (c) { c.setAttribute('aria-pressed', String(c.getAttribute('aria-pressed') !== 'true')); filter(); }
+  });
+  function markArea(m) {
+    let n = m.closest('h3').nextElementSibling;
+    for (; n && n.tagName === 'ARTICLE'; n = n.nextElementSibling)
+      if (n.offsetParent !== null && pend.get(n.dataset.id) !== 'letgo') pend.set(n.dataset.id, 'letgo');
+    draw();
+  }
+  function filter() {
+    const t = q.value.trim().toLowerCase(), on = $$('.chip[aria-pressed=true]').map(c => c.dataset.area);
+    for (const e of $$('article.e'))
+      e.hidden = (t && !e.dataset.text.includes(t)) || (on.length && !on.includes(e.dataset.area));
+  }
+  q.addEventListener('input', filter);
+  function move(d) {
+    const v = visible();
+    if (!v.length) return;
+    let i = v.indexOf(cur);
+    i = i < 0 ? 0 : Math.max(0, Math.min(v.length - 1, i + d));
+    focusOn(v[i]);
+  }
+  function focusOn(e) {
+    if (cur) cur.classList.remove('cur');
+    cur = e; e.classList.add('cur'); e.focus({ preventScroll: true });
+    e.scrollIntoView({ block: 'nearest' });
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (!send.disabled) sendf.requestSubmit(); return; }
+    const typing = /INPUT|TEXTAREA/.test(document.activeElement.tagName) && document.activeElement.type !== 'checkbox';
+    if (typing) { if (e.key === 'Escape') document.activeElement.blur(); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key, id = cur && cur.dataset.id;
+    const acts = { p: 'pause', l: 'letgo', r: 'resume', x: 'letgo' };
+    if (k === 'j' || k === 'ArrowDown') move(1);
+    else if (k === 'k' || k === 'ArrowUp') move(-1);
+    else if (k === '/') q.focus();
+    else if (k === 'L') why.focus();
+    else if (/^[1-4]$/.test(k)) { const s = $(`section[data-n="${k}"]`); const a = s && s.querySelector('article.e:not([hidden])'); if (a) focusOn(a); else if (s) s.scrollIntoView(); }
+    else if (k === 'Enter' && cur) { const d = cur.querySelector('details'); if (d) d.open = !d.open; }
+    else if (k === 'o' && cur) { const a = cur.querySelector('.lk a'); if (a) window.open(a.href, '_blank', 'noopener'); }
+    else if (k === 'u' && id) { pend.delete(id); draw(); }
+    else if (acts[k] && id) { if (k !== 'x' || cur.querySelector('input.x')) setAct(id, acts[k]); }
+    else return;
+    e.preventDefault();
+  });
+
+  // Send: the artifact host's decision-page Send (a form POST with the token it put in this
+  // page, once per version); fleet takes the answer on its threads poll. Offline, signed out
+  // or a local file: copy the answer instead.
+  const page = location.pathname.split('/')[1], key = 'threads-sent:' + location.pathname;
+  const minted = sendf.elements.token.value !== '__ARTIFACT_SEND_' + 'TOKEN__';
+  let reachable = false, sent = false;
+  if (/^https?:$/.test(location.protocol) && page && minted) {
+    sendf.action = '/_answer/' + page;
+    fetch(location.pathname, { method: 'HEAD', cache: 'no-store', redirect: 'error' }).then(r => { reachable = r.ok; }, () => {});
+  }
+  const say = (t, ok) => { status.textContent = t; status.className = ok ? 'ok' : ''; };
+  async function fallback(t, f) {
+    copyb.hidden = false;
+    const l = line(f);
+    copyb.onclick = () => navigator.clipboard.writeText(l).catch(() => {});
+    try { await navigator.clipboard.writeText(l); } catch {}
+    say(t + ' The answer is copied: paste it to the admiral.');
+  }
+  sendf.addEventListener('submit', e => {
+    const f = fields();
+    if (!f) { e.preventDefault(); return say('Too many changes for one Send: send some, then the rest after the page refreshes.'); }
+    if (!reachable || !navigator.onLine) { e.preventDefault(); return fallback('Could not reach the server (offline, signed out or a local file).', f); }
+    sendf.querySelectorAll('input:not([name=token])').forEach(i => i.remove());
+    for (const [k, v] of [['decision', sendf.dataset.decision], ...f.map(([k, v]) => [k + '.text', v])]) {
+      const i = document.createElement('input');
+      i.type = 'hidden'; i.name = k; i.value = v; sendf.append(i);
+    }
+    sessionStorage.setItem(key, JSON.stringify({ pend: [...pend], why: why.value, y: scrollY }));
+    send.disabled = true; send.textContent = 'Sending…';
+  });
+  const back = new URLSearchParams(location.search);
+  if (back.has('sent') || back.has('send_error')) {
+    let saved = { pend: [], why: '', y: 0 };
+    try { saved = JSON.parse(sessionStorage.getItem(key)) || saved; } catch {}
+    why.value = saved.why || '';
+    const err = back.get('send_error');
+    if (!err || err === 'duplicate') {
+      sent = true; send.disabled = true; send.textContent = 'Sent ✓';
+      for (const [id] of saved.pend) { const e = ent(id); if (e) e.classList.add('sent'); }
+      say(err ? 'This version of the page was already sent. fleet republishes it after applying.'
+        : `Sent ${saved.pend.length} change${saved.pend.length === 1 ? '' : 's'}. fleet applies them within 30 s and republishes this page; it reloads itself.`, true);
+      tray.classList.remove('idle');
+      const stamp = document.querySelector('meta[name=snapshot]').content;
+      setInterval(() => fetch(location.pathname, { cache: 'no-store' }).then(r => r.text()).then(t => {
+        const m = t.match(/<meta name="snapshot" content="(\d+)">/);
+        if (m && m[1] !== stamp) location.replace(location.pathname);
+      }, () => {}), 10000);
+    } else {
+      for (const [id, a] of saved.pend) if (ent(id)) pend.set(id, a);
+      fallback('The server did not accept it.', fields() || []);
+    }
+    if (saved.y) { history.scrollRestoration = 'manual'; scrollTo(0, saved.y); }
+  }
+  draw();
+})();
+</script>
+</body>
+</html>

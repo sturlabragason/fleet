@@ -79,7 +79,7 @@ func TestExampleExtUI(t *testing.T) {
 func TestExampleExtTmux(t *testing.T) {
 	f := &fleet.Fleet{Exe: "/bin/true"}
 	want := []string{"set-option", "-g", "@fleet_example", "/bin/true"}
-	if got := extTmux(f); len(got) != 1 || !slices.Equal(got[0], want) {
+	if got := extTmux(f); !slices.ContainsFunc(got, func(c []string) bool { return slices.Equal(c, want) }) {
 		t.Fatalf("extTmux %v", got)
 	}
 	for _, c := range tmuxCommands(f) {

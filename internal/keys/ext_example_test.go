@@ -20,10 +20,15 @@ func TestExampleExtBinding(t *testing.T) {
 			q = i
 		}
 	}
-	if at < 0 || at+1 != q {
-		t.Fatalf("e at %d, q at %d: want e right before q", at, q)
+	if at < 0 || at >= q {
+		t.Fatalf("e at %d, q at %d: want e before q", at, q)
 	}
-	if ExtOverviewHint != " · e example" || !strings.Contains(Hint(ScopeOverview, 300), "e example · ? all keys") {
+	for _, b := range Bindings[at:q] {
+		if b.Group == Overview && !b.Ext {
+			t.Fatalf("built-in %q sits between e and q: extensions go right before q", b.Key)
+		}
+	}
+	if !strings.Contains(ExtOverviewHint, " · e example") || !strings.Contains(Hint(ScopeOverview, 300), " · e example") {
 		t.Fatalf("ExtOverviewHint %q, hint %q", ExtOverviewHint, Hint(ScopeOverview, 300))
 	}
 	if strings.Contains(markdown(true), "extexample") {
