@@ -19,7 +19,7 @@ func TestPanelsBody(t *testing.T) {
 		{Owner: "a2", Name: "env", Kind: panels.KindKV, Items: []string{"branch: main", "ci: green"}, Pin: true, Updated: now},
 		{Owner: "a2", Name: "tests", Kind: panels.KindProgress, Done: 3, Total: 4, Text: "suites", Updated: now},
 	}
-	got := ansi.Strip(panelsBody(ps, now, 60))
+	got := ansi.Strip(rowsText(panelRows(ps, now, 60)))
 	for _, want := range []string{
 		"▸ notes · a1 · 1m", "  Plan\n", "  • build it\n", "  x\n",
 		"▸ To do · a1", "  • one\n",
@@ -52,4 +52,12 @@ func TestLive(t *testing.T) {
 	if strings.Join(got, "") != "acd" {
 		t.Errorf("Live kept %v, want a c d", got)
 	}
+}
+
+func rowsText(rows []Row) string {
+	var sb strings.Builder
+	for _, r := range rows {
+		sb.WriteString(r.Text + "\n")
+	}
+	return sb.String()
 }

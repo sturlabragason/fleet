@@ -55,7 +55,9 @@ type Panel struct {
 	Items   []string  `json:"items,omitempty"`
 	Done    float64   `json:"done,omitempty"`
 	Total   float64   `json:"total,omitempty"`
-	Pin     bool      `json:"pin,omitempty"` // kept after the owner closes
+	Pin     bool      `json:"pin,omitempty"`     // kept after the owner closes
+	Target  string    `json:"target,omitempty"`  // the heading's action target (ADR-287)
+	Targets []string  `json:"targets,omitempty"` // Targets[i] is Items[i]'s, "" for none
 	Updated time.Time `json:"updated"`
 }
 
@@ -186,7 +188,7 @@ func valid(p Panel) error {
 	if p.Kind == KindProgress && !(p.Total > 0 && p.Done >= 0) {
 		return errors.New("progress needs max > 0 and value >= 0")
 	}
-	return nil
+	return validTargets(p)
 }
 
 // Remove deletes owner's panel name.
@@ -220,16 +222,26 @@ func DropOwner(home, owner string) (int, error) {
 	return n, err
 }
 
-// Sanitize cleans every string of p (Clean); a title or item keeps no newline.
+// Sanitize cleans every string of p (Clean); a title, item or target keeps
+// no newline.
 func Sanitize(p Panel) Panel {
-	p.Title = strings.ReplaceAll(Clean(p.Title), "\n", " ")
+	p.Title = oneLine(p.Title)
 	p.Text = Clean(p.Text)
-	items := make([]string, len(p.Items))
-	for i, it := range p.Items {
-		items[i] = strings.ReplaceAll(Clean(it), "\n", " ")
-	}
-	p.Items = items
+	p.Items = oneLines(p.Items)
+	p.Target = oneLine(p.Target)
+	p.Targets = oneLines(p.Targets)
 	return p
+}
+
+func oneLine(s string) string { return strings.ReplaceAll(Clean(s), "\n", " ") }
+
+// oneLines is oneLine of each of ss, in a new slice.
+func oneLines(ss []string) []string {
+	out := make([]string, len(ss))
+	for i, s := range ss {
+		out[i] = oneLine(s)
+	}
+	return out
 }
 
 // Clean drops terminal escape sequences, control characters other than a

@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 	"time"
 
@@ -21,11 +22,12 @@ type style = lipgloss.Style
 
 // st is the views' palette; plain until loadStyles reads the active theme
 // (main sets the theme after package init).
-var st struct{ ok, err, warn, dim, head, title style }
+var st struct{ ok, err, warn, dim, head, title, link style }
 
 func loadStyles() {
 	st.ok, st.err, st.warn = fg(theme.Working), fg(theme.Error).Bold(true), fg(theme.Waiting)
 	st.dim, st.head, st.title = fg(theme.Muted), fg(theme.Text).Bold(true), fg(theme.Supervisor).Bold(true)
+	st.link = fg(theme.Select)
 }
 
 func fg(c string) style { return lipgloss.NewStyle().Foreground(lipgloss.Color(c)) }
@@ -36,8 +38,10 @@ func clip(s string, n int) string { return ansi.Truncate(s, n, "…") }
 type Size func() (w, h int)
 
 // Run draws v every cfg.Every and on resize until ctx ends. home is the
-// fleet home, for the present-mode check (ADR-200).
-func Run(ctx context.Context, out io.Writer, v View, cfg Config, home string, size Size) error {
+// fleet home, for the present-mode check (ADR-200). With in and act set and
+// a view with rows, the user can activate a row's target (ADR-287): a click,
+// or j/k (or the arrows) to select and Enter.
+func Run(ctx context.Context, out io.Writer, in io.Reader, act Activate, v View, cfg Config, home string, size Size) error {
 	tick := time.NewTicker(cfg.Every)
 	defer tick.Stop()
 	winch := make(chan os.Signal, 1)
@@ -48,36 +52,71 @@ func Run(ctx context.Context, out io.Writer, v View, cfg Config, home string, si
 	loadStyles()
 	fmt.Fprint(out, "\x1b[?25l") // no cursor in a view
 	defer fmt.Fprint(out, "\x1b[?25h")
+	var keys <-chan []event
+	if in != nil && act != nil && v.Rows != nil {
+		fmt.Fprint(out, mouseOn)
+		defer fmt.Fprint(out, mouseOff)
+		keys = readEvents(in)
+	}
+	s := session{ui: UI{Sel: -1}, act: act, done: make(chan string, 1)}
 	for {
 		w, h := size()
-		fmt.Fprint(out, "\x1b[H\x1b[2J"+Frame(ctx, v, cfg, home, time.Now(), w, h))
+		s.draw(ctx, out, v, cfg, home, w, h)
 		select {
 		case <-ctx.Done():
 			return nil
 		case <-tick.C:
 		case <-winch:
+		case evs, ok := <-keys:
+			if !ok {
+				keys = nil
+			}
+			for _, e := range evs {
+				if e.kind == evQuit {
+					return nil
+				}
+				s.handle(ctx, e)
+			}
+		case msg := <-s.done:
+			s.busy = false
+			s.note(msg)
 		}
 	}
 }
 
 // Frame is one screen of v: a title line, then the body cut to h rows, or
-// only the title while the user presents.
-func Frame(ctx context.Context, v View, cfg Config, home string, now time.Time, w, h int) string {
+// only the title while the user presents. ui marks the selected row and
+// puts its hint on the last line.
+func Frame(ctx context.Context, v View, cfg Config, home string, now time.Time, w, h int, ui UI) Screen {
 	if w < stripBelow {
-		return strip(v.Name, h)
+		return Screen{Text: strip(v.Name, h)}
 	}
 	title := st.title.Render("▤ "+v.Title) + st.dim.Render(" · "+now.Format("Mon 2 Jan 15:04")+" · every "+every(cfg.Every))
 	title = clip(title, w)
-	if why := browser.Presenting(ctx, home, browser.Detect); why != "" {
-		return title + "\n\n" + st.dim.Render("hidden while presenting ("+why+")")
+	if why := browser.Presenting(ctx, home, detect); why != "" {
+		return Screen{Text: title + "\n\n" + st.dim.Render("hidden while presenting ("+why+")")}
 	}
-	body, err := v.Render(ctx, Req{Config: cfg, Home: home, Now: now, Width: w})
+	rows, err := v.rows(ctx, Req{Config: cfg, Home: home, Now: now, Width: w})
 	if err != nil {
 		logx.For("sidepane").Warn("render", "view", v.Name, "err", err)
-		body = st.err.Render(err.Error())
+		rows = []Row{{Text: st.err.Render(err.Error())}}
 	}
-	return title + "\n" + fit(body, w, h-1)
+	bodyH := h - 1
+	if ui.Hint != "" {
+		bodyH--
+	}
+	lines, idx, targets := drawRows(rows, ui.Sel, w)
+	lines, idx = fit(lines, idx, ui.Sel, w, bodyH)
+	sc := Screen{Text: strings.Join(append([]string{title}, lines...), "\n"), Line: append([]int{-1}, idx...), Targets: targets}
+	if ui.Hint != "" {
+		sc.Text += "\n" + clip(st.warn.Render(strings.ReplaceAll(ui.Hint, "\n", " ")), w)
+		sc.Line = append(sc.Line, -1)
+	}
+	return sc
 }
+
+// detect finds a screen share; tests stub it.
+var detect browser.Detector = browser.Detect
 
 // stripBelow is the width under which a view draws as a folded strip.
 const stripBelow = 8
@@ -102,15 +141,21 @@ func every(d time.Duration) string {
 	return fmt.Sprintf("%ds", d/time.Second)
 }
 
-// fit cuts body to rows lines of at most w columns, saying how many it left out.
-func fit(body string, w, rows int) string {
-	lines := strings.Split(strings.TrimRight(body, "\n"), "\n")
+// fit cuts lines to rows lines of at most w columns, saying how many it left
+// out, and scrolls so the selected target's line stays in view. idx runs
+// alongside lines.
+func fit(lines []string, idx []int, sel, w, rows int) ([]string, []int) {
+	if top := slices.Index(idx, sel); sel >= 0 && rows > 1 && top >= rows-1 {
+		top -= rows - 2
+		lines, idx = lines[top:], idx[top:]
+	}
 	for i, l := range lines {
 		lines[i] = clip(l, w)
 	}
 	if rows > 0 && len(lines) > rows {
 		more := len(lines) - rows + 1
-		lines = append(lines[:rows-1], st.dim.Render(fmt.Sprintf("… %d more lines", more)))
+		lines = append(lines[:rows-1:rows-1], st.dim.Render(fmt.Sprintf("… %d more lines", more)))
+		idx = append(idx[:rows-1:rows-1], -1)
 	}
-	return strings.Join(lines, "\n")
+	return lines, idx
 }

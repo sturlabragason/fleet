@@ -1,9 +1,12 @@
 package sidepane
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/sturlabragason/fleet/internal/board"
 )
@@ -46,12 +49,25 @@ func TestCheckFilter(t *testing.T) {
 }
 
 func TestFit(t *testing.T) {
-	got := fit("a\nb\nc\nd\n", 10, 3)
-	if got != "a\nb\n… 2 more lines" {
-		t.Errorf("fit = %q", got)
-	}
-	if got := fit("abcdefghij", 5, 0); got != "abcd…" {
-		t.Errorf("clip = %q", got)
+	for _, tc := range []struct {
+		name         string
+		lines        []string
+		idx          []int
+		sel, w, rows int
+		want         string
+		wantIdx      []int
+	}{
+		{"cut", []string{"a", "b", "c", "d"}, []int{-1, -1, -1, -1}, -1, 10, 3, "a b … 2 more lines", []int{-1, -1, -1}},
+		{"clip", []string{"abcdefghij"}, []int{-1}, -1, 5, 0, "abcd…", []int{-1}},
+		{"scrolls to the selected line", []string{"a", "b", "c", "d", "e"}, []int{-1, -1, -1, 0, -1}, 0, 10, 3, "c d e", []int{-1, 0, -1}},
+		{"selected line in view", []string{"a", "b", "c", "d"}, []int{0, -1, -1, -1}, 0, 10, 3, "a b … 2 more lines", []int{0, -1, -1}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			lines, idx := fit(tc.lines, tc.idx, tc.sel, tc.w, tc.rows)
+			if got := ansi.Strip(strings.Join(lines, " ")); got != tc.want || !slices.Equal(idx, tc.wantIdx) {
+				t.Errorf("fit = %q %v, want %q %v", got, idx, tc.want, tc.wantIdx)
+			}
+		})
 	}
 }
 

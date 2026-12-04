@@ -28,6 +28,10 @@ type Req struct {
 	Width int // pane columns
 }
 
+// Row is one line of a view's body. Target, when set, is what activating
+// the row does (ADR-287, panels.ParseTarget).
+type Row struct{ Text, Target string }
+
 // View is a compiled-in renderer.
 type View struct {
 	Name, Title string
@@ -35,6 +39,9 @@ type View struct {
 	Defaults    Config
 	// Render draws the body. It only reads.
 	Render func(ctx context.Context, r Req) (string, error)
+	// Rows, when set instead of Render, draws the body as rows, some with a
+	// target the user can click or select and activate.
+	Rows func(ctx context.Context, r Req) ([]Row, error)
 	// CheckFilter vets [sidepanes.<name>] filter; nil means the view takes
 	// none and a filter is an error.
 	CheckFilter func(words []string) error
@@ -65,6 +72,27 @@ func Lookup(name string) (View, error) {
 		return View{}, fmt.Errorf("no side pane %q (views: %s)", name, strings.Join(names, ", "))
 	}
 	return views[i], nil
+}
+
+// rows draws the body as rows, from Rows or Render's lines.
+func (v View) rows(ctx context.Context, r Req) ([]Row, error) {
+	if v.Rows != nil {
+		return v.Rows(ctx, r)
+	}
+	body, err := v.Render(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	return textRows(body), nil
+}
+
+// textRows is body's lines as rows with no target; none for "".
+func textRows(body string) []Row {
+	var rows []Row
+	for l := range strings.Lines(body) {
+		rows = append(rows, Row{Text: strings.TrimSuffix(l, "\n")})
+	}
+	return rows
 }
 
 // checkFilter runs v's filter check, refusing a filter for a view without one.

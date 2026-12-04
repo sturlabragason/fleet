@@ -22,7 +22,7 @@ import (
 const PanelsView = "panels"
 
 var panelsView = View{Name: PanelsView, Title: "Agent panels", Line: "the panels agents publish with fleet_sidepane",
-	Defaults: Config{Every: time.Second}, Render: renderPanels}
+	Defaults: Config{Every: time.Second}, Rows: panelsRows}
 
 // Ensure opens view name with Show when no pane of it runs, and leaves a
 // running one where it is (off the wall if the user hid it). opened says
@@ -35,12 +35,12 @@ func Ensure(t *tmux.Client, w *wall.Wall, session, exe, name string) (msg string
 	return msg, err == nil, err
 }
 
-func renderPanels(_ context.Context, r Req) (string, error) {
+func panelsRows(_ context.Context, r Req) ([]Row, error) {
 	ps, err := panels.List(r.Home)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	return pomodoroBlock(r.Home, r.Now, r.Width) + panelsBody(Live(ps, board.NewStore(r.Home).Load().Agents), r.Now, r.Width), nil
+	return append(textRows(pomodoroBlock(r.Home, r.Now, r.Width)), panelRows(Live(ps, board.NewStore(r.Home).Load().Agents), r.Now, r.Width)...), nil
 }
 
 // Live drops the unpinned panels of agents no longer on the board, which
@@ -55,21 +55,28 @@ func Live(ps []panels.Panel, agents map[string]*board.Agent) []panels.Panel {
 	return out
 }
 
-func panelsBody(ps []panels.Panel, now time.Time, width int) string {
+// panelRows draws the panels, a row per line; the heading carries the
+// panel's target and each list or kv item its own (ADR-287).
+func panelRows(ps []panels.Panel, now time.Time, width int) []Row {
 	if len(ps) == 0 {
-		return st.dim.Render("no panels; an agent adds one with fleet_sidepane action=put") + "\n"
+		return []Row{{Text: st.dim.Render("no panels; an agent adds one with fleet_sidepane action=put")}}
 	}
-	var sb strings.Builder
+	var rows []Row
 	for i, p := range ps {
 		if i > 0 {
-			sb.WriteString("\n")
+			rows = append(rows, Row{})
 		}
-		sb.WriteString(panelHead(p, now, width) + "\n")
-		for _, l := range panelLines(p, width-2) {
-			sb.WriteString("  " + l + "\n")
+		rows = append(rows, Row{Text: panelHead(p, now, width-linkWidth(p.Target)), Target: p.Target})
+		itemRows := p.Kind == panels.KindList || p.Kind == panels.KindKV
+		for j, l := range panelLines(p, width-2) {
+			r := Row{Text: "  " + l}
+			if itemRows && j < len(p.Targets) {
+				r.Target = p.Targets[j]
+			}
+			rows = append(rows, r)
 		}
 	}
-	return sb.String()
+	return rows
 }
 
 // panelHead is the title and who owns the panel, so a reader always knows

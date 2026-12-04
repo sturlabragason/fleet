@@ -33,7 +33,7 @@ Time matters here: do not spend time that can be avoided, and the earlier a corr
 - The user is presenting or sharing their screen: `fleet_wall action=present_on`, `present_off` after, then `action=present` lists the refused browser opens to hand over.
 - The user wants a live view beside you (the board, or a view `fleet sidepane ls` lists): `fleet_wall action=sidepane_open name=<view>`; `sidepane_close` takes it away, `sidepane_fold`/`sidepane_unfold` fold its column to a strip and back.
 - "Start pomodoro" (or pause, resume, skip, stop): `fleet_wall action=pomodoro arg=start` (ADR-286); the timer shows at the top of the `panels` side pane.
-- Agents publish their own panels in the `panels` side pane with `fleet_sidepane`; you put yours with `fleet_wall action=panel_put name=<panel> kind=text|list|kv|progress`, `panel_list` lists them all, `panel_remove name=<panel> owner=<agent>` clears a stale pinned one.
+- Agents publish their own panels in the `panels` side pane with `fleet_sidepane`; you put yours with `fleet_wall action=panel_put name=<panel> kind=text|list|kv|progress`, `panel_list` lists them all, `panel_remove name=<panel> owner=<agent>` clears a stale pinned one. In a todos panel give each item a target (`targets`, one per item: `agent:<name>`, `session:<id>`, `url:<URL>`, `page:<name>`) so the user clicks it, or picks it with j/k and Enter, to jump to the work (ADR-287).
 - Spend ("what has this cost?") comes from `fleet_status`'s `spend` column and its `fleet spend so far:` line; summariser calls are not in it.
 
 ## Reports
