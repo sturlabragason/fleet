@@ -23,11 +23,32 @@ type UI struct {
 }
 
 // Screen is one drawn frame. Line[y] is the index into Targets of screen
-// line y's target, -1 for none, so a click maps to a target by its row.
+// line y's target, -1 for none, so a click maps to a target by its row;
+// Hits[y] are the buttons on line y, matched by column first.
 type Screen struct {
 	Text    string
 	Line    []int
+	Hits    [][]Hit
 	Targets []string
+}
+
+// Hit is a button drawn in columns [X0, X1) of its line.
+type Hit struct {
+	X0, X1 int
+	Target string
+}
+
+// Button is the target of the button at 0-based column x of line y, if any.
+func (s Screen) Button(x, y int) (string, bool) {
+	if y < 0 || y >= len(s.Hits) {
+		return "", false
+	}
+	for _, h := range s.Hits[y] {
+		if x >= h.X0 && x < h.X1 {
+			return h.Target, true
+		}
+	}
+	return "", false
 }
 
 // At is the target of 0-based screen line y, if any.
@@ -58,11 +79,13 @@ func linkWidth(target string) int {
 }
 
 // drawRows draws rows w columns wide: a row with a target ends in ↗ and the
-// selected one starts with ›. idx is each line's target index, -1 for none.
-func drawRows(rows []Row, sel, w int) (lines []string, idx []int, targets []string) {
-	lines, idx = make([]string, len(rows)), make([]int, len(rows))
+// selected one starts with ›. idx is each line's target index, -1 for none;
+// hits are each line's buttons.
+func drawRows(rows []Row, sel, w int) (lines []string, idx []int, hits [][]Hit, targets []string) {
+	lines, idx, hits = make([]string, len(rows)), make([]int, len(rows)), make([][]Hit, len(rows))
 	for i, r := range rows {
-		lines[i], idx[i] = r.Text, -1
+		idx[i] = -1
+		lines[i], hits[i] = drawButtons(r.Text, r.Buttons)
 		if r.Target == "" {
 			continue
 		}
@@ -73,7 +96,20 @@ func drawRows(rows []Row, sel, w int) (lines []string, idx []int, targets []stri
 			lines[i] = st.link.Render("›") + ansi.TruncateLeft(lines[i], 1, "")
 		}
 	}
-	return lines, idx, targets
+	return lines, idx, hits, targets
+}
+
+// drawButtons puts buttons after text, a space apart, and says where each
+// one landed.
+func drawButtons(text string, bs []Button) (string, []Hit) {
+	var hits []Hit
+	for _, b := range bs {
+		text += " "
+		x := ansi.StringWidth(text)
+		text += st.button.Render("[" + b.Label + "]")
+		hits = append(hits, Hit{X0: x, X1: ansi.StringWidth(text), Target: b.Target})
+	}
+	return text, hits
 }
 
 type eventKind int
@@ -83,13 +119,15 @@ const (
 	evDown
 	evEnter
 	evClick
+	evKey  // any other printable key, for View.Keys
 	evQuit // Ctrl-C: raw mode turns it into a byte, not SIGINT
 )
 
-// event is a key or a left click on 0-based screen line y.
+// event is a key or a left click at 0-based screen column x, line y.
 type event struct {
 	kind eventKind
-	y    int
+	x, y int
+	key  byte
 }
 
 // parseEvents reads the keys and SGR mouse presses in b; anything else is
@@ -106,6 +144,8 @@ func parseEvents(b []byte) []event {
 			evs = append(evs, event{kind: evEnter})
 		case b[0] == 0x03:
 			evs = append(evs, event{kind: evQuit})
+		case b[0] > ' ' && b[0] < 0x7f:
+			evs = append(evs, event{kind: evKey, key: b[0]})
 		case bytes.HasPrefix(b, []byte("\x1b[A")), bytes.HasPrefix(b, []byte("\x1bOA")):
 			evs, b = append(evs, event{kind: evUp}), b[2:]
 		case bytes.HasPrefix(b, []byte("\x1b[B")), bytes.HasPrefix(b, []byte("\x1bOB")):
@@ -116,10 +156,33 @@ func parseEvents(b []byte) []event {
 				evs = append(evs, e)
 			}
 			b = b[max(n-1, 0):]
+		case b[0] == 0x1b:
+			b = b[escLen(b)-1:]
 		}
 		b = b[1:]
 	}
 	return evs
+}
+
+// escLen is how many bytes the escape sequence at the start of b takes, so
+// a key nobody handles (an arrow, Alt-x) is dropped whole, not read as keys.
+func escLen(b []byte) int {
+	if len(b) < 2 {
+		return 1
+	}
+	switch b[1] {
+	case 'O':
+		return min(3, len(b)) // SS3: ESC O x
+	case '[':
+	default:
+		return 2 // Alt plus a key
+	}
+	for i := 2; i < len(b); i++ {
+		if b[i] >= 0x40 && b[i] <= 0x7e {
+			return i + 1
+		}
+	}
+	return len(b)
 }
 
 // parseSGRMouse reads "ESC [ < button ; x ; y M|m" at the start of b; ok
@@ -134,11 +197,12 @@ func parseSGRMouse(b []byte) (event, int, bool) {
 		return event{}, end + 1, false
 	}
 	btn, e1 := strconv.Atoi(string(f[0]))
-	y, e2 := strconv.Atoi(string(f[2]))
-	if e1 != nil || e2 != nil || btn != 0 || y < 1 {
+	x, e2 := strconv.Atoi(string(f[1]))
+	y, e3 := strconv.Atoi(string(f[2]))
+	if e1 != nil || e2 != nil || e3 != nil || btn != 0 || x < 1 || y < 1 {
 		return event{}, end + 1, false
 	}
-	return event{kind: evClick, y: y - 1}, end + 1, true
+	return event{kind: evClick, x: x - 1, y: y - 1}, end + 1, true
 }
 
 // readEvents reads in until it fails, a batch of events per read.
@@ -166,7 +230,8 @@ type session struct {
 	until  time.Time // when the hint goes
 	screen Screen    // the last frame drawn
 	act    Activate
-	done   chan string // an activation's note
+	keys   map[byte]string // the view's shortcuts
+	done   chan string     // an activation's note
 	busy   bool
 }
 
@@ -196,8 +261,14 @@ func (s *session) handle(ctx context.Context, e event) {
 		if s.ui.Sel >= 0 && s.ui.Sel < n {
 			s.activate(ctx, s.screen.Targets[s.ui.Sel])
 		}
+	case evKey:
+		if t, ok := s.keys[e.key]; ok {
+			s.activate(ctx, t)
+		}
 	case evClick:
-		if i, ok := s.screen.At(e.y); ok {
+		if t, ok := s.screen.Button(e.x, e.y); ok {
+			s.activate(ctx, t)
+		} else if i, ok := s.screen.At(e.y); ok {
 			s.ui.Sel = i
 			s.activate(ctx, s.screen.Targets[i])
 		}

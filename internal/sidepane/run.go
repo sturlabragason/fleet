@@ -22,12 +22,12 @@ type style = lipgloss.Style
 
 // st is the views' palette; plain until loadStyles reads the active theme
 // (main sets the theme after package init).
-var st struct{ ok, err, warn, dim, head, title, link style }
+var st struct{ ok, err, warn, dim, head, title, link, button style }
 
 func loadStyles() {
 	st.ok, st.err, st.warn = fg(theme.Working), fg(theme.Error).Bold(true), fg(theme.Waiting)
 	st.dim, st.head, st.title = fg(theme.Muted), fg(theme.Text).Bold(true), fg(theme.Supervisor).Bold(true)
-	st.link = fg(theme.Select)
+	st.link, st.button = fg(theme.Select), fg(theme.Select).Bold(true)
 }
 
 func fg(c string) style { return lipgloss.NewStyle().Foreground(lipgloss.Color(c)) }
@@ -40,7 +40,8 @@ type Size func() (w, h int)
 // Run draws v every cfg.Every and on resize until ctx ends. home is the
 // fleet home, for the present-mode check (ADR-200). With in and act set and
 // a view with rows, the user can activate a row's target (ADR-287): a click,
-// or j/k (or the arrows) to select and Enter.
+// or j/k (or the arrows) to select and Enter; a click on a button or one
+// of the view's Keys activates its target.
 func Run(ctx context.Context, out io.Writer, in io.Reader, act Activate, v View, cfg Config, home string, size Size) error {
 	tick := time.NewTicker(cfg.Every)
 	defer tick.Stop()
@@ -58,7 +59,7 @@ func Run(ctx context.Context, out io.Writer, in io.Reader, act Activate, v View,
 		defer fmt.Fprint(out, mouseOff)
 		keys = readEvents(in)
 	}
-	s := session{ui: UI{Sel: -1}, act: act, done: make(chan string, 1)}
+	s := session{ui: UI{Sel: -1}, act: act, keys: v.Keys, done: make(chan string, 1)}
 	for {
 		w, h := size()
 		s.draw(ctx, out, v, cfg, home, w, h)
@@ -105,9 +106,14 @@ func Frame(ctx context.Context, v View, cfg Config, home string, now time.Time, 
 	if ui.Hint != "" {
 		bodyH--
 	}
-	lines, idx, targets := drawRows(rows, ui.Sel, w)
-	lines, idx = fit(lines, idx, ui.Sel, w, bodyH)
-	sc := Screen{Text: strings.Join(append([]string{title}, lines...), "\n"), Line: append([]int{-1}, idx...), Targets: targets}
+	lines, idx, hits, targets := drawRows(rows, ui.Sel, w)
+	lines, idx, top := fit(lines, idx, ui.Sel, w, bodyH)
+	hits = hits[top : top+len(lines)]
+	if top+len(lines) < len(rows) {
+		hits[len(hits)-1] = nil // the "… more lines" line
+	}
+	sc := Screen{Text: strings.Join(append([]string{title}, lines...), "\n"), Line: append([]int{-1}, idx...),
+		Hits: append([][]Hit{nil}, hits...), Targets: targets}
 	if ui.Hint != "" {
 		sc.Text += "\n" + clip(st.warn.Render(strings.ReplaceAll(ui.Hint, "\n", " ")), w)
 		sc.Line = append(sc.Line, -1)
@@ -143,10 +149,10 @@ func every(d time.Duration) string {
 
 // fit cuts lines to rows lines of at most w columns, saying how many it left
 // out, and scrolls so the selected target's line stays in view. idx runs
-// alongside lines.
-func fit(lines []string, idx []int, sel, w, rows int) ([]string, []int) {
-	if top := slices.Index(idx, sel); sel >= 0 && rows > 1 && top >= rows-1 {
-		top -= rows - 2
+// alongside lines; top is how many lines the scroll dropped.
+func fit(lines []string, idx []int, sel, w, rows int) (_ []string, _ []int, top int) {
+	if i := slices.Index(idx, sel); sel >= 0 && rows > 1 && i >= rows-1 {
+		top = i - (rows - 2)
 		lines, idx = lines[top:], idx[top:]
 	}
 	for i, l := range lines {
@@ -157,5 +163,5 @@ func fit(lines []string, idx []int, sel, w, rows int) ([]string, []int) {
 		lines = append(lines[:rows-1:rows-1], st.dim.Render(fmt.Sprintf("… %d more lines", more)))
 		idx = append(idx[:rows-1:rows-1], -1)
 	}
-	return lines, idx
+	return lines, idx, top
 }

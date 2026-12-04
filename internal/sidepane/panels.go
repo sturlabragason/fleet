@@ -22,7 +22,7 @@ import (
 const PanelsView = "panels"
 
 var panelsView = View{Name: PanelsView, Title: "Agent panels", Line: "the panels agents publish with fleet_sidepane",
-	Defaults: Config{Every: time.Second}, Rows: panelsRows}
+	Defaults: Config{Every: time.Second}, Rows: panelsRows, Keys: pomodoroKeys}
 
 // Ensure opens view name with Show when no pane of it runs, and leaves a
 // running one where it is (off the wall if the user hid it). opened says
@@ -40,7 +40,7 @@ func panelsRows(_ context.Context, r Req) ([]Row, error) {
 	if err != nil {
 		return nil, err
 	}
-	return append(textRows(pomodoroBlock(r.Home, r.Now, r.Width)), panelRows(Live(ps, board.NewStore(r.Home).Load().Agents), r.Now, r.Width)...), nil
+	return append(pomodoroBlock(r.Home, r.Now, r.Width), panelRows(Live(ps, board.NewStore(r.Home).Load().Agents), r.Now, r.Width)...), nil
 }
 
 // Live drops the unpinned panels of agents no longer on the board, which
