@@ -49,12 +49,14 @@ func init() {
 		Usage:    func(u string) string { return insertBefore(u, "  fleet report [--as NAME]", peerUsageLines) },
 		Before: func(home, cmd string) error {
 			if taintedCmd[cmd] {
-				return peer.TaintGate(home, cmd)
+				return peer.TaintGate(context.Background(), home, cmd)
 			}
 			return nil
 		},
 		// No untainted server from a tainted admiral's pane (ADR-116 a).
-		MCP: func(f *fleet.Fleet, admiral, agent string) error { return peer.TaintMCP(f.Home, admiral, agent) },
+		MCP: func(f *fleet.Fleet, admiral, agent string) error {
+			return peer.TaintMCP(context.Background(), f.Home, admiral, agent)
+		},
 		// The remote inbox, its badge and remote wakes (ADR-115).
 		Open: openPeer,
 		// Remote mail, while no other process pumps (ADR-115).

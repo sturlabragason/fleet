@@ -29,15 +29,20 @@ func (p *peerStore) Inbox(o peer.InboxOpts) ([]peer.Message, error) {
 	}
 	return []peer.Message{{ID: "m1", Peer: "bob", Text: "REMOTE-TEXT-MARKER", Files: []peer.StagedFile{{Path: "/staged/x.txt", Size: 3}}}}, nil
 }
-func (p *peerStore) Unread() (map[string]int, error)            { return p.unread, nil }
-func (p *peerStore) Send(peer.SendReq) (peer.SendResult, error) { return peer.SendResult{}, nil }
+func (p *peerStore) Unread() (map[string]int, error) { return p.unread, nil }
+func (p *peerStore) Send(context.Context, peer.SendReq) (peer.SendResult, error) {
+	return peer.SendResult{}, nil
+}
 func (p *peerStore) Approvals(bool) ([]peer.Approval, error) {
 	return []peer.Approval{{ID: "ap1", Peer: "bob", From: "main", Preview: "send x.txt to bob", Files: []string{"/tmp/x.txt"}}}, nil
 }
-func (p *peerStore) ShareBoard(func() []peer.BoardAgent) (int, error) { return 0, nil }
-func (p *peerStore) Boards() ([]peer.RemoteBoard, error)              { return p.boards, nil }
-func (p *peerStore) Approve(id string) error                          { p.approved = append(p.approved, id); return nil }
-func (p *peerStore) Deny(string) error                                { return nil }
+func (p *peerStore) ShareBoard(context.Context, func() []peer.BoardAgent) (int, error) { return 0, nil }
+func (p *peerStore) Boards() ([]peer.RemoteBoard, error)                               { return p.boards, nil }
+func (p *peerStore) Approve(_ context.Context, id string) error {
+	p.approved = append(p.approved, id)
+	return nil
+}
+func (p *peerStore) Deny(string) error { return nil }
 func (p *peerStore) Sync(context.Context, time.Duration) (peer.SyncResult, error) {
 	return peer.SyncResult{}, nil
 }

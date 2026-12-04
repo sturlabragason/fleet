@@ -1,6 +1,7 @@
 package peer
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -122,7 +123,7 @@ func (s *Store) SetShare(alias string, on, goals bool) (ShareResult, error) {
 // with that keeps boards, at most once per BoardEvery per peer and only
 // when the snapshot changed. snap is called only when some peer is due.
 // It returns how many boards it queued.
-func (s *Store) ShareBoard(snap func() []BoardAgent) (int, error) {
+func (s *Store) ShareBoard(ctx context.Context, snap func() []BoardAgent) (int, error) {
 	ps, err := s.Peers()
 	if err != nil {
 		return 0, err
@@ -146,10 +147,14 @@ func (s *Store) ShareBoard(snap func() []BoardAgent) (int, error) {
 		if !loaded {
 			agents, loaded = snap(), true
 		}
-		due[p.ID] = boardFor(agents, p.Scope, p.Share.Goals)
+		due[p.ID] = boardFor(ctx, agents, p.Scope, p.Share.Goals)
 	}
 	if len(due) == 0 {
 		return 0, nil
+	}
+	// A cancelled repo lookup drops agents from a board; queue none of them.
+	if err := ctx.Err(); err != nil {
+		return 0, fmt.Errorf("share board: %w", err)
 	}
 	k, err := s.Keys()
 	if err != nil {
@@ -187,7 +192,7 @@ func boardHash(b *proto.Board) string {
 // boardFor is the snapshot one peer gets: agents inside its scope when the
 // scope names dirs or repos, metadata only, goals only when shared. A
 // text-only scope ("none") lists every agent, as "*" does (ADR-116 d).
-func boardFor(agents []BoardAgent, scope []string, goals bool) *proto.Board {
+func boardFor(ctx context.Context, agents []BoardAgent, scope []string, goals bool) *proto.Board {
 	b := &proto.Board{Goals: goals}
 	scope = slices.DeleteFunc(slices.Clone(scope), func(e string) bool { return e == "none" })
 	all := len(scope) == 0 || slices.Contains(scope, "*")
@@ -195,7 +200,7 @@ func boardFor(agents []BoardAgent, scope []string, goals bool) *proto.Board {
 		if len(b.Agents) >= MaxBoardAgents {
 			break
 		}
-		if !all && !dirInScope(a.Dir, scope) {
+		if !all && !dirInScope(ctx, a.Dir, scope) {
 			continue
 		}
 		x := proto.BoardAgent{Name: safeField(a.Name, maxBoardName), Status: safeField(a.Status, maxBoardStatus),
@@ -217,7 +222,7 @@ func boardFor(agents []BoardAgent, scope []string, goals bool) *proto.Board {
 
 // dirInScope is inScope for a directory: inScope resolves a repo name from
 // the path's parent, so it is given a name inside dir.
-func dirInScope(dir string, scope []string) bool {
+func dirInScope(ctx context.Context, dir string, scope []string) bool {
 	if dir == "" {
 		return false
 	}
@@ -225,7 +230,7 @@ func dirInScope(dir string, scope []string) bool {
 	if err != nil {
 		return false
 	}
-	return inScope(filepath.Join(resolved, ".fleet-board"), scope)
+	return inScope(ctx, filepath.Join(resolved, ".fleet-board"), scope)
 }
 
 // safeField is one remote or shared metadata string made inert: no control

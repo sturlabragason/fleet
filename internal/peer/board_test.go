@@ -1,6 +1,7 @@
 package peer
 
 import (
+	"context"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -28,13 +29,13 @@ func TestBoardShareOnOffRateLimitAndChange(t *testing.T) {
 	since := time.Now().Add(-5 * time.Minute)
 	w1 := BoardAgent{Name: "w1", Status: "working", Profile: "claude", Goal: "GOAL-MARKER", Dir: "/nowhere", Since: since}
 	calls := 0
-	if n := must(a.ShareBoard(snapOf(&calls, w1))); n != 0 || calls != 0 {
+	if n := must(a.ShareBoard(t.Context(), snapOf(&calls, w1))); n != 0 || calls != 0 {
 		t.Fatalf("not shared yet: queued %d, snapshot taken %d times", n, calls)
 	}
 	if r := must(a.SetShare("bob", true, false)); !r.Ready || r.Peer.Share == nil {
 		t.Fatalf("share: %+v", r)
 	}
-	if n := must(a.ShareBoard(snapOf(&calls, w1))); n != 1 {
+	if n := must(a.ShareBoard(t.Context(), snapOf(&calls, w1))); n != 1 {
 		t.Fatalf("queued %d boards", n)
 	}
 	sync1(t, a)
@@ -52,14 +53,14 @@ func TestBoardShareOnOffRateLimitAndChange(t *testing.T) {
 
 	w1b := w1
 	w1b.Status = "idle"
-	if n := must(a.ShareBoard(snapOf(&calls, w1b))); n != 0 {
+	if n := must(a.ShareBoard(t.Context(), snapOf(&calls, w1b))); n != 0 {
 		t.Fatal("sent twice within a minute")
 	}
 	at(t, 2*time.Minute)
-	if n := must(a.ShareBoard(snapOf(&calls, w1))); n != 0 {
+	if n := must(a.ShareBoard(t.Context(), snapOf(&calls, w1))); n != 0 {
 		t.Fatal("sent an unchanged board")
 	}
-	if n := must(a.ShareBoard(snapOf(&calls, w1b))); n != 1 {
+	if n := must(a.ShareBoard(t.Context(), snapOf(&calls, w1b))); n != 1 {
 		t.Fatal("changed board not sent after a minute")
 	}
 	sync1(t, a)
@@ -69,7 +70,7 @@ func TestBoardShareOnOffRateLimitAndChange(t *testing.T) {
 	}
 
 	must(a.SetShare("bob", true, true))
-	if n := must(a.ShareBoard(snapOf(&calls, w1b))); n != 1 {
+	if n := must(a.ShareBoard(t.Context(), snapOf(&calls, w1b))); n != 1 {
 		t.Fatal("turning goals on did not send at once")
 	}
 	sync1(t, a)
@@ -86,7 +87,7 @@ func TestBoardShareOnOffRateLimitAndChange(t *testing.T) {
 	}
 	at(t, 10*time.Minute)
 	calls = 0
-	if n := must(a.ShareBoard(snapOf(&calls, w1))); n != 0 || calls != 0 {
+	if n := must(a.ShareBoard(t.Context(), snapOf(&calls, w1))); n != 0 || calls != 0 {
 		t.Fatalf("unshared board sent: %d, %d", n, calls)
 	}
 }
@@ -96,7 +97,7 @@ func TestBoardScopeLimitsAgents(t *testing.T) {
 	a, b, _ := pairUp(t, []string{in}, nil, "")
 	must(a.SetShare("bob", true, false))
 	calls := 0
-	must(a.ShareBoard(snapOf(&calls,
+	must(a.ShareBoard(t.Context(), snapOf(&calls,
 		BoardAgent{Name: "inside", Status: "idle", Dir: filepath.Join(in)},
 		BoardAgent{Name: "outside", Status: "idle", Dir: t.TempDir()})))
 	sync1(t, a)
@@ -107,13 +108,35 @@ func TestBoardScopeLimitsAgents(t *testing.T) {
 	}
 }
 
+// A pass whose ctx ends mid-way may have dropped agents from the board, so
+// it queues nothing and the next pass sends the whole board.
+func TestBoardCancelledQueuesNothing(t *testing.T) {
+	a, b, _ := pairUp(t, nil, nil, "")
+	must(a.SetShare("bob", true, false))
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	calls := 0
+	w := BoardAgent{Name: "w", Status: "idle"}
+	if n, err := a.ShareBoard(ctx, snapOf(&calls, w)); err == nil || n != 0 {
+		t.Fatalf("cancelled pass: queued %d, err %v", n, err)
+	}
+	if n := must(a.ShareBoard(t.Context(), snapOf(&calls, w))); n != 1 {
+		t.Fatalf("next pass queued %d boards", n)
+	}
+	sync1(t, a)
+	sync1(t, b)
+	if rb := boardOf(t, b, "alice"); rb == nil || len(rb.Agents) != 1 {
+		t.Fatalf("board after a cancelled pass: %+v", rb)
+	}
+}
+
 // A text-only pairing (scope "none") shares every agent, as "*" does
 // (ADR-116 d): scope gates files, not the board.
 func TestBoardTextOnlyScopeListsAll(t *testing.T) {
 	a, b, _ := pairUp(t, []string{"none"}, nil, "")
 	must(a.SetShare("bob", true, false))
 	calls := 0
-	must(a.ShareBoard(snapOf(&calls,
+	must(a.ShareBoard(t.Context(), snapOf(&calls,
 		BoardAgent{Name: "w1", Status: "idle", Dir: t.TempDir()},
 		BoardAgent{Name: "w2", Status: "working"})))
 	sync1(t, a)
@@ -178,7 +201,7 @@ func TestBoardOlderPeer(t *testing.T) {
 		t.Fatal("older peer reported ready")
 	}
 	calls := 0
-	if n := must(a.ShareBoard(snapOf(&calls, BoardAgent{Name: "w", Status: "idle"}))); n != 0 || calls != 0 {
+	if n := must(a.ShareBoard(t.Context(), snapOf(&calls, BoardAgent{Name: "w", Status: "idle"}))); n != 0 || calls != 0 {
 		t.Fatalf("board sent to an older peer: %d", n)
 	}
 	injectBoard(t, r, a, bob, 100, "board-v9", &proto.Board{Agents: []proto.BoardAgent{{Name: "w"}}})

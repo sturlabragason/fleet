@@ -48,7 +48,7 @@ func (p *fakeStore) Unread() (map[string]int, error) {
 	}
 	return u, nil
 }
-func (p *fakeStore) Send(r peer.SendReq) (peer.SendResult, error) {
+func (p *fakeStore) Send(_ context.Context, r peer.SendReq) (peer.SendResult, error) {
 	p.sent = append(p.sent, r)
 	if len(r.Files) > 0 {
 		return peer.SendResult{ID: "s1", Approval: "ap1"}, nil
@@ -58,10 +58,10 @@ func (p *fakeStore) Send(r peer.SendReq) (peer.SendResult, error) {
 func (p *fakeStore) Approvals(bool) ([]peer.Approval, error) {
 	return []peer.Approval{{ID: "ap1", Peer: "bob", From: "main", State: "pending"}}, nil
 }
-func (p *fakeStore) ShareBoard(func() []peer.BoardAgent) (int, error) { return 0, nil }
-func (p *fakeStore) Boards() ([]peer.RemoteBoard, error)              { return p.boards, nil }
-func (p *fakeStore) Approve(string) error                             { return nil }
-func (p *fakeStore) Deny(string) error                                { return nil }
+func (p *fakeStore) ShareBoard(context.Context, func() []peer.BoardAgent) (int, error) { return 0, nil }
+func (p *fakeStore) Boards() ([]peer.RemoteBoard, error)                               { return p.boards, nil }
+func (p *fakeStore) Approve(context.Context, string) error                             { return nil }
+func (p *fakeStore) Deny(string) error                                                 { return nil }
 func (p *fakeStore) Sync(context.Context, time.Duration) (peer.SyncResult, error) {
 	return peer.SyncResult{}, nil
 }

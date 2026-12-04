@@ -19,7 +19,7 @@ func peerRotate(ctx context.Context, s *peer.Store, args []string) error {
 		return errors.New("usage: fleet peer rotate [--force] [--revoke-old]")
 	}
 	// It can revoke pairings and replaces the fleet's identity: a human act.
-	if err := peer.HumanGate(); err != nil {
+	if err := peer.HumanGate(ctx); err != nil {
 		return err
 	}
 	res, err := s.Rotate(ctx, peer.RotateOpts{Force: *force, RevokeOld: *revokeOld})

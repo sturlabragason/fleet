@@ -58,7 +58,7 @@ func TestPerPeerLimits(t *testing.T) {
 	}
 	maxInboxPerPeer = 2
 	for _, txt := range []string{"one", "two"} {
-		must(a.Send(SendReq{To: "bob", Text: txt}))
+		must(a.Send(t.Context(), SendReq{To: "bob", Text: txt}))
 	}
 	sync1(t, a)
 	if got := sync1(t, b).Received; len(got) != 1 || r.queued(bID) != 0 {

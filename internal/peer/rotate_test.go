@@ -47,7 +47,7 @@ func TestRotateMovesPairingAndKeepsMailFlowing(t *testing.T) {
 		tx.mark(filePeers)
 		return nil
 	}))
-	must(b.Send(SendReq{To: "alice", Text: "in flight to the old key"}))
+	must(b.Send(t.Context(), SendReq{To: "alice", Text: "in flight to the old key"}))
 	sync1(t, b)
 
 	res := must(a.Rotate(ctx, RotateOpts{}))
@@ -72,12 +72,12 @@ func TestRotateMovesPairingAndKeepsMailFlowing(t *testing.T) {
 		t.Fatalf("attestation not marked stale: %+v", al.GitHub)
 	}
 
-	must(b.Send(SendReq{To: "alice", Text: "to the new key"}))
+	must(b.Send(t.Context(), SendReq{To: "alice", Text: "to the new key"}))
 	sync1(t, b)
 	if got := texts(sync1(t, a).Received); !slices.Equal(got, []string{"to the new key"}) {
 		t.Fatalf("a got %v", got)
 	}
-	must(a.Send(SendReq{To: "bob", Text: "from the new key"}))
+	must(a.Send(t.Context(), SendReq{To: "bob", Text: "from the new key"}))
 	sync1(t, a)
 	if got := texts(sync1(t, b).Received); !slices.Equal(got, []string{"from the new key"}) {
 		t.Fatalf("b got %v", got)

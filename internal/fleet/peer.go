@@ -29,12 +29,12 @@ type PeerStore interface {
 	Peers() ([]peer.Peer, error)
 	Inbox(o peer.InboxOpts) ([]peer.Message, error)
 	Unread() (map[string]int, error)
-	Send(r peer.SendReq) (peer.SendResult, error)
+	Send(ctx context.Context, r peer.SendReq) (peer.SendResult, error)
 	Approvals(pendingOnly bool) ([]peer.Approval, error)
-	Approve(id string) error
+	Approve(ctx context.Context, id string) error
 	Deny(id string) error
 	Sync(ctx context.Context, wait time.Duration) (peer.SyncResult, error)
-	ShareBoard(snap func() []peer.BoardAgent) (int, error)
+	ShareBoard(ctx context.Context, snap func() []peer.BoardAgent) (int, error)
 	Boards() ([]peer.RemoteBoard, error)
 }
 
@@ -189,7 +189,7 @@ func (f *Fleet) peerSync(ctx context.Context, wait time.Duration) (ran bool, rec
 	if !live {
 		return false, 0, nil
 	}
-	if n, err := f.Peer().ShareBoard(f.boardForPeers); err != nil {
+	if n, err := f.Peer().ShareBoard(ctx, f.boardForPeers); err != nil {
 		logx.For("peer").Warn("board not shared", "err", err)
 	} else if n > 0 {
 		logx.For("peer").Debug("board queued", "peers", n)

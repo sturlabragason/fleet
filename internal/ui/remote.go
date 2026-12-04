@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"sort"
 	"strings"
@@ -162,7 +163,7 @@ func (m *Model) remoteKey(k string) tea.Cmd {
 			var err error
 			verb := "approved"
 			if approve {
-				err = st.Approve(id)
+				err = st.Approve(context.Background(), id)
 			} else {
 				verb = "denied"
 				err = st.Deny(id)

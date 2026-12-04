@@ -1,6 +1,7 @@
 package peer
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -28,7 +29,7 @@ const (
 
 // Send runs the outbound gate (secret scan, scope) and queues or parks the
 // mail. Text only is sealed and queued at once; with files it is parked as an Approval for `fleet peer approve`.
-func (s *Store) Send(r SendReq) (SendResult, error) {
+func (s *Store) Send(ctx context.Context, r SendReq) (SendResult, error) {
 	kind := r.Kind
 	if kind == "" {
 		kind = proto.KindMessage
@@ -72,7 +73,7 @@ func (s *Store) Send(r SendReq) (SendResult, error) {
 		fmt.Fprintf(&pv, "text: %s\n", head(r.Text, 400))
 	}
 	for _, f := range r.Files {
-		h, data, err := checkFile(f, p.Scope)
+		h, data, err := checkFile(ctx, f, p.Scope)
 		if err != nil {
 			s.audit(auditRec{Direction: "out", Peer: p.Alias, PeerID: p.ID, Kind: proto.KindFile, Decision: "refused", Reason: err.Error()})
 			return SendResult{}, err
@@ -140,7 +141,7 @@ func (s *Store) sendText(r SendReq, kind string) (SendResult, error) {
 
 // checkFile resolves a path and runs every file check: regular file, size,
 // credential names, scope, secret scan. It returns the hash and contents.
-func checkFile(path string, scope []string) (fileHash, []byte, error) {
+func checkFile(ctx context.Context, path string, scope []string) (fileHash, []byte, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return fileHash{}, nil, err
@@ -165,7 +166,7 @@ func checkFile(path string, scope []string) (fileHash, []byte, error) {
 	if len(scope) == 0 {
 		return fileHash{}, nil, fmt.Errorf("refused: this peer's scope allows no files (pair with --scope to allow some)")
 	}
-	if !inScope(resolved, scope) {
+	if !inScope(ctx, resolved, scope) {
 		return fileHash{}, nil, fmt.Errorf("refused: %s is outside this peer's scope (%s)", resolved, strings.Join(scope, ", "))
 	}
 	data, err := os.ReadFile(resolved)
@@ -215,7 +216,7 @@ func (s *Store) Approvals(pendingOnly bool) ([]Approval, error) {
 
 // Approve releases a pending send. Callers must have checked HumanGate. Each
 // file is checked again and must still match the hash the preview showed.
-func (s *Store) Approve(id string) error {
+func (s *Store) Approve(ctx context.Context, id string) error {
 	k, err := s.Keys()
 	if err != nil {
 		return err
@@ -239,7 +240,7 @@ func (s *Store) Approve(id string) error {
 		}
 		var blobs []sealedBlob
 		for _, h := range a.Hashes {
-			now, data, err := checkFile(h.Path, p.Scope)
+			now, data, err := checkFile(ctx, h.Path, p.Scope)
 			if err != nil {
 				return err
 			}

@@ -68,7 +68,7 @@ func pairAt(t *testing.T, url string, allow func(id string), scopeA, scopeB []st
 	if len(res.Paired) != 1 || res.Paired[0] != "bob-smith" {
 		t.Fatalf("inviter paired %v", res.Paired)
 	}
-	if _, err := a.Send(SendReq{To: "bob-smith", Text: "hi"}); err == nil {
+	if _, err := a.Send(t.Context(), SendReq{To: "bob-smith", Text: "hi"}); err == nil {
 		t.Fatal("send to a pending peer worked")
 	}
 	acc := must(a.Accept("bob-smith", "bob"))
@@ -97,7 +97,7 @@ func must2(t *testing.T, f func() (string, string, error)) (string, string) {
 
 func TestPairAndTextBothWays(t *testing.T) {
 	a, b, _ := pairUp(t, nil, nil, "work")
-	res := must(a.Send(SendReq{To: "bob", Text: "hello bob", Thread: "t1"}))
+	res := must(a.Send(t.Context(), SendReq{To: "bob", Text: "hello bob", Thread: "t1"}))
 	if !res.Queued {
 		t.Fatal("text not queued")
 	}
@@ -109,7 +109,7 @@ func TestPairAndTextBothWays(t *testing.T) {
 	if u := must(b.Unread()); u["work"] != 1 || u["main"] != 0 {
 		t.Fatalf("b unread %v", u)
 	}
-	must(b.Send(SendReq{To: "alice", Text: "hi alice"}))
+	must(b.Send(t.Context(), SendReq{To: "alice", Text: "hi alice"}))
 	sync1(t, b)
 	sync1(t, a)
 	in := must(a.Inbox(InboxOpts{Unread: true, MarkRead: true}))
@@ -129,7 +129,7 @@ func TestFileViaApproval(t *testing.T) {
 	a, b, _ := pairUp(t, []string{dir}, nil, "")
 	f := filepath.Join(dir, "notes.sh")
 	os.WriteFile(f, []byte("#!/bin/sh\necho hi\n"), 0o755)
-	res := must(a.Send(SendReq{To: "bob", Text: "a script", Files: []string{f}}))
+	res := must(a.Send(t.Context(), SendReq{To: "bob", Text: "a script", Files: []string{f}}))
 	if res.Queued || res.Approval == "" {
 		t.Fatalf("file send not parked: %+v", res)
 	}
@@ -140,7 +140,7 @@ func TestFileViaApproval(t *testing.T) {
 	if n := sync1(t, a).Sent; n != 0 {
 		t.Fatalf("sent %d before approval", n)
 	}
-	if err := a.Approve(res.Approval); err != nil {
+	if err := a.Approve(t.Context(), res.Approval); err != nil {
 		t.Fatal(err)
 	}
 	if len(must(a.Approvals(true))) != 0 {
@@ -166,15 +166,15 @@ func TestApprovalRefusesChangedFile(t *testing.T) {
 	a, _, _ := pairUp(t, []string{dir}, nil, "")
 	f := filepath.Join(dir, "x.txt")
 	os.WriteFile(f, []byte("one"), 0o644)
-	res := must(a.Send(SendReq{To: "bob", Files: []string{f}}))
+	res := must(a.Send(t.Context(), SendReq{To: "bob", Files: []string{f}}))
 	os.WriteFile(f, []byte("two"), 0o644)
-	if err := a.Approve(res.Approval); err == nil || !strings.Contains(err.Error(), "changed") {
+	if err := a.Approve(t.Context(), res.Approval); err == nil || !strings.Contains(err.Error(), "changed") {
 		t.Fatalf("approve of changed file: %v", err)
 	}
 	if err := a.Deny(res.Approval); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Approve(res.Approval); err == nil {
+	if err := a.Approve(t.Context(), res.Approval); err == nil {
 		t.Fatal("approved a denied send")
 	}
 }
@@ -189,7 +189,7 @@ func TestOutboundGate(t *testing.T) {
 		"-----BEGIN OPENSSH PRIVATE KEY-----",
 		"AKIA" + strings.Repeat("B", 16),
 	} {
-		if _, err := a.Send(SendReq{To: "bob", Text: txt}); err == nil || !strings.Contains(err.Error(), "secret") {
+		if _, err := a.Send(t.Context(), SendReq{To: "bob", Text: txt}); err == nil || !strings.Contains(err.Error(), "secret") {
 			t.Errorf("secret text %q: %v", txt, err)
 		}
 	}
@@ -202,7 +202,7 @@ func TestOutboundGate(t *testing.T) {
 	sec := filepath.Join(dir, "conf.yaml")
 	os.WriteFile(sec, []byte("password: hunter2hunter2hunter2"), 0o644)
 	for _, f := range []string{outside, link, env, sec, dir} {
-		if _, err := a.Send(SendReq{To: "bob", Files: []string{f}}); err == nil {
+		if _, err := a.Send(t.Context(), SendReq{To: "bob", Files: []string{f}}); err == nil {
 			t.Errorf("file %s was not refused", f)
 		}
 	}
@@ -220,7 +220,7 @@ func TestRepoNameScope(t *testing.T) {
 	}
 	f := filepath.Join(repo, "sub", "a.txt")
 	os.WriteFile(f, []byte("x"), 0o644)
-	if !inScope(f, []string{"myrepo"}) || inScope(f, []string{"other"}) || inScope(filepath.Join(root, "b"), []string{"myrepo"}) {
+	if !inScope(t.Context(), f, []string{"myrepo"}) || inScope(t.Context(), f, []string{"other"}) || inScope(t.Context(), filepath.Join(root, "b"), []string{"myrepo"}) {
 		t.Fatal("repo-name scope")
 	}
 }
@@ -228,7 +228,7 @@ func TestRepoNameScope(t *testing.T) {
 func TestReplayAndStrangersDropped(t *testing.T) {
 	a, b, r := pairUp(t, nil, nil, "")
 	bID := keys(t, b).ID()
-	must(a.Send(SendReq{To: "bob", Text: "once"}))
+	must(a.Send(t.Context(), SendReq{To: "bob", Text: "once"}))
 	sync1(t, a)
 	r.mu.Lock()
 	saved := append([]proto.Envelope{}, r.envs[bID]...)
@@ -263,7 +263,7 @@ func TestReplayAndStrangersDropped(t *testing.T) {
 
 func TestRevokeStopsDelivery(t *testing.T) {
 	a, b, _ := pairUp(t, nil, nil, "")
-	must(b.Send(SendReq{To: "alice", Text: "queued before revoke"}))
+	must(b.Send(t.Context(), SendReq{To: "alice", Text: "queued before revoke"}))
 	sync1(t, b)
 	if err := a.Revoke("bob"); err != nil {
 		t.Fatal(err)
@@ -271,7 +271,7 @@ func TestRevokeStopsDelivery(t *testing.T) {
 	if got := sync1(t, a).Received; len(got) != 0 {
 		t.Fatalf("revoked peer delivered %+v", got)
 	}
-	if _, err := a.Send(SendReq{To: "bob", Text: "x"}); err == nil {
+	if _, err := a.Send(t.Context(), SendReq{To: "bob", Text: "x"}); err == nil {
 		t.Fatal("send to revoked peer")
 	}
 	res := sync1(t, b)
@@ -281,7 +281,7 @@ func TestRevokeStopsDelivery(t *testing.T) {
 	if ps := must(b.Peers()); ps[0].State != StateRevoked {
 		t.Fatalf("b peer %+v", ps[0])
 	}
-	if _, err := b.Send(SendReq{To: "alice", Text: "x"}); err == nil {
+	if _, err := b.Send(t.Context(), SendReq{To: "alice", Text: "x"}); err == nil {
 		t.Fatal("send after being revoked")
 	}
 }
@@ -373,7 +373,7 @@ func TestRedeliveryAfterCrashIsDeduped(t *testing.T) {
 	bID := keys(t, b).ID()
 	statePath := filepath.Join(b.Dir, "state.json")
 	before := must(os.ReadFile(statePath))
-	must(a.Send(SendReq{To: "bob", Text: "once"}))
+	must(a.Send(t.Context(), SendReq{To: "bob", Text: "once"}))
 	sync1(t, a)
 	r.mu.Lock()
 	saved := append([]proto.Envelope{}, r.envs[bID]...)
@@ -404,7 +404,7 @@ func TestCorruptPeersFailsClosed(t *testing.T) {
 	if _, err := a.Peers(); err == nil {
 		t.Fatal("Peers on a broken file")
 	}
-	if _, err := a.Send(SendReq{To: "bob", Text: "x"}); err == nil {
+	if _, err := a.Send(t.Context(), SendReq{To: "bob", Text: "x"}); err == nil {
 		t.Fatal("Send on a broken file")
 	}
 	if _, err := a.Sync(ctx, 0); err == nil {

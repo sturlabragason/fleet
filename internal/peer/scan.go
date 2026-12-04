@@ -2,6 +2,7 @@ package peer
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -50,7 +51,7 @@ func secretName(path string) bool {
 // inScope reports whether the resolved file path is allowed by scope.
 // Entries are absolute dirs (~ expanded), git repo names (matched against
 // the basename of the file's repo top level) or "*".
-func inScope(path string, scope []string) bool {
+func inScope(ctx context.Context, path string, scope []string) bool {
 	var top string
 	topDone := false
 	for _, e := range scope {
@@ -75,7 +76,7 @@ func inScope(path string, scope []string) bool {
 		default:
 			if !topDone {
 				topDone = true
-				top = repoTop(filepath.Dir(path))
+				top = repoTop(ctx, filepath.Dir(path))
 			}
 			if top != "" && filepath.Base(top) == e {
 				return true
@@ -85,8 +86,8 @@ func inScope(path string, scope []string) bool {
 	return false
 }
 
-func repoTop(dir string) string {
-	cmd := exec.Command("git", "-C", dir, "rev-parse", "--show-toplevel") //nolint:noctx // moved unchanged from the private build; ctx plumbing is a follow-up
+func repoTop(ctx context.Context, dir string) string {
+	cmd := exec.CommandContext(ctx, "git", "-C", dir, "rev-parse", "--show-toplevel")
 	cmd.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0")
 	out, err := cmd.Output()
 	if err != nil {

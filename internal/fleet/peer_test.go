@@ -48,17 +48,19 @@ func (p *fakePeer) Unread() (map[string]int, error) {
 	}
 	return u, nil
 }
-func (p *fakePeer) Send(peer.SendReq) (peer.SendResult, error) { return peer.SendResult{}, nil }
-func (p *fakePeer) Approvals(bool) ([]peer.Approval, error)    { return nil, nil }
-func (p *fakePeer) ShareBoard(snap func() []peer.BoardAgent) (int, error) {
+func (p *fakePeer) Send(context.Context, peer.SendReq) (peer.SendResult, error) {
+	return peer.SendResult{}, nil
+}
+func (p *fakePeer) Approvals(bool) ([]peer.Approval, error) { return nil, nil }
+func (p *fakePeer) ShareBoard(_ context.Context, snap func() []peer.BoardAgent) (int, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.shared = snap()
 	return 0, nil
 }
-func (p *fakePeer) Boards() ([]peer.RemoteBoard, error) { return nil, nil }
-func (p *fakePeer) Approve(string) error                { return nil }
-func (p *fakePeer) Deny(string) error                   { return nil }
+func (p *fakePeer) Boards() ([]peer.RemoteBoard, error)   { return nil, nil }
+func (p *fakePeer) Approve(context.Context, string) error { return nil }
+func (p *fakePeer) Deny(string) error                     { return nil }
 func (p *fakePeer) Sync(context.Context, time.Duration) (peer.SyncResult, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()

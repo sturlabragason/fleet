@@ -80,7 +80,7 @@ func cmdPeer(args []string) error {
 	case "ls":
 		return peerLs(s, rest)
 	case "inbox":
-		return peerInbox(s, rest)
+		return peerInbox(ctx, s, rest)
 	case "send":
 		return peerSend(ctx, s, rest)
 	case "approvals":
@@ -116,9 +116,9 @@ func cmdPeer(args []string) error {
 	case "share":
 		return peerShare(ctx, s, rest)
 	case "board":
-		return peerBoard(s, rest)
+		return peerBoard(ctx, s, rest)
 	case "clear":
-		return peerClear(rest)
+		return peerClear(ctx, rest)
 	case "whoami":
 		id, fp, err := s.Self()
 		if err != nil {
@@ -325,7 +325,7 @@ func clean(s string) string {
 	}, s)
 }
 
-func peerInbox(s *peer.Store, args []string) error {
+func peerInbox(ctx context.Context, s *peer.Store, args []string) error {
 	fs := flag.NewFlagSet("peer inbox", flag.ContinueOnError)
 	all := fs.Bool("all", false, "read mail too, not just unread")
 	asJSON := fs.Bool("json", false, "JSON output")
@@ -333,7 +333,7 @@ func peerInbox(s *peer.Store, args []string) error {
 		return err
 	}
 	// Every admiral's remote text, untainted: for the user only (ADR-116 a).
-	if err := peer.HumanGate(); err != nil {
+	if err := peer.HumanGate(ctx); err != nil {
 		return fmt.Errorf("%w; an admiral reads its mail with fleet_peer action=inbox", err)
 	}
 	ms, err := s.Inbox(peer.InboxOpts{Unread: !*all, MarkRead: true})
@@ -378,7 +378,7 @@ func peerSend(ctx context.Context, s *peer.Store, args []string) error {
 	if err != nil || len(pos) < 1 || (len(pos) < 2 && len(files) == 0) {
 		return errors.New(`usage: fleet peer send <alias> "text" [--file F]... [--thread T]`)
 	}
-	res, err := s.Send(peer.SendReq{To: pos[0], Text: strings.Join(pos[1:], " "), Files: files, Thread: *thread, From: "user"})
+	res, err := s.Send(ctx, peer.SendReq{To: pos[0], Text: strings.Join(pos[1:], " "), Files: files, Thread: *thread, From: "user"})
 	if err != nil {
 		return err
 	}
@@ -411,7 +411,7 @@ func peerDecide(ctx context.Context, s *peer.Store, verb string, args []string) 
 		return fmt.Errorf("usage: fleet peer %s <id>", verb)
 	}
 	id := args[0]
-	if err := peer.HumanGate(); err != nil {
+	if err := peer.HumanGate(ctx); err != nil {
 		return err
 	}
 	as, err := s.Approvals(true)
@@ -447,7 +447,7 @@ func peerDecide(ctx context.Context, s *peer.Store, verb string, args []string) 
 		fmt.Println("denied")
 		return nil
 	}
-	if err := s.Approve(id); err != nil {
+	if err := s.Approve(ctx, id); err != nil {
 		return err
 	}
 	quickSync(ctx, s)
@@ -475,11 +475,11 @@ func peerSync(ctx context.Context, s *peer.Store, args []string) error {
 
 // peerClear lifts the taint gate (ADR-116 a): a human act, refused inside an
 // agent or admiral pane like approve.
-func peerClear(args []string) error {
+func peerClear(ctx context.Context, args []string) error {
 	if len(args) > 1 {
 		return errors.New("usage: fleet peer clear [admiral]")
 	}
-	if err := peer.HumanGate(); err != nil {
+	if err := peer.HumanGate(ctx); err != nil {
 		return err
 	}
 	home := logx.Home()
@@ -521,7 +521,7 @@ func peerShare(ctx context.Context, s *peer.Store, args []string) error {
 	if err != nil || len(pos) != 1 || (*off && *goals) {
 		return errors.New("usage: fleet peer share <alias> [--goals] [--off]")
 	}
-	if err := peer.HumanGate(); err != nil {
+	if err := peer.HumanGate(ctx); err != nil {
 		return err
 	}
 	r, err := s.SetShare(pos[0], !*off, *goals)
@@ -545,14 +545,14 @@ func peerShare(ctx context.Context, s *peer.Store, args []string) error {
 
 // peerBoard prints the board a peer shares. Its names and goals are remote
 // text, so like the inbox it is for the user, not an agent's shell.
-func peerBoard(s *peer.Store, args []string) error {
+func peerBoard(ctx context.Context, s *peer.Store, args []string) error {
 	fs := flag.NewFlagSet("peer board", flag.ContinueOnError)
 	asJSON := fs.Bool("json", false, "JSON output")
 	pos, err := parseMixed(fs, args)
 	if err != nil || len(pos) != 1 {
 		return errors.New("usage: fleet peer board <alias> [--json]")
 	}
-	if err := peer.HumanGate(); err != nil {
+	if err := peer.HumanGate(ctx); err != nil {
 		return fmt.Errorf("%w; the remote board is on the overview's i view", err)
 	}
 	b, err := s.Board(pos[0])

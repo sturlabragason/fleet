@@ -283,7 +283,7 @@ func (s *Server) peerSend(st fleet.PeerStore, ps []peer.Peer, a args) (string, e
 	if _, err := s.ownPeer(ps, a.To); err != nil {
 		return "", err
 	}
-	r, err := st.Send(peer.SendReq{To: a.To, Text: a.Text, Files: a.Files, Thread: a.Thread, Kind: a.Kind, From: s.Me()})
+	r, err := st.Send(s.callCtx(), peer.SendReq{To: a.To, Text: a.Text, Files: a.Files, Thread: a.Thread, Kind: a.Kind, From: s.Me()})
 	if err != nil {
 		return "", err
 	}
