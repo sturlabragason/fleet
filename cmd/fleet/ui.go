@@ -249,10 +249,12 @@ func (b *backend) Menu(name string, x, y int) error {
 	}
 	var left, top int
 	_, _ = fmt.Sscan(off, &left, &top) // a bad parse puts the menu at the client's corner
-	target, pins := b.w.TargetAgent(), b.w.Pinned()
-	st := menuState{multi: len(b.f.AdmiralNames()) > 1, onWall: b.w.OnWall()[name], hasTarget: target != "", pinned: pins[name], targetPinned: pins[target]}
-	args := menuArgs(tools.Quote(b.f.Exe), name, x+left, y+top, st)
+	exe := tools.Quote(b.f.Exe)
+	args := menuPopupArgs(exe, name, x+left, y+top, cardMenu(exe, name, cardMenuState(b.f, b.w, name)))
 	_, err = b.f.T.Run(append(args[:1:1], append([]string{"-t", pane}, args[1:]...)...)...)
+	if menuWantsPreview(err) {
+		return b.Preview(name)
+	}
 	return err
 }
 func (b *backend) Hide(name string) error {

@@ -160,6 +160,7 @@ var usage = `usage:
                                             waits for, any error (cached per screen; [summary] in config.toml)
   fleet peek --live <name>                  live colour view of the agent's pane, 4x a second (Space in
                                             the overview opens it in a popup; Enter puts it in ▶)
+  fleet peek --menu <name>                  the right-click card menu (the overview opens it in a popup)
   fleet close <name> [--squad]              stop an agent and remove it from the board
                                             (--squad: a leader's agents go with it; without it they
                                             keep running and report to the admiral)

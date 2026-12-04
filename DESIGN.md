@@ -731,7 +731,7 @@ The problem and the options weighed are in `docs/ux-interaction.md`. In short: "
 
 ### Right-click and preview
 
-- **Right-click a card or chip:** a tmux menu at the pointer (opened on release, with mouse on) titled with the agent: `Put in ▶ pane` (or `Add to wall` with no ▶ pane or a pinned one), `Add as a new pane`, `Preview`, then `Pin`/`Unpin` and `Take off the wall` (only when on the wall). Items that don't apply are hidden. Menu items run `fleet wall --notify --keep-focus ...`, which shows the result with `display-message` and never moves focus.
+- **Right-click a card or chip:** a menu at the pointer (opened on release) titled with the agent, drawn in a popup by `fleet peek --menu NAME`, not a tmux `display-menu` (ADR-292): `Put in ▶ pane` (or `Add to wall` with no ▶ pane or a pinned one), `Add as a new pane`, `Preview`, then `Pin`/`Unpin` and `Take off the wall` (only when on the wall). Items that don't apply are hidden. Menu items run `fleet wall --notify --keep-focus ...`, which shows the result with `display-message` and never moves focus. Hover or the arrows select, a click, `Enter` or the item's key runs it, `Esc`/`q` close.
 - **`Space`** in the overview, or Preview in the menu, opens a read-only live view of the agent in a popup (`fleet peek --live NAME`, captured 4× a second). `Enter` in the popup puts the agent into the target slot and closes it; `q`/`Esc`/`Space` close it. The popup title says what `⏎` does.
 - **Pin** finally gets its binding: `p` in the overview (and the menu) toggles `@fleet_pin` on the cursor agent's pane (§5b.1 class 0). A pinned agent shows `⚑` (one cell, muted) after its name on the pane border, the card and the chip. A pinned `▶` is never replaced: a card click places the agent by the old rules and says `<name> is pinned · p unpins`, with the cursor left on the pinned agent.
 - **Undo:** `u` in the overview, or `fleet wall undo`, puts the replaced agent back into its slot (`@fleet_undo` holds `<in> <out> <out name>`); `u` again redoes. Replace messages end with `· u undo`.
@@ -3902,3 +3902,13 @@ Sections 1, 2, 4 and the state are kept whole even past the budget; only turns a
 **Rejected.** An admiral panel refreshed by puts: it is the stale copy this replaces. A todos view of its own: a second pane splits the column. inotify: not in the standard library, and a stat per second costs less than a millisecond.
 
 **Trade-offs.** Projects are grouped by name, not by deliverable headings the admiral wrote by hand. A long list shows "… N more" per group; the full list is `task`.
+
+**ADR-292: the right-click card menu is a popup, not a tmux menu** (§5e; amends ADR-31) — accepted 2026-12-04.
+
+**Context.** tmux 3.8 draws `display-menu` menus as part of the window instead of as a client overlay, and pane output is no longer clipped around them. On a live wall the agent panes repaint every few hundred milliseconds, so the right-click menu flickered and was blanked out except the row under the pointer (reported 2026-12-04 with only the `Preview (Space)` row left). Popups (`display-popup`) are still clipped: a test pane printing 10 times a second leaves a popup intact and overwrites a menu at the same place.
+
+**Decision.** The overview opens `fleet peek --menu NAME` in a rounded `display-popup` sized to its rows and placed where the menu was (top-left at the pointer). The program draws the same items with the key on the right, selects on hover or arrows, and runs the chosen item's tmux command (the same `run-shell -b fleet wall ... --notify` lines) after it closes. Preview exits with status 3 instead: tmux opens one popup per client, so the overview opens the preview popup once the menu popup has gone.
+
+**Rejected.** Redrawing the menu on a timer (`refresh-client`): it flickers by design. Waiting for an upstream fix: menus have been part of the window since tmux 3.8's release and fleet's users run it now. Keeping `display-menu` for older tmux: two code paths for one menu.
+
+**Trade-offs.** A click outside the popup does not close it, as it did a tmux menu; `Esc`, `q` or choosing an item does.

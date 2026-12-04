@@ -182,6 +182,7 @@ func cmdPeek(f *fleet.Fleet, args []string) error {
 	fs.Bool("raw", true, "raw pane text (summaries come in slice 7)")
 	n := fs.Int("n", 0, "lines of history")
 	live := fs.Bool("live", false, "live colour view of the pane (the preview popup)")
+	menu := fs.Bool("menu", false, "the right-click card menu (the overview opens it in a popup)")
 	sum := fs.Bool("summary", false, "about 5 lines from a cheap model instead of the pane text")
 	var name string
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
@@ -198,6 +199,9 @@ func cmdPeek(f *fleet.Fleet, args []string) error {
 	}
 	if *live {
 		return cmdPeekLive(f, name)
+	}
+	if *menu {
+		return cmdPeekMenu(f, name)
 	}
 	if *sum {
 		return cmdPeekSummary(f, name)

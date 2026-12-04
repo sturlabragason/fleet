@@ -1,7 +1,6 @@
 package main
 
 import (
-	"strconv"
 	"strings"
 	"time"
 
@@ -14,7 +13,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/wall"
 )
 
-// Preview and the right-click menu (DESIGN.md §5e).
+// The live preview popup (DESIGN.md §5e); the right-click menu is card_menu.go.
 
 // previewTitle is the preview popup's border title; Enter adds the agent to
 // the wall when there is no ▶ pane.
@@ -30,61 +29,6 @@ func previewTitle(name string, hasTarget bool) string {
 func previewPopupArgs(exe, name string, hasTarget bool) []string {
 	return []string{"display-popup", "-E", "-b", "rounded", "-w", "90%", "-h", "85%",
 		"-T", previewTitle(name, hasTarget), exe + " peek --live " + tools.Quote(name)}
-}
-
-// menuState is what decides which items the right-click menu shows.
-type menuState struct {
-	onWall, hasTarget, pinned bool
-	targetPinned              bool // the ▶ pane is pinned
-	multi                     bool // several admirals: offer "Hand to ▸"
-}
-
-// menuArgs is the right-click menu for an agent card at client cell x,y (the
-// menu's top-left corner). Items that don't apply are left out, not greyed.
-// exe is already shell-quoted.
-func menuArgs(exe, name string, x, y int, st menuState) []string {
-	// --notify: the result line comes back as a tmux message (focus stays,
-	// run-shell output never opens view mode).
-	run := func(verb string) string {
-		return tmuxCmdString([]string{"run-shell", "-b", tools.Silent(exe + " wall " + verb + " --notify " + tools.Quote(name))})
-	}
-	// A pinned ▶ pane is never replaced, so the card goes onto the wall.
-	put := "Put in ▶ pane"
-	if !st.hasTarget || st.targetPinned {
-		put = "Add to wall"
-	}
-	items := [][3]string{
-		{put, "r", run("show --keep-focus")},
-		{"Add as a new pane", "a", run("add --keep-focus")},
-		{"Preview", "Space", tmuxCmdString(previewPopupArgs(exe, name, st.hasTarget))},
-		{"", "", ""},
-	}
-	if st.pinned {
-		items = append(items, [3]string{"Unpin", "p", run("pin")})
-	} else {
-		items = append(items, [3]string{"Pin", "p", run("pin")})
-	}
-	if st.onWall {
-		items = append(items, [3]string{"Take off the wall", "x", run("hide")})
-	}
-	items = append(items, [3]string{"", "", ""},
-		[3]string{"Hide all panes / show again", "X", tmuxCmdString([]string{"run-shell", "-b", tools.Silent(exe + " wall toggle-all --notify")})})
-	if st.multi {
-		items = append(items, [3]string{"Hand to ▸", "o", tmuxCmdString([]string{"run-shell", "-b", tools.Silent(exe + " admiral give " + tools.Quote(name))})})
-	}
-	// -M: the menu takes the mouse although it is not opened from a tmux
-	// mouse event, else clicking an item does nothing (MENU_NOMOUSE).
-	// -y is the menu's bottom line in tmux: the top sits at y, below the
-	// pointer's row, with the border lines around the items.
-	args := []string{"display-menu", "-M", "-T", " " + name + " ", "-x", strconv.Itoa(x), "-y", strconv.Itoa(y + len(items) + 2)}
-	for _, it := range items {
-		if it[0] == "" {
-			args = append(args, "") // separator
-			continue
-		}
-		args = append(args, it[0], it[1], it[2])
-	}
-	return args
 }
 
 // liveModel is `fleet peek --live`: the pane's visible screen with colours,
