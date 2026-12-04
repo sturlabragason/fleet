@@ -49,7 +49,7 @@ type RotateResult struct {
 // Rotate makes a new key pair and moves every live pairing to it. It needs
 // the relays: the new fleet ID is registered before anything changes on
 // disk, so a failure leaves the old key in place.
-func (s *Store) Rotate(ctx context.Context, o RotateOpts) (*RotateResult, error) { //nolint:gocognit,gocyclo // moved unchanged from the private build; split is a follow-up
+func (s *Store) Rotate(ctx context.Context, o RotateOpts) (*RotateResult, error) {
 	unlockR, _, err := s.flock(fileRotLock, false)
 	if err != nil {
 		return nil, err
@@ -63,43 +63,9 @@ func (s *Store) Rotate(ctx context.Context, o RotateOpts) (*RotateResult, error)
 	if err := s.finishRotateLocked(); err != nil {
 		return nil, err
 	}
-	old, err := proto.LoadOrCreate(s.path(fileKey))
+	old, relays, err := s.rotatePlan(o)
 	if err != nil {
 		return nil, err
-	}
-	if s.outboxHasKind(proto.KindRotate) {
-		return nil, errors.New("the last rotation has not reached every peer yet: run fleet peer sync first")
-	}
-	cfg, err := s.Config()
-	if err != nil {
-		return nil, err
-	}
-	ps, err := s.Peers()
-	if err != nil {
-		return nil, err
-	}
-	var st map[string]*peerState
-	if err := readJSON(s.path(fileState), &st); err != nil {
-		return nil, err
-	}
-	var v1 []string
-	relays := map[string]bool{}
-	if cfg.Relay != "" {
-		relays[strings.TrimRight(cfg.Relay, "/")] = true
-	}
-	for _, p := range ps {
-		switch p.State {
-		case StatePending:
-			return nil, fmt.Errorf("pairing %q is still pending: accept or revoke it before rotating", p.Alias)
-		case StateActive:
-			relays[strings.TrimRight(p.Relay, "/")] = true
-			if !canRotate(st[p.ID]) {
-				v1 = append(v1, p.Alias)
-			}
-		}
-	}
-	if len(v1) > 0 && !o.Force {
-		return nil, fmt.Errorf("%s cannot follow a key rotation (an older fleet, or no mail from it since it upgraded): ask them to upgrade and send you something, or rotate with --force to revoke those pairings and pair again", strings.Join(v1, ", "))
 	}
 	nk, err := proto.Generate()
 	if err != nil {
@@ -115,50 +81,7 @@ func (s *Store) Rotate(ctx context.Context, o RotateOpts) (*RotateResult, error)
 		return nil, err
 	}
 	res := &RotateResult{OldID: old.ID(), ID: nk.ID(), Fingerprint: proto.Fingerprint(nk.ID(), nk.BoxPub())}
-	err = s.update(func(t *tx) error {
-		epoch := t.cfg.Epoch + 1
-		rot := proto.SignRotate(old, nk, epoch, o.RevokeOld)
-		file := fmt.Sprintf("key.old-%d", epoch)
-		os.Remove(s.path(file))
-		if err := old.Save(s.path(file)); err != nil {
-			return err
-		}
-		for i := range t.peers {
-			p := &t.peers[i]
-			if p.State != StateActive {
-				continue
-			}
-			if !relays[strings.TrimRight(p.Relay, "/")] {
-				return errors.New("pairings changed during the rotation: run it again")
-			}
-			if canRotate(t.state[p.ID]) {
-				if _, err := s.queue(t, old, p, proto.Header{Kind: proto.KindRotate}, proto.Body{Rotate: &rot}, nil); err != nil {
-					return err
-				}
-				res.Told = append(res.Told, p.Alias)
-				continue
-			}
-			p.State = StateRevoked
-			t.mark(filePeers)
-			dropOutbox(s, p.ID)
-			if _, err := s.queue(t, old, p, proto.Header{Kind: proto.KindRevoke}, proto.Body{}, nil); err != nil {
-				return err
-			}
-			res.Dropped = append(res.Dropped, p.Alias)
-		}
-		if res.Invites = len(t.invites); res.Invites > 0 {
-			t.invites = nil
-			t.mark(fileInvites)
-		}
-		until := rot.Issued + int64(rotateGrace/time.Second)
-		if o.RevokeOld {
-			until = rot.Issued
-		}
-		t.cfg.Retired = append(t.cfg.Retired, retiredKey{File: file, ID: old.ID(), Until: until})
-		t.cfg.Epoch, t.cfg.Rotating = epoch, nk.ID()
-		t.mark(fileConfig)
-		return nil
-	})
+	err = s.update(func(t *tx) error { return s.rotateTx(t, old, nk, relays, o, res) })
 	if err != nil {
 		if cerr := s.finishRotateLocked(); cerr != nil {
 			logx.For("peer").Error("could not clean up a failed rotation", "err", cerr)
@@ -168,6 +91,106 @@ func (s *Store) Rotate(ctx context.Context, o RotateOpts) (*RotateResult, error)
 	if err := s.finishRotateLocked(); err != nil {
 		return nil, err
 	}
+	s.rotateAudit(old, nk, o, res)
+	return res, nil
+}
+
+// rotatePlan loads the current key and the relays of every live pairing,
+// refusing while a rotation is in flight, a pairing is pending, or (without
+// o.Force) an active peer cannot follow a rotation.
+func (s *Store) rotatePlan(o RotateOpts) (*proto.Keys, map[string]bool, error) {
+	old, err := proto.LoadOrCreate(s.path(fileKey))
+	if err != nil {
+		return nil, nil, err
+	}
+	if s.outboxHasKind(proto.KindRotate) {
+		return nil, nil, errors.New("the last rotation has not reached every peer yet: run fleet peer sync first")
+	}
+	cfg, err := s.Config()
+	if err != nil {
+		return nil, nil, err
+	}
+	ps, err := s.Peers()
+	if err != nil {
+		return nil, nil, err
+	}
+	var st map[string]*peerState
+	if err := readJSON(s.path(fileState), &st); err != nil {
+		return nil, nil, err
+	}
+	var v1 []string
+	relays := map[string]bool{}
+	if cfg.Relay != "" {
+		relays[strings.TrimRight(cfg.Relay, "/")] = true
+	}
+	for _, p := range ps {
+		switch p.State {
+		case StatePending:
+			return nil, nil, fmt.Errorf("pairing %q is still pending: accept or revoke it before rotating", p.Alias)
+		case StateActive:
+			relays[strings.TrimRight(p.Relay, "/")] = true
+			if !canRotate(st[p.ID]) {
+				v1 = append(v1, p.Alias)
+			}
+		}
+	}
+	if len(v1) > 0 && !o.Force {
+		return nil, nil, fmt.Errorf("%s cannot follow a key rotation (an older fleet, or no mail from it since it upgraded): ask them to upgrade and send you something, or rotate with --force to revoke those pairings and pair again", strings.Join(v1, ", "))
+	}
+	return old, relays, nil
+}
+
+// rotateTx, inside the store update, keeps the old key under a numbered
+// file, tells every peer that can follow, revokes the rest, drops open
+// invites and records the rotation in the config.
+func (s *Store) rotateTx(t *tx, old, nk *proto.Keys, relays map[string]bool, o RotateOpts, res *RotateResult) error {
+	epoch := t.cfg.Epoch + 1
+	rot := proto.SignRotate(old, nk, epoch, o.RevokeOld)
+	file := fmt.Sprintf("key.old-%d", epoch)
+	os.Remove(s.path(file))
+	if err := old.Save(s.path(file)); err != nil {
+		return err
+	}
+	for i := range t.peers {
+		p := &t.peers[i]
+		if p.State != StateActive {
+			continue
+		}
+		if !relays[strings.TrimRight(p.Relay, "/")] {
+			return errors.New("pairings changed during the rotation: run it again")
+		}
+		if canRotate(t.state[p.ID]) {
+			if _, err := s.queue(t, old, p, proto.Header{Kind: proto.KindRotate}, proto.Body{Rotate: &rot}, nil); err != nil {
+				return err
+			}
+			res.Told = append(res.Told, p.Alias)
+			continue
+		}
+		p.State = StateRevoked
+		t.mark(filePeers)
+		dropOutbox(s, p.ID)
+		if _, err := s.queue(t, old, p, proto.Header{Kind: proto.KindRevoke}, proto.Body{}, nil); err != nil {
+			return err
+		}
+		res.Dropped = append(res.Dropped, p.Alias)
+	}
+	if res.Invites = len(t.invites); res.Invites > 0 {
+		t.invites = nil
+		t.mark(fileInvites)
+	}
+	until := rot.Issued + int64(rotateGrace/time.Second)
+	if o.RevokeOld {
+		until = rot.Issued
+	}
+	t.cfg.Retired = append(t.cfg.Retired, retiredKey{File: file, ID: old.ID(), Until: until})
+	t.cfg.Epoch, t.cfg.Rotating = epoch, nk.ID()
+	t.mark(fileConfig)
+	return nil
+}
+
+// rotateAudit notes a GitHub attestation that still names the old ID and
+// audits the rotation and every pairing it revoked.
+func (s *Store) rotateAudit(old, nk *proto.Keys, o RotateOpts, res *RotateResult) {
 	var a *proto.Attest
 	if readJSON(s.path(fileAttest), &a) == nil && a != nil && a.Fleet == old.ID() {
 		res.Attested = a.GitHub
@@ -180,7 +203,6 @@ func (s *Store) Rotate(ctx context.Context, o RotateOpts) (*RotateResult, error)
 	for _, a := range res.Dropped {
 		s.audit(auditRec{Direction: "local", Peer: a, Kind: proto.KindRevoke, Decision: "revoked", Reason: "cannot follow a key rotation"})
 	}
-	return res, nil
 }
 
 func canRotate(st *peerState) bool { return st != nil && slices.Contains(st.Caps, proto.CapRotate) }

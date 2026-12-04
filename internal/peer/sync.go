@@ -169,11 +169,11 @@ type recvResult struct {
 // receive handles one polled envelope. Anything that can never be accepted
 // is dropped, audited and acked; a transient failure (a blob fetch) is left
 // on the relay for the next pass.
-func (s *Store) receive(ctx context.Context, k *proto.Keys, rc *relayClient, env *proto.Envelope) recvResult { //nolint:gocognit,gocyclo // moved unchanged from the private build; split is a follow-up
-	rec := auditRec{Direction: "in", PeerID: env.From, Env: env.ID, Kind: env.Kind, Sizes: []int64{int64(env.Size())}}
+func (s *Store) receive(ctx context.Context, k *proto.Keys, rc *relayClient, env *proto.Envelope) recvResult {
+	rec := &auditRec{Direction: "in", PeerID: env.From, Env: env.ID, Kind: env.Kind, Sizes: []int64{int64(env.Size())}}
 	drop := func(why string) recvResult {
 		rec.Decision, rec.Reason = "dropped", why
-		s.audit(rec)
+		s.audit(*rec)
 		logx.For("peer").Warn("dropped remote envelope", "env", env.ID, "from", env.From, "reason", why)
 		return recvResult{ack: true}
 	}
@@ -186,46 +186,33 @@ func (s *Store) receive(ctx context.Context, k *proto.Keys, rc *relayClient, env
 	}
 	switch env.Kind {
 	case proto.KindPair:
-		return s.recvPair(env, body, rec, drop)
+		return s.recvPair(env, body, *rec, drop)
 	case proto.KindAccept, proto.KindRevoke, proto.KindAttest, proto.KindRotate:
-		return s.recvControl(env, body, rec, drop)
+		return s.recvControl(env, body, *rec, drop)
 	case proto.KindBoard:
-		return s.recvBoard(env, body, rec, drop)
+		return s.recvBoard(env, body, *rec, drop)
 	case proto.KindMessage, proto.KindStatus, proto.KindFile:
+		return s.recvMessage(ctx, rc, env, body, rec, drop)
 	default:
 		return drop("unknown kind " + env.Kind)
 	}
+}
+
+// recvMessage files a message, status or file envelope in the inbox,
+// staging its files first. rec gains the staged files' sizes and hashes,
+// so a later drop audits them too.
+func (s *Store) recvMessage(ctx context.Context, rc *relayClient, env *proto.Envelope, body *proto.Body, rec *auditRec, drop func(string) recvResult) recvResult {
 	if body.Pair != nil {
 		return drop("pairing data in a message")
 	}
-	// Cheap checks before fetching blobs; repeated under the lock below.
+	// Cheap checks before fetching blobs; repeated under the lock in fileMessage.
 	p, err := s.knownActive(env)
 	if err != nil {
 		return drop(err.Error())
 	}
-	var text []string
-	var files []*proto.FilePart
-	var total int64
-	for _, part := range body.Parts {
-		if part.Text != "" {
-			text = append(text, part.Text)
-		}
-		if part.File != nil {
-			files = append(files, part.File)
-			if !blobIDRe.MatchString(part.File.Blob) {
-				return drop("malformed blob id")
-			}
-			if part.File.Size < 0 || part.File.Size > maxPlain {
-				return drop("file part size out of range")
-			}
-			total += part.File.Size
-		}
-	}
-	if len(files) > MaxFiles {
-		return drop(fmt.Sprintf("%d files, over the %d limit", len(files), MaxFiles))
-	}
-	if total > MaxStaged {
-		return drop(fmt.Sprintf("%d bytes of files, over the %d limit", total, MaxStaged))
+	text, files, total, why := msgParts(body)
+	if why != "" {
+		return drop(why)
 	}
 	if why, err := s.overLimit(p, env.ID, total); err != nil {
 		logx.For("peer").Error("could not check the inbox; will retry", "env", env.ID, "err", err)
@@ -252,8 +239,64 @@ func (s *Store) receive(ctx context.Context, k *proto.Keys, rc *relayClient, env
 			rec.SHA256 = append(rec.SHA256, f.SHA256)
 		}
 	}
-	var msg *Message
-	var why, final string
+	msg, why, final, err := s.fileMessage(env, body, strings.Join(text, "\n\n"), tmp, staged)
+	if err != nil && msg != nil {
+		// The inbox line is on disk, so the message is delivered and its
+		// files stay; a redelivery is dropped by the inbox id check.
+		logx.For("peer").Error("filed remote message but could not save peer state", "env", env.ID, "err", err)
+	} else if err != nil {
+		if tmp != "" {
+			os.RemoveAll(tmp)
+		}
+		if final != "" {
+			os.RemoveAll(final)
+		}
+		logx.For("peer").Error("could not file remote message; will retry", "env", env.ID, "err", err)
+		return recvResult{}
+	}
+	if msg == nil {
+		if tmp != "" {
+			os.RemoveAll(tmp)
+		}
+		return drop(why)
+	}
+	rec.Peer, rec.Decision = msg.Peer, "delivered"
+	s.audit(*rec)
+	return recvResult{msg: msg, ack: true}
+}
+
+// msgParts collects a message body's text and file parts; why is non-empty
+// when a part or the total is malformed or over a limit.
+func msgParts(body *proto.Body) (text []string, files []*proto.FilePart, total int64, why string) {
+	for _, part := range body.Parts {
+		if part.Text != "" {
+			text = append(text, part.Text)
+		}
+		if part.File != nil {
+			files = append(files, part.File)
+			if !blobIDRe.MatchString(part.File.Blob) {
+				return nil, nil, 0, "malformed blob id"
+			}
+			if part.File.Size < 0 || part.File.Size > maxPlain {
+				return nil, nil, 0, "file part size out of range"
+			}
+			total += part.File.Size
+		}
+	}
+	if len(files) > MaxFiles {
+		return nil, nil, 0, fmt.Sprintf("%d files, over the %d limit", len(files), MaxFiles)
+	}
+	if total > MaxStaged {
+		return nil, nil, 0, fmt.Sprintf("%d bytes of files, over the %d limit", total, MaxStaged)
+	}
+	return text, files, total, ""
+}
+
+// fileMessage, under the store lock, rechecks the sender, the inbox and
+// replay, moves the staged files from tmp to their final dir and appends
+// the inbox line. msg is nil with why set when the envelope is dropped;
+// final is the files' dir once the rename was tried.
+func (s *Store) fileMessage(env *proto.Envelope, body *proto.Body, text, tmp string, staged []StagedFile) (msg *Message, why, final string, err error) {
 	err = s.update(func(t *tx) error {
 		pp := t.peerFrom(env)
 		if pp == nil || pp.State != StateActive {
@@ -281,7 +324,7 @@ func (s *Store) receive(ctx context.Context, k *proto.Keys, rc *relayClient, env
 		pp.LastSeen = time.Now().UTC()
 		t.mark(filePeers)
 		m := Message{ID: env.ID, Peer: pp.Alias, PeerID: pp.ID, Admiral: pp.Admiral, Thread: env.Thread, Kind: env.Kind,
-			Received: time.Now().UTC(), Text: strings.Join(text, "\n\n")}
+			Received: time.Now().UTC(), Text: text}
 		if tmp != "" {
 			final = filepath.Join(filepath.Dir(tmp), env.ID)
 			if fi, err := os.Lstat(final); err == nil && fi.IsDir() {
@@ -303,29 +346,7 @@ func (s *Store) receive(ctx context.Context, k *proto.Keys, rc *relayClient, env
 		msg = &m
 		return nil
 	})
-	if err != nil && msg != nil {
-		// The inbox line is on disk, so the message is delivered and its
-		// files stay; a redelivery is dropped by the inbox id check.
-		logx.For("peer").Error("filed remote message but could not save peer state", "env", env.ID, "err", err)
-	} else if err != nil {
-		if tmp != "" {
-			os.RemoveAll(tmp)
-		}
-		if final != "" {
-			os.RemoveAll(final)
-		}
-		logx.For("peer").Error("could not file remote message; will retry", "env", env.ID, "err", err)
-		return recvResult{}
-	}
-	if msg == nil {
-		if tmp != "" {
-			os.RemoveAll(tmp)
-		}
-		return drop(why)
-	}
-	rec.Peer, rec.Decision = msg.Peer, "delivered"
-	s.audit(rec)
-	return recvResult{msg: msg, ack: true}
+	return msg, why, final, err
 }
 
 // knownActive returns the sender if it is an active peer and env passes the

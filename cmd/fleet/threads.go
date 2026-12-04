@@ -163,103 +163,132 @@ func cliFindThread(v threads.View, q string) (threads.Thread, error) {
 	return threads.Thread{}, fmt.Errorf("no thread matches %q; fleet threads --all lists them", q)
 }
 
-func cmdThreadVerb(verb string, args []string) error { //nolint:gocognit,gocyclo // moved unchanged from the private build; split is a follow-up
+// threadOp is one fleet threads action on a resolved thread.
+type threadOp struct {
+	ctx         context.Context
+	home        string
+	v           threads.View
+	t           threads.Thread
+	text, tasks string
+}
+
+// threadVerbs are the actions that take a thread; link, unlink and help
+// are handled before the thread is resolved.
+var threadVerbs = map[string]func(threadOp) error{
+	"show":   threadShow,
+	"pause":  threadPause,
+	"park":   threadPause, // the old name
+	"letgo":  threadLetGo,
+	"reopen": threadSimple(func(ctx context.Context, home, id string) error { return cliThrReopen(ctx, home, id) }, "reopened "),
+	"start":  threadSimple(func(ctx context.Context, home, id string) error { return cliThrStart(ctx, home, id) }, "in focus: "),
+	"stop":   threadSimple(func(ctx context.Context, home, id string) error { return cliThrStop(ctx, home, id) }, "stopped "),
+}
+
+func cmdThreadVerb(verb string, args []string) error {
 	switch verb {
 	case "link", "unlink":
 		return cmdThreadLink(verb, args)
-	case "show", "pause", "park", "letgo", "reopen", "start", "stop":
 	case "help", "-h", "--help":
 		fmt.Fprint(cliStdout, threadsUsageLines)
 		return nil
-	default:
+	}
+	run, ok := threadVerbs[verb]
+	if !ok {
 		return fmt.Errorf("fleet threads: unknown action %q (show, pause, letgo, reopen, start, stop, link, unlink)", verb)
 	}
-	var tasks string
+	op := threadOp{ctx: context.Background(), home: logx.Home()}
 	if verb == "letgo" {
-		tasks, args = cutValueFlag(args, "--tasks")
+		op.tasks, args = cutValueFlag(args, "--tasks")
 	}
 	if len(args) == 0 {
 		return fmt.Errorf("fleet threads %s: which thread? an id or words of its title", verb)
 	}
-	ctx := context.Background()
-	v, err := cliThrView(ctx)
+	v, err := cliThrView(op.ctx)
 	if err != nil {
 		return err
 	}
-	// The first word is the thread; with only one word there is no text.
-	// "fleet threads pause login-fix try the retry path" pauses login-fix.
+	op.v = v
+	if op.t, op.text, err = cliResolveThread(v, args); err != nil {
+		return err
+	}
+	return run(op)
+}
+
+// cliResolveThread finds the thread args name and the text after it. The
+// first word is the thread; with only one word there is no text. "fleet
+// threads pause login-fix try the retry path" pauses login-fix. When the
+// first word matches nothing, all the words may name the thread.
+func cliResolveThread(v threads.View, args []string) (threads.Thread, string, error) {
 	q, text := args[0], strings.TrimSpace(strings.Join(args[1:], " "))
 	t, err := cliFindThread(v, q)
 	if err != nil && text != "" {
-		// Several words may name the thread: try them all, no text.
 		if t2, err2 := cliFindThread(v, strings.Join(args, " ")); err2 == nil {
-			t, err, text = t2, nil, ""
+			return t2, "", nil
 		}
 	}
-	if err != nil {
+	return t, text, err
+}
+
+func threadShow(op threadOp) error {
+	t := op.t
+	fmt.Fprintln(cliStdout, strings.TrimRight(threads.Card(t, op.v.Now), "\n"))
+	if t.Ctx != "" {
+		fmt.Fprintln(cliStdout, "ctx: "+t.Ctx)
+	}
+	if len(t.Tasks) > 0 {
+		fmt.Fprintln(cliStdout, "tasks:")
+		for _, k := range t.Tasks {
+			fmt.Fprintln(cliStdout, "  "+threads.TaskLine(k))
+		}
+	}
+	for _, e := range t.Evidence {
+		fmt.Fprintf(cliStdout, "  %s %s %s %s\n", e.At.Format("2006-01-02 15:04"), e.Kind, e.Ref, e.Text)
+	}
+	return nil
+}
+
+func threadPause(op threadOp) error {
+	t, text := op.t, op.text
+	if text == "" {
+		text = t.Next
+	}
+	if text == "" {
+		return fmt.Errorf("fleet threads pause %s: what is the next step? fleet threads pause %s <next step>", t.ID, t.ID)
+	}
+	if err := cliThrPark(op.ctx, op.home, t.ID, text); err != nil {
 		return err
 	}
-	home := logx.Home()
-	switch verb {
-	case "show":
-		fmt.Fprintln(cliStdout, strings.TrimRight(threads.Card(t, v.Now), "\n"))
-		if t.Ctx != "" {
-			fmt.Fprintln(cliStdout, "ctx: "+t.Ctx)
+	fmt.Fprintf(cliStdout, "paused %s · next: %s\n", t.ID, text)
+	if t.Live != "" && !t.Parked {
+		fmt.Fprintf(cliStdout, "%s still runs on it: fleet park %s to park the agent too\n", t.Live, t.Live)
+	}
+	return nil
+}
+
+func threadLetGo(op threadOp) error {
+	id := op.t.ID
+	if op.text == "" {
+		return fmt.Errorf("fleet threads letgo %s: say why in one line", id)
+	}
+	if err := cliThrRelease(op.ctx, op.home, id, op.text, op.tasks); err != nil {
+		if errors.Is(err, threads.ErrLinkedTasks) {
+			return fmt.Errorf("fleet threads letgo %s: %w; add --tasks done|delete|keep", id, err)
 		}
-		if len(t.Tasks) > 0 {
-			fmt.Fprintln(cliStdout, "tasks:")
-			for _, k := range t.Tasks {
-				fmt.Fprintln(cliStdout, "  "+threads.TaskLine(k))
-			}
-		}
-		for _, e := range t.Evidence {
-			fmt.Fprintf(cliStdout, "  %s %s %s %s\n", e.At.Format("2006-01-02 15:04"), e.Kind, e.Ref, e.Text)
-		}
-		return nil
-	case "pause", "park": // park: the old name
-		if text == "" {
-			text = t.Next
-		}
-		if text == "" {
-			return fmt.Errorf("fleet threads pause %s: what is the next step? fleet threads pause %s <next step>", t.ID, t.ID)
-		}
-		if err := cliThrPark(ctx, home, t.ID, text); err != nil {
+		return err
+	}
+	fmt.Fprintf(cliStdout, "let go of %s: %s\n", id, op.text)
+	return nil
+}
+
+// threadSimple runs a state change that takes only the thread id and
+// prints done followed by the id. do wraps the cliThr* var so a test's
+// override is seen at call time.
+func threadSimple(do func(ctx context.Context, home, id string) error, done string) func(threadOp) error {
+	return func(op threadOp) error {
+		if err := do(op.ctx, op.home, op.t.ID); err != nil {
 			return err
 		}
-		fmt.Fprintf(cliStdout, "paused %s · next: %s\n", t.ID, text)
-		if t.Live != "" && !t.Parked {
-			fmt.Fprintf(cliStdout, "%s still runs on it: fleet park %s to park the agent too\n", t.Live, t.Live)
-		}
-		return nil
-	case "letgo":
-		if text == "" {
-			return fmt.Errorf("fleet threads letgo %s: say why in one line", t.ID)
-		}
-		if err := cliThrRelease(ctx, home, t.ID, text, tasks); err != nil {
-			if errors.Is(err, threads.ErrLinkedTasks) {
-				return fmt.Errorf("fleet threads letgo %s: %w; add --tasks done|delete|keep", t.ID, err)
-			}
-			return err
-		}
-		fmt.Fprintf(cliStdout, "let go of %s: %s\n", t.ID, text)
-		return nil
-	case "reopen":
-		if err := cliThrReopen(ctx, home, t.ID); err != nil {
-			return err
-		}
-		fmt.Fprintln(cliStdout, "reopened "+t.ID)
-		return nil
-	case "start":
-		if err := cliThrStart(ctx, home, t.ID); err != nil {
-			return err
-		}
-		fmt.Fprintln(cliStdout, "in focus: "+t.ID)
-		return nil
-	default:
-		if err := cliThrStop(ctx, home, t.ID); err != nil {
-			return err
-		}
-		fmt.Fprintln(cliStdout, "stopped "+t.ID)
+		fmt.Fprintln(cliStdout, done+op.t.ID)
 		return nil
 	}
 }

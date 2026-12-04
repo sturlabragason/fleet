@@ -226,7 +226,28 @@ func renderThreadShow(t threads.Thread, now time.Time) string {
 	return strings.TrimRight(b.String(), "\n")
 }
 
-func (s *Server) threadCall(_ string, a args) (string, error) { //nolint:gocognit,gocyclo // moved unchanged from the private build; split is a follow-up
+// thrOp is one fleet_thread action on a resolved thread.
+type thrOp struct {
+	ctx  context.Context
+	home string
+	a    args
+	v    threads.View
+	t    threads.Thread
+}
+
+// thrVerbs are the fleet_thread actions that take a thread; idea, link,
+// unlink and list are handled before a thread is resolved.
+var thrVerbs = map[string]func(thrOp) (string, error){
+	"show":   func(op thrOp) (string, error) { return renderThreadShow(op.t, op.v.Now), nil },
+	"pause":  thrPauseOp,
+	"park":   thrPauseOp,
+	"letgo":  thrLetGoOp,
+	"reopen": thrSimpleOp(func(ctx context.Context, home, id string) error { return thrReopen(ctx, home, id) }, "reopened "),
+	"start":  thrSimpleOp(func(ctx context.Context, home, id string) error { return thrStart(ctx, home, id) }, "in focus: "),
+	"stop":   thrSimpleOp(func(ctx context.Context, home, id string) error { return thrStop(ctx, home, id) }, "stopped "),
+}
+
+func (s *Server) threadCall(_ string, a args) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	home := s.F.Home
@@ -234,43 +255,21 @@ func (s *Server) threadCall(_ string, a args) (string, error) { //nolint:gocogni
 	if act == "" {
 		act = "list"
 	}
-	if act == "idea" {
-		text := strings.TrimSpace(a.Text)
-		if text == "" {
-			return "", fmt.Errorf("fleet_thread: idea needs text")
-		}
-		i, err := thrAddIdea(ctx, home, text, "admiral", "")
-		if err != nil {
-			return "", err
-		}
-		thrForget()
-		if i.Seen > 1 {
-			return fmt.Sprintf("idea noted again (seen %d×): %s", i.Seen, i.Text), nil
-		}
-		return "idea noted: " + text, nil
-	}
-	if act == "link" || act == "unlink" {
-		id := ""
-		if act == "link" {
-			if id = strings.TrimSpace(a.Thread); id == "" {
-				return "", fmt.Errorf("fleet_thread: link needs thread")
-			}
-		}
-		if err := thrLink(ctx, home, strings.TrimSpace(a.Name), id); err != nil {
-			return "", err
-		}
-		thrForget()
-		return act + "ed " + a.Name, nil
+	switch act {
+	case "idea":
+		return thrIdeaOp(ctx, home, a)
+	case "link", "unlink":
+		return thrLinkOp(ctx, home, act, a)
 	}
 	v, ok := s.thrView(true)
 	if !ok {
 		return "", fmt.Errorf("fleet_thread: the threads could not be read")
 	}
-	switch act {
-	case "list":
+	if act == "list" {
 		return renderThreadList(v), nil
-	case "show", "pause", "park", "letgo", "reopen", "start", "stop":
-	default:
+	}
+	run, ok := thrVerbs[act]
+	if !ok {
 		return "", fmt.Errorf("fleet_thread: action must be list, show, pause, letgo, reopen, idea, start, stop, link or unlink")
 	}
 	t, err := thrFind(v, a.Thread)
@@ -278,55 +277,84 @@ func (s *Server) threadCall(_ string, a args) (string, error) { //nolint:gocogni
 		return "", err
 	}
 	defer thrForget()
-	switch act {
-	case "show":
-		return renderThreadShow(t, v.Now), nil
-	case "pause", "park":
-		next := strings.TrimSpace(a.Text)
-		if next == "" {
-			next = t.Next
+	return run(thrOp{ctx: ctx, home: home, a: a, v: v, t: t})
+}
+
+func thrIdeaOp(ctx context.Context, home string, a args) (string, error) {
+	text := strings.TrimSpace(a.Text)
+	if text == "" {
+		return "", fmt.Errorf("fleet_thread: idea needs text")
+	}
+	i, err := thrAddIdea(ctx, home, text, "admiral", "")
+	if err != nil {
+		return "", err
+	}
+	thrForget()
+	if i.Seen > 1 {
+		return fmt.Sprintf("idea noted again (seen %d×): %s", i.Seen, i.Text), nil
+	}
+	return "idea noted: " + text, nil
+}
+
+func thrLinkOp(ctx context.Context, home, act string, a args) (string, error) {
+	id := ""
+	if act == "link" {
+		if id = strings.TrimSpace(a.Thread); id == "" {
+			return "", fmt.Errorf("fleet_thread: link needs thread")
 		}
-		if next == "" {
-			return "", fmt.Errorf("fleet_thread: pause needs text, the next step to resume with")
+	}
+	if err := thrLink(ctx, home, strings.TrimSpace(a.Name), id); err != nil {
+		return "", err
+	}
+	thrForget()
+	return act + "ed " + a.Name, nil
+}
+
+func thrPauseOp(op thrOp) (string, error) {
+	t := op.t
+	next := strings.TrimSpace(op.a.Text)
+	if next == "" {
+		next = t.Next
+	}
+	if next == "" {
+		return "", fmt.Errorf("fleet_thread: pause needs text, the next step to resume with")
+	}
+	if err := thrPark(op.ctx, op.home, t.ID, next); err != nil {
+		return "", err
+	}
+	out := "paused " + t.ID + ": next: " + next
+	if t.Live != "" && !t.Parked {
+		out += "\n" + t.Live + " still runs on it; fleet_park it if the user wants it parked too"
+	}
+	return out, nil
+}
+
+func thrLetGoOp(op thrOp) (string, error) {
+	id := op.t.ID
+	reason := strings.TrimSpace(op.a.Reason)
+	if reason == "" {
+		reason = strings.TrimSpace(op.a.Text)
+	}
+	if reason == "" {
+		return "", fmt.Errorf("fleet_thread: letgo needs reason, one line from the user's words")
+	}
+	if err := thrRelease(op.ctx, op.home, id, reason, strings.TrimSpace(op.a.Decision)); err != nil {
+		if errors.Is(err, threads.ErrLinkedTasks) {
+			return "", fmt.Errorf("fleet_thread: %s: %w; ask the user, then letgo again with decision", id, err)
 		}
-		if err := thrPark(ctx, home, t.ID, next); err != nil {
+		return "", err
+	}
+	return "let go of " + id + ": " + reason, nil
+}
+
+// thrSimpleOp runs a state change that takes only the thread id. do wraps
+// the thr* var so a test's override is seen at call time.
+func thrSimpleOp(do func(ctx context.Context, home, id string) error, done string) func(thrOp) (string, error) {
+	return func(op thrOp) (string, error) {
+		if err := do(op.ctx, op.home, op.t.ID); err != nil {
 			return "", err
 		}
-		out := "paused " + t.ID + ": next: " + next
-		if t.Live != "" && !t.Parked {
-			out += "\n" + t.Live + " still runs on it; fleet_park it if the user wants it parked too"
-		}
-		return out, nil
-	case "letgo":
-		reason := strings.TrimSpace(a.Reason)
-		if reason == "" {
-			reason = strings.TrimSpace(a.Text)
-		}
-		if reason == "" {
-			return "", fmt.Errorf("fleet_thread: letgo needs reason, one line from the user's words")
-		}
-		if err := thrRelease(ctx, home, t.ID, reason, strings.TrimSpace(a.Decision)); err != nil {
-			if errors.Is(err, threads.ErrLinkedTasks) {
-				return "", fmt.Errorf("fleet_thread: %s: %w; ask the user, then letgo again with decision", t.ID, err)
-			}
-			return "", err
-		}
-		return "let go of " + t.ID + ": " + reason, nil
-	case "reopen":
-		if err := thrReopen(ctx, home, t.ID); err != nil {
-			return "", err
-		}
-		return "reopened " + t.ID, nil
-	case "start":
-		if err := thrStart(ctx, home, t.ID); err != nil {
-			return "", err
-		}
-		return "in focus: " + t.ID, nil
-	default: // stop
-		if err := thrStop(ctx, home, t.ID); err != nil {
-			return "", err
-		}
-		return "stopped " + t.ID, nil
+		return done + op.t.ID, nil
 	}
 }
 
