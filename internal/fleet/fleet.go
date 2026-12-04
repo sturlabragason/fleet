@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -20,6 +19,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/mail"
 	"github.com/sturlabragason/fleet/internal/prefs"
+	"github.com/sturlabragason/fleet/internal/selfexe"
 	"github.com/sturlabragason/fleet/internal/status"
 	"github.com/sturlabragason/fleet/internal/summary"
 	"github.com/sturlabragason/fleet/internal/team"
@@ -161,10 +161,7 @@ type Fleet struct {
 // Open builds a Fleet on the default socket and ~/.fleet.
 func Open() (*Fleet, error) {
 	home := logx.Home()
-	exe, _ := os.Executable()
-	if r, err := filepath.EvalSymlinks(exe); err == nil {
-		exe = r
-	}
+	exe, _ := selfexe.Path()
 	f, err := New(tmux.New(Socket), home, exe)
 	if f != nil {
 		f.BuildGraph = func(ctx context.Context, dir string) bool {

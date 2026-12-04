@@ -13,6 +13,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/prefs"
 	"github.com/sturlabragason/fleet/internal/rounds"
 	"github.com/sturlabragason/fleet/internal/schedule"
+	"github.com/sturlabragason/fleet/internal/selfexe"
 )
 
 const roundsUsage = `usage: fleet rounds [status] | tick | run <trial-start|sweep|trial|round|weekly> [--dry-run] | install | uninstall`
@@ -171,7 +172,7 @@ func roundsInstall(ctx context.Context, f *fleet.Fleet, args []string) error {
 	if len(args) > 0 {
 		return errors.New(roundsUsage)
 	}
-	exe, err := os.Executable()
+	exe, err := selfexe.Path()
 	if err != nil {
 		return fmt.Errorf("own path: %w", err)
 	}

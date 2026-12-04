@@ -19,6 +19,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/logo"
 	"github.com/sturlabragason/fleet/internal/logx"
+	"github.com/sturlabragason/fleet/internal/selfexe"
 	"github.com/sturlabragason/fleet/internal/spend"
 	"github.com/sturlabragason/fleet/internal/sysx"
 	"github.com/sturlabragason/fleet/internal/theme"
@@ -143,7 +144,7 @@ func cmdACPHost(args []string) error {
 			defer signal.Stop(winch)
 			cfg.Resized = winch
 			// The admiral is not an agent: there is nothing to take over.
-			if exe, err := os.Executable(); err == nil && !*admiral {
+			if exe, err := selfexe.Path(); err == nil && !*admiral {
 				cfg.Takeover = func(say func(string)) error { return paneTakeover(ctx, exe, logx.Home(), name, say) }
 			}
 		}

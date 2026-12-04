@@ -16,6 +16,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/graph"
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/prefs"
+	"github.com/sturlabragason/fleet/internal/selfexe"
 	"github.com/sturlabragason/fleet/internal/sysx"
 	"github.com/sturlabragason/fleet/internal/worktree"
 )
@@ -169,7 +170,7 @@ func rebuildGraph(dir string) {
 	if !graph.AutoBuild(pr) {
 		return
 	}
-	exe, err := os.Executable()
+	exe, err := selfexe.Path()
 	if err == nil {
 		err = graph.StartBuild(context.Background(), exe, dir)
 	}

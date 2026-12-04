@@ -3924,3 +3924,13 @@ Sections 1, 2, 4 and the state are kept whole even past the budget; only turns a
 **Trade-offs.** A click outside the popup does not close it, as it did a tmux menu; `Esc`, `q` or choosing an item does.
 
 *Amended 2026-12-04: every fleet menu.* The admiral pickers (`M-R`, `M-P`, `M-r` with several admirals: "which admiral?"; the overview's `O` and `Hand to ▸`: "hand AGENT to") used `display-menu` too and were overdrawn the same way. They use the same popup menu, centred: `fleet admiral act VERB --menu` and `fleet admiral give AGENT --menu` are the popup side and build the same rows (keys `1`-`9`), and the chosen row's command (the reset confirm, the profile or quote popup, `fleet admiral give --to`) runs once the menu popup has closed. fleet has no `display-menu` left.
+
+**ADR-293: fleet writes and runs its installed binary, never a temp or deleted one** (§6.9; amends ADR-25, ADR-200) — accepted 2026-12-04.
+
+**Context.** A fleet built into a temp dir (an upgrade's source build) restarted the admiral. Its `fleet mcp` took `os.Executable()` as its own path and wrote it into every spawn's hooks and MCP config, the admiral's `.mcp.json` and the browser-guard shims. When the temp dir was deleted, every hook, `fleet up`, browser guard and ACP host failed with `fork/exec …: no such file or directory`, and the `dev` binary had no todo store.
+
+**Decision.** `internal/selfexe.Path` is the one source of fleet's own path: `os.Executable()` with symlinks resolved, unless that file is gone or lies under the temp dir; then `fleet` on PATH (resolved, and itself not temp). A test binary (`*.test`) keeps its own path. `fleet.Open` (so `Fleet.Exe`, which hooks, configs, shims, tmux bindings and the MCP reload use), the ACP host's takeover, timers, `fleet rounds install` and the graph rebuild all use it. A `fleet mcp` started from a temp build re-execs into the installed binary on its next call (ADR-25).
+
+**Rejected.** Hard-coding `~/.local/bin/fleet`: installs differ (`make install` symlinks, packages, Windows). Rewriting written configs at upgrade: they are rewritten at the next spawn or restart anyway, once the path is right.
+
+**Trade-offs.** A fleet run from a temp dir with no fleet on PATH still writes its own path; `fleet doctor` keeps showing the real running binary.

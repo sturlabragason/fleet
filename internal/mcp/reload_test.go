@@ -283,7 +283,10 @@ func TestReloadIntegration(t *testing.T) {
 	os.MkdirAll(home, 0o700)
 	var env []string
 	for _, e := range os.Environ() {
-		k, _, _ := strings.Cut(e, "=")
+		k, v, _ := strings.Cut(e, "=")
+		if k == "PATH" {
+			e = "PATH=" + dir + string(os.PathListSeparator) + v // this build, not an installed fleet, is the one to re-exec (ADR-293)
+		}
 		if k == "TMUX" || k == "TMUX_PANE" || k == "HOME" || k == "XDG_CONFIG_HOME" || k == "TMUX_TMPDIR" || strings.HasPrefix(k, "FLEET_") {
 			continue
 		}

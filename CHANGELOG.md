@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-04
 
+- Hooks, the admiral's MCP config, the browser guard and timers always point at the installed fleet, so an upgrade that built fleet in a temp dir no longer breaks every agent once that dir is gone (ADR-293).
 - The "which admiral?" and "hand to" pickers no longer get painted over by busy agent panes on tmux 3.8; they open as popups with the same rows and number keys (ADR-292).
 - `fleet rounds` holds decisions to a timetable, each part one `[rounds]` line in config.toml: `times = "09:00,15:00"` brings open questions to you together on one deck page, `weekly = "Mon 08:00"` lists the calls agents made on their own last week per context with each undo, `trial_until` compares a week of rounds with the week before, and `page_days = 7` deletes decision pages nobody answered while their cards stay on the deck; `fleet rounds install` starts the timer.
 - The right-click menu on a card no longer flickers and disappears behind busy agent panes on tmux 3.8; it opens as a popup in the same place with the same items and keys (ADR-292).

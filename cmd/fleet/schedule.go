@@ -18,6 +18,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/routes"
 	"github.com/sturlabragason/fleet/internal/runs"
 	"github.com/sturlabragason/fleet/internal/schedule"
+	"github.com/sturlabragason/fleet/internal/selfexe"
 	"github.com/sturlabragason/fleet/internal/supervisor"
 	"github.com/sturlabragason/fleet/internal/todo"
 )
@@ -66,7 +67,7 @@ func scheduleAdd(ctx context.Context, f *fleet.Fleet, args []string) error {
 			return fmt.Errorf("calendar %q fires at %s, inside quiet hours (%02d:00-%02d:00), where a timer run is skipped", spec, t.Local().Format("Mon 15:04"), schedule.QuietFrom, schedule.QuietTo)
 		}
 	}
-	exe, err := os.Executable()
+	exe, err := selfexe.Path()
 	if err != nil {
 		return fmt.Errorf("find the fleet binary: %w", err)
 	}
@@ -220,7 +221,7 @@ func scheduleRun(ctx context.Context, f *fleet.Fleet, args []string) error {
 // the overview, and reports need the admiral.
 func scheduleSpawn(ctx context.Context, f *fleet.Fleet, r routes.Route, e schedule.Entry) error {
 	if !f.T.HasSession(fleet.Session) {
-		exe, err := os.Executable()
+		exe, err := selfexe.Path()
 		if err != nil {
 			return fmt.Errorf("find the fleet binary: %w", err)
 		}
