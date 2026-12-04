@@ -3,7 +3,7 @@
 package sidepane
 
 import (
-	"strings"
+	"slices"
 	"testing"
 )
 
@@ -19,7 +19,7 @@ func TestExampleView(t *testing.T) {
 	if err != nil || got != "filter: +a" {
 		t.Errorf("Render = %q, %v", got, err)
 	}
-	if names := Views(); names[0].Name != "board" || !strings.Contains(names[len(names)-1].Name, "example") {
+	if names := Views(); names[0].Name != "board" || !slices.ContainsFunc(names, func(v View) bool { return v.Name == "example" }) {
 		t.Errorf("Views order = %+v", names)
 	}
 }

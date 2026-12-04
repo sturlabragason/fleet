@@ -435,6 +435,7 @@ func TestHelpOverlay(t *testing.T) {
 		t.Errorf("header hint under fleet up with no target:\n%s", v)
 	}
 	m.be = &fakeBE{noWall: true}
+	m.Update(tea.WindowSizeMsg{Width: 240, Height: 30}) // room for every extension's hint
 	if v := m.View().Content; !strings.Contains(v, "⏎ replace ▶ · a add · Space preview · Tab next waiting · x take off wall · ←↑↓→ select · g what's new"+keys.ExtOverviewHint+" · ? all keys") {
 		t.Errorf("header hint without fleet up:\n%s", v)
 	}
