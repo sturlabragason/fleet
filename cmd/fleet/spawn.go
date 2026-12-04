@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/sturlabragason/fleet/internal/board"
@@ -117,6 +118,9 @@ func cmdSpawn(f *fleet.Fleet, args []string) error {
 	ag, err := spawn(o, name, profile, dir, prompt)
 	if err != nil {
 		return err
+	}
+	if n := fleet.BasisNote(ag, prompt); n != "" {
+		fmt.Fprintln(os.Stderr, strings.TrimPrefix(n, "\n"))
 	}
 	if ag.Status == string(status.Queued) {
 		sp := f.Spot(ag.Name)

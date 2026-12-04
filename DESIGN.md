@@ -3872,3 +3872,13 @@ Sections 1, 2, 4 and the state are kept whole even past the budget; only turns a
 **Rejected.** Items as objects `{text, target}`: a string-or-object array needs `oneOf` in the tool schema, which some MCP clients handle badly, and every reader of `items` would change. An inline marker in the item text (`[text](agent:x)`): agent text is untrusted and drawn as is; parsing links out of it adds a second syntax to clean. Running the target as a command: ADR-281 keeps panels data, not code; the four kinds are fixed in fleet.
 
 **Trade-offs.** `targets` must line up with `items` by index. One activation runs at a time; a slow wake keeps the hint at "→ target …" until it ends. A click also focuses the side pane before the target takes focus.
+
+**ADR-288: the depth step lives in the playbook, and spawn warns on a brief with no BASIS line** (§4, §6.9) — accepted 2026-12-04.
+
+**Context.** The user's deeper-not-bigger questions (what a top professional would do unasked, the rawest material, their methods and standard, what outside proves it right) reach agents through a prompt hook. Agents with no hooks (an in-cluster agent, a new profile, a user who switched the hook off) never see them, and admirals write briefs that name no sources.
+
+**Decision.** (a) The standard and pro playbooks' "Plan" bullet carries the four questions for research, design, analysis and writing, and says to skip them for errands and plain fixes. It extends an existing bullet so the playbooks stay inside their §4 line budgets; light gets nothing (errands). (b) `fleet spawn` and `fleet_spawn` add "brief has no BASIS line; add one or `BASIS: not needed`" when the agent's level is standard or pro, the prompt is not empty and no line starts with `BASIS:` (any case, after list or quote marks). It warns and never refuses.
+
+**Rejected.** Refusing the spawn: most pro spawns are code fixes, and a refusal would block them. Guessing research work from the prompt's words: unreliable, and the warning is one line.
+
+**Trade-offs.** Code tasks at standard or pro get the warning too until their brief says `BASIS: not needed`.

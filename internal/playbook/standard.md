@@ -7,7 +7,7 @@ Time matters here: do not spend time that can be avoided, and the earlier a corr
 Start
 - Read-only task (review, research, lookup, measure): say so in your first reply and edit nothing.
 - Otherwise work in the directory fleet started you in, on your own branch. That is usually your own worktree on branch `fleet/<name>`: stay in it, don't make another. With no worktree (you are in a shared checkout): if you are not on a `fleet/` branch, create one (`git switch -c fleet/<your-name>`) before your first edit, and never commit to main.
-- Plan in two or three lines: the files you will touch and the command that will prove the result. Keep it one small, reviewable change. An estimate is agent wall-clock time in minutes or hours, never human dev-days; name human time (review, decisions) separately.
+- Plan in two or three lines: the files you will touch and the command that will prove the result. Keep it one small, reviewable change. An estimate is agent wall-clock time in minutes or hours, never human dev-days; name human time (review, decisions) separately. Depth: for research, design, analysis or writing, also settle in a line each: what a top professional would do here that wasn't asked; the rawest material to start from instead of a digest; their methods and the standard to check (load the best-practice skill); what outside you and the user shows the result is right. Work to those answers and add no new deliverables. Skip this for errands and plain fixes.
 
 Work
 {{ask-policy}}

@@ -402,13 +402,14 @@ func (s *Server) spawnCall(_ string, a args, raw json.RawMessage) (string, error
 	if err != nil {
 		return "", err
 	}
+	basis := fleet.BasisNote(ag, a.Prompt)
 	if ag.Status == string(status.Queued) {
-		return s.queuedReply(ag) + cardNote(ag), nil
+		return s.queuedReply(ag) + cardNote(ag) + basis, nil
 	}
 	if w := ag.Worktree; w != nil {
-		return fmt.Sprintf("spawned %s (%s) in its own worktree %s on branch %s (of %s)", ag.Name, s.spawnLabel(ag), w.Path, w.Branch, w.Repo) + s.F.AccountNote(ag.Profile) + cardNote(ag) + leaderNote(ag) + s.mapNote(ag) + via, nil
+		return fmt.Sprintf("spawned %s (%s) in its own worktree %s on branch %s (of %s)", ag.Name, s.spawnLabel(ag), w.Path, w.Branch, w.Repo) + s.F.AccountNote(ag.Profile) + cardNote(ag) + leaderNote(ag) + s.mapNote(ag) + basis + via, nil
 	}
-	return fmt.Sprintf("spawned %s (%s) in %s%s", ag.Name, s.spawnLabel(ag), ag.Dir, s.dirNote(ag.Dir)) + s.F.AccountNote(ag.Profile) + cardNote(ag) + leaderNote(ag) + s.mapNote(ag) + via, nil
+	return fmt.Sprintf("spawned %s (%s) in %s%s", ag.Name, s.spawnLabel(ag), ag.Dir, s.dirNote(ag.Dir)) + s.F.AccountNote(ag.Profile) + cardNote(ag) + leaderNote(ag) + s.mapNote(ag) + basis + via, nil
 }
 
 func (s *Server) adoptCall(a args) (string, error) {
