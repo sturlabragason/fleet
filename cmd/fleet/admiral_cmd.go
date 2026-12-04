@@ -280,8 +280,12 @@ func cmdAdmiralGive(f *fleet.Fleet, args []string) error {
 	fs := flag.NewFlagSet("admiral give", flag.ContinueOnError)
 	to := fs.String("to", "", "admiral that takes the agent")
 	note := fs.String("note", "", "what the receiving admiral needs to know (an open ask for it)")
+	menu := fs.Bool("menu", false, "the menu popup's side of the admiral picker (internal)")
 	if err := fs.Parse(reorderFlags(args)); err != nil || fs.NArg() != 1 {
 		return fmt.Errorf("usage: fleet admiral give AGENT [--to NAME] [--note TEXT]")
+	}
+	if *menu {
+		return runMenu(ownerItems(f, fs.Arg(0)))
 	}
 	if *to == "" { // no target: ask in a menu (the overview's O and right-click)
 		return ownerMenu(f, fs.Arg(0))
@@ -310,6 +314,7 @@ var actArgs = map[string]func(f *fleet.Fleet, adm string) []string{
 func cmdAdmiralAct(f *fleet.Fleet, args []string) error {
 	fs := flag.NewFlagSet("admiral act", flag.ContinueOnError)
 	pane := fs.String("pane", "", "focused pane id")
+	menu := fs.Bool("menu", false, "the menu popup's side of the admiral picker (internal)")
 	if err := fs.Parse(reorderFlags(args)); err != nil || fs.NArg() != 1 {
 		return fmt.Errorf("usage: fleet admiral act reset|pick|reply [--pane %%N]")
 	}
@@ -318,15 +323,13 @@ func cmdAdmiralAct(f *fleet.Fleet, args []string) error {
 	if !ok {
 		return fmt.Errorf("unknown verb %q", verb)
 	}
+	names := actAdmirals(f)
+	if *menu {
+		return runMenu(admiralItems(f, verb, names))
+	}
 	run := func(adm string) error {
 		_, err := f.T.Run(args0(f, adm)...)
 		return err
-	}
-	var names []string
-	for _, n := range f.AdmiralNames() {
-		if !supervisor.IsExternal(f.Home, n) { // no pane to reset or swap (ADR-159)
-			names = append(names, n)
-		}
 	}
 	if len(names) == 1 {
 		return run(supervisor.Main)
@@ -350,42 +353,72 @@ func cmdAdmiralAct(f *fleet.Fleet, args []string) error {
 	return admiralMenu(f, verb, names)
 }
 
-// admiralMenu asks which admiral a key press means, in a tmux menu.
-func admiralMenu(f *fleet.Fleet, verb string, names []string) error {
-	a := []string{"display-menu", "-T", " " + verb + " which admiral? "}
-	for i, n := range names {
-		cmd := tmuxCmdString(actArgs[verb](f, n))
-		key := ""
-		if i < 9 {
-			key = fmt.Sprint(i + 1)
+// actAdmirals are the admirals `fleet admiral act` can act on.
+func actAdmirals(f *fleet.Fleet) []string {
+	var names []string
+	for _, n := range f.AdmiralNames() {
+		if !supervisor.IsExternal(f.Home, n) { // no pane to reset or swap (ADR-159)
+			names = append(names, n)
 		}
-		a = append(a, n, key, cmd)
 	}
-	_, err := f.T.Run(a...)
+	return names
+}
+
+// The admiral pickers are menu popups like the card menu (ADR-292): tmux
+// 3.8 lets busy panes write over a display-menu. The popup runs the same
+// command with --menu, which builds the same items.
+
+// admiralMenu asks which admiral a key press means.
+func admiralMenu(f *fleet.Fleet, verb string, names []string) error {
+	items := admiralItems(f, verb, names)
+	_, err := popupMenu(f, menuPopupArgs(" "+verb+" which admiral? ",
+		tools.Quote(f.Exe)+" admiral act "+verb+" --menu", -1, 0, items), items)
 	return err
 }
 
-// ownerMenu asks which admiral takes agent, in a tmux menu of the others.
+// admiralItems: one row per admiral, keys 1-9, running verb's command.
+func admiralItems(f *fleet.Fleet, verb string, names []string) []menuItem {
+	items := make([]menuItem, 0, len(names))
+	for i, n := range names {
+		items = append(items, menuItem{label: n, key: digitKey(i), args: actArgs[verb](f, n)})
+	}
+	return items
+}
+
+// digitKey is the key of the i-th row of a picker: 1-9, then none.
+func digitKey(i int) string {
+	if i < 9 {
+		return fmt.Sprint(i + 1)
+	}
+	return ""
+}
+
+// ownerMenu asks which admiral takes agent, in a menu of the others.
 func ownerMenu(f *fleet.Fleet, agent string) error {
+	items := ownerItems(f, agent)
+	if len(items) == 0 {
+		display(f, "only one admiral · fleet admiral add <name>")
+		return nil
+	}
+	_, err := popupMenu(f, menuPopupArgs(" hand "+agent+" to ",
+		tools.Quote(f.Exe)+" admiral give "+tools.Quote(agent)+" --menu", -1, 0, items), items)
+	return err
+}
+
+// ownerItems: one row per admiral other than agent's owner, with its profile.
+func ownerItems(f *fleet.Fleet, agent string) []menuItem {
 	cur := f.OwnerOf(agent)
-	a := []string{"display-menu", "-T", " hand " + agent + " to "}
-	n := 0
+	var items []menuItem
 	for _, ad := range f.AdmiralNames() {
 		if ad == cur {
 			continue
 		}
-		n++
 		prof := f.Prefs.AdmiralProfile()
 		if s := supervisor.CurrentOf(f.Home, f.T, mainTarget(), ad); s.Profile != "" {
 			prof = s.Profile
 		}
-		cmd := tmuxCmdString([]string{"run-shell", "-b", tools.Silent(tools.Quote(f.Exe) + " admiral give " + tools.Quote(agent) + " --to " + tools.Quote(ad))})
-		a = append(a, "● "+ad+" · "+prof, fmt.Sprint(n), cmd)
+		items = append(items, menuItem{label: "● " + ad + " · " + prof, key: digitKey(len(items)),
+			args: []string{"run-shell", "-b", tools.Silent(tools.Quote(f.Exe) + " admiral give " + tools.Quote(agent) + " --to " + tools.Quote(ad))}})
 	}
-	if n == 0 {
-		display(f, "only one admiral · fleet admiral add <name>")
-		return nil
-	}
-	_, err := f.T.Run(a...)
-	return err
+	return items
 }

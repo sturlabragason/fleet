@@ -41,10 +41,11 @@ type menuItem struct {
 	preview    bool
 }
 
-// menuPreviewExit is the menu popup's exit status for Preview: the preview
-// is a popup too, and tmux opens only one per client, so the overview opens
-// it once the menu has closed.
-const menuPreviewExit = 3
+// menuExitBase+i is the menu popup's exit status for item i. The caller
+// built the same items and runs the chosen one once the popup has closed:
+// tmux opens one popup per client, and Preview and the admiral pickers open
+// popups of their own.
+const menuExitBase = 10
 
 // cardMenu is the right-click menu for an agent card. Items that don't apply
 // are left out, not greyed. exe is already shell-quoted.
@@ -87,7 +88,10 @@ func menuRow(it menuItem, w int) string {
 	if it.label == "" {
 		return strings.Repeat("─", w)
 	}
-	left, right := " "+it.label, "("+it.key+") "
+	left, right := " "+it.label, ""
+	if it.key != "" {
+		right = "(" + it.key + ") "
+	}
 	gap := max(w-ansi.StringWidth(left)-ansi.StringWidth(right), 1)
 	return left + strings.Repeat(" ", gap) + right
 }
@@ -103,21 +107,66 @@ func menuWidth(items []menuItem) int {
 	return w
 }
 
-// menuPopupArgs opens the menu popup with its top-left corner at client cell
-// x,y. -y is the popup's bottom line in tmux, as for display-menu.
-func menuPopupArgs(exe, name string, x, y int, items []menuItem) []string {
-	w, h := menuWidth(items)+2, len(items)+2
-	return []string{"display-popup", "-E", "-b", "rounded", "-T", " " + name + " ",
-		"-x", strconv.Itoa(x), "-y", strconv.Itoa(y + h), "-w", strconv.Itoa(w), "-h", strconv.Itoa(h),
-		exe + " peek --menu " + tools.Quote(name)}
+// menuPopupArgs opens a menu popup titled title that runs cmd, which shows
+// items through runMenu. Its top-left corner is at client cell x,y (-y is
+// the popup's bottom line in tmux, as for display-menu); x < 0 centres it.
+func menuPopupArgs(title, cmd string, x, y int, items []menuItem) []string {
+	w, h := max(menuWidth(items), ansi.StringWidth(title)+2)+2, len(items)+2 // tmux puts ─ around the title
+	a := []string{"display-popup", "-E", "-b", "rounded", "-T", title}
+	if x >= 0 {
+		a = append(a, "-x", strconv.Itoa(x), "-y", strconv.Itoa(y+h))
+	}
+	return append(a, "-w", strconv.Itoa(w), "-h", strconv.Itoa(h), cmd)
 }
 
-// menuModel is `fleet peek --menu`: one row per item, the pointer or the
+// popupMenu opens the menu popup args shows items in, waits for it and
+// runs the chosen item's tmux command. It returns the chosen item, the zero
+// item when the popup closed without a choice.
+func popupMenu(f *fleet.Fleet, args []string, items []menuItem) (menuItem, error) {
+	_, err := f.T.Run(args...)
+	i, err := menuChoice(err, len(items))
+	if i < 0 {
+		return menuItem{}, err
+	}
+	if len(items[i].args) > 0 {
+		_, err = f.T.Run(items[i].args...)
+	}
+	return items[i], err
+}
+
+// menuChoice reads the menu popup's exit: the index of the chosen item, -1
+// when it closed without one, or the popup's own error.
+func menuChoice(err error, n int) (int, error) {
+	if err == nil {
+		return -1, nil
+	}
+	if ee, ok := errors.AsType[*exec.ExitError](err); ok {
+		if i := ee.ExitCode() - menuExitBase; i >= 0 && i < n {
+			return i, nil
+		}
+	}
+	return -1, err
+}
+
+// runMenu is the popup's side: it shows items and exits with the status
+// that names the chosen one (0 when none was).
+func runMenu(items []menuItem) error {
+	m := &menuModel{items: items, sel: -1, chosen: -1}
+	if _, err := newProgram(m).Run(); err != nil {
+		return err
+	}
+	if m.chosen < 0 {
+		return nil
+	}
+	return exitCode(menuExitBase + m.chosen)
+}
+
+// menuModel is the menu popup's program: one row per item, the pointer or the
 // arrows select, a click, Enter or the item's key chooses.
 type menuModel struct {
 	items  []menuItem
 	sel    int // -1: nothing selected
-	chosen *menuItem
+	chosen int // index of the chosen item, -1 for none
 	w      int
 }
 
@@ -125,7 +174,7 @@ func (m *menuModel) Init() tea.Cmd { return nil }
 
 func (m *menuModel) choose(i int) tea.Cmd {
 	if i >= 0 && i < len(m.items) && m.items[i].label != "" {
-		m.chosen = &m.items[i]
+		m.chosen = i
 		return tea.Quit
 	}
 	return nil
@@ -206,28 +255,8 @@ func (m *menuModel) draw() string {
 	return strings.Join(lines, "\n")
 }
 
-// cmdPeekMenu runs the right-click menu for an agent (the menu popup's
-// command) and then the chosen item.
+// cmdPeekMenu is the right-click menu popup's command for an agent.
 func cmdPeekMenu(f *fleet.Fleet, name string) error {
 	w := wall.New(f.T, fleet.Session)
-	m := &menuModel{items: cardMenu(tools.Quote(f.Exe), name, cardMenuState(f, w, name)), sel: -1}
-	if _, err := newProgram(m).Run(); err != nil {
-		return err
-	}
-	switch {
-	case m.chosen == nil:
-		return nil
-	case m.chosen.preview:
-		return exitCode(menuPreviewExit)
-	}
-	_, err := f.T.Run(m.chosen.args...)
-	return err
-}
-
-// menuWantsPreview reports whether the menu popup ended on Preview.
-func menuWantsPreview(err error) bool {
-	if ee, ok := errors.AsType[*exec.ExitError](err); ok {
-		return ee.ExitCode() == menuPreviewExit
-	}
-	return false
+	return runMenu(cardMenu(tools.Quote(f.Exe), name, cardMenuState(f, w, name)))
 }

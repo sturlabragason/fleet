@@ -64,10 +64,20 @@ func TestCardMenu(t *testing.T) {
 // sized to its rows, with its top on the pointer row.
 func TestMenuPopupArgs(t *testing.T) {
 	items := cardMenu("'/usr/bin/fleet'", "bravo", menuState{onWall: true, hasTarget: true})
-	args := menuPopupArgs("'/usr/bin/fleet'", "bravo", 10, 5, items)
+	args := menuPopupArgs(" bravo ", "'/usr/bin/fleet' peek --menu bravo", 10, 5, items)
 	want := "display-popup -E -b rounded -T  bravo  -x 10 -y 15 -w 35 -h 10 '/usr/bin/fleet' peek --menu bravo"
 	if got := strings.Join(args, " "); got != want {
 		t.Errorf("args\n%s\nwant\n%s", got, want)
+	}
+	// The admiral pickers: centred, wide enough for the title, no key past 9.
+	picks := []menuItem{{label: "main", key: digitKey(0)}, {label: "ops", key: digitKey(9)}}
+	args = menuPopupArgs(" reset which admiral? ", "fleet admiral act reset --menu", -1, 0, picks)
+	want = "display-popup -E -b rounded -T  reset which admiral?  -w 26 -h 4 fleet admiral act reset --menu"
+	if got := strings.Join(args, " "); got != want {
+		t.Errorf("picker args\n%s\nwant\n%s", got, want)
+	}
+	if got := menuRow(picks[1], 8); got != " ops    " {
+		t.Errorf("keyless row %q", got)
 	}
 	for _, it := range items {
 		if w := ansi.StringWidth(menuRow(it, 33)); w != 33 {
@@ -94,7 +104,7 @@ func TestMenuModel(t *testing.T) {
 		{"hover then enter", []tea.Msg{tea.MouseMotionMsg{Y: 5}, tea.KeyPressMsg{Code: tea.KeyEnter}}, "Take off the wall"},
 	}
 	for _, c := range cases {
-		m := &menuModel{items: items, sel: -1}
+		m := &menuModel{items: items, sel: -1, chosen: -1}
 		quit := false
 		for _, msg := range c.msgs {
 			if _, cmd := m.Update(msg); cmd != nil {
@@ -102,8 +112,8 @@ func TestMenuModel(t *testing.T) {
 			}
 		}
 		got := ""
-		if m.chosen != nil {
-			got = m.chosen.label
+		if m.chosen >= 0 {
+			got = items[m.chosen].label
 		}
 		if !quit || got != c.want {
 			t.Errorf("%s: quit=%v chosen %q, want %q", c.name, quit, got, c.want)
@@ -120,13 +130,23 @@ func TestMenuModel(t *testing.T) {
 	}
 }
 
-func TestMenuWantsPreview(t *testing.T) {
-	err := exec.Command("sh", "-c", "exit 3").Run()
-	if !menuWantsPreview(fmtWrap(err)) {
-		t.Error("exit 3 is Preview")
+// The popup exits with menuExitBase+i for item i; the caller runs it.
+func TestMenuChoice(t *testing.T) {
+	cases := []struct {
+		err     error
+		want    int
+		wantErr bool
+	}{
+		{nil, -1, false},
+		{fmtWrap(exec.Command("sh", "-c", "exit 12").Run()), 2, false},
+		{exec.Command("sh", "-c", "exit 1").Run(), -1, true},
+		{exec.Command("sh", "-c", "exit 15").Run(), -1, true}, // past the last item
 	}
-	if menuWantsPreview(exec.Command("sh", "-c", "exit 1").Run()) || menuWantsPreview(nil) {
-		t.Error("only exit 3 is Preview")
+	for _, c := range cases {
+		i, err := menuChoice(c.err, 4)
+		if i != c.want || (err != nil) != c.wantErr {
+			t.Errorf("%v: got %d, %v; want %d", c.err, i, err, c.want)
+		}
 	}
 }
 

@@ -250,9 +250,10 @@ func (b *backend) Menu(name string, x, y int) error {
 	var left, top int
 	_, _ = fmt.Sscan(off, &left, &top) // a bad parse puts the menu at the client's corner
 	exe := tools.Quote(b.f.Exe)
-	args := menuPopupArgs(exe, name, x+left, y+top, cardMenu(exe, name, cardMenuState(b.f, b.w, name)))
-	_, err = b.f.T.Run(append(args[:1:1], append([]string{"-t", pane}, args[1:]...)...)...)
-	if menuWantsPreview(err) {
+	items := cardMenu(exe, name, cardMenuState(b.f, b.w, name))
+	args := menuPopupArgs(" "+name+" ", exe+" peek --menu "+tools.Quote(name), x+left, y+top, items)
+	it, err := popupMenu(b.f, append(args[:1:1], append([]string{"-t", pane}, args[1:]...)...), items)
+	if err == nil && it.preview {
 		return b.Preview(name)
 	}
 	return err
