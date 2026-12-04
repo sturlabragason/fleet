@@ -16,10 +16,10 @@ func TestParseEvents(t *testing.T) {
 	}{
 		{"jk\r\x03", []event{{kind: evDown}, {kind: evUp}, {kind: evEnter}, {kind: evQuit}}},
 		{"\x1b[A\x1b[B\x1bOB", []event{{kind: evUp}, {kind: evDown}, {kind: evDown}}},
-		{"\x1b[<0;12;5M\x1b[<0;12;5m", []event{{kind: evClick, y: 4}}},
-		{"\x1b[<2;1;3M\x1b[<64;1;3M", nil}, // right button, wheel
-		{"\x1b[<0;1;", nil},                // cut short
-		{"x\x1b[Cq", nil},
+		{"\x1b[<0;12;5M\x1b[<0;12;5m", []event{{kind: evClick, x: 11, y: 4}}},
+		{"\x1b[<2;1;3M\x1b[<64;1;3M", nil},                                                 // right button, wheel
+		{"\x1b[<0;1;", nil},                                                                // cut short
+		{"x\x1b[C\x1bOD\x1bsq", []event{{kind: evKey, key: 'x'}, {kind: evKey, key: 'q'}}}, // arrows and Alt-s dropped whole
 	} {
 		if got := parseEvents([]byte(tc.in)); !slices.Equal(got, tc.want) {
 			t.Errorf("parseEvents(%q) = %v, want %v", tc.in, got, tc.want)
@@ -74,5 +74,33 @@ func TestSessionHandle(t *testing.T) {
 	<-s.done
 	if !slices.Equal(got, []string{"url:https://x.test", "agent:a"}) || s.ui.Sel != 0 {
 		t.Errorf("activated %v, sel %d", got, s.ui.Sel)
+	}
+}
+
+// A click on a button or a view key activates its target; a click beside
+// the button does nothing.
+func TestButtonsAndKeys(t *testing.T) {
+	detect = nil
+	v := View{Name: "t", Title: "T", Keys: map[byte]string{'s': "pomodoro:skip"}, Rows: func(context.Context, Req) ([]Row, error) {
+		return []Row{{Text: " ", Buttons: []Button{{"‖ pause", "pomodoro:pause"}, {"» skip", "pomodoro:skip"}}}}, nil
+	}}
+	var got []string
+	s := session{ui: UI{Sel: -1}, keys: v.Keys, done: make(chan string, 1), act: func(_ context.Context, target string) (string, error) {
+		got = append(got, target)
+		return "ok", nil
+	}}
+	s.screen = Frame(t.Context(), v, Config{Every: 2e9}, t.TempDir(), now, 40, 10, s.ui)
+	if line := ansi.Strip(strings.Split(s.screen.Text, "\n")[1]); line != "  [‖ pause] [» skip]" {
+		t.Fatalf("line %q", line)
+	}
+	for _, e := range []event{{kind: evClick, x: 1, y: 1}, {kind: evClick, x: 2, y: 1}, {kind: evClick, x: 18, y: 1}, {kind: evKey, key: 's'}, {kind: evKey, key: 'q'}} {
+		s.handle(t.Context(), e)
+		if s.busy {
+			<-s.done
+			s.busy = false
+		}
+	}
+	if want := []string{"pomodoro:pause", "pomodoro:skip", "pomodoro:skip"}; !slices.Equal(got, want) {
+		t.Errorf("activated %v, want %v", got, want)
 	}
 }

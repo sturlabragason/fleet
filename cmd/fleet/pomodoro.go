@@ -34,6 +34,17 @@ func cmdPomodoro(f *fleet.Fleet, args []string) error {
 	if len(args) > 1 {
 		return pomodoro.ErrOp
 	}
+	msg, err := pomodoroOp(context.Background(), f, op)
+	if err != nil {
+		return err
+	}
+	fmt.Println(msg)
+	return nil
+}
+
+// pomodoroOp runs op on the timer, for the CLI and the panels side pane's
+// buttons (ADR-286); toggle starts, pauses or resumes. msg says where the timer is after it.
+func pomodoroOp(ctx context.Context, f *fleet.Fleet, op string) (string, error) {
 	c, err := pomodoro.LoadConfig()
 	if err != nil {
 		logx.For("pomodoro").Warn("config", "err", err) // the defaults still apply
@@ -44,20 +55,29 @@ func cmdPomodoro(f *fleet.Fleet, args []string) error {
 		// A phase that ran out before this op is announced here, since
 		// saving it leaves the watcher nothing to announce.
 		s, line = advance(c, s, now)
+		if op == "toggle" {
+			switch {
+			case !s.Running():
+				op = "start"
+			case s.Paused.IsZero():
+				op = "pause"
+			default:
+				op = "resume"
+			}
+		}
 		var err error
 		s, msg, err = pomodoro.Do(c, s, op, now)
 		return s, err
 	}); err != nil {
-		return fmt.Errorf("pomodoro %s: %w", op, err)
+		return "", fmt.Errorf("pomodoro %s: %w", op, err)
 	}
 	if line != "" {
-		announcePhase(context.Background(), f, line)
+		announcePhase(ctx, f, line)
 	}
 	if op == "start" {
 		msg += pomodoroStarted(f, now)
 	}
-	fmt.Println(msg)
-	return nil
+	return msg, nil
 }
 
 // pomodoroStarted opens the panels side pane that shows the timer and,

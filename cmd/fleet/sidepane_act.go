@@ -26,9 +26,13 @@ var targetActs = map[string]func(ctx context.Context, f *fleet.Fleet, v string) 
 }
 
 // panelAct is the panels side pane's Activate: it runs in the pane's own
-// process, so a wake or adopt starts the agent from there.
+// process, so a wake or adopt starts the agent from there, and a pomodoro
+// button runs the same op as `fleet pomodoro <op>`.
 func panelAct(f *fleet.Fleet) sidepane.Activate {
 	return func(ctx context.Context, target string) (string, error) {
+		if op, ok := strings.CutPrefix(target, sidepane.PomodoroTarget); ok {
+			return pomodoroOp(ctx, f, op) // the timer's own buttons, never a panel's target
+		}
 		t, err := panels.ParseTarget(target)
 		if err != nil {
 			return "", err

@@ -29,8 +29,16 @@ type Req struct {
 }
 
 // Row is one line of a view's body. Target, when set, is what activating
-// the row does (ADR-287, panels.ParseTarget).
-type Row struct{ Text, Target string }
+// the row does (ADR-287, panels.ParseTarget). Buttons follow Text on the
+// same line, each clicked on its own.
+type Row struct {
+	Text, Target string
+	Buttons      []Button
+}
+
+// Button is a clickable label drawn as [Label]; a click on it activates
+// Target.
+type Button struct{ Label, Target string }
 
 // View is a compiled-in renderer.
 type View struct {
@@ -42,6 +50,8 @@ type View struct {
 	// Rows, when set instead of Render, draws the body as rows, some with a
 	// target the user can click or select and activate.
 	Rows func(ctx context.Context, r Req) ([]Row, error)
+	// Keys are single-key shortcuts: a key press activates its target.
+	Keys map[byte]string
 	// CheckFilter vets [sidepanes.<name>] filter; nil means the view takes
 	// none and a filter is an error.
 	CheckFilter func(words []string) error
