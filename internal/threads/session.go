@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/sturlabragason/fleet/internal/taskw"
+	"github.com/sturlabragason/fleet/internal/taskcli"
 	"github.com/sturlabragason/fleet/internal/todo"
 )
 
@@ -28,7 +28,7 @@ func treeProject(path ...string) string {
 }
 
 // session is the agent's open session task, nil when it has none.
-func (s *todoStore) session(ctx context.Context, agent string) (*taskw.Task, error) {
+func (s *todoStore) session(ctx context.Context, agent string) (*taskcli.Task, error) {
 	ts, err := s.c.Export(ctx, "+fleet", "status:pending", "fleet_kind.is:"+todo.SessionKind, "fleet_agent.is:"+agent)
 	if err != nil {
 		return nil, err
@@ -41,7 +41,7 @@ func (s *todoStore) session(ctx context.Context, agent string) (*taskw.Task, err
 	return nil, nil
 }
 
-func sessionItem(t *taskw.Task) todo.Item {
+func sessionItem(t *taskcli.Task) todo.Item {
 	it := item(*t)
 	it.Kind = todo.SessionKind
 	return it

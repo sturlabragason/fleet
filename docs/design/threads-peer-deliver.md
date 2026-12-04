@@ -38,9 +38,9 @@ Two users' fleets, each with its own admiral, exchange messages and approved fil
 
 ## the task CLI adapter (ADR-126)
 
-`internal/taskw` is fleet's the task CLI integration, built on `internal/companion` (ADR-126, docs/design/extensions.md §7 decision 1). It finds `task` as `$FLEET_TASK`, then `[integrations.task] path`, then PATH, needs 3.0 or newer, and reads `[integrations.task] data` as TASKDATA. It reads only `task export` and writes only through `add`, `modify`, `annotate`, `start`, `stop` and `done`. Fleet owns the tasks it tags with the `fleet_thread` UDA (plus `fleet_agent`, `fleet_session`, `fleet_branch`, `fleet_result`), declared on each call by rc overrides so the user's taskrc needs no edit; `Upsert` matches on it, so writes are idempotent. Values that reach a filter or attribute must be one word, the description goes after `--`. There is no admiral tool or CLI yet (one tool with an `action` arg when one is added); `cmd/fleet/taskw.go` links the package so `fleet doctor` lists it. `TASKW_CONTRACT=1` runs the contract test against the real binary.
+`internal/taskcli` is fleet's the task CLI integration, built on `internal/companion` (ADR-126, docs/design/extensions.md §7 decision 1). It finds `task` as `$FLEET_TASK`, then `[integrations.task] path`, then PATH, needs 3.0 or newer, and reads `[integrations.task] data` as TASKDATA. It reads only `task export` and writes only through `add`, `modify`, `annotate`, `start`, `stop` and `done`. Fleet owns the tasks it tags with the `fleet_thread` UDA (plus `fleet_agent`, `fleet_session`, `fleet_branch`, `fleet_result`), declared on each call by rc overrides so the user's taskrc needs no edit; `Upsert` matches on it, so writes are idempotent. Values that reach a filter or attribute must be one word, the description goes after `--`. There is no admiral tool or CLI yet (one tool with an `action` arg when one is added); `cmd/fleet/taskw.go` links the package so `fleet doctor` lists it. `TASKW_CONTRACT=1` runs the contract test against the real binary.
 
-`internal/sidepane` adds two side-pane views (ADR-261) through `sidepane.Register`: `timew` (today and this week by tag from `timew.Client.Export`, the running interval, one open over 10 h flagged; refresh 30s) and `tasks` (pending tasks from `taskw.Client.Export` matching `[sidepanes.tasks] filter`, default `+tr`, grouped by project with due dates and overdue in the error colour; refresh 1m). Both only read. `CheckFilter` lets only `+tag`, `-tag`, `attr:value` and `and/or/not/xor/(/)` through, never `rc.` overrides, so a filter word cannot become a task CLI command. `taskw.Task` carries `id` and `due` for this view. Needs a public tree with `internal/sidepane` (fleet after v1.100.0).
+`internal/sidepane` adds two side-pane views (ADR-261) through `sidepane.Register`: `timew` (today and this week by tag from `timew.Client.Export`, the running interval, one open over 10 h flagged; refresh 30s) and `tasks` (pending tasks from `taskcli.Client.Export` matching `[sidepanes.tasks] filter`, default `+tr`, grouped by project with due dates and overdue in the error colour; refresh 1m). Both only read. `CheckFilter` lets only `+tag`, `-tag`, `attr:value` and `and/or/not/xor/(/)` through, never `rc.` overrides, so a filter word cannot become a task CLI command. `taskcli.Task` carries `id` and `due` for this view. Needs a public tree with `internal/sidepane` (fleet after v1.100.0).
 
 ## Threads: open threads derived, not kept
 
@@ -62,7 +62,7 @@ none) and its last report is `done`: with no `next:` line, or with one once its 
 idle after a `done` report), or for a session outside fleet within 48 h; everything else open is
 `quiet`. `let go` is the only manual close and carries a one-line reason.
 
-**Store.** the task CLI through `internal/taskw` when it is installed (fleet_thread UDA; pause =
+**Store.** the task CLI through `internal/taskcli` when it is installed (fleet_thread UDA; pause =
 `+paused` and a `next:` annotation; let go = done with a `let go:` annotation; ideas = `+idea`
 with `until:` for the compost date; the tree = `project:` and `depends:`). Without it, a JSON
 state file `~/.fleet/threads/state.json` holds the same, so pause and let go still work. When
@@ -89,7 +89,7 @@ thread's task once, when that has none, so a `task modify ctx:` by the user stic
 and the threads page, which cannot ask, show or log the refusal. Fleet ships no context names. Every
 `task` call runs with `rc.context=none`, so the user's active context never filters fleet.
 The threads store is behind `fleet.Extension.Todo`: `threads.OpenTodo` (`internal/threads/todo.go`,
-registered in `cmd/fleet/taskw.go`) writes those items with `+fleet` through `taskw.Client.Add`
+registered in `cmd/fleet/taskw.go`) writes those items with `+fleet` through `taskcli.Client.Add`
 and infers each one's `ctx` from the agent's dir with the same rule as threads.
 
 **Agent sessions as a tree (public ADR-164 amendment).** Each agent session is a task

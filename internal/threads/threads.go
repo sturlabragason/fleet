@@ -4,7 +4,7 @@
 // branches, parked agents) and from sessions outside fleet through the
 // public recall package (cass), so the user never keeps a list. What
 // can't be derived (park, let go, ideas, the tree) is written to
-// the task CLI through internal/taskw when it is installed, else to a small
+// the task CLI through internal/taskcli when it is installed, else to a small
 // JSON state file. Every surface (fleet threads, fleet tree, fleet_thread,
 // the brief, fleet day, the overview) reads one View.
 //
@@ -52,7 +52,7 @@ type Evidence struct {
 
 // Thread is one line of work that outlives any agent or session.
 type Thread struct {
-	ID        string        `json:"id"` // stable across runs; one word (taskw's fleet_thread)
+	ID        string        `json:"id"` // stable across runs; one word (taskcli's fleet_thread)
 	Title     string        `json:"title"`
 	Area      string        `json:"area"`              // recall.Area of Dir: the repo
 	Dir       string        `json:"dir,omitempty"`     // where to resume

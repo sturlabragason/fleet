@@ -1,21 +1,11 @@
-// Package taskw is fleet's the task CLI adapter (ADR-126): everything
-// fleet knows about the task CLI is in this file. It reads only `task
-// export` and writes only through `task add`, `modify`, `annotate`,
-// `start`, `stop` and `done`, never into the task CLI's data files. Fleet
-// owns the tasks it tags with a fleet_thread user-defined attribute and
-// matches on it, so every write is idempotent. the task CLI is an optional
-// install: without it the feature is off and fleet doctor says how to get
-// it. TASKDATA comes from [integrations.task] data.
-package taskw
+package taskcli
 
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
-	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -23,17 +13,6 @@ import (
 	"github.com/sturlabragason/fleet/internal/companion"
 	"github.com/sturlabragason/fleet/internal/prefs"
 )
-
-// Spec is the task CLI as a companion: $FLEET_TASK, then
-// [integrations.task] path, then task on PATH. The fixtures are from 3.5.
-var Spec = companion.Register(companion.Spec{
-	Name:    "task",
-	Env:     []string{"FLEET_TASK"},
-	Version: []string{"--version"},
-	Min:     "3.0",
-	Feature: "keeping fleet threads in the task CLI",
-	Hint:    "install the task CLI 3 with the system package manager",
-})
 
 // timeout bounds one task call; they take milliseconds on a local store.
 const timeout = 10 * time.Second
@@ -53,56 +32,6 @@ var udas = []struct{ name, label string }{
 	{"fleet_queue", "Fleet queue"},
 	{"fleet_kind", "Fleet kind"},
 	{"fleet_admiral", "Fleet admiral"},
-}
-
-// Annotation is one timestamped note on a task.
-type Annotation struct {
-	Entry       string `json:"entry"`
-	Description string `json:"description"`
-}
-
-// Task is the part of `task export` fleet reads. Unknown fields are ignored.
-type Task struct {
-	ID          int          `json:"id,omitempty"` // working-set number; 0 once completed
-	UUID        string       `json:"uuid"`
-	Description string       `json:"description"`
-	Status      string       `json:"status"` // pending, completed, deleted, waiting, recurring
-	Project     string       `json:"project,omitempty"`
-	Due         string       `json:"due,omitempty"` // 20261202T150000Z
-	Tags        []string     `json:"tags,omitempty"`
-	Depends     []string     `json:"depends,omitempty"`
-	Start       string       `json:"start,omitempty"` // set while started
-	Entry       string       `json:"entry,omitempty"`
-	Modified    string       `json:"modified,omitempty"`
-	Until       string       `json:"until,omitempty"` // the task CLI deletes the task after it
-	Annotations []Annotation `json:"annotations,omitempty"`
-
-	Thread  string `json:"fleet_thread,omitempty"`
-	Agent   string `json:"fleet_agent,omitempty"`
-	Session string `json:"fleet_session,omitempty"`
-	Branch  string `json:"fleet_branch,omitempty"`
-	Result  string `json:"fleet_result,omitempty"`
-
-	Ctx     string  `json:"ctx,omitempty"`
-	For     string  `json:"fleet_for,omitempty"`
-	Queue   string  `json:"fleet_queue,omitempty"`
-	Kind    string  `json:"fleet_kind,omitempty"`
-	Admiral string  `json:"fleet_admiral,omitempty"`
-	Urgency float64 `json:"urgency,omitempty"`
-}
-
-// Active reports whether the task is started (and so timed by
-// timewarrior's on-modify hook when the user has it).
-func (t Task) Active() bool { return t.Start != "" }
-
-// Next is the latest annotation that starts with "next:", without it.
-func (t Task) Next() string {
-	for _, v := range slices.Backward(t.Annotations) {
-		if v, ok := strings.CutPrefix(v.Description, "next:"); ok {
-			return strings.TrimSpace(v)
-		}
-	}
-	return ""
 }
 
 // Client runs task against one data dir.
@@ -136,54 +65,33 @@ func (c *Client) run(ctx context.Context, args ...string) ([]byte, error) {
 	return c.tool.Run(ctx, o, append(rc, args...)...)
 }
 
+// safeMod reports whether m is one attr:value, +tag or -tag that the task
+// CLI can only read as that: each part one word, never an rc override.
+func safeMod(m string) bool {
+	k, v, _ := strings.Cut(strings.TrimLeft(m, "+-"), ":")
+	return word.MatchString(k) && !strings.HasPrefix(k, "rc.") && (v == "" || word.MatchString(v))
+}
+
 // word is a value fleet puts into a filter or attribute: no spaces or
 // quoting, so the task CLI's parser cannot read it as something else.
 var word = regexp.MustCompile(`^[A-Za-z0-9._/@+-]+$`)
 
 // Export runs `task <filter> export`.
 func (c *Client) Export(ctx context.Context, filter ...string) ([]Task, error) {
-	var ts []Task
 	out, err := c.run(ctx, append(filter, "export")...)
 	if err != nil {
 		return nil, err
 	}
-	if err := json.Unmarshal(escapeControl(out), &ts); err != nil {
-		return nil, fmt.Errorf("task export: unreadable output: %w", err)
+	// Unlike Parse, empty output is an error here: reading it as no tasks
+	// would make Upsert add a second task for an existing thread.
+	if len(bytes.TrimSpace(out)) == 0 {
+		return nil, errors.New("task export: unreadable output: empty")
+	}
+	ts, err := Parse(out)
+	if err != nil {
+		return nil, fmt.Errorf("task export: %w", err)
 	}
 	return ts, nil
-}
-
-// escapeControl writes each raw control byte in a task export as a JSON
-// \u escape. the task CLI 3.5 escapes tab, newline and the like but writes
-// other control bytes (e.g. an attachment mark, \x1e) into strings as they
-// are, which is invalid JSON. Outside a string the export holds only
-// newlines and spaces, so every other control byte is inside one.
-func escapeControl(b []byte) []byte {
-	if !bytes.ContainsFunc(b, isRawControl) {
-		return b
-	}
-	out := make([]byte, 0, len(b)+16)
-	for _, c := range b {
-		if isRawControl(rune(c)) {
-			out = fmt.Appendf(out, `\u%04x`, c)
-			continue
-		}
-		out = append(out, c)
-	}
-	return out
-}
-
-func isRawControl(r rune) bool { return r < 0x20 && r != '\t' && r != '\n' && r != '\r' }
-
-// clean is text fleet writes into a task with each control byte
-// the task CLI would export raw as a space, so the store never holds one.
-func clean(s string) string {
-	return strings.Map(func(r rune) rune {
-		if isRawControl(r) {
-			return ' '
-		}
-		return r
-	}, s)
 }
 
 // Threads is every task fleet owns that is not deleted.
@@ -250,18 +158,8 @@ func (c *Client) Upsert(ctx context.Context, t Task) (string, error) {
 		_, err := c.run(ctx, args...)
 		return cur.UUID, err
 	}
-	args := append(append([]string{"rc.verbose=new-uuid", "add"}, attrs...), "--", t.Description)
-	out, err := c.run(ctx, args...)
-	if err != nil {
-		return "", err
-	}
-	if m := newUUID.FindStringSubmatch(string(out)); m != nil {
-		return m[1], nil
-	}
-	return "", fmt.Errorf("task add: unreadable output: %q", companion.FirstLine(string(out)))
+	return c.add(ctx, t.Description, attrs)
 }
-
-var newUUID = regexp.MustCompile(`Created task ([0-9a-f-]{36})`)
 
 func attrs(t Task) ([]string, error) {
 	var out []string
@@ -315,8 +213,7 @@ func (c *Client) Modify(ctx context.Context, uuid string, mods ...string) error 
 		return nil
 	}
 	for _, m := range mods {
-		k, v, _ := strings.Cut(m, ":")
-		if !word.MatchString(k) || strings.HasPrefix(k, "rc.") || v != "" && !word.MatchString(v) {
+		if !safeMod(m) {
 			return fmt.Errorf("task: bad modification %q", m)
 		}
 	}

@@ -3969,4 +3969,4 @@ Sections 1, 2, 4 and the state are kept whole even past the budget; only turns a
 
 **Rejected.** Turning every `Register` call into direct wiring: a large rewrite with no change for users; the seams stay. Publishing the relay: the user keeps it private.
 
-**Trade-offs.** `internal/taskw` (threads store) and `internal/taskcli` (panels todos) both wrap the task CLI; merging them is a follow-up.
+**Trade-offs.** `internal/taskw` (threads store) and `internal/taskcli` (panels todos) both wrapped the task CLI; a follow-up merged them into `internal/taskcli`.

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sturlabragason/fleet/internal/taskw"
+	"github.com/sturlabragason/fleet/internal/taskcli"
 )
 
 // The task list view (ADR-261, pro): pending tasks matching
@@ -21,7 +21,7 @@ func init() {
 
 // task is a pending task with its due date read.
 type task struct {
-	taskw.Task
+	taskcli.Task
 	due time.Time
 }
 
@@ -29,7 +29,7 @@ const noProject = "(no project)"
 
 const dueLayout = "20060102T150405Z"
 
-func readTasks(ts []taskw.Task) []task {
+func readTasks(ts []taskcli.Task) []task {
 	out := make([]task, len(ts))
 	for i, t := range ts {
 		out[i].Task = t
@@ -48,7 +48,7 @@ func renderTasks(ctx context.Context, r Req) (string, error) {
 	if err := CheckFilter(r.Filter); err != nil {
 		return "", err
 	}
-	c, err := taskw.Open()
+	c, err := taskcli.Open()
 	if err != nil {
 		return "", err
 	}

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sturlabragason/fleet/internal/taskw"
+	"github.com/sturlabragason/fleet/internal/taskcli"
 )
 
 // taskwStore keeps threads and ideas as the task CLI tasks fleet owns
@@ -19,7 +19,7 @@ import (
 // compost date, each recurrence a "seen:" annotation. The focus and the
 // backstop's clock are not tasks: they stay in the file.
 type taskwStore struct {
-	c    *taskw.Client
+	c    *taskcli.Client
 	file *fileStore
 }
 
@@ -169,7 +169,7 @@ func (s *taskwStore) importIdea(ctx context.Context, i Idea, cfg Config) error {
 	return nil
 }
 
-func taskIdea(t taskw.Task) Idea {
+func taskIdea(t taskcli.Task) Idea {
 	i := Idea{ID: t.Thread, Text: t.Description, From: t.Agent, Area: strings.TrimPrefix(t.Project, "fleet."), First: twTime(t.Entry), Seen: 1, UUID: t.UUID}
 	i.Last = i.First
 	for _, a := range t.Annotations {
@@ -189,12 +189,12 @@ func has(tags []string, tag string) bool {
 }
 
 // upsert brings r's task up to date and returns it.
-func (s *taskwStore) upsert(ctx context.Context, r record) (*taskw.Task, error) {
+func (s *taskwStore) upsert(ctx context.Context, r record) (*taskcli.Task, error) {
 	desc := r.Title
 	if desc == "" {
 		desc = r.ID
 	}
-	t := taskw.Task{Thread: r.ID, Description: desc, Project: project(r.Area), Tags: []string{"fleet"}, Agent: safe(r.Agent), Branch: safe(r.Branch)}
+	t := taskcli.Task{Thread: r.ID, Description: desc, Project: project(r.Area), Tags: []string{"fleet"}, Agent: safe(r.Agent), Branch: safe(r.Branch)}
 	// ctx is set once, from the thread's dir: after that the task's own
 	// (the user may change it with task modify) wins over inference.
 	if c := safe(r.Ctx); c != "" {
@@ -274,7 +274,7 @@ func isAuto(why string) bool { return strings.HasPrefix(why, "auto:") }
 
 // autoNote is the task's last annotation when that is fleet's "auto: …"
 // note (a pause, park or resurface fleet made), else "".
-func autoNote(t taskw.Task) string {
+func autoNote(t taskcli.Task) string {
 	if n := len(t.Annotations); n > 0 && isAuto(t.Annotations[n-1].Description) {
 		return t.Annotations[n-1].Description
 	}
@@ -283,7 +283,7 @@ func autoNote(t taskw.Task) string {
 
 // resurfaceNext is the next step a resurface wrote, the next: note just
 // before its auto note; an older next: is the pause's, stale now.
-func resurfaceNext(t taskw.Task) string {
+func resurfaceNext(t taskcli.Task) string {
 	if n := len(t.Annotations); n >= 2 {
 		if v, ok := strings.CutPrefix(t.Annotations[n-2].Description, "next:"); ok {
 			return strings.TrimSpace(v)
@@ -294,7 +294,7 @@ func resurfaceNext(t taskw.Task) string {
 
 // why is the note to write after r: its reason, else a plain word that
 // ends cur's auto note, so a hand-made change never shows fleet's reason.
-func why(r record, cur taskw.Task) string {
+func why(r record, cur taskcli.Task) string {
 	switch {
 	case r.Reason != "" || autoNote(cur) == "":
 		return r.Reason
@@ -311,7 +311,7 @@ func (s *taskwStore) putIdea(ctx context.Context, i Idea, again bool, cfg Config
 		return err
 	}
 	if cur == nil {
-		uuid, err := s.c.Upsert(ctx, taskw.Task{Thread: i.ID, Description: i.Text, Project: project(i.Area), Tags: []string{"fleet", "idea"}, Agent: safe(i.From)})
+		uuid, err := s.c.Upsert(ctx, taskcli.Task{Thread: i.ID, Description: i.Text, Project: project(i.Area), Tags: []string{"fleet", "idea"}, Agent: safe(i.From)})
 		if err != nil {
 			return err
 		}

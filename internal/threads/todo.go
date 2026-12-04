@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/companion"
-	"github.com/sturlabragason/fleet/internal/taskw"
+	"github.com/sturlabragason/fleet/internal/taskcli"
 	"github.com/sturlabragason/fleet/internal/todo"
 )
 
@@ -19,7 +19,7 @@ import (
 // the task CLI tasks beside the threads: +fleet, fleet_admiral or
 // fleet_queue, fleet_kind and ctx, which Linked and the cards read.
 type todoStore struct {
-	c   *taskw.Client
+	c   *taskcli.Client
 	cfg Config
 }
 
@@ -30,7 +30,7 @@ func OpenTodo() (todo.Store, error) {
 	if testing.Testing() && strings.TrimSpace(os.Getenv("FLEET_TASK")) == "" {
 		return nil, todo.ErrNone
 	}
-	c, err := taskw.Open()
+	c, err := taskcli.Open()
 	if err != nil {
 		if ce := (*companion.Error)(nil); errors.As(err, &ce) {
 			return nil, fmt.Errorf("%w: %w", todo.ErrNone, err)
@@ -40,7 +40,7 @@ func OpenTodo() (todo.Store, error) {
 	return &todoStore{c: c, cfg: load()}, nil
 }
 
-func item(t taskw.Task) todo.Item {
+func item(t taskcli.Task) todo.Item {
 	e, _ := time.Parse("20060102T150405Z", t.Entry)
 	it := todo.Item{UUID: t.UUID, Description: t.Description, Entry: e, Ctx: t.Ctx, Admiral: t.Admiral, Queue: t.Queue, Kind: t.Kind}
 	for _, a := range t.Annotations {
@@ -113,7 +113,7 @@ func (s *todoStore) Add(ctx context.Context, it todo.Item) (todo.Item, error) {
 	if (it.Admiral == "") == (it.Queue == "") {
 		return it, errors.New("task: an item is the admiral's or one agent's queue")
 	}
-	var sess *taskw.Task
+	var sess *taskcli.Task
 	project := treeProject(it.Admiral)
 	if it.Queue != "" {
 		var err error
@@ -202,7 +202,7 @@ func (s *todoStore) Done(ctx context.Context, ref string, by ...todo.Contributor
 // followups in fleet.<admiral>.
 func (s *todoStore) Hand(ctx context.Context, agent, leader, admiral string) (int, error) {
 	mods := []string{"fleet_queue:", "fleet_admiral:" + admiral, "fleet_kind:" + todo.Followup, "project:" + treeProject(admiral)}
-	var lead *taskw.Task
+	var lead *taskcli.Task
 	if leader != "" {
 		var err error
 		if lead, err = s.session(ctx, leader); err != nil {

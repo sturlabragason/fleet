@@ -1,4 +1,4 @@
-package taskw
+package taskcli
 
 import (
 	"os"

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/sturlabragason/fleet/internal/taskw"
+	"github.com/sturlabragason/fleet/internal/taskcli"
 )
 
 // record is what the store keeps about one thread: the part that cannot
@@ -63,8 +63,8 @@ type taskStore interface {
 	closeTask(ctx context.Context, uuid string, del bool) error
 }
 
-// openTaskw is taskw.Open; tests swap it.
-var openTaskw = taskw.Open
+// openTaskw is taskcli.Open; tests swap it.
+var openTaskw = taskcli.Open
 
 // openStore is the task CLI when companion.Find finds it, else the file.
 func openStore(home string) store {

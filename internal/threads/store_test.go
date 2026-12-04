@@ -14,7 +14,7 @@ import (
 
 	"github.com/sturlabragason/fleet/internal/companion"
 	"github.com/sturlabragason/fleet/internal/recall"
-	"github.com/sturlabragason/fleet/internal/taskw"
+	"github.com/sturlabragason/fleet/internal/taskcli"
 )
 
 func TestFileStoreRoundTrip(t *testing.T) {
@@ -68,9 +68,9 @@ func must(t *testing.T, err error) {
 }
 
 // twFake is a tiny the task CLI: it keeps tasks in memory and answers the
-// calls taskw makes, recording each one after the rc overrides.
+// calls taskcli makes, recording each one after the rc overrides.
 type twFake struct {
-	tasks      []taskw.Task
+	tasks      []taskcli.Task
 	calls      []string
 	failLinked bool // the linked-tasks export fails
 }
@@ -89,7 +89,7 @@ func (f *twFake) run(_ context.Context, _ string, args []string, _ companion.Opt
 	case rest[len(rest)-1] == "export" && rest[0] == "status:pending" && f.failLinked:
 		return nil, errors.New("task: filter rejected")
 	case rest[len(rest)-1] == "export":
-		var out []taskw.Task
+		var out []taskcli.Task
 		for _, t := range f.tasks {
 			if t.Status == "deleted" {
 				continue
@@ -107,7 +107,7 @@ func (f *twFake) run(_ context.Context, _ string, args []string, _ companion.Opt
 		}
 		return jsonOf(out), nil
 	case rest[0] == "add":
-		t := taskw.Task{UUID: "00000000-0000-4000-8000-00000000000" + string(rune('0'+len(f.tasks))), Status: "pending", Entry: "20261114T100000Z"}
+		t := taskcli.Task{UUID: "00000000-0000-4000-8000-00000000000" + string(rune('0'+len(f.tasks))), Status: "pending", Entry: "20261114T100000Z"}
 		for i, a := range rest[1:] {
 			if a == "--" {
 				t.Description = strings.Join(rest[i+2:], " ")
@@ -125,7 +125,7 @@ func (f *twFake) run(_ context.Context, _ string, args []string, _ companion.Opt
 				apply(t, a)
 			}
 		case "annotate":
-			t.Annotations = append(t.Annotations, taskw.Annotation{Entry: "20261114T120000Z", Description: strings.Join(rest[3:], " ")})
+			t.Annotations = append(t.Annotations, taskcli.Annotation{Entry: "20261114T120000Z", Description: strings.Join(rest[3:], " ")})
 		case "done":
 			t.Status = "completed"
 		case "delete":
@@ -139,16 +139,16 @@ func (f *twFake) run(_ context.Context, _ string, args []string, _ companion.Opt
 	return nil, nil
 }
 
-func (f *twFake) find(uuid string) *taskw.Task {
+func (f *twFake) find(uuid string) *taskcli.Task {
 	for i := range f.tasks {
 		if f.tasks[i].UUID == uuid {
 			return &f.tasks[i]
 		}
 	}
-	return &taskw.Task{}
+	return &taskcli.Task{}
 }
 
-func apply(t *taskw.Task, a string) {
+func apply(t *taskcli.Task, a string) {
 	switch {
 	case strings.HasPrefix(a, "+"):
 		t.Tags = append(t.Tags, a[1:])
@@ -192,7 +192,7 @@ func twStore(t *testing.T, f *twFake) {
 	companion.Runner = f.run
 	t.Cleanup(func() { companion.Runner = orig })
 	t.Setenv("FLEET_TASK", "/bin/sh") // any binary: the fake Runner answers
-	openTaskw = taskw.Open
+	openTaskw = taskcli.Open
 }
 
 func TestTaskwStore(t *testing.T) {
@@ -271,7 +271,7 @@ func TestTaskwImportsFile(t *testing.T) {
 	must(t, file.putIdea(ctx, Idea{ID: "idea-1", Text: "add a diagram", From: "admiral", Seen: 3, Last: now}, false, Config{}))
 	must(t, file.putIdea(ctx, Idea{ID: "idea-old", Text: "old one", From: "admiral", Seen: 1, Last: now, Archived: true}, false, Config{}))
 	// An import cut short: the task exists but is not paused yet.
-	f.tasks = append(f.tasks, taskw.Task{UUID: "00000000-0000-4000-8000-00000000000a", Status: "pending", Thread: "paused-one", Description: "Pick a colour", Tags: []string{"fleet"}})
+	f.tasks = append(f.tasks, taskcli.Task{UUID: "00000000-0000-4000-8000-00000000000a", Status: "pending", Thread: "paused-one", Description: "Pick a colour", Tags: []string{"fleet"}})
 
 	s := openStore(h)
 	st, err := s.load(ctx)
@@ -519,9 +519,9 @@ func TestThreadTasks(t *testing.T) {
 	s := openStore(h)
 	must(t, s.putThread(ctx, record{ID: "colour-pick", Title: "Which colour?", Agent: "colour-pick", State: Paused, Ctx: "work"}))
 	f.tasks = append(f.tasks,
-		taskw.Task{UUID: "00000000-0000-4000-8000-0000000000a1", Status: "pending", Description: "tell the user the colour", Kind: "promise", Entry: "20261114T100000Z"},
-		taskw.Task{UUID: "00000000-0000-4000-8000-0000000000a2", Status: "pending", Description: "check contrast", Queue: "colour-pick", Kind: "queued", Entry: "20261114T110000Z"},
-		taskw.Task{UUID: "00000000-0000-4000-8000-0000000000a3", Status: "pending", Description: "other agent's", Queue: "someone", Entry: "20261114T110000Z"})
+		taskcli.Task{UUID: "00000000-0000-4000-8000-0000000000a1", Status: "pending", Description: "tell the user the colour", Kind: "promise", Entry: "20261114T100000Z"},
+		taskcli.Task{UUID: "00000000-0000-4000-8000-0000000000a2", Status: "pending", Description: "check contrast", Queue: "colour-pick", Kind: "queued", Entry: "20261114T110000Z"},
+		taskcli.Task{UUID: "00000000-0000-4000-8000-0000000000a3", Status: "pending", Description: "other agent's", Queue: "someone", Entry: "20261114T110000Z"})
 	if f.tasks[0].Ctx != "work" {
 		t.Errorf("thread task ctx: %+v", f.tasks[0])
 	}
@@ -541,7 +541,7 @@ func TestThreadTasks(t *testing.T) {
 	// A thread with no next step takes its most urgent task's.
 	must(t, s.putThread(ctx, record{ID: "solo", Title: "Solo", State: Paused}))
 	f.tasks[len(f.tasks)-1].Modified = now.UTC().Format(twStamp)
-	f.tasks = append(f.tasks, taskw.Task{UUID: "00000000-0000-4000-8000-0000000000a4", Status: "pending", Description: "answer the user", For: "solo", Entry: "20261114T100000Z"})
+	f.tasks = append(f.tasks, taskcli.Task{UUID: "00000000-0000-4000-8000-0000000000a4", Status: "pending", Description: "answer the user", For: "solo", Entry: "20261114T100000Z"})
 	v, err = snapshot(ctx, h, now, Config{}, s, false)
 	must(t, err)
 	if so, _ := v.Find("solo"); so.Next != "answer the user" {

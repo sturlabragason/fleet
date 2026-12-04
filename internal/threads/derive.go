@@ -739,7 +739,7 @@ func id(name string) string { return word(name) }
 
 var nonWord = regexp.MustCompile(`[^A-Za-z0-9._/@+-]+`)
 
-// word makes s one the task CLI-safe word (taskw's word regexp).
+// word makes s one the task CLI-safe word (taskcli's word regexp).
 func word(s string) string {
 	w := strings.Trim(nonWord.ReplaceAllString(s, "-"), "-")
 	if len(w) > 60 {

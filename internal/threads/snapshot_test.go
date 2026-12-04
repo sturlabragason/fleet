@@ -12,7 +12,7 @@ import (
 
 	"github.com/sturlabragason/fleet/internal/companion"
 	"github.com/sturlabragason/fleet/internal/recall"
-	"github.com/sturlabragason/fleet/internal/taskw"
+	"github.com/sturlabragason/fleet/internal/taskcli"
 )
 
 var now = time.Date(2026, 11, 14, 16, 0, 0, 0, time.UTC)
@@ -27,7 +27,9 @@ func quiet(t *testing.T, sessions []recall.Session, serr error) {
 	os0, ot, sf, ph, ck := sessionsFn, openTaskw, searchFn, persist, clock
 	clock = func() time.Time { return now }
 	sessionsFn = func(context.Context, time.Time) ([]recall.Session, error) { return sessions, serr }
-	openTaskw = func() (*taskw.Client, error) { return nil, &companion.Error{Spec: taskw.Spec, Err: companion.ErrOff} }
+	openTaskw = func() (*taskcli.Client, error) {
+		return nil, &companion.Error{Spec: taskcli.Spec, Err: companion.ErrOff}
+	}
 	searchFn = func(context.Context, string, recall.Opts) recall.Result { return recall.Result{} }
 	t.Cleanup(func() { sessionsFn, openTaskw, searchFn, persist, clock = os0, ot, sf, ph, ck })
 }

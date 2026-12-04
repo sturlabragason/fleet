@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sturlabragason/fleet/internal/taskw"
+	"github.com/sturlabragason/fleet/internal/taskcli"
 	"github.com/sturlabragason/fleet/internal/timew"
 )
 
@@ -66,7 +66,7 @@ func TestWeekStart(t *testing.T) {
 }
 
 func TestTasksBody(t *testing.T) {
-	var raw []taskw.Task
+	var raw []taskcli.Task
 	if err := json.Unmarshal(fixture(t, "task-export.json"), &raw); err != nil {
 		t.Fatal(err)
 	}

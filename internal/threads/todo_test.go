@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sturlabragason/fleet/internal/taskw"
+	"github.com/sturlabragason/fleet/internal/taskcli"
 	"github.com/sturlabragason/fleet/internal/testenv"
 	"github.com/sturlabragason/fleet/internal/todo"
 )
@@ -147,7 +147,7 @@ func TestSessionTree(t *testing.T) {
 	}
 	next, _ := st.Add(ctx, todo.Item{Queue: "w.1", Kind: todo.Next, Description: "later"})
 	c := st.(*todoStore).c
-	sess := func(agent string) *taskw.Task {
+	sess := func(agent string) *taskcli.Task {
 		t.Helper()
 		s, err := st.(*todoStore).session(ctx, agent)
 		if err != nil || s == nil {
