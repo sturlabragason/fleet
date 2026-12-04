@@ -116,6 +116,9 @@ type Saved struct {
 	Dir       string      `json:"dir,omitempty"`
 	Profile   string      `json:"profile,omitempty"`
 	Card      *board.Card `json:"card,omitempty"`
+	// Expired is when fleet deleted the page unanswered (ADR-291); its
+	// cards stay on the deck until answered there.
+	Expired time.Time `json:"expired,omitzero"`
 }
 
 func pagesDir(home string) string    { return filepath.Join(home, "deck", "pages") }
@@ -161,6 +164,10 @@ func FindPage(home, name string) (Saved, string, bool) {
 	}
 	return Saved{}, "", false
 }
+
+// OnDeck reports whether path, from FindPage, is a page still on the deck
+// rather than one dropped from it.
+func OnDeck(home, path string) bool { return filepath.Dir(path) == pagesDir(home) }
 
 // Pages is every saved page. One that can't be read is named in the error;
 // the others still count.

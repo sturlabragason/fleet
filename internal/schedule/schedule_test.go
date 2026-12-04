@@ -151,7 +151,7 @@ func TestQuotaLow(t *testing.T) {
 }
 
 func TestServiceTextQuotes(t *testing.T) {
-	got := serviceText("dream", `/opt/my fleet/50%/fleet`, `/srv/a b/.fleet`)
+	got := serviceText(RouteTimer("dream"), `/opt/my fleet/50%/fleet`, `/srv/a b/.fleet`)
 	for _, want := range []string{`Environment="FLEET_HOME=/srv/a b/.fleet"`, `"/opt/my fleet/50%%/fleet"`, `exec "$$0" schedule run --timer dream`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("service text lacks %q:\n%s", want, got)

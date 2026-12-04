@@ -154,35 +154,45 @@ func deckPublish(f *fleet.Fleet, args []string) error {
 	if len(args) > 0 {
 		return errors.New(deckUsage)
 	}
-	// A Send on the page now live is void once it is replaced: hand it on first.
-	if st, err := deck.Load(f.Home); err == nil && len(st.Keys) > 0 {
-		if err := f.TakeDeckPage(context.Background(), time.Now()); err != nil {
-			return fmt.Errorf("hand on the last deck page's answer first: %w", err)
-		}
-	}
-	cards, err := deckLoad(f)
+	out, n, err := publishDeck(context.Background(), f)
 	if err != nil {
 		return err
 	}
-	if len(cards) == 0 {
+	if n == 0 {
 		fmt.Println("deck empty: nothing to publish")
 		return nil
 	}
+	fmt.Print(out)
+	return nil
+}
+
+// publishDeck publishes the deck page and returns what artifact printed
+// and how many cards it shows; none is no page. A round (ADR-291) uses it.
+func publishDeck(ctx context.Context, f *fleet.Fleet) (string, int, error) {
+	// A Send on the page now live is void once it is replaced: hand it on first.
+	if st, err := deck.Load(f.Home); err == nil && len(st.Keys) > 0 {
+		if err := f.TakeDeckPage(ctx, time.Now()); err != nil {
+			return "", 0, fmt.Errorf("hand on the last deck page's answer first: %w", err)
+		}
+	}
+	cards, err := deckLoad(f)
+	if err != nil || len(cards) == 0 {
+		return "", 0, err
+	}
 	st, err := deck.Load(f.Home)
 	if err != nil {
-		return err
+		return "", 0, err
 	}
 	round := st.Round%9999 + 1
 	b, keys := deck.Brief(cards, round)
 	if p := page.Check(b); len(p) > 0 {
-		return fmt.Errorf("deck page does not meet the page format: %s", strings.Join(p, "; "))
+		return "", 0, fmt.Errorf("deck page does not meet the page format: %s", strings.Join(p, "; "))
 	}
-	out, err := publishPage(context.Background(), b, true)
+	out, err := publishPage(ctx, b, true)
 	if err != nil {
-		return err
+		return "", 0, err
 	}
-	fmt.Print(out)
-	return deck.Update(f.Home, func(s *deck.State) { s.Keys, s.Round = keys, round })
+	return out, len(keys), deck.Update(f.Home, func(s *deck.State) { s.Keys, s.Round = keys, round })
 }
 
 func deckWho(c deck.Card) string {

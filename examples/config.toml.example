@@ -261,6 +261,14 @@ mode_args = { autopilot = "--allow-all --autopilot", plan = "--plan" }
 # auto_start = "0s"      # start the next phase by itself after this long; 0 waits for you
 # sound = true           # the bell at each phase change (paplay, pw-play or aplay)
 
+# Decision rounds (ADR-291): `fleet rounds install` starts the timer.
+# Each line switches one part on; empty or missing is off.
+# [rounds]
+# times = "09:00,15:00"     # open questions reach you together on one deck page
+# weekly = "Mon 08:00"      # last week's calls agents made on their own, a page per context
+# trial_until = "2026-12-11" # baseline now, keep-or-drop comparison that day
+# page_days = 7             # delete decision pages nobody answered this long
+
 # Side panes (ADR-261): live read-only views beside the admiral,
 # `fleet sidepane open <view>`; `fleet sidepane ls` lists the views.
 # Each view has its own section.

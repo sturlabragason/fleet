@@ -84,7 +84,7 @@ func (f *Fleet) recordRun(a board.Agent, box string, now time.Time) {
 			repo = wt.Repo
 		}
 	}
-	rec.Repo = filepath.Base(repo)
+	rec.Repo, rec.RepoDir = filepath.Base(repo), repo
 	rec.FirstCommit = firstCommit(a)
 	if ms, err := f.Mail().InboxFrom(box, a.Name, true, math.MaxInt32); err == nil {
 		rec.Reports, rec.Last, rec.FirstDone, rec.HasRetro = tallyReports(ms, a.Created)

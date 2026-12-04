@@ -114,26 +114,39 @@ func TimerUnit(route string) string { return Unit(route) + ".timer" }
 // TimeFmt is how ls, doctor and a run's task line show a schedule time.
 const TimeFmt = "Mon 02 Jan 15:04"
 
+// Timer is one fleet timer unit pair: Unit is the base name, What its
+// description, Args the fleet arguments the service runs (plain words, no
+// quotes or spaces inside one) and By the command that wrote it.
+type Timer struct {
+	Unit, What, By string
+	Args           []string
+}
+
+// RouteTimer is route's schedule timer (ADR-211).
+func RouteTimer(route string) Timer {
+	return Timer{Unit: Unit(route), What: "fleet schedule: route " + route, By: "fleet schedule add (ADR-211); fleet schedule rm", Args: []string{"schedule", "run", "--timer", route}}
+}
+
 // serviceText is the oneshot the timer starts. KillMode=process keeps the
 // tmux server a run may start (fleet up) alive after the unit exits.
 // A login shell gives the run, and a fleet it starts, the user's PATH and
-// keys rather than the unit's bare environment. route is a valid route name
-// (no quotes or spaces); paths are quoted and their % escaped.
-func serviceText(route, exe, fleetHome string) string {
+// keys rather than the unit's bare environment. Paths are quoted and their
+// % escaped.
+func serviceText(t Timer, exe, fleetHome string) string {
 	env := ""
 	if fleetHome != "" {
 		env = `Environment="FLEET_HOME=` + unitEsc(fleetHome) + "\"\n"
 	}
-	return fmt.Sprintf(`# Written by fleet schedule add (ADR-211); fleet schedule rm removes it.
+	return fmt.Sprintf(`# Written by %[4]s removes it.
 [Unit]
-Description=fleet schedule: route %[1]s
+Description=%[1]s
 
 [Service]
 Type=oneshot
-%[3]sExecStart=/bin/bash -lc 'exec "$$0" schedule run --timer %[1]s' "%[2]s"
+%[3]sExecStart=/bin/bash -lc 'exec "$$0" %[5]s' "%[2]s"
 KillMode=process
 TimeoutStartSec=5min
-`, route, unitEsc(exe), env)
+`, t.What, unitEsc(exe), env, t.By, strings.ReplaceAll(strings.Join(t.Args, " "), "%", "%%"))
 }
 
 // unitEsc makes s safe inside a double-quoted unit-file value.
@@ -142,10 +155,10 @@ func unitEsc(s string) string {
 }
 
 // timerText fires the service on spec and catches up once after downtime.
-func timerText(route, spec string) string {
-	return fmt.Sprintf(`# Written by fleet schedule add (ADR-211); fleet schedule rm removes it.
+func timerText(t Timer, spec string) string {
+	return fmt.Sprintf(`# Written by %s removes it.
 [Unit]
-Description=fleet schedule: route %s
+Description=%s
 
 [Timer]
 OnCalendar=%s
@@ -153,7 +166,7 @@ Persistent=true
 
 [Install]
 WantedBy=timers.target
-`, route, spec)
+`, t.By, t.What, spec)
 }
 
 func systemctl(ctx context.Context, args ...string) error {
@@ -167,39 +180,47 @@ func systemctl(ctx context.Context, args ...string) error {
 
 // Install writes route's units and starts its timer.
 func Install(ctx context.Context, route, spec, exe, fleetHome string) error {
+	return InstallTimer(ctx, RouteTimer(route), spec, exe, fleetHome)
+}
+
+// InstallTimer writes t's units and starts the timer on spec.
+func InstallTimer(ctx context.Context, t Timer, spec, exe, fleetHome string) error {
 	dir := UnitDir()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("unit dir: %w", err)
 	}
-	u := filepath.Join(dir, Unit(route))
-	if err := os.WriteFile(u+".service", []byte(serviceText(route, exe, fleetHome)), 0o644); err != nil {
+	u := filepath.Join(dir, t.Unit)
+	if err := os.WriteFile(u+".service", []byte(serviceText(t, exe, fleetHome)), 0o644); err != nil {
 		return fmt.Errorf("write service: %w", err)
 	}
-	if err := os.WriteFile(u+".timer", []byte(timerText(route, spec)), 0o644); err != nil {
+	if err := os.WriteFile(u+".timer", []byte(timerText(t, spec)), 0o644); err != nil {
 		return fmt.Errorf("write timer: %w", err)
 	}
 	if err := systemctl(ctx, "daemon-reload"); err != nil {
 		return err
 	}
 	// restart, not start: a changed calendar takes effect at once.
-	if err := systemctl(ctx, "enable", TimerUnit(route)); err != nil {
+	if err := systemctl(ctx, "enable", t.Unit+".timer"); err != nil {
 		return err
 	}
-	return systemctl(ctx, "restart", TimerUnit(route))
+	return systemctl(ctx, "restart", t.Unit+".timer")
 }
 
-// Uninstall stops route's timer and removes its units. Units already gone
-// are not an error.
-func Uninstall(ctx context.Context, route string) error {
-	u := filepath.Join(UnitDir(), Unit(route))
+// Uninstall stops route's timer and removes its units.
+func Uninstall(ctx context.Context, route string) error { return UninstallTimer(ctx, Unit(route)) }
+
+// UninstallTimer stops unit's timer and removes its units. Units already
+// gone are not an error.
+func UninstallTimer(ctx context.Context, unit string) error {
+	u := filepath.Join(UnitDir(), unit)
 	if _, err := os.Stat(u + ".timer"); err == nil {
-		if err := systemctl(ctx, "disable", "--now", TimerUnit(route)); err != nil {
+		if err := systemctl(ctx, "disable", "--now", unit+".timer"); err != nil {
 			return err
 		}
 	}
 	for _, ext := range []string{".timer", ".service"} {
 		if err := os.Remove(u + ext); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("remove %s: %w", Unit(route)+ext, err)
+			return fmt.Errorf("remove %s: %w", unit+ext, err)
 		}
 	}
 	return systemctl(ctx, "daemon-reload")
@@ -208,11 +229,16 @@ func Uninstall(ctx context.Context, route string) error {
 // TimerState is "active", "inactive" or "missing" (no unit file), with the
 // unit file's mtime as when the schedule was set.
 func TimerState(ctx context.Context, route string) (string, time.Time) {
-	fi, err := os.Stat(filepath.Join(UnitDir(), TimerUnit(route)))
+	return UnitState(ctx, Unit(route))
+}
+
+// UnitState is TimerState for any fleet timer's base name.
+func UnitState(ctx context.Context, unit string) (string, time.Time) {
+	fi, err := os.Stat(filepath.Join(UnitDir(), unit+".timer"))
 	if err != nil {
 		return "missing", time.Time{}
 	}
-	if systemctl(ctx, "is-active", "--quiet", TimerUnit(route)) != nil {
+	if systemctl(ctx, "is-active", "--quiet", unit+".timer") != nil {
 		return "inactive", fi.ModTime()
 	}
 	return "active", fi.ModTime()

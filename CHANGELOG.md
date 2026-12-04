@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-04
 
+- `fleet rounds` holds decisions to a timetable, each part one `[rounds]` line in config.toml: `times = "09:00,15:00"` brings open questions to you together on one deck page, `weekly = "Mon 08:00"` lists the calls agents made on their own last week per context with each undo, `trial_until` compares a week of rounds with the week before, and `page_days = 7` deletes decision pages nobody answered while their cards stay on the deck; `fleet rounds install` starts the timer.
 - The right-click menu on a card no longer flickers and disappears behind busy agent panes on tmux 3.8; it opens as a popup in the same place with the same items and keys (ADR-292).
 - **Changed default:** when a pomodoro phase ends, a bell rings, a desktop notice stays up until you dismiss it, and the next phase flashes in the panels side pane and waits for you: press Enter or `p` there, or click it, to start it. Set `[pomodoro] auto_start = "30s"` to have it start by itself after that delay, and `sound = false` to silence the bell (ADR-286).
 - The admiral's brief now splits open items into "Needs the user now", "Waiting on an agent" (naming the agent still working on it) and the rest, and marks the last handoff's items that closed or now wait on an agent, so a fresh admiral no longer tells you that you owe an answer you cannot give yet (ADR-290).

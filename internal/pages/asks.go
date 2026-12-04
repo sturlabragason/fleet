@@ -132,3 +132,20 @@ func List(ctx context.Context) (string, error) {
 	out, err := artifactCmd(ctx, "list")
 	return string(out), err
 }
+
+// Delete removes page from the host: `artifact delete <page>`.
+func Delete(ctx context.Context, page string) error {
+	if _, err := artifactCmd(ctx, "delete", page); err != nil {
+		return fmt.Errorf("delete %s: %w", page, err)
+	}
+	return nil
+}
+
+// AccessLog is `artifact access-log --since <since>` over every page.
+func AccessLog(ctx context.Context, since string) (string, error) {
+	out, err := artifactCmd(ctx, "access-log", "--since", since)
+	if err != nil {
+		return "", fmt.Errorf("artifact access-log: %w", err)
+	}
+	return string(out), nil
+}

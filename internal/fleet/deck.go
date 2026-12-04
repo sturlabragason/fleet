@@ -64,9 +64,14 @@ func (f *Fleet) deckPageCards(ctx context.Context, now time.Time) ([]deck.Card, 
 	if lerr != nil {
 		return nil, errors.Join(err, lerr)
 	}
-	errs := []error{err}
+	st, serr := deck.Load(f.Home)
+	errs := []error{err, serr}
 	var out []deck.Card
 	for _, s := range saved {
+		if !s.Expired.IsZero() {
+			out = append(out, f.expiredCards(s, st, now, &errs)...)
+			continue
+		}
 		_, live := pages.Published(list, s.Brief.Page)
 		answered := false
 		if live {
@@ -77,6 +82,13 @@ func (f *Fleet) deckPageCards(ctx context.Context, now time.Time) ([]deck.Card, 
 			}
 			answered = a
 		}
+		if !live {
+			if cur, _, ok := deck.FindPage(f.Home, s.Brief.Page); ok && !cur.Expired.IsZero() {
+				// The sweep expired and deleted it after Pages read it (ADR-291).
+				out = append(out, f.expiredCards(cur, st, now, &errs)...)
+				continue
+			}
+		}
 		if !live || answered {
 			_, derr := deck.DropPage(f.Home, s.Brief.Page, now)
 			errs = append(errs, derr)
@@ -85,6 +97,21 @@ func (f *Fleet) deckPageCards(ctx context.Context, now time.Time) ([]deck.Card, 
 		out = append(out, deck.PageCards(s)...)
 	}
 	return out, errors.Join(errs...)
+}
+
+// expiredCards are the cards of a page fleet deleted unanswered (ADR-291):
+// they stay on the deck until each is answered there, then the page is
+// dropped.
+func (f *Fleet) expiredCards(s deck.Saved, st deck.State, now time.Time, errs *[]error) []deck.Card {
+	cards := deck.PageCards(s)
+	for _, c := range cards {
+		if _, done := st.Answered[c.ID]; !done {
+			return cards
+		}
+	}
+	_, err := deck.DropPage(f.Home, s.Brief.Page, now)
+	*errs = append(*errs, err)
+	return nil
 }
 
 // DeckAnswer hands the user's answer to the card's agent: steered in when it

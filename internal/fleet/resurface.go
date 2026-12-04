@@ -5,6 +5,7 @@ import (
 
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/logx"
+	"github.com/sturlabragason/fleet/internal/prefs"
 )
 
 // The re-surface (ADR-130). An agent's question or blocked report that has
@@ -18,6 +19,13 @@ func ResurfaceLine(name string, waited time.Duration, head string) string {
 		head = string(r[:wakeHeadline-1]) + "…"
 	}
 	return "[fleet] " + name + " has waited " + board.Age(waited) + " on the user: " + head
+}
+
+// roundsHold reports whether [rounds] times are set: the next round shows
+// every open ask again, so a re-surface would break the hold (ADR-291).
+func roundsHold() bool {
+	c, err := prefs.LoadRounds()
+	return err == nil && len(c.Times) > 0
 }
 
 // resurface wakes the owner of each open ask past resurface_after. Called
@@ -34,7 +42,7 @@ func (f *Fleet) resurface(agents []*board.Agent, now time.Time) {
 	for _, a := range agents {
 		found = found || due(a)
 	}
-	if !found {
+	if !found || roundsHold() {
 		return
 	}
 	// Claim on the board first, so two processes can't both tell.

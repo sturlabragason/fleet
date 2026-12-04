@@ -82,6 +82,13 @@ var usage = `usage:
                                             report page when a burn window closes; --report publishes
                                             it by hand; --review writes the morning Accept/Reject HTML
                                             page; ADR-190, ADR-235)
+  fleet rounds [status] | tick | run <job> [--dry-run] | install | uninstall
+                                            decision rounds (ADR-291), each part one [rounds] line:
+                                            times holds asks for a deck page at set times, weekly
+                                            publishes the agents' own calls per context, trial_until
+                                            compares a week against the one before, page_days deletes
+                                            unanswered decide pages; install starts the fleet-rounds
+                                            timer that runs tick every 15 minutes
   fleet schedule ls [--json] | add <route> "<calendar>" | rm <route> | run [--timer] [--force] <route>
                                             recurring routes (ADR-211): add stores a systemd calendar
                                             ("Mon 08:00") on the route and starts a fleet-sched-<route>

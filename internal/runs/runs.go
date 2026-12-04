@@ -36,7 +36,8 @@ type Record struct {
 	Effort        string           `json:"effort,omitempty"`
 	Driver        string           `json:"driver,omitempty"`
 	FleetVersion  string           `json:"fleet_version,omitempty"`
-	Repo          string           `json:"repo,omitempty"` // base name of the repo or dir
+	Repo          string           `json:"repo,omitempty"`     // base name of the repo or dir
+	RepoDir       string           `json:"repo_dir,omitempty"` // the repo or dir itself, which places the run in the user's context (ADR-291)
 	Branch        string           `json:"branch,omitempty"`
 	Interactive   bool             `json:"interactive,omitempty"`
 	Leader        bool             `json:"leader,omitempty"`

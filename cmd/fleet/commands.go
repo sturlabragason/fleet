@@ -144,6 +144,7 @@ var fleetCmds = map[string]func(f *fleet.Fleet, args []string) error{
 	"spend":      cmdSpend,
 	"burn":       cmdBurn,
 	"schedule":   cmdSchedule,
+	"rounds":     cmdRounds,
 	"harness":    cmdHarness,
 	"worktrees":  cmdWorktrees,
 	"branches":   cmdBranches,
