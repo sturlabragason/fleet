@@ -179,34 +179,38 @@ func itemLines(ranked []todo.Item, dups map[string][]string, short bool) []strin
 	return out
 }
 
-// todoBrief is fleet_brief's "Open asks / in flight": the admiral's pending
-// items ranked (rankItems) up to briefTodoMax, with a count of the cut ones
-// by kind, then the queues of its agents; "" without a store.
-func (s *Server) todoBrief() string {
-	mine, queues, ok, err := s.todos()
-	const h = "## Open asks / in flight (fleet_note done=<id> closes one)\n"
+// openState is the admiral's open items, its agents' queue lengths and
+// which items wait on an in-flight agent (ADR-290), read once per brief.
+type openState struct {
+	mine   []todo.Item
+	queues map[string]int
+	waits  map[string]string
+	ok     bool
+	err    error
+}
+
+func (s *Server) openState(now time.Time) openState {
+	var o openState
+	o.mine, o.queues, o.ok, o.err = s.todos()
+	if o.ok && o.err == nil {
+		o.waits = waitsOn(o.mine, s.F.Store.Load().Agents, now)
+	}
+	return o
+}
+
+// todoBrief is fleet_brief's open items (openItemsBrief), then the queues
+// of the admiral's agents; "" without a store.
+func (s *Server) todoBrief(o openState, now time.Time) string {
 	switch {
-	case err != nil:
-		return h + "unreadable: " + err.Error() + "\n\n"
-	case !ok:
+	case o.err != nil:
+		return "## Needs the user now\nunreadable: " + o.err.Error() + "\n\n"
+	case !o.ok:
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString(h)
-	if len(mine) == 0 {
-		b.WriteString("none\n")
-	}
-	ranked, dups := rankItems(mine, time.Now())
-	lines := itemLines(ranked, dups, true)
-	for n, l := range lines {
-		if b.Len()+len(l)+1 > briefTodoMax-160 {
-			b.WriteString(cutLine(ranked[n:], len(mine)-len(ranked)))
-			break
-		}
-		b.WriteString(l + "\n")
-	}
+	b.WriteString(openItemsBrief(o.mine, o.waits, now))
 	var qs []string
-	for name, n := range queues {
+	for name, n := range o.queues {
 		if s.F.OwnerOf(name) == s.Me() {
 			qs = append(qs, fmt.Sprintf("%s %d", name, n))
 		}
@@ -216,6 +220,59 @@ func (s *Server) todoBrief() string {
 		b.WriteString("agent queues (fleet_info NAME lists one): " + strings.Join(qs, ", ") + "\n")
 	}
 	return b.String() + "\n"
+}
+
+// openItemsBrief is the admiral's pending items ranked (rankItems) in
+// three groups (ADR-290): asks no in-flight agent is working on, which are
+// what the user can act on now; items waiting on an agent, with its name;
+// and the admiral's other promises, requests and followups. The groups
+// share briefTodoMax, in that order, and the cut ones are counted by kind.
+func openItemsBrief(mine []todo.Item, waits map[string]string, now time.Time) string {
+	ranked, dups := rankItems(mine, now)
+	lines := itemLines(ranked, dups, true)
+	groups := [3]struct {
+		head  string
+		items []int
+	}{
+		{head: "## Needs the user now (asks nothing in flight is working on; fleet_note done=<id> closes one)\n"},
+		{head: "## Waiting on an agent (not on the user: relay or ask when it reports)\n"},
+		{head: "## Your other open items\n"},
+	}
+	for i, it := range ranked {
+		switch {
+		case waits[it.UUID] != "":
+			lines[i] += " <- " + waits[it.UUID]
+			groups[1].items = append(groups[1].items, i)
+		case it.Kind == todo.Ask:
+			groups[0].items = append(groups[0].items, i)
+		default:
+			groups[2].items = append(groups[2].items, i)
+		}
+	}
+	var b strings.Builder
+	var cut []todo.Item
+	for g, grp := range groups {
+		if len(grp.items) == 0 && g > 0 {
+			continue
+		}
+		if len(cut) == 0 {
+			b.WriteString(grp.head)
+		}
+		if len(grp.items) == 0 {
+			b.WriteString("none\n")
+		}
+		for _, i := range grp.items {
+			if len(cut) > 0 || b.Len()+len(lines[i])+1 > briefTodoMax-160 {
+				cut = append(cut, ranked[i])
+				continue
+			}
+			b.WriteString(lines[i] + "\n")
+		}
+	}
+	if len(cut) > 0 {
+		b.WriteString(cutLine(cut, len(mine)-len(ranked)))
+	}
+	return b.String()
 }
 
 // cutLine counts the items the brief cut, by kind, and names where the full
@@ -281,6 +338,14 @@ func (s *Server) todoLines() []string {
 	case !ok:
 		return []string{"no todo store in this build"}
 	}
-	ranked, dups := rankItems(mine, time.Now())
-	return itemLines(ranked, dups, false)
+	now := time.Now()
+	ranked, dups := rankItems(mine, now)
+	lines := itemLines(ranked, dups, false)
+	waits := waitsOn(mine, s.F.Store.Load().Agents, now)
+	for i, it := range ranked {
+		if w := waits[it.UUID]; w != "" {
+			lines[i] += " <- " + w
+		}
+	}
+	return lines
 }

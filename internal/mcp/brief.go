@@ -49,14 +49,19 @@ const briefNotesFloor = 1536
 // headlines, extensions, routes, recent notes and agents within briefBudget.
 func (s *Server) brief() (string, error) {
 	var head strings.Builder
-	head.WriteString(s.answersBrief(time.Now()))
+	now := time.Now()
+	open := s.openState(now)
+	head.WriteString(s.answersBrief(now))
 	if h, at, ok := supervisor.ReadHandoffOf(s.F.Home, s.Me()); ok {
+		if open.ok && open.err == nil {
+			h = freshHandoff(h, open.mine, open.waits)
+		}
 		fmt.Fprintf(&head, "## Handoff (%s)\n%s\n\n", at.Format("2006-01-02 15:04"), h)
 	} else {
 		head.WriteString("## Handoff\nnone\n\n")
 	}
 	head.WriteString(s.handoverBrief())
-	head.WriteString(s.todoBrief())
+	head.WriteString(s.todoBrief(open, now))
 	head.WriteString(s.listBrief())
 	pins := supervisor.Pins(s.F.Home)
 	pinned, topics := splitPins(pins)

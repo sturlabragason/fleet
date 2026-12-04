@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-04
 
+- The admiral's brief now splits open items into "Needs the user now", "Waiting on an agent" (naming the agent still working on it) and the rest, and marks the last handoff's items that closed or now wait on an agent, so a fresh admiral no longer tells you that you owe an answer you cannot give yet (ADR-290).
 - **Changed default:** decision pages explain themselves: each default in a page brief is `{"text", "means"}`, and the page shows what it means under it; every option needs a `consequence` (what happens if picked). `fleet page check` refuses a bare-string default or an option without one; pages already on the deck still load. Decide-deck yes/no cards say what each answer does (ADR-197).
 - The pomodoro at the top of the panels side pane has buttons: click `[▶ start]`, `[‖ pause]`/`[▶ resume]`, `[» skip]` or `[■ stop]`, or press `p`, `s` or `x` in the pane; the timer and a one-line note update at once (ADR-286).
 - Standard and pro workers now get the deeper-not-bigger questions in their playbook for research, design, analysis and writing, so agents without the prompt hook see them too, and `fleet spawn` / `fleet_spawn` warn when such a brief has no `BASIS:` line (`BASIS: not needed` silences it) (ADR-288).

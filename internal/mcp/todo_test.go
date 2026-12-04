@@ -38,7 +38,7 @@ func TestNoteOpenWithoutStore(t *testing.T) {
 	if isErr || !strings.Contains(out, "notes only") {
 		t.Errorf("note: %q", out)
 	}
-	if out, _ := callText(t, s, "fleet_brief", nil); strings.Contains(out, "Open asks") || !strings.Contains(out, "which repo for the fix?") {
+	if out, _ := callText(t, s, "fleet_brief", nil); strings.Contains(out, "Needs the user now") || !strings.Contains(out, "which repo for the fix?") {
 		t.Errorf("brief:\n%s", out)
 	}
 }
@@ -57,7 +57,7 @@ func TestOpenItemsSurviveHandoff(t *testing.T) {
 		t.Fatal("handoff failed")
 	}
 	brief, _ := callText(t, s, "fleet_brief", nil)
-	for _, want := range []string{"## Open asks / in flight", "promise (work): tell the user when web-nav merges", "request (work): is the relay down for everyone?", "Open items:"} {
+	for _, want := range []string{"## Your other open items", "promise (work): tell the user when web-nav merges", "request (work): is the relay down for everyone?", "Open items:"} {
 		if !strings.Contains(brief, want) {
 			t.Errorf("brief missing %q:\n%s", want, brief)
 		}
@@ -70,7 +70,7 @@ func TestOpenItemsSurviveHandoff(t *testing.T) {
 		t.Fatalf("done: %q", out)
 	}
 	brief, _ = callText(t, s, "fleet_brief", nil)
-	_, open, _ := strings.Cut(brief, "## Open asks")
+	_, open, _ := strings.Cut(brief, "## Needs the user now")
 	open, _, _ = strings.Cut(open, "## Notes")
 	if strings.Contains(open, "request (work): is the relay") || !strings.Contains(brief, "done ["+id[1]+"] request") {
 		t.Errorf("after done:\n%s", brief)

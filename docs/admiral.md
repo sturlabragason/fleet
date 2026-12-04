@@ -42,7 +42,7 @@ To use a tool fleet doesn't start itself, register `fleet mcp --admiral main` (o
 | `fleet_access` | `limit` | Who may message whom, and recent agent-to-agent messages |
 | `fleet_access_decide` | `a`, `b`, `action`, `confirmed` | Grant, deny or revoke that |
 | `fleet_note` | `text`, `agent`, `pin` | Append a line to `~/.fleet/decisions.log`; `pin` also keeps it in every `fleet_brief` (`~/.fleet/pinned.log`) |
-| `fleet_brief` | none | Last handoff, pinned notes, the request routes (name and trigger only), recent notes, then the status table. A fresh admiral calls this first |
+| `fleet_brief` | none | Last handoff (its open items re-checked against live agents), open items split into what needs the user now, what waits on an agent and the rest (ADR-290), pinned notes, the request routes (name and trigger only), recent notes, then the status table. A fresh admiral calls this first |
 | `fleet_handoff` | `summary` | Write a handoff and get replaced by a fresh admiral |
 | `fleet_admiral_profile` | `profile`, `summary` | Switch the admiral to another tool profile |
 | `fleet_park` | `name`, `action` (`wake`), `force` | Stop an idle agent to free RAM, kept on the board; `wake` resumes it |
@@ -95,7 +95,7 @@ Fleet doesn't compact the admiral's chat; it replaces it ([DESIGN.md §6.5, ADR-
 
 - The admiral records decisions, your preferences and promises with `fleet_note`, and pins your standing rules so they stay in every brief.
 - Its context fill is read from the tool's own session log and shown on the pane border (`admiral · ctx 34%`, green/yellow/red) and by `fleet admiral`.
-- At 70% (`FLEET_ADMIRAL_HANDOFF_PCT`) or 80k tokens (`FLEET_ADMIRAL_HANDOFF_TOKENS`, 0 = off), whichever comes first, every fleet tool result ends with a warning; past about 80k every wake re-reads a long, mostly stale context (ADR-93). The admiral then calls `fleet_handoff` with open questions, promises and plans in flight. Fleet respawns the pane with a new session whose first prompt is to call `fleet_brief`.
+- At 70% (`FLEET_ADMIRAL_HANDOFF_PCT`) or 80k tokens (`FLEET_ADMIRAL_HANDOFF_TOKENS`, 0 = off), whichever comes first, every fleet tool result ends with a warning; past about 80k every wake re-reads a long, mostly stale context (ADR-93). The admiral then calls `fleet_handoff` with a compaction-style summary: what the user is doing now, what is in flight, what the user can act on now and what it promised next. Fleet respawns the pane with a new session whose first prompt is to call `fleet_brief`.
 - `Alt-R` (tmux), `R` (overview) or `fleet admiral reset` does the same by hand, after a y/n prompt. The old session isn't deleted: `copilot --resume <id>` still opens it.
 - A profile swap to a fresh admiral that wrote no handoff builds one from the old transcript inside the handoff budget (`FLEET_HANDOFF_BUDGET`, bytes, default 4096): `## Original request` and `## New instruction` word for word, `## Recent turns` newest first with each call's outcome on one line until the budget runs out, and `## Full log` with the transcript's path (ADR-256).
 
