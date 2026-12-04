@@ -1,7 +1,7 @@
-// Package taskw reads the user's todos through its `task` CLI, a companion
+// Package taskcli reads the user's todos through its `task` CLI, a companion
 // (ADR-126): fleet burn's +burn queue and the live todos in the panels side
 // pane (ADR-289). It only reads; ticking a task happens in the task CLI.
-package taskw
+package taskcli
 
 import (
 	"bytes"

@@ -14,7 +14,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/panels"
 	"github.com/sturlabragason/fleet/internal/prefs"
-	"github.com/sturlabragason/fleet/internal/taskw"
+	"github.com/sturlabragason/fleet/internal/taskcli"
 )
 
 // TodosFilter is the default task filter of the live todos block
@@ -28,7 +28,7 @@ const todoRows = 6
 
 // todoLive keeps the export until the task data changes, so the 1 s
 // redraw stats a directory instead of running task.
-var todoLive taskw.Live
+var todoLive taskcli.Live
 
 // todosBlock is the live todos (ADR-289) under the pomodoro: what
 // the task CLI holds now, never a copy. Nothing when the task CLI is
@@ -71,13 +71,13 @@ func todosArgs(filter string) []string {
 // todoGroup is one top-level project's tasks.
 type todoGroup struct {
 	name       string
-	open, done []taskw.Task
+	open, done []taskcli.Task
 }
 
 // todoRowsOf draws the tasks grouped by top-level project, the most urgent
 // project first, each task a row whose target is its source_url (or its
 // agent), so Enter opens where it came from.
-func todoRowsOf(ts []taskw.Task, now time.Time) []Row {
+func todoRowsOf(ts []taskcli.Task, now time.Time) []Row {
 	gs := groupTodos(ts)
 	open, done := 0, 0
 	for _, g := range gs {
@@ -129,7 +129,7 @@ func todoGroupRows(g todoGroup, now time.Time) []Row {
 // else g's name, so each row says which sub-project it is in.
 func sharedProject(g todoGroup) string {
 	all := append(slices.Clip(g.open), g.done...)
-	if len(all) > 0 && !slices.ContainsFunc(all, func(t taskw.Task) bool { return t.Project != all[0].Project }) {
+	if len(all) > 0 && !slices.ContainsFunc(all, func(t taskcli.Task) bool { return t.Project != all[0].Project }) {
 		return all[0].Project
 	}
 	return g.name
@@ -137,7 +137,7 @@ func sharedProject(g todoGroup) string {
 
 // groupTodos splits ts by the first segment of their project, open tasks by
 // urgency, projects by their most urgent open task, done-only ones last.
-func groupTodos(ts []taskw.Task) []todoGroup {
+func groupTodos(ts []taskcli.Task) []todoGroup {
 	var gs []todoGroup
 	for _, t := range ts {
 		name, _, _ := strings.Cut(t.Project, ".")
@@ -152,12 +152,12 @@ func groupTodos(ts []taskw.Task) []todoGroup {
 			gs[i].open = append(gs[i].open, t)
 		}
 	}
-	byUrgency := func(a, b taskw.Task) int {
+	byUrgency := func(a, b taskcli.Task) int {
 		return cmp.Or(cmp.Compare(b.Urgency, a.Urgency), cmp.Compare(a.UUID, b.UUID))
 	}
 	for i := range gs {
 		slices.SortFunc(gs[i].open, byUrgency)
-		slices.SortFunc(gs[i].done, func(a, b taskw.Task) int { return cmp.Compare(b.End, a.End) })
+		slices.SortFunc(gs[i].done, func(a, b taskcli.Task) int { return cmp.Compare(b.End, a.End) })
 	}
 	slices.SortFunc(gs, func(a, b todoGroup) int {
 		switch {
@@ -174,7 +174,7 @@ func groupTodos(ts []taskw.Task) []todoGroup {
 }
 
 // nextTodo is the most urgent open task of all, nil when none is open.
-func nextTodo(gs []todoGroup) *taskw.Task {
+func nextTodo(gs []todoGroup) *taskcli.Task {
 	if len(gs) == 0 || len(gs[0].open) == 0 {
 		return nil
 	}
@@ -183,7 +183,7 @@ func nextTodo(gs []todoGroup) *taskw.Task {
 
 // todoGlyph marks a started task ▶ and the priority as the admiral's todos
 // panel did: ★ high (focus), ◆ medium (this week), ◇ low (when it fits).
-func todoGlyph(t taskw.Task) string {
+func todoGlyph(t taskcli.Task) string {
 	switch {
 	case t.Start != "":
 		return st.ok.Bold(true).Render("▶")
@@ -199,7 +199,7 @@ func todoGlyph(t taskw.Task) string {
 
 // todoText is the description on one line, after the sub-project when the
 // task sits below under ("tiltekt › wash").
-func todoText(t taskw.Task, under string) string {
+func todoText(t taskcli.Task, under string) string {
 	d := oneLine(t.Description)
 	if sub, ok := strings.CutPrefix(t.Project, under+"."); ok && sub != "" {
 		return st.dim.Render(oneLine(sub)+" › ") + d
@@ -209,8 +209,8 @@ func todoText(t taskw.Task, under string) string {
 
 // todoDue is " · due 7 Dec", in the waiting colour once it is due today or
 // overdue; "" without a due date.
-func todoDue(t taskw.Task, now time.Time) string {
-	due := taskw.Time(t.Due)
+func todoDue(t taskcli.Task, now time.Time) string {
+	due := taskcli.Time(t.Due)
 	if due.IsZero() {
 		return ""
 	}
@@ -225,7 +225,7 @@ func todoDue(t taskw.Task, now time.Time) string {
 
 // todoTarget is where Enter goes: the task's source_url when it is a web
 // link a panel row may carry (ADR-287), else the fleet agent that filed it.
-func todoTarget(t taskw.Task) string {
+func todoTarget(t taskcli.Task) string {
 	if u := strings.TrimSpace(t.SourceURL); u != "" {
 		if _, err := panels.ParseTarget(panels.TargetURL + ":" + u); err == nil {
 			return panels.TargetURL + ":" + u

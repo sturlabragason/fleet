@@ -7,12 +7,12 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/sturlabragason/fleet/internal/taskw"
+	"github.com/sturlabragason/fleet/internal/taskcli"
 )
 
 func TestTodoRowsGroupProgress(t *testing.T) {
 	now := time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
-	ts := []taskw.Task{
+	ts := []taskcli.Task{
 		{UUID: "a", Project: "work.d5", Description: "code access", Status: "pending", Urgency: 5, SourceURL: "https://example.com/a"},
 		{UUID: "b", Project: "work.d2", Description: "D2 flags", Status: "pending", Urgency: 4, Agent: "a2"},
 		{UUID: "c", Project: "work.d5", Description: "reply page", Status: "pending", Priority: "H", Urgency: 9},

@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/sturlabragason/fleet/internal/taskw"
+	"github.com/sturlabragason/fleet/internal/taskcli"
 )
 
 // ReadTasks exports the pending items tagged +tag and returns them sorted
@@ -19,7 +19,7 @@ func ReadTasks(ctx context.Context, tag string) ([]Task, error) {
 	if tag == "" {
 		tag = "burn"
 	}
-	out, err := taskw.Export(ctx, "+"+tag, "status:pending")
+	out, err := taskcli.Export(ctx, "+"+tag, "status:pending")
 	if err != nil {
 		return nil, fmt.Errorf("read +%s tasks: %w", tag, err)
 	}
