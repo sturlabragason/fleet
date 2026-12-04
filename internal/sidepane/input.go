@@ -260,6 +260,8 @@ func (s *session) handle(ctx context.Context, e event) {
 	case evEnter:
 		if s.ui.Sel >= 0 && s.ui.Sel < n {
 			s.activate(ctx, s.screen.Targets[s.ui.Sel])
+		} else if t, ok := s.keys['\r']; ok { // Enter with no row selected is the view's
+			s.activate(ctx, t)
 		}
 	case evKey:
 		if t, ok := s.keys[e.key]; ok {

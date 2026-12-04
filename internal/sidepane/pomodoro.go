@@ -11,12 +11,14 @@ import (
 
 // PomodoroTarget prefixes a pomodoro button's target: "pomodoro:<op>" runs
 // `fleet pomodoro <op>` in the pane (ADR-286), "pomodoro:toggle" starts,
-// pauses or resumes.
+// pauses or resumes, "pomodoro:ready" starts a due phase and does nothing
+// else.
 const PomodoroTarget = "pomodoro:"
 
 // pomodoroKeys are the panels view's shortcuts for the timer; j, k and
-// Enter stay with the rows.
-var pomodoroKeys = map[byte]string{'p': PomodoroTarget + "toggle", 's': PomodoroTarget + "skip", 'x': PomodoroTarget + "stop"}
+// Enter on a selected row stay with the rows, Enter with none selected
+// starts a due phase.
+var pomodoroKeys = map[byte]string{'p': PomodoroTarget + "toggle", 's': PomodoroTarget + "skip", 'x': PomodoroTarget + "stop", '\r': PomodoroTarget + "ready"}
 
 func pomodoroButton(label, op string) Button {
 	return Button{Label: label, Target: PomodoroTarget + op}
@@ -39,6 +41,9 @@ func pomodoroBlock(home string, now time.Time, width int) []Row {
 func pomodoroRows(c pomodoro.Config, s pomodoro.State, now time.Time, width int) []Row {
 	if !s.Running() {
 		return []Row{{Text: st.dim.Render("◌ pomodoro · p"), Buttons: []Button{pomodoroButton("▶ start", "start")}}, {}}
+	}
+	if s.Waiting() {
+		return dueRows(c, s, now)
 	}
 	style, toggle := st.warn, pomodoroButton("‖ pause", "pause")
 	if s.Phase == pomodoro.Focus {
@@ -63,6 +68,28 @@ func pomodoroRows(c pomodoro.Config, s pomodoro.State, now time.Time, width int)
 		{Text: status},
 		{Text: " ", Buttons: []Button{toggle, pomodoroButton("» skip", "skip"), pomodoroButton("■ stop", "stop")}},
 		{Text: st.dim.Render("  keys: p pause/resume · s skip · x stop")},
+		{},
+	}
+}
+
+// dueRows are a phase that ended and the next one waiting for the user: a
+// line that flashes every other second until they start it.
+func dueRows(c pomodoro.Config, s pomodoro.State, now time.Time) []Row {
+	style := st.warn.Bold(true)
+	if s.Phase == pomodoro.Focus {
+		style = st.ok.Bold(true)
+	}
+	if now.Unix()%2 == 0 {
+		style = style.Reverse(true)
+	}
+	head := fmt.Sprintf("◉ %s %s ready · round %d/%d", s.Phase, pomodoro.Clock(c.Len(s.Phase)), s.Round, c.Rounds)
+	if c.AutoStart > 0 {
+		head += " · starts in " + pomodoro.Clock(max(s.Due.Add(c.AutoStart).Sub(now), 0))
+	}
+	return []Row{
+		{Text: style.Render(head), Target: PomodoroTarget + "start"},
+		{Text: " ", Buttons: []Button{pomodoroButton("▶ start "+string(s.Phase), "start"), pomodoroButton("» skip", "skip"), pomodoroButton("■ stop", "stop")}},
+		{Text: st.dim.Render("  keys: Enter or p start · s skip · x stop")},
 		{},
 	}
 }

@@ -365,8 +365,10 @@ var usage = `usage:
                                             a fixed-length focus timer (ADR-286): focus, short break, for
                                             [pomodoro] rounds, then a long break; shown live at the top of
                                             the panels side pane, with buttons and keys there (p start/
-                                            pause/resume, s skip, x stop); each phase change notifies the
-                                            desktop and the admiral. Durations in config.toml [pomodoro]
+                                            pause/resume, s skip, x stop). A phase that ends rings a bell,
+                                            notifies the desktop and the admiral and flashes the next phase,
+                                            which waits for start (p or Enter in the pane). Durations,
+                                            auto_start and sound in config.toml [pomodoro]
   fleet capture [--admiral NAME] ["text"]   tell the admiral from anywhere (ADR-250): no text opens a one-line
                                             prompt (fuzzel, rofi, wofi, zenity or kdialog); bind it to a desktop
                                             hotkey (docs/keys.md). Logged to ~/.fleet/capture.log first

@@ -252,11 +252,14 @@ mode_args = { autopilot = "--allow-all --autopilot", plan = "--plan" }
 
 # Pomodoro (ADR-286): `fleet pomodoro start`
 # runs focus, short break, for rounds rounds, then the long break.
+# A phase that ends rings a bell and the next one waits for you to start it.
 # [pomodoro]
 # focus = "20m"
 # short_break = "5m"
 # long_break = "15m"
 # rounds = 4
+# auto_start = "0s"      # start the next phase by itself after this long; 0 waits for you
+# sound = true           # the bell at each phase change (paplay, pw-play or aplay)
 
 # Side panes (ADR-261): live read-only views beside the admiral,
 # `fleet sidepane open <view>`; `fleet sidepane ls` lists the views.

@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-04
 
+- **Changed default:** when a pomodoro phase ends, a bell rings, a desktop notice stays up until you dismiss it, and the next phase flashes in the panels side pane and waits for you: press Enter or `p` there, or click it, to start it. Set `[pomodoro] auto_start = "30s"` to have it start by itself after that delay, and `sound = false` to silence the bell (ADR-286).
 - The admiral's brief now splits open items into "Needs the user now", "Waiting on an agent" (naming the agent still working on it) and the rest, and marks the last handoff's items that closed or now wait on an agent, so a fresh admiral no longer tells you that you owe an answer you cannot give yet (ADR-290).
 - **Changed default:** decision pages explain themselves: each default in a page brief is `{"text", "means"}`, and the page shows what it means under it; every option needs a `consequence` (what happens if picked). `fleet page check` refuses a bare-string default or an option without one; pages already on the deck still load. Decide-deck yes/no cards say what each answer does (ADR-197).
 - The panels side pane shows your `task` todos live, grouped by project with done/total bars counted from the tasks; run `task <id> done` and the pane follows within a second, and Enter on a row opens its source link. `[sidepanes.panels] todos` sets the filter, `"off"` hides it (ADR-289).

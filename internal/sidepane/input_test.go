@@ -78,7 +78,7 @@ func TestSessionHandle(t *testing.T) {
 }
 
 // A click on a button or a view key activates its target; a click beside
-// the button does nothing.
+// the button does nothing; Enter with no row selected is the view's '\r' key.
 func TestButtonsAndKeys(t *testing.T) {
 	detect = nil
 	v := View{Name: "t", Title: "T", Keys: map[byte]string{'s': "pomodoro:skip"}, Rows: func(context.Context, Req) ([]Row, error) {
@@ -93,14 +93,15 @@ func TestButtonsAndKeys(t *testing.T) {
 	if line := ansi.Strip(strings.Split(s.screen.Text, "\n")[1]); line != "  [‖ pause] [» skip]" {
 		t.Fatalf("line %q", line)
 	}
-	for _, e := range []event{{kind: evClick, x: 1, y: 1}, {kind: evClick, x: 2, y: 1}, {kind: evClick, x: 18, y: 1}, {kind: evKey, key: 's'}, {kind: evKey, key: 'q'}} {
+	s.keys['\r'] = "pomodoro:ready"
+	for _, e := range []event{{kind: evClick, x: 1, y: 1}, {kind: evClick, x: 2, y: 1}, {kind: evClick, x: 18, y: 1}, {kind: evKey, key: 's'}, {kind: evKey, key: 'q'}, {kind: evEnter}} {
 		s.handle(t.Context(), e)
 		if s.busy {
 			<-s.done
 			s.busy = false
 		}
 	}
-	if want := []string{"pomodoro:pause", "pomodoro:skip", "pomodoro:skip"}; !slices.Equal(got, want) {
+	if want := []string{"pomodoro:pause", "pomodoro:skip", "pomodoro:skip", "pomodoro:ready"}; !slices.Equal(got, want) {
 		t.Errorf("activated %v, want %v", got, want)
 	}
 }

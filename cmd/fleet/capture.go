@@ -147,10 +147,11 @@ func capturePrompt(ctx context.Context) (string, error) {
 }
 
 // notify shows a desktop notice; without notify-send it says nothing.
-func notify(ctx context.Context, title, body string) {
+// flags go before the text, such as "--urgency=critical".
+func notify(ctx context.Context, title, body string, flags ...string) {
 	t, err := companion.Find(notifySpec)
 	if err != nil {
 		return
 	}
-	_, _ = t.Run(ctx, companion.Opts{Timeout: 5 * time.Second}, "--app-name=fleet", title, body)
+	_, _ = t.Run(ctx, companion.Opts{Timeout: 5 * time.Second}, append(append([]string{"--app-name=fleet"}, flags...), title, body)...)
 }
