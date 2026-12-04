@@ -47,13 +47,16 @@ func decision(key string, c Card) page.Decision {
 	ctx, _ = cutWords(ctx, 60)
 	d := page.Decision{ID: key, Group: cmp.Or(c.Agent, "admiral"), Question: q, Context: ctx}
 	if c.Kind != Page {
-		d.Options = []page.Option{{ID: "yes", Label: "Yes"}, {ID: "no", Label: "No"}}
+		d.Options = []page.Option{
+			{ID: "yes", Label: "Yes", Consequence: "The agent goes ahead as it asked."},
+			{ID: "no", Label: "No", Consequence: "The agent does not, and keeps its default."},
+		}
 		d.Why = "Only the agent knows its default; use the text box for anything but yes or no."
 		return d
 	}
 	d.Recommend = c.Recommend
 	for _, o := range c.Options {
-		o.Consequence, o.Cost, o.Risk = plain(o.Consequence), plain(o.Cost), plain(o.Risk)
+		o.Consequence, o.Cost, o.Risk = cmp.Or(plain(o.Consequence), "The agent gave no detail."), plain(o.Cost), plain(o.Risk)
 		d.Options = append(d.Options, o)
 	}
 	if d.Recommend == "" {

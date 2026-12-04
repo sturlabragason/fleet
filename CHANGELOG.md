@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-04
 
+- **Changed default:** decision pages explain themselves: each default in a page brief is `{"text", "means"}`, and the page shows what it means under it; every option needs a `consequence` (what happens if picked). `fleet page check` refuses a bare-string default or an option without one; pages already on the deck still load. Decide-deck yes/no cards say what each answer does (ADR-197).
 - The pomodoro at the top of the panels side pane has buttons: click `[▶ start]`, `[‖ pause]`/`[▶ resume]`, `[» skip]` or `[■ stop]`, or press `p`, `s` or `x` in the pane; the timer and a one-line note update at once (ADR-286).
 - Standard and pro workers now get the deeper-not-bigger questions in their playbook for research, design, analysis and writing, so agents without the prompt hook see them too, and `fleet spawn` / `fleet_spawn` warn when such a brief has no `BASIS:` line (`BASIS: not needed` silences it) (ADR-288).
 - Rows in the agent panels side pane can link to work: click a todo, or select it with `j`/`k` and press Enter, to bring up the agent behind it (waking it if parked), adopt a session, or open a URL or page. The admiral's `fleet_wall action=panel_put` and agents' `fleet_sidepane` take `targets` per item and `target` for the heading (ADR-287).

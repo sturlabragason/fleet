@@ -60,7 +60,7 @@ fieldset{border:0;margin:0;padding:0;min-width:0}
 .card.over .opts{opacity:.45}
 .card.over .free textarea{border-color:var(--accent);outline:1px solid var(--accent)}
 .card.over .free::after{content:"Your text overrides the pick above.";color:var(--accent)}
-.dflt{display:block;margin:.35rem 0}
+.dflt{display:block;margin:.35rem 0}.dflt .c{display:block;font-size:.85rem;color:var(--muted);margin:.1rem 0 0 1.6rem}
 .submit{border-top:1px solid var(--line-strong);margin-top:1.5rem;padding-top:1rem}
 #reply{font-family:var(--mono);font-size:.8rem;color:var(--muted);background:var(--surface-2)}
 button{font:inherit;padding:.5rem 1.2rem;cursor:pointer;border:1px solid var(--line-strong);background:var(--bg)}

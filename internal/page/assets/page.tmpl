@@ -49,7 +49,7 @@
 <label class="free">Your own answer (overrides the pick)<textarea rows="1" maxlength="500" placeholder="optional"></textarea></label>
 </fieldset>{{end}}{{end}}
 {{with .B.Defaults}}<fieldset class="card" data-key="defaults"><legend>Minor calls I will make unless you untick them</legend>
-{{range $i, $d := .}}<label class="dflt"><input type="checkbox" class="d" checked> <span class="num">{{plus $i 1}}</span> {{inline $d}}</label>{{end}}</fieldset>{{end}}
+{{range $i, $d := .}}<label class="dflt"><input type="checkbox" class="d" checked> <span class="num">{{plus $i 1}}</span> {{inline $d.Text}}{{with $d.Means}}<span class="c">{{inline .}}</span>{{end}}</label>{{end}}</fieldset>{{end}}
 <div class="submit">
 <label>Anything else (optional)<input type="text" id="note" maxlength="500" placeholder="free text, sent with your answer"></label>
 <textarea id="reply" rows="2" readonly aria-label="Your answer as one line"></textarea>

@@ -8,6 +8,7 @@
 package page
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -30,7 +31,7 @@ type Brief struct {
 	Sections   []Section   `json:"sections,omitempty"`
 	Status     []StatusRow `json:"status,omitempty"`
 	Decisions  []Decision  `json:"decisions,omitempty"`
-	Defaults   []string    `json:"defaults,omitempty"`
+	Defaults   []Default   `json:"defaults,omitempty"`
 	Sources    []Source    `json:"sources,omitempty"`
 	Details    []Detail    `json:"details,omitempty"`
 }
@@ -115,7 +116,28 @@ func (d Decision) HasOption(id string) bool {
 	return slices.ContainsFunc(d.Options, func(o Option) bool { return o.ID == id })
 }
 
-// Option is one answer to a decision.
+// Default is a minor call the agent makes unless it is unticked, with one
+// plain line on what it means for the reader, so ticking it is an informed
+// yes (the user, 2026-12-04: "the defaults don't explain what they mean").
+type Default struct {
+	Text  string `json:"text"`
+	Means string `json:"means"`
+}
+
+// UnmarshalJSON also reads a bare string, the format before means existed,
+// so saved pages still load; Check refuses one without means.
+func (d *Default) UnmarshalJSON(data []byte) error {
+	if err := json.Unmarshal(data, &d.Text); err == nil {
+		return nil
+	}
+	type plain Default
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	return dec.Decode((*plain)(d))
+}
+
+// Option is one answer to a decision. Consequence is what happens if the
+// reader picks it, in plain words; every option has one.
 type Option struct {
 	ID          string `json:"id"`
 	Label       string `json:"label"`

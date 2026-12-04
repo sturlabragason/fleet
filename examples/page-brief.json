@@ -31,7 +31,7 @@
     "recommend": "nas",
     "why": "Halves CI time at almost no cost [1]."
   }],
-  "defaults": ["Keep the old cache for a week, then delete it."],
+  "defaults": [{"text": "Keep the old cache for a week, then delete it.", "means": "If the new cache breaks a build, the old one is still there to go back to."}],
   "sources": [{"id": 1, "title": "CI timings 15-22 Nov", "url": "https://example.com/ci-timings", "quote": "median 11m02s cold, 4m48s warm", "date": "2026-11-22"}],
   "details": [{"heading": "How the timings were taken", "text": "Each run's wall-clock time from the CI log.\n\nCold means the first run after a reboot."}]
 }

@@ -16,10 +16,10 @@ func valid() Brief {
 		Confidence: &Confidence{Level: "medium", Basis: "two sources"},
 		Thread:     []Step{{Label: "Evidence", Text: "a"}, {Label: "Answer", Text: "b"}},
 		Decisions: []Decision{
-			{ID: "arch", Question: "Which?", Options: []Option{{ID: "A", Label: "A"}, {ID: "B", Label: "B <b>"}}, Recommend: "B"},
-			{ID: "open", Question: "Open?", Options: []Option{{ID: "y", Label: "yes"}, {ID: "n", Label: "no"}}, Why: "your call"},
+			{ID: "arch", Question: "Which?", Options: []Option{{ID: "A", Label: "A", Consequence: "a"}, {ID: "B", Label: "B <b>", Consequence: "b"}}, Recommend: "B"},
+			{ID: "open", Question: "Open?", Options: []Option{{ID: "y", Label: "yes", Consequence: "y"}, {ID: "n", Label: "no", Consequence: "n"}}, Why: "your call"},
 		},
-		Defaults: []string{"keep names"},
+		Defaults: []Default{{Text: "keep names", Means: "links to the old names keep working"}},
 		Sources:  []Source{{ID: 1, Title: "Src", URL: "https://example.com", Quote: "cheaper \"wins\""}},
 	}
 }
@@ -57,6 +57,8 @@ func TestCheck(t *testing.T) {
 		{"script url", func(b *Brief) { b.Sources[0].URL = "javascript:alert(1)" }, "http(s) link"},
 		{"huge round", func(b *Brief) { b.Round = 100000 }, "round:"},
 		{"bad kind", func(b *Brief) { b.Kind = "memo" }, "kind:"},
+		{"default without means", func(b *Brief) { b.Defaults[0].Means = "" }, "defaults[0]: say in means"},
+		{"option without consequence", func(b *Brief) { b.Decisions[0].Options[1].Consequence = "" }, "options[1]: say in consequence"},
 		{"table shape", func(b *Brief) {
 			b.Sections = []Section{{Heading: "h", Table: &Table{Columns: []string{"a", "b"}, Rows: [][]string{{"1"}}}}}
 		}, "1 cells for 2 columns"},
@@ -73,6 +75,19 @@ func TestCheck(t *testing.T) {
 				t.Fatalf("want %q among:\n%s", c.want, got)
 			}
 		})
+	}
+}
+
+func TestDefaultReadsBareString(t *testing.T) {
+	var b Brief
+	if err := json.Unmarshal([]byte(`{"defaults":["old",{"text":"new","means":"why"}]}`), &b); err != nil {
+		t.Fatal(err)
+	}
+	if want := []Default{{Text: "old"}, {Text: "new", Means: "why"}}; !slices.Equal(b.Defaults, want) {
+		t.Fatalf("defaults = %+v, want %+v", b.Defaults, want)
+	}
+	if err := json.Unmarshal([]byte(`{"defaults":[{"text":"x","mean":"typo"}]}`), &b); err == nil {
+		t.Fatal("an unknown default field loaded")
 	}
 }
 

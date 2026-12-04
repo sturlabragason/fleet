@@ -20,6 +20,7 @@ const (
 	maxQuestion = 30
 	maxContext  = 60
 	maxOption   = 30
+	maxMeans    = 25
 	maxKPIs     = 4
 	// maxKeys is the artifact host's cap on answer keys a page takes
 	// (SCHEMA_KEYS_MAX): the cards plus the defaults list.
@@ -146,6 +147,11 @@ func (c *checker) decisions(b Brief) {
 	}
 	c.need(keys <= maxKeys, "decisions: %d cards, at most %d per round with defaults (the host's limit): ask the rest next round", len(b.Decisions), maxKeys-2)
 	c.need(len(b.Defaults) <= 30, "defaults: %d, at most 30", len(b.Defaults))
+	for i, d := range b.Defaults {
+		c.need(d.Text != "", "defaults[%d]: no text", i)
+		c.need(d.Means != "", "defaults[%d]: say in means what it means for the reader, in plain words", i)
+		c.text(fmt.Sprintf("defaults[%d].means", i), d.Means, maxMeans)
+	}
 	seen := map[string]bool{}
 	for i, d := range b.Decisions {
 		at := fmt.Sprintf("decisions[%d]", i)
@@ -162,6 +168,7 @@ func (c *checker) decisions(b Brief) {
 			c.need(valueRe.MatchString(o.ID) && !ids[o.ID] && o.ID != Later, "%s.options[%d].id: %q, want a unique short token, not %q", at, j, o.ID, Later)
 			ids[o.ID] = true
 			c.need(o.Label != "", "%s.options[%d]: no label", at, j)
+			c.need(o.Consequence != "", "%s.options[%d]: say in consequence what happens if the reader picks it", at, j)
 			for _, f := range []string{o.Consequence, o.Cost, o.Risk} {
 				c.text(fmt.Sprintf("%s.options[%d]", at, j), f, maxOption)
 			}
@@ -224,5 +231,8 @@ func texts(b Brief) []string {
 	for _, d := range b.Details {
 		out = append(out, d.Text)
 	}
-	return append(out, b.Defaults...)
+	for _, d := range b.Defaults {
+		out = append(out, d.Text, d.Means)
+	}
+	return out
 }
