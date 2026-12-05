@@ -20,7 +20,7 @@ type AdmiralInfo struct {
 // admiral setups need nothing.
 type AdmiralBackend interface {
 	Admirals() []AdmiralInfo // main first; more than one turns the owner chips on
-	BadgeBy() string         // " ● main 1 · print 2 ", "" for none
+	BadgeBy() string         // " ● admiral reports: main 1 · print 2 ", "" for none
 	PickOwner(agent string) error
 }
 

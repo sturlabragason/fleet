@@ -1097,7 +1097,7 @@ One admiral steering two unrelated streams of work (say Bubbla and the print app
 - Teams belong to the admiral that made them; a team cannot mix agents of two admirals.
 - The user's own shell CLI is never scoped.
 
-**Reports and wakes.** `fleet_report` from an agent goes to its admiral's mailbox and wakes that admiral's pane with the §6.7/ADR-53 per-mailbox machinery; dead-pane, stuck and auto-close reports follow the same route. `fleet_reports` and `fleet_brief` show the caller's own. Each admiral pane border shows its own unread count (`admiral print · ✉ 2 · ctx 34%`); the global status line and the overview badge show the total, split by admiral when more than one has unread ("✉ main 1 · print 2").
+**Reports and wakes.** `fleet_report` from an agent goes to its admiral's mailbox and wakes that admiral's pane with the §6.7/ADR-53 per-mailbox machinery; dead-pane, stuck and auto-close reports follow the same route. `fleet_reports` and `fleet_brief` show the caller's own. Each admiral pane border shows its own unread count (`admiral print · ✉ 2 · ctx 34%`); the global status line and the overview badge show the total, split by admiral when more than one has unread ("● admiral reports: main 1 · print 2", ADR-296).
 
 **Shared memory.** `decisions.log` and `pinned.log` stay one file each. Every new line names the writer: `2026-11-07T21:40 @print [agent] text`; lines without `@` are read as `main`. `fleet_brief` shows all pinned notes and the recent log lines that fit (at most 30, §6.5) from every admiral, the writer shown. The handoff is per admiral: a reset of `print` must not hand it `main`'s plans.
 
@@ -3988,3 +3988,13 @@ Sections 1, 2, 4 and the state are kept whole even past the budget; only turns a
 **Rejected.** Moving the pomodoro's `s` to free the key: the pomodoro keys shipped this morning and the user asked for `s`; row keys only apply with a todo selected. Writing `fleet_agent` onto the task after a spawn: the deterministic name links it without a write. A spawn form in Go: the popup's two readline lines do the job.
 
 **Trade-offs.** `s` means two things depending on the selection; the footer and `?` say which. The popup needs bash 4 for the prefill (macOS ships 3.2: the lines start empty). The spawned agent runs in the home dir unless the user edits it.
+
+**ADR-296: the window title, agent borders and team tiles name the profile; the per-admiral badge says "admiral reports"** (§5e, §6.12; extends ADR-27, ADR-64) — accepted 2026-12-05.
+
+**Context.** The user could not tell at a glance which profile or account the agent he was looking at or typing into ran on (#66). The terminal title was the shell's default. An agent's border showed its name and status only. A team tile put the team name first and cut the profile, often to nothing. With two admirals the status line read `● main 60 · claude-personal 1`, unread reports per admiral, which looked like account counters because one admiral was named after its profile.
+
+**Decision.** (a) fleet turns on tmux `set-titles`; the title is `<agent> · <profile>` for the focused agent pane, `admiral <name> · <profile>` for an admiral (`main` when it has no name), else `fleet`. (b) Every agent pane carries `@fleet_profile`, which the refresh sets when it differs from the board, as it does `@fleet_noreport`; the border shows it muted before the status (`● a1 ◆ claude-work · working`). (c) A team tile's second line keeps the profile and state whole and gives the team name what is left, at most 10 cells, dropping it under 4; the coloured ◆ on line 1 still marks the team. (d) The split badge reads `● admiral reports: main 60 · claude-personal 1`.
+
+**Rejected.** An OSC 2 title written by each pane: tmux owns the outer terminal and rewrites it. Calling the badge counters "accounts": they count reports per admiral, not agents per account.
+
+**Trade-offs.** `set-titles` replaces whatever title the user's terminal showed while attached to fleet's socket. The border is one word longer on narrow panes.

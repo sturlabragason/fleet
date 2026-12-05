@@ -139,16 +139,17 @@ func (m *Model) tileSized(a *board.Agent, tw, th int) string {
 		st += " · no report"
 	}
 	state := strings.TrimSpace(st + m.queueMark(a.Name) + " " + since(a.StatusSince, m.now()))
-	l2 := lipgloss.NewStyle().Foreground(colIdle).Render(metaLineMark(a.Profile, driverMark(a), state, inner))
+	meta := metaLineMark(a.Profile, driverMark(a), state, inner)
+	l2 := lipgloss.NewStyle().Foreground(colIdle).Render(meta)
 	if ti, ok := m.teams[a.Name]; ok && ti.Team != "" {
 		ts := lipgloss.NewStyle().Foreground(lipgloss.Color(ti.Color))
 		l1 = st1.Render(theme.Glyph(shown)+" "+ansi.Truncate(a.Name, inner-4-2-tw2, "…")) + tgt + " " + ts.Render(teamMark)
 		if wall != "" {
 			l1 += st1.Render(wall)
 		}
-		tn := ansi.Truncate(ti.Team, 10, "…")
-		rest := lipgloss.NewStyle().Foreground(colIdle).Render(" · " + metaLineMark(a.Profile, driverMark(a), state, inner-ansi.StringWidth(tn)-3))
-		l2 = ansi.Truncate(ts.Render(tn)+rest, inner, "…")
+		if tn := teamLabel(ti.Team, inner-ansi.StringWidth(meta)-3); tn != "" {
+			l2 = ts.Render(tn) + lipgloss.NewStyle().Foreground(colIdle).Render(" · "+meta)
+		}
 	}
 	l1 = chip + l1
 	if m.flashing(a.Name) {
@@ -271,6 +272,16 @@ func metaLineMark(profile, mark, state string, w int) string {
 		return ansi.Truncate(profile, room, "…") + mark + " · " + state
 	}
 	return metaLine(profile+mark, state, w)
+}
+
+// teamLabel is the team name in front of a team tile's meta line, cut to
+// room cells (at most 10), or "" when under 4 fit: the profile and state
+// come first, and the ◆ on line 1 still marks the team (ADR-296).
+func teamLabel(team string, room int) string {
+	if room < 4 {
+		return ""
+	}
+	return ansi.Truncate(team, min(room, 10), "…")
 }
 
 // metaLine is "profile · state" in w cells. The state (status and age) is

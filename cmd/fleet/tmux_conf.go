@@ -147,6 +147,10 @@ func relinkClients(f *fleet.Fleet) int {
 
 // tmuxCommands returns the tmux commands configure runs. Pure, so tests can
 // check the key bindings against the keys registry without tmux.
+// titleFormat is the terminal title: "admiral <name> · <profile>" on an
+// admiral, "<agent> · <profile>" on an agent pane, else "fleet" (ADR-296).
+const titleFormat = "#{?#{==:#{@role},sup},admiral #{?@fleet_admiral_name,#{@fleet_admiral_name},main}#{?@fleet_admiral_profile, · #{@fleet_admiral_profile},},#{?@fleet_agent,#{@fleet_agent}#{?@fleet_profile, · #{@fleet_profile},},fleet}}"
+
 func tmuxCommands(f *fleet.Fleet) [][]string {
 	exe := tools.Quote(f.Exe)
 	// --notify and Silent: a result or error is a tmux message, never view
@@ -173,6 +177,11 @@ func tmuxCommands(f *fleet.Fleet) [][]string {
 		{"set-option", "-s", "extended-keys", "on"},
 		{"set-option", "-s", "terminal-features[92]", hyperlinkTerms + ":extkeys"},
 		{"set-option", "-g", "pane-border-status", "top"},
+		// The terminal's window title names the focused pane and the
+		// profile it runs on, so a glance at the taskbar says which
+		// account you type into (ADR-296).
+		{"set-option", "-g", "set-titles", "on"},
+		{"set-option", "-g", "set-titles-string", titleFormat},
 		// Panes learn when they gain and lose focus: an acp pane shows its
 		// key hints only while focused (ADR-121).
 		{"set-option", "-s", "focus-events", "on"},
@@ -181,7 +190,7 @@ func tmuxCommands(f *fleet.Fleet) [][]string {
 		// Not Select: Lavender means "target slot" and nothing else (ADR-37).
 		{"set-option", "-g", "pane-active-border-style", "fg=" + theme.Text},
 		{"set-option", "-g", "pane-border-format",
-			" #{?#{==:#{@role},sup},#[fg=#{?" + fleet.MultiOption + ",#{@fleet_admiral_color}," + theme.Supervisor + "}]#[bold]admiral#{?" + fleet.MultiOption + ", #{@fleet_admiral_name},}#[default]#{?@fleet_admiral_profile,#[fg=" + theme.Muted + "] · #{@fleet_admiral_profile}#[default],}#{?" + fleet.MultiOption + ",#{?@fleet_admiral_unread,#[fg=" + theme.Waiting + "] · ● #{@fleet_admiral_unread}#[default],},}#{?@fleet_admiral_ext,#[fg=" + theme.Waiting + "] · #{@fleet_admiral_ext}#[default],}#{?@fleet_ctx,#[fg=#{@fleet_ctx_color}] · ctx #{@fleet_ctx}#[default],},#{?#{==:#{@role},ov},#[fg=" + theme.Text + "]#[bold]overview#[default],#{?#{==:#{@role},side},#[fg=" + theme.Supervisor + "]#[bold]#{@fleet_glyph}#[default]," + targetMark + ownerMark + "#[fg=#{?@fleet_color,#{@fleet_color},default}]#{@fleet_glyph} #{@fleet_agent}" + pinMark + noReportMark + "#{?@fleet_team, #[fg=#{@fleet_team_color}]◆,}" + whereMark + " #[fg=" + theme.Muted + "]#{@fleet_status}#{?@fleet_progress, #{@fleet_progress},}#[default]" + nextOutMark + "}}} "},
+			" #{?#{==:#{@role},sup},#[fg=#{?" + fleet.MultiOption + ",#{@fleet_admiral_color}," + theme.Supervisor + "}]#[bold]admiral#{?" + fleet.MultiOption + ", #{@fleet_admiral_name},}#[default]#{?@fleet_admiral_profile,#[fg=" + theme.Muted + "] · #{@fleet_admiral_profile}#[default],}#{?" + fleet.MultiOption + ",#{?@fleet_admiral_unread,#[fg=" + theme.Waiting + "] · ● #{@fleet_admiral_unread}#[default],},}#{?@fleet_admiral_ext,#[fg=" + theme.Waiting + "] · #{@fleet_admiral_ext}#[default],}#{?@fleet_ctx,#[fg=#{@fleet_ctx_color}] · ctx #{@fleet_ctx}#[default],},#{?#{==:#{@role},ov},#[fg=" + theme.Text + "]#[bold]overview#[default],#{?#{==:#{@role},side},#[fg=" + theme.Supervisor + "]#[bold]#{@fleet_glyph}#[default]," + targetMark + ownerMark + "#[fg=#{?@fleet_color,#{@fleet_color},default}]#{@fleet_glyph} #{@fleet_agent}" + pinMark + noReportMark + "#{?@fleet_team, #[fg=#{@fleet_team_color}]◆,}" + whereMark + " #[fg=" + theme.Muted + "]#{?@fleet_profile,#{@fleet_profile} · ,}#{@fleet_status}#{?@fleet_progress, #{@fleet_progress},}#[default]" + nextOutMark + "}}} "},
 		// Unfocused panes recede one step (Overlay2, 5.8:1 on Base: still
 		// readable, so an emphasised pane you are not in stays legible).
 		{"set-option", "-g", "window-style", "fg=" + theme.Overlay2 + ",bg=" + theme.Base},

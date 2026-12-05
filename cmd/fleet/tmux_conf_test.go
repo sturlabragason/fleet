@@ -285,6 +285,54 @@ func TestBorderFormatTeamMark(t *testing.T) {
 	}
 }
 
+// The window title and an agent's border name the profile it runs on (ADR-296).
+func TestTitleAndBorderShowProfile(t *testing.T) {
+	c := &tmux.Client{Socket: fmt.Sprintf("fleet-test-%d", rand.Int63()), Config: "/dev/null"}
+	t.Cleanup(func() { c.KillServer() })
+	if _, err := c.Run("new-session", "-d", "-s", "f", "-n", "main", "cat"); err != nil {
+		t.Skip("tmux unavailable")
+	}
+	var border string
+	for _, a := range tmuxCommands(&fleet.Fleet{T: c, Exe: "/usr/bin/fleet"}) {
+		if len(a) == 4 && a[2] == "pane-border-format" {
+			border = a[3]
+		}
+	}
+	pane, _ := c.Run("display-message", "-p", "-t", "f:main", "#{pane_id}")
+	expand := func(f string) string {
+		t.Helper()
+		out, err := c.Run("display-message", "-p", "-t", pane, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	for _, tc := range []struct {
+		name  string
+		opts  map[string]string
+		title string
+	}{
+		{"bare pane", nil, "fleet"},
+		{"agent without tag", map[string]string{"@fleet_agent": "a1", "@fleet_status": "idle"}, "a1"},
+		{"agent", map[string]string{"@fleet_agent": "a1", "@fleet_status": "idle", "@fleet_profile": "claude-work"}, "a1 · claude-work"},
+		{"main admiral", map[string]string{"@role": "sup", "@fleet_admiral_profile": "copilot"}, "admiral main · copilot"},
+		{"named admiral", map[string]string{"@role": "sup", "@fleet_admiral_name": "ops", "@fleet_admiral_profile": "claude-personal"}, "admiral ops · claude-personal"},
+	} {
+		for _, k := range []string{"@role", "@fleet_agent", "@fleet_status", "@fleet_profile", "@fleet_admiral_name", "@fleet_admiral_profile"} {
+			c.UnsetPaneOption(pane, k)
+		}
+		for k, v := range tc.opts {
+			c.SetPaneOption(pane, k, v)
+		}
+		if got := expand(titleFormat); got != tc.title {
+			t.Errorf("%s: title %q, want %q", tc.name, got, tc.title)
+		}
+		if p := tc.opts["@fleet_profile"]; p != "" && !strings.Contains(expand(border), p+" · idle") {
+			t.Errorf("%s: border %q lacks %q", tc.name, expand(border), p+" · idle")
+		}
+	}
+}
+
 // Lavender (theme.Select) means "the ▶ target slot" and nothing else, so the
 // active pane border and the pane-number overlay must not use it; the active
 // pane is told apart by brightness instead (ADR-37).

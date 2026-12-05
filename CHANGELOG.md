@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-05
 
+- You can see which profile an agent runs on at a glance: the terminal title names the focused agent or admiral and its profile, agent borders show the profile, team tiles keep it ahead of the team name, and the per-admiral badge reads "admiral reports:" (#66, ADR-296).
 - A done report no longer bounces when the only open box on the agent's todo list is the seeded goal line: the done ticks it, while any open step still sends the done back (#65, ADR-283).
 
 ## 2026-12-04

@@ -675,7 +675,8 @@ func TestTeamMark(t *testing.T) {
 	a := &board.Agent{Name: "a-rather-long-agent-name", Profile: "copilot", Status: "idle", StatusSince: now.Add(-3 * time.Minute)}
 	tile, chip := render(map[string]team.Info{a.Name: {Team: "frontend-squad", Color: "#89b4fa"}}, a)
 	plainTile := ansi.Strip(tile)
-	for _, want := range []string{"◆ ▣", "○ a-rather-long… ◆ ▣", "frontend-… · idle 3m"} {
+	// The profile beats the team name at this width (ADR-296).
+	for _, want := range []string{"◆ ▣", "○ a-rather-long… ◆ ▣", "│ copilot · idle 3m"} {
 		if !strings.Contains(plainTile, want) {
 			t.Errorf("tile missing %q:\n%s", want, plainTile)
 		}
@@ -834,6 +835,28 @@ func TestRemoteBadgeOnTile(t *testing.T) {
 	a.Where = ""
 	if strings.Contains(m.tile(a, m.cfg.TileW), "☁") {
 		t.Error("a local agent has a badge")
+	}
+}
+
+// A team tile keeps the agent's profile whole and cuts the team name first,
+// dropping it when it no longer fits (ADR-296).
+func TestTeamTileKeepsProfile(t *testing.T) {
+	zone.NewGlobal()
+	m := New(&fakeBE{}, "")
+	m.Update(tea.WindowSizeMsg{Width: 160, Height: 9})
+	m.teams = map[string]team.Info{"g1": {Team: "alpha", Color: "#89b4fa"}}
+	a := &board.Agent{Name: "g1", Profile: "claude-work", Status: "working"}
+	for _, tc := range []struct {
+		w    int
+		team bool
+	}{{44, true}, {30, false}} {
+		l2 := strings.Split(ansi.Strip(m.tile(a, tc.w)), "\n")[2]
+		if !strings.Contains(l2, "claude-work · working") {
+			t.Errorf("width %d: line 2 %q lacks the profile", tc.w, l2)
+		}
+		if got := strings.Contains(l2, "alpha · "); got != tc.team {
+			t.Errorf("width %d: team shown %v, want %v: %q", tc.w, got, tc.team, l2)
+		}
 	}
 }
 

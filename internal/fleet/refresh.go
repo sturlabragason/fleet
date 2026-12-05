@@ -42,6 +42,7 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 	tagged := map[string]string{}
 	taggedNR := map[string]string{}
 	taggedBar := map[string]string{}
+	taggedProf := map[string]string{}
 	deadPanes := map[string]tmux.PaneInfo{}
 	for _, p := range panes {
 		if p.Agent != "" {
@@ -57,6 +58,7 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 			tagged[p.Agent] = p.Status
 			taggedNR[p.Agent] = p.NoReport
 			taggedBar[p.Agent] = p.Progress
+			taggedProf[p.Agent] = p.Profile
 		}
 	}
 	if perr == nil {
@@ -148,6 +150,9 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 			nr := a.NoReportTag(now)
 			if id := ids[a.Name]; id != "" && nr != taggedNR[a.Name] {
 				f.tagNoReport(id, nr)
+			}
+			if id := ids[a.Name]; id != "" && a.Profile != taggedProf[a.Name] {
+				f.T.SetPaneOption(id, "@fleet_profile", a.Profile) // border and window title (ADR-296)
 			}
 			// Only the hard flag wakes the owner: the user's agents get the
 			// soft mark and nobody types into a pane the user is in.
