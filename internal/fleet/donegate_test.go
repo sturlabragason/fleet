@@ -251,7 +251,8 @@ func TestDoneGateCodeMapRead(t *testing.T) {
 }
 
 // ADR-283: a spawn seeds the agent's todo list with its goal, and a done
-// is refused while any box on it is open, then passes once all are ticked.
+// is refused while any box on it is open, then passes once all are ticked;
+// the seeded goal itself is ticked by the done (#65).
 func TestDoneGateRefusesOpenTodoList(t *testing.T) {
 	f, dir, told, _ := gateFleet(t, "pro")
 	if _, err := f.Spawn("y", "cat", dir, "build the thing\nmore"); err != nil {
@@ -279,6 +280,12 @@ func TestDoneGateRefusesOpenTodoList(t *testing.T) {
 	os.WriteFile(path, []byte("- [x] plan\n  - [x] edit the gate\n"), 0o600)
 	if _, err := f.Report("w", "done", "shipped"); err != nil || len(*told) != 1 || !strings.HasPrefix(lastReport(t, f), "done: ") {
 		t.Fatalf("ticked: err %v told %q report %q", err, *told, lastReport(t, f))
+	}
+	// #65: the done ticks the seeded goal itself; only the goal open is no bounce.
+	f.Store.Update(func(b *board.Board) error { b.Agents["w"].Goal = "the goal\nmore"; return nil })
+	os.WriteFile(path, []byte("- [ ] the goal\n  - [x] edit the gate\n"), 0o600)
+	if _, err := f.Report("w", "done", "shipped"); err != nil || len(*told) != 1 || !strings.HasPrefix(lastReport(t, f), "done: ") {
+		t.Fatalf("seed open: err %v told %q report %q", err, *told, lastReport(t, f))
 	}
 }
 

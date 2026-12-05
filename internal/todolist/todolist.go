@@ -88,6 +88,24 @@ func (l List) Open() List {
 	return o
 }
 
+// OpenAtDone is the items a done report leaves open: Open, except that the
+// first item, when it is still goal, the line fleet seeded the list with,
+// counts as ticked by the done once every item nested under it is ticked
+// (#65).
+func (l List) OpenAtDone(goal string) List {
+	if len(l) == 0 || l[0].Done || l[0].Text != goal {
+		return l.Open()
+	}
+	n := 1
+	for n < len(l) && l[n].Depth > l[0].Depth {
+		if !l[n].Done {
+			return l.Open()
+		}
+		n++
+	}
+	return l[n:].Open()
+}
+
 // Summary is "N/M open, next: <first open item>", or "all M done".
 func (l List) Summary() string {
 	o := l.Open()

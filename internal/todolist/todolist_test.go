@@ -49,3 +49,31 @@ func TestSeedReadRoundTrip(t *testing.T) {
 		t.Fatal("admiral lists live apart from agents'")
 	}
 }
+
+// #65: a done ticks the seeded goal, the first item, once its children are
+// ticked; any other open box still counts, also one that replaced the goal.
+func TestOpenAtDoneSkipsSeededGoal(t *testing.T) {
+	tests := []struct {
+		name, text string
+		open       []string
+	}{
+		{"seed only", "- [ ] goal\n", nil},
+		{"seed with ticked steps", "- [ ] goal\n  - [x] a\n    - [x] b\n", nil},
+		{"open step under seed", "- [ ] goal\n  - [x] a\n  - [ ] b\n", []string{"goal", "b"}},
+		{"open item after seed", "- [ ] goal\n  - [x] a\n- [ ] tweak\n", []string{"tweak"}},
+		{"ticked seed, open step", "- [x] goal\n  - [ ] a\n", []string{"a"}},
+		{"first item is not the goal", "- [ ] write it\n- [x] docs\n", []string{"write it"}},
+		{"empty", "", nil},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var got []string
+			for _, i := range Parse(tc.text).OpenAtDone("goal") {
+				got = append(got, i.Text)
+			}
+			if !slices.Equal(got, tc.open) {
+				t.Fatalf("open %q, want %q", got, tc.open)
+			}
+		})
+	}
+}

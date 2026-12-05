@@ -6,6 +6,10 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
+## 2026-12-05
+
+- A done report no longer bounces when the only open box on the agent's todo list is the seeded goal line: the done ticks it, while any open step still sends the done back (#65, ADR-283).
+
 ## 2026-12-04
 
 - The todos in the panels side pane take keys: select one and press Enter to open its agent, session, page or URL, `d` to mark it done, `s` to start or stop it, `o` to open its link, `a` to spawn an agent on it with the prompt prefilled; the keys are listed under the todos and in `?` (ADR-295).

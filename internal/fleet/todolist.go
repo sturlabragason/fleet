@@ -27,15 +27,20 @@ func (f *Fleet) seedTodo(name, prompt string, card *board.Card, on bool) string 
 		return ""
 	}
 	path := f.TodoPath(name)
-	goal := prompt
-	if card != nil && card.Goal != "" {
-		goal = card.Goal
-	}
-	if err := todolist.Seed(path, name, todo.OneLine(goal)); err != nil {
+	if err := todolist.Seed(path, name, seedGoal(prompt, card)); err != nil {
 		logx.For("fleet").Warn("todo list not seeded", "agent", name, "err", err)
 		return ""
 	}
 	return todoBlock(path)
+}
+
+// seedGoal is the line seedTodo seeds a list with: the card's goal, else
+// the task prompt, on one line.
+func seedGoal(prompt string, card *board.Card) string {
+	if card != nil && card.Goal != "" {
+		return todo.OneLine(card.Goal)
+	}
+	return todo.OneLine(prompt)
 }
 
 // todoBlock is the playbook block that names an agent's todo list.
@@ -53,8 +58,9 @@ func (f *Fleet) dropTodo(name string) {
 	}
 }
 
-// todoOpen is the open items of agent a's todo list: nil without a list
-// (an agent adopted or spawned before ADR-283) or when it can't be read.
+// todoOpen is the items of agent a's todo list a done leaves open (the
+// seeded goal counts as ticked by the done, #65): nil without a list (an
+// agent adopted or spawned before ADR-283) or when it can't be read.
 func (f *Fleet) todoOpen(a *board.Agent) todolist.List {
 	l, ok, err := todolist.Read(f.TodoPath(a.Name))
 	if err != nil {
@@ -63,7 +69,7 @@ func (f *Fleet) todoOpen(a *board.Agent) todolist.List {
 	if !ok {
 		return nil
 	}
-	return l.Open()
+	return l.OpenAtDone(seedGoal(a.Goal, a.Card))
 }
 
 // todoInfo is fleet_info's todo value: the path, the summary and the list.
