@@ -3,6 +3,7 @@ package fleet
 import (
 	"context"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -221,7 +222,11 @@ func reclaimCache(pane string, pid, server int) {
 // outlived its pane. While memory is still
 // under the guard's floor it refuses, so a wake isn't parked again on the
 // next check; force skips that (the user can see the machine).
-func (f *Fleet) Wake(name string, force bool) (*board.Agent, error) {
+func (f *Fleet) Wake(name string, force bool) (*board.Agent, error) { return f.wake(name, force, "") }
+
+// wake is Wake that gives the resumed session prompt once it is ready ("" =
+// none). A lost ACP agent's unsent prompts are held, not replayed (ADR-297).
+func (f *Fleet) wake(name string, force bool, prompt string) (*board.Agent, error) {
 	old, ok := f.Store.Load().Agents[name]
 	if !ok {
 		return nil, fmt.Errorf("no agent %q", name)
@@ -288,12 +293,24 @@ func (f *Fleet) Wake(name string, force bool) (*board.Agent, error) {
 		return nil, err
 	}
 	var argv []string
+	// A failed wake takes back the prompt it wrote for the ACP host, so a
+	// later wake neither sends it nor holds it as the user's (ADR-297).
+	fail := func() {
+		f.unclaimWake(name, old)
+		if old.ACP() && prompt != "" {
+			_ = os.Remove(ACPPromptPath(f.Home, name)) // best effort: at worst the next host sends it once
+		}
+	}
 	if old.ACP() {
 		var err error
 		w := *old
 		w.Model = model
+		if err := f.wakePromptFile(old, prompt); err != nil {
+			fail()
+			return nil, err
+		}
 		if argv, p, err = f.wakeACPArgv(&w, p, ctx); err != nil {
-			f.unclaimWake(name, old)
+			fail()
 			return nil, err
 		}
 		// The parked host's last state (idle) must not stand for the new
@@ -311,7 +328,7 @@ func (f *Fleet) Wake(name string, force bool) (*board.Agent, error) {
 	a, err := f.start(name, old.Profile, p, old.Dir, old.Goal, "", old.SessionID, argv, true,
 		startExtra{Base: old.Baseline, Worktree: old.Worktree, NoWorktree: old.NoWorktree, Card: old.Card, Effort: old.Effort, Model: model, Role: role, Driver: old.Driver, Config: old.Config, RecycleTold: old.RecycleTold})
 	if err != nil {
-		f.unclaimWake(name, old)
+		fail()
 		return nil, err
 	}
 	// start writes a fresh entry; keep the history the parked one carried.
@@ -328,7 +345,15 @@ func (f *Fleet) Wake(name string, force bool) (*board.Agent, error) {
 	}); err != nil {
 		logx.For("fleet").Warn("woke, but its history was not carried over", "agent", name, "err", err)
 	}
-	logx.For("fleet").Info("woke", "agent", name, "session_id", old.SessionID, "pane", a.PaneID)
+	if prompt != "" {
+		if !old.ACP() {
+			f.markSent(name, prompt)
+			wpr.AutoSubmit, wpr.Mode = true, "" // the resumed session keeps its mode, as at adopt
+			f.autostart(f.T, time.Sleep, a.PaneID, p, wpr, prompt, false)
+		}
+		f.notePrompt(name)
+	}
+	logx.For("fleet").Info("woke", "agent", name, "session_id", old.SessionID, "pane", a.PaneID, "prompt", prompt != "")
 	return a, nil
 }
 

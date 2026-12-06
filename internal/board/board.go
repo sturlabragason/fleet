@@ -174,9 +174,12 @@ type Agent struct {
 	Config *RunConfig `json:"config,omitempty"`
 	// Boot is the kernel boot id under which fleet last saw the agent's
 	// pane alive; a paneless agent from an earlier boot is lost, not gone
-	// (ADR-297). LostTold: its owner was told it was lost.
+	// (ADR-297). LostTold: its owner was told it was lost. LostFrom: its
+	// status when the machine stopped, which decides whether fleet resumes
+	// it by itself; cleared once that resume was tried.
 	Boot     string `json:"boot,omitempty"`
 	LostTold bool   `json:"lost_told,omitempty"`
+	LostFrom string `json:"lost_from,omitempty"`
 
 	// extra holds board keys this build does not know, so they survive a
 	// round trip (ADR-58).
@@ -584,7 +587,7 @@ func (s *Store) Update(fn func(*Board) error) error {
 	if len(b.LegacyClosed) > 0 {
 		b.closedSet()
 	}
-	before := agentNames(b)
+	before := structure(b)
 	if err := fn(b); err != nil {
 		return err
 	}
@@ -603,18 +606,20 @@ func (s *Store) Update(fn func(*Board) error) error {
 	if old != nil && bytes.Equal(data, old) {
 		return nil
 	}
-	// Only a structural change is synced: an agent added or removed, or a
-	// close that moved one into closed.json. The watcher's scrape-only
-	// writes (hash, last line, status) are redone within a second, so they
-	// get the atomic rename without the fsync (ADR-113).
-	return writeAtomic(s.path(), data, wroteClosed || agentNames(b) != before)
+	// Only a structural change is synced: an agent added or removed, a
+	// close that moved one into closed.json, or a new boot stamp, which a
+	// power cut must not lose (ADR-297). The watcher's scrape-only writes
+	// (hash, last line, status) are redone within a second, so they get the
+	// atomic rename without the fsync (ADR-113).
+	return writeAtomic(s.path(), data, wroteClosed || structure(b) != before)
 }
 
-// agentNames is the board's agent set as one comparable string.
-func agentNames(b *Board) string {
+// structure is the board's agent set and their boot stamps as one
+// comparable string.
+func structure(b *Board) string {
 	names := make([]string, 0, len(b.Agents))
-	for n := range b.Agents {
-		names = append(names, n)
+	for n, a := range b.Agents {
+		names = append(names, n+"\x01"+a.Boot)
 	}
 	sort.Strings(names)
 	return strings.Join(names, "\x00")

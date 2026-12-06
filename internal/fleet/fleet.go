@@ -147,6 +147,7 @@ type Fleet struct {
 	wakeWarn    map[string]time.Time // box -> last stalled-wake warning
 	lastCap     map[string]time.Time
 	boot        string            // this boot's kernel id; "" turns lost detection off (ADR-297)
+	lostWaking  atomic.Bool       // an automatic wake of a lost agent is running (ADR-297)
 	disagree    map[string]string // agent -> last status_disagree recorded
 	caps        capCache
 	lastRecycle time.Time         // last recycle check (ADR-71)

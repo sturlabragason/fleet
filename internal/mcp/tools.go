@@ -449,8 +449,12 @@ func (s *Server) parkCall(a args) (string, error) {
 	if err := need(a.Name, "name"); err != nil {
 		return "", err
 	}
-	if err := s.scope(a.Name); err != nil {
-		return "", err
+	scope := s.scope(a.Name)
+	if a.Action == "wake" {
+		scope = s.F.MayWake(s.Me(), a.Name) // a lost agent of an admiral that is not running (ADR-297)
+	}
+	if scope != nil {
+		return "", scope
 	}
 	switch a.Action {
 	case "wake":

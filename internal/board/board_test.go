@@ -96,7 +96,8 @@ func TestClosedLivesInItsOwnFile(t *testing.T) {
 }
 
 // The watcher's scrape-only writes are not fsynced; adding an agent and a
-// close (board.json and closed.json) are (ADR-113).
+// close (board.json and closed.json) are (ADR-113), and so is a new boot
+// stamp (ADR-297).
 func TestOnlyStructuralWritesSync(t *testing.T) {
 	syncs := 0
 	orig := writeSync
@@ -115,6 +116,8 @@ func TestOnlyStructuralWritesSync(t *testing.T) {
 	}
 	step("add", 1, func(b *Board) { b.Agents["w1"] = &Agent{Name: "w1"} })
 	step("scrape", 0, func(b *Board) { b.Agents["w1"].PaneID = "%2" })
+	step("boot stamp", 1, func(b *Board) { b.Agents["w1"].Boot = "boot-1" })
+	step("same stamp", 0, func(b *Board) { b.Agents["w1"].LastLine = "x" })
 	step("close", 2, func(b *Board) {
 		b.AddClosed(b.Agents["w1"], "", time.Now())
 		delete(b.Agents, "w1")

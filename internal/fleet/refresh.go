@@ -204,6 +204,9 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 	if len(lost) > 0 {
 		f.tellLost(lost)
 	}
+	if tell {
+		f.resumeLost(out, now)
+	}
 	if len(resume) > 0 {
 		go f.resumeLimited(resume, resumeAt)
 	}
@@ -323,6 +326,7 @@ func (f *Fleet) classify(a *board.Agent, alive, dead bool, pane, ck string, now 
 		}
 		if lostOnReboot(a, f.boot) {
 			a.LastLine = "lost in a reboot; fleet wake " + a.Name + " resumes it"
+			a.LostFrom = a.Status
 			return string(status.Lost)
 		}
 		return string(status.Gone)

@@ -38,6 +38,7 @@ const (
 	KindDoneCheck      = "donecheck"       // done-check ran; detail pass or fail (ADR-43)
 	KindContextWarning = "context_warning" // admiral context warning appended (ADR-93)
 	KindStatusDisagree = "status_disagree" // hook state and screen differ (ADR-49)
+	KindAutoResume     = "auto_resume"     // lost agent woken after a reboot; detail ok or failed (ADR-297)
 )
 
 // Friction kinds (ADR-187): what happened to an agent's run besides

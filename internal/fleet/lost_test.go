@@ -27,6 +27,13 @@ func TestRebootMarksAgentsLostAndWakeKeepsTheirCard(t *testing.T) {
 		t.Fatalf("live agent not stamped with the boot id: %q", b)
 	}
 
+	// Done before the reboot, so fleet leaves it lost rather than resuming it.
+	if err := f.Store.Update(func(b *board.Board) error {
+		b.Agents["p1"].Report = &board.Report{State: "done", At: time.Now()}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 	f.T.KillServer()
 	f.boot = "boot-2"
 	f.Refresh()
@@ -56,7 +63,7 @@ func TestRebootMarksAgentsLostAndWakeKeepsTheirCard(t *testing.T) {
 	}
 	var told int
 	for _, m := range ms {
-		if strings.Contains(m.Text, "p1 (interactive)") {
+		if strings.Contains(m.Text, "p1 (done)") {
 			told++
 		}
 	}
