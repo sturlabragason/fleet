@@ -170,3 +170,32 @@ func TestRestoreAndHideAllResizeEachPaneOnce(t *testing.T) {
 	}
 	check("restore", append([]string{s.Ov}, agents...))
 }
+
+// MinimizeAdmiral toggles an admiral between its minimized height and an even
+// share of the column, and the state survives relayouts.
+func TestMinimizeAdmiral(t *testing.T) {
+	c, w, _, sup2 := setupTwoAdmirals(t, 2)
+	even := paneHeight(t, c, sup2)
+	minimized, err := w.MinimizeAdmiral("personal")
+	if err != nil || !minimized {
+		t.Fatalf("minimize: %v %v", minimized, err)
+	}
+	if h := paneHeight(t, c, sup2); h != MinimizedRows {
+		t.Fatalf("minimized admiral is %d rows, want %d", h, MinimizedRows)
+	}
+	if err := w.Apply(); err != nil {
+		t.Fatal(err)
+	}
+	if h := paneHeight(t, c, sup2); h != MinimizedRows {
+		t.Fatalf("relayout restored the minimized admiral to %d rows", h)
+	}
+	if minimized, err = w.MinimizeAdmiral("personal"); err != nil || minimized {
+		t.Fatalf("restore: %v %v", minimized, err)
+	}
+	if h := paneHeight(t, c, sup2); h != even {
+		t.Fatalf("restored admiral is %d rows, want %d", h, even)
+	}
+	if _, err := w.MinimizeAdmiral("nope"); err == nil {
+		t.Error("minimizing an unknown admiral did not fail")
+	}
+}
