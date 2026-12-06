@@ -16,13 +16,17 @@ the log `$FLEET_HOME/stack-audit/log.jsonl`. The fleet checkout is the route's r
 
 ## 1. Read the baseline
 
-`seen.json` has two lists:
+`seen.json` has three lists:
 
 - `components`: `{"name", "seen", "checked"}` per component, where `seen` is the newest upstream
   version already looked at (not what fleet uses).
 - `items`: `{"id", "title", "status", "decided", "note"}` per upgrade idea, `status` one of
   `proposed`, `approved`, `rejected`, `later`, `skipped`, `done`. The `id` is a short stable slug
   (`go-1.27`, `claude-acp-0.113`, `mcp-tasks`).
+- `settings`: `{"cli", "name", "kind", "since", "status"}` per agent CLI setting already looked
+  at (step 2b). `kind` is `setting`, `flag`, `env` or `hook`; `since` the CLI version that added
+  it; `status` is `used` (set in a config dir or passed by fleet), `card` (became an item) or
+  `ignored`. A file without the list reads as an empty one.
 
 Missing or unreadable file: report `blocked`. Never re-audit from zero: every old idea would
 come back as new.
@@ -43,6 +47,17 @@ Versions first; read release notes only for a component whose latest is newer th
 | ACP spec | https://agentclientprotocol.com/llms.txt | internal/acp `protocolVersion` |
 | GitHub Actions | `gh release view -R <owner/repo>` per action in `.github/workflows/` | the `# vX.Y.Z` comment on each pin |
 | golangci-lint | `gh release view -R golangci/golangci-lint` | Makefile and ci.yml version |
+
+### 2b. New agent CLI settings
+
+For each agent CLI whose latest is newer than its `seen`, list what the versions since `seen`
+added: settings keys, flags, env vars and hook events. Read them from its changelog, `--help`
+and `help config` (or the CLI's equivalent). Skip any already in `settings` for that `cli`.
+Check each new one against where fleet and the user configure the tools: `~/.claude*`,
+`~/.copilot`, `~/.gemini`, `~/.vibe`, `~/.pi`, `~/.fleet/tools.toml` and the flags in
+internal/tools (`grep -rl <name>` there, never a `$HOME`-wide grep). Found: add it as `used`.
+Not found and useful to fleet: a new item for step 4, then add it as `card`. Not found and of no
+use to fleet: add it as `ignored`, so the next run doesn't raise it again.
 
 Open Dependabot PRs: `gh pr list -R sturlabragason/fleet --author app/dependabot --json number,title,headRefOid,statusCheckRollup`.
 
@@ -67,7 +82,7 @@ New means one of:
 - a component whose latest is newer than its `seen`, where the new release has something fleet
   would use: a fix on a path fleet runs, a feature it builds by hand, a flag it passes that was
   removed, a security fix; or
-- an idea whose `id` is not in `items`.
+- an idea whose `id` is not in `items`, including an unused CLI setting from step 2b.
 
 Not new: anything already in `items`, whatever its status. An `approved` item that is still open
 goes into the log line as "still open", not onto the page. A `later` item comes back only when
@@ -78,7 +93,8 @@ check UNCONFIRMED, and keep unchecked versions off the page.
 
 ## 5a. Nothing new
 
-Update `checked`, and `seen` where a newer version brought nothing for fleet, in `seen.json`.
+Update `checked`, and `seen` where a newer version brought nothing for fleet, and add step 2b's
+settings, in `seen.json`.
 Append one line to `log.jsonl`:
 
 ```json

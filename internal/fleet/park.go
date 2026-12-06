@@ -342,6 +342,7 @@ func (f *Fleet) wake(name string, force bool, prompt string) (*board.Agent, erro
 			cur.Created, cur.Report, cur.UserAt = old.Created, old.Report, old.UserAt
 			cur.PromptAt, cur.NoReportTold, cur.TurnAt, cur.AskHandled = old.PromptAt, old.NoReportTold, old.TurnAt, old.AskHandled
 			cur.RecycleTold, cur.DoneBounces, cur.MapNudged = old.RecycleTold, old.DoneBounces, old.MapNudged
+			cur.OpenNudges, cur.OpenNudgeTask = old.OpenNudges, old.OpenNudgeTask
 			cur.SubLogOffset, cur.SubKnown = old.SubLogOffset, old.SubKnown
 			cur.Progress, cur.ProgressLog, cur.TaskAt = old.Progress, old.ProgressLog, old.TaskAt
 			a = cur

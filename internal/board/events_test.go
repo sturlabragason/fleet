@@ -28,6 +28,7 @@ func TestEventKinds(t *testing.T) {
 		{KindDoneCheck, "pass", nil},
 		{KindContextWarning, "72%", nil},
 		{KindStatusDisagree, "hook=idle screen=working", &PatternHit{Set: "copilot", Kind: "working", Index: 2}},
+		{KindOpenNudge, "1", nil},
 	}
 	if len(tests) != len(Kinds) {
 		t.Fatalf("table has %d kinds, Kinds has %d", len(tests), len(Kinds))

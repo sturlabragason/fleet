@@ -320,6 +320,13 @@ func TestLevelsCarryTheirOwnRules(t *testing.T) {
 			t.Errorf("standard lost %q", want)
 		}
 	}
+	// The unattended-run guard (ADR-300) names the early stops at both
+	// levels that run unattended work to the end.
+	for _, l := range []string{std, pro} {
+		if !strings.Contains(l, "ending your turn is not finishing it") {
+			t.Error("standard and pro must carry the unattended-run guard")
+		}
+	}
 }
 
 // safetyCore is the rule set no effort level may drop (ADR-59): light is the

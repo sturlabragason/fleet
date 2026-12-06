@@ -69,6 +69,7 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 	var claimed *board.Agent
 	var stuck []stuckNote
 	var silent []stuckNote
+	var nudges []openNudge
 	var resume []string
 	var lost []*board.Agent
 	var ckpts []turnCheckpoint
@@ -162,8 +163,14 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 			// soft mark and nobody types into a pane the user is in.
 			if tell && nr == "1" && a.NoReportTold.Before(a.PromptAt) {
 				a.NoReportTold = now
-				f.Store.AppendEvent(board.Intervention(now, a, board.KindNoReportWake, ""))
-				silent = append(silent, stuckNote{name: a.Name, profile: a.Profile, pane: ids[a.Name], line: a.LastLine})
+				// Open todo items first go back to the agent itself (ADR-300).
+				if text := f.nudgeOpen(a); text != "" {
+					f.Store.AppendEvent(board.Intervention(now, a, board.KindOpenNudge, strconv.Itoa(a.OpenNudges)))
+					nudges = append(nudges, openNudge{a.Name, text})
+				} else {
+					f.Store.AppendEvent(board.Intervention(now, a, board.KindNoReportWake, ""))
+					silent = append(silent, stuckNote{name: a.Name, profile: a.Profile, pane: ids[a.Name], line: a.LastLine})
+				}
 			}
 			if tell && a.Status == string(status.Lost) && !a.LostTold {
 				a.LostTold = true
@@ -200,6 +207,9 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 	}
 	for _, n := range silent {
 		go f.reportNoReport(n)
+	}
+	for _, n := range nudges {
+		go f.sendOpenNudge(n)
 	}
 	if len(lost) > 0 {
 		f.tellLost(lost)

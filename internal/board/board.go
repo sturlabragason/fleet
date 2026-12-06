@@ -127,6 +127,11 @@ type Agent struct {
 	// NoReportTold is when the owner was told this agent stopped without a
 	// report; once per task, so a newer PromptAt re-arms it (ADR-68).
 	NoReportTold time.Time `json:"no_report_told"`
+	// OpenNudges counts the times fleet sent the agent the open items of
+	// its todo list instead of telling the owner it stopped without a
+	// report, for the task that began at OpenNudgeTask (ADR-300).
+	OpenNudges    int       `json:"open_nudges,omitempty"`
+	OpenNudgeTask time.Time `json:"open_nudge_task,omitzero"`
 	// LimitUntil is when the usage limit its tool hit resets: while it is
 	// ahead the agent shows "limited" and its account takes no new spawns
 	// (ADR-218). LimitResumed is the reset of its last episode, ended by a continue or by work.

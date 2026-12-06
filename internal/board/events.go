@@ -39,6 +39,7 @@ const (
 	KindContextWarning = "context_warning" // admiral context warning appended (ADR-93)
 	KindStatusDisagree = "status_disagree" // hook state and screen differ (ADR-49)
 	KindAutoResume     = "auto_resume"     // lost agent woken after a reboot; detail ok or failed (ADR-297)
+	KindOpenNudge      = "open_nudge"      // agent sent its open todo items; detail the count (ADR-300)
 )
 
 // Friction kinds (ADR-187): what happened to an agent's run besides
@@ -55,7 +56,7 @@ const (
 var Kinds = []string{
 	KindStopBlock, KindNoReportWake, KindStuckWake, KindRecycleWake, KindResurfaceWake,
 	KindSendRefused, KindConfirmRefused, KindModelRefused, KindDoneCheck,
-	KindContextWarning, KindStatusDisagree,
+	KindContextWarning, KindStatusDisagree, KindOpenNudge,
 }
 
 // detailMax bounds Detail, so a line stays far under PIPE_BUF and an

@@ -289,3 +289,4 @@ One line per ADR in file order: number, status, title, gist of the decision. Fin
 - ADR-295 [accepted] the panels todos take keys: Enter opens a todo's work, d, s, o and a act on it: Every todo row is selectable
 - ADR-296 [accepted] the window title, agent borders and team tiles name the profile; the per-admiral badge says "admiral reports"
 - ADR-297 [accepted] an agent whose process ended with the machine is `lost`, and wake resumes it with its card
+- ADR-300 [accepted] an agent that stops with open todo items gets them back, three times per task; the playbook names the early stops
