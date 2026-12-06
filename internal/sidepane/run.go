@@ -97,7 +97,7 @@ func Frame(ctx context.Context, v View, cfg Config, home string, now time.Time, 
 	if why := browser.Presenting(ctx, home, detect); why != "" {
 		return Screen{Text: title + "\n\n" + st.dim.Render("hidden while presenting ("+why+")")}
 	}
-	rows, err := v.rows(ctx, Req{Config: cfg, Home: home, Now: now, Width: w})
+	rows, err := v.rows(ctx, Req{Config: cfg, Home: home, Now: now, Width: w, Sel: ui.SelID})
 	if err != nil {
 		logx.For("sidepane").Warn("render", "view", v.Name, "err", err)
 		rows = []Row{{Text: st.err.Render(err.Error())}}

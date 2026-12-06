@@ -11,6 +11,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/mail"
+	"github.com/sturlabragason/fleet/internal/waits"
 )
 
 // Report tools (DESIGN §6.7): fleet_report for agents, fleet_reports for
@@ -36,6 +37,8 @@ func (s *Server) report(me string, a args) (string, error) {
 	}
 	if up := s.F.ReportsTo(me); up != "" {
 		to = "your leader " + up
+	} else if a.State == waits.Question || a.State == waits.Blocked {
+		s.openDeck()
 	}
 	return fleet.ReportReply(a.State, to, note), nil
 }

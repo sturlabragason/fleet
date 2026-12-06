@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-06
 
+- The decision deck now lives in the side column: `fleet sidepane open deck` (or the admiral's `fleet_wall action=deck`) shows every open question one card at a time, j/k to move, y/n/s or 1-5 to answer; it opens there by itself when an agent asks you something, instead of a full window (ADR-305)
 - A route can set `preflight = "<cmd>"` (a login check such as `az account show`): fleet runs it before every spawn through the route, and when it fails no agent starts and you see its output, so you sign in first instead of an agent stopping mid-task (ADR-303)
 - **Changed default:** `fleet burn` starts burns only on a weekly (7-day) quota window nearing its reset; a profile that reports only a 5-hour or session window is skipped instead of burning on it. To burn a profile's 5-hour window, set `quota_window = "5h"` in its `[burn.<profile>]` section (ADR-190)
 - `fleet burn` spawns again when other agents have names starting with `burn-`: only real burn agents (`burn-<8 hex>`) count toward `max_concurrent`, where before a worker such as `burn-fix` filled the cap and the tick said "concurrency cap reached" with no burn running; a group outside its burn window now says when it opens ("burns from Mon 00:01") (ADR-190)

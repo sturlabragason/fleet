@@ -13,8 +13,8 @@ import (
 	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/prefs"
+	"github.com/sturlabragason/fleet/internal/sidepane"
 	"github.com/sturlabragason/fleet/internal/timew"
-	"github.com/sturlabragason/fleet/internal/tools"
 )
 
 // Errand ops of fleet_wall (ADR-263): a fixed list of fleet commands the
@@ -35,7 +35,7 @@ var doOps = map[string]doOp{
 	"up":       {"fleet up --no-attach: put back the admiral, overview, watcher and key bindings", "", fleetOp("up", "--no-attach")},
 	"layout":   {"re-apply the wall layout (fleet wall apply)", "", fleetOp("wall", "apply")},
 	"refresh":  {"refresh every agent's status and border once (fleet watch --once)", "", fleetOp("watch", "--once")},
-	"deck":     {"open fleet deck in its own window of the fleet session", "", (*Server).doDeck},
+	"deck":     {"show fleet deck in the side column (the deck side pane)", "", (*Server).doDeck},
 	"open":     {"open a URL in the user's browser through the browser guard (refused while presenting, ADR-200)", "URL", (*Server).doOpen},
 	"pomodoro": {"the user's pomodoro timer in the panels side pane (ADR-286): fleet pomodoro arg", "start|pause|resume|skip|stop|status", (*Server).doPomodoro},
 	"timer":    {"the user's timewarrior timer (ADR-301): fleet timer arg", timew.TimerUsage, (*Server).doTimer},
@@ -164,18 +164,22 @@ func (s *Server) doOverview(ctx context.Context, _ string) (string, error) {
 	return "no overview pane; fleet up made one", nil
 }
 
-// doDeck opens fleet deck in a window named deck (selected, so the user
-// sees it), or selects the one already open. The window closes when the
-// deck quits.
+// doDeck puts the deck side pane in the side column, opening the column
+// if it is folded (ADR-305). `fleet deck` in a terminal is the full-screen
+// deck, for a user who asks for it.
 func (s *Server) doDeck(_ context.Context, _ string) (string, error) {
-	target := fleet.Session + ":deck"
-	if _, err := s.F.T.Run("select-window", "-t", "="+target); err == nil {
-		return "fleet deck was open; switched to its window", nil
+	w := s.wall()
+	msg, err := sidepane.Show(s.F.T, w, fleet.Session, s.F.Exe, sidepane.DeckView)
+	if err != nil {
+		return "", fmt.Errorf("open the deck side pane: %w", err)
 	}
-	if _, err := s.F.T.Run("new-window", "-t", fleet.Session+":", "-n", "deck", tools.ShellCommand([]string{s.F.Exe, "deck"})); err != nil {
-		return "", fmt.Errorf("open fleet deck: %w", err)
+	if w.SideFolded() {
+		if _, err := sidepane.Fold(w, false, false); err != nil {
+			return "", err
+		}
+		msg += "; side column unfolded"
 	}
-	return "fleet deck opened in window deck of the fleet session (q closes it)", nil
+	return msg + " (j/k a card, y/n/s or 1-5 answers it)", nil
 }
 
 // doOpen opens an http(s) URL through the same browser guard every agent

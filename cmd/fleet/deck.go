@@ -98,7 +98,7 @@ func deckLs(f *fleet.Fleet, args []string) error {
 		if c.Skipped {
 			skip = " (skipped)"
 		}
-		fmt.Printf("%s\t%s\t%s%s\t%s\n", c.ID, deckWho(c), board.Age(now.Sub(c.Since)), skip, oneLine(c.Ask))
+		fmt.Printf("%s\t%s\t%s%s\t%s\n", c.ID, c.Who(), board.Age(now.Sub(c.Since)), skip, oneLine(c.Ask))
 	}
 	return nil
 }
@@ -195,15 +195,5 @@ func publishDeck(ctx context.Context, f *fleet.Fleet) (string, int, error) {
 	return out, len(keys), deck.Update(f.Home, func(s *deck.State) { s.Keys, s.Round = keys, round })
 }
 
-func deckWho(c deck.Card) string {
-	who := c.Agent
-	if who == "" {
-		who = "admiral"
-	}
-	if c.Page != "" {
-		who += " · " + c.Page
-	}
-	return who
-}
 
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }

@@ -25,7 +25,8 @@ type Req struct {
 	Config
 	Home  string // the fleet home
 	Now   time.Time
-	Width int // pane columns
+	Width int    // pane columns
+	Sel   string // the selected row's ID, "" for none, so a view can open that row up
 }
 
 // Row is one line of a view's body. Target, when set, is what activating

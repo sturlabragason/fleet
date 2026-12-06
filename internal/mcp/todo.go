@@ -42,6 +42,9 @@ func (s *Server) noteTask(a args) string {
 	case !ok:
 		return "; no todo store in this build, so it is in the notes only"
 	}
+	if kind == todo.Ask {
+		s.openDeck()
+	}
 	return fmt.Sprintf("; open task [%s] (fleet_note done=%s closes it)", it.ID(), it.ID())
 }
 

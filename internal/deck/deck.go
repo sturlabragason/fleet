@@ -53,6 +53,15 @@ type Card struct {
 	Ref       string        `json:"ref,omitempty"`     // an Ask card's todo id
 }
 
+// Who is who asked: the agent, or "admiral", and the page a page card is on.
+func (c Card) Who() string {
+	who := cmp.Or(c.Agent, "admiral")
+	if c.Page != "" {
+		who += " · " + c.Page
+	}
+	return who
+}
+
 // Questions is a card for each open question or block in the waits list,
 // and for each admiral's open ask.
 func Questions(items []waits.Item) []Card {

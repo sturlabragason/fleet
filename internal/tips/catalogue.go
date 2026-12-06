@@ -31,7 +31,7 @@ var Groups = []string{"Waiting on you", "Undo", "Focus and catching up", "Agents
 // Catalogue is every tip, in rotation order within its group. Each Say maps
 // to an admiral tool (named in the comment); {agent} is a name off the board.
 var Catalogue = []Tip{
-	{ID: "deck", Group: "Waiting on you", Say: "go through the open questions with me one by one", Line: "to answer waiting agents one question at a time", Use: "fleet deck", Trigger: "asks", Feature: "deck"}, // fleet_reports, fleet_send
+	{ID: "deck", Group: "Waiting on you", Say: "go through the open questions with me one by one", Line: "to answer waiting agents one question at a time", Use: "fleet sidepane open deck", Trigger: "asks", Feature: "deck"}, // fleet_reports, fleet_send
 	{ID: "day", Group: "Waiting on you", Say: "what's waiting on me?", Line: "for everything that waits on you, oldest first", Use: "fleet day", Trigger: "oldask", Feature: "day"},                              // fleet_recall
 	{ID: "phone", Group: "Waiting on you", Line: "Open /phone to approve and answer waiting agents from your phone", Use: "fleet web, then /phone", Trigger: "phone", Feature: "/phone"},
 	{ID: "rollback", Group: "Undo", Say: "roll {agent} back to before its last turn", Line: "to undo a turn that went wrong, undoably", Use: "fleet rollback {agent}", Trigger: "broken", Feature: "rollback"}, // fleet_repo rollback

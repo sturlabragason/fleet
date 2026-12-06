@@ -139,7 +139,7 @@ func (m *deckModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.note = "✗ skip not saved: " + msg.err.Error()
 		case msg.err != nil:
 			m.cards = append(m.cards, msg.c)
-			m.note = "✗ " + deckWho(msg.c) + ": " + msg.err.Error() + " (card back at the end)"
+			m.note = "✗ " + msg.c.Who() + ": " + msg.err.Error() + " (card back at the end)"
 		case msg.pick != "skip":
 			m.answered++
 			m.note = "✓ sent to " + msg.to
@@ -254,7 +254,7 @@ func (m *deckModel) draw() string {
 		add("Nothing waits on you. q quits.")
 	default:
 		c := m.cards[0]
-		meta := deckWho(c) + " · " + c.Kind + " · " + board.Age(time.Since(c.Since)) + " ago"
+		meta := c.Who() + " · " + c.Kind + " · " + board.Age(time.Since(c.Since)) + " ago"
 		if c.Skipped {
 			meta += " · skipped before"
 		}

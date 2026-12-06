@@ -162,7 +162,8 @@ var usage = `usage:
                                             unanswered decide- page card of every agent, one card at a time;
                                             y yes (the recommended option), n no, 1-5 an option, s skip to
                                             the back, t type an answer, q quit; keys or click. The answer
-                                            goes to the asking agent (else the admiral); the rest keep going
+                                            goes to the asking agent (else the admiral); the rest keep going.
+                                            In the side column: fleet sidepane open deck (ADR-305)
   fleet deck ls [--json]                    the cards, in deck order
   fleet deck answer <id> <y|n|1-5|option> ["text"]
   fleet deck skip <id>
@@ -398,7 +399,8 @@ var usage = `usage:
                                             when it helps, a click on it or hide stops it; [tips] enabled = false
   fleet sidepane [ls] | open|close|toggle <name>
                                             a live read-only view beside the admiral as a pinned wall tile
-                                            (ADR-261): board (the agents by status), or a view an extension
+                                            (ADR-261): board (the agents by status), deck (the open questions,
+                                            answered with j/k y n s 1-5, ADR-305), or a view an extension
                                             adds; ls lists them; [sidepanes.<name>] every, filter
   fleet changes [--json]                    what's new in fleet: its latest features, newest first (Alt-g)
   fleet version                             the release tag and commit this binary was built from

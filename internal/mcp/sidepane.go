@@ -97,20 +97,33 @@ func renderPanelList(home string) (string, error) {
 
 // openPanels opens the panels side pane when it is not open at all; a pane
 // the user took off the wall stays off. A failure only notes it.
-func (s *Server) openPanels() string {
-	w := s.W
-	if w == nil {
-		w = wall.New(s.F.T, fleet.Session)
-	}
-	msg, opened, err := sidepane.Ensure(s.F.T, w, fleet.Session, s.F.Exe, sidepane.PanelsView)
+func (s *Server) openPanels() string { return s.ensurePane(sidepane.PanelsView) }
+
+// openDeck opens the deck side pane the same way, when a new card reaches
+// the deck: an agent's question or block to the admiral, or an admiral's
+// ask (ADR-305).
+func (s *Server) openDeck() { s.ensurePane(sidepane.DeckView) }
+
+// ensurePane opens side pane name when it is not open at all and says so;
+// a failure is only logged.
+func (s *Server) ensurePane(name string) string {
+	msg, opened, err := sidepane.Ensure(s.F.T, s.wall(), fleet.Session, s.F.Exe, name)
 	if err != nil {
-		logx.For("mcp").Warn("open panels side pane", "err", err)
+		logx.For("mcp").Warn("open side pane", "view", name, "err", err)
 		return ""
 	}
 	if opened {
 		return " (" + msg + ")"
 	}
 	return ""
+}
+
+// wall is the server's wall, or the fleet session's.
+func (s *Server) wall() *wall.Wall {
+	if s.W != nil {
+		return s.W
+	}
+	return wall.New(s.F.T, fleet.Session)
 }
 
 // wallOrPanel serves fleet_wall, whose panel_* actions are the admiral's

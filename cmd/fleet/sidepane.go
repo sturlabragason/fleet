@@ -82,7 +82,11 @@ func sidepaneRun(f *fleet.Fleet, name string) error {
 		}
 		return w, h
 	}
-	in, act := sidepaneInput(f, v)
+	act := panelAct(f)
+	if bind := paneBinds[v.Name]; bind != nil {
+		v, act = bind(f, v)
+	}
+	in := sidepaneInput(f, v)
 	if in != nil {
 		if old, err := term.MakeRaw(int(os.Stdin.Fd())); err == nil {
 			defer func() { _ = term.Restore(int(os.Stdin.Fd()), old) }() // the pane is going away
@@ -94,14 +98,14 @@ func sidepaneRun(f *fleet.Fleet, name string) error {
 // sidepaneInput is the keyboard and mouse of a view with rows (ADR-287),
 // nil when the pane has no terminal. A click reaches the view only with
 // tmux's mouse on, so it turns it on for the session if the user had it off.
-func sidepaneInput(f *fleet.Fleet, v sidepane.View) (io.Reader, sidepane.Activate) {
+func sidepaneInput(f *fleet.Fleet, v sidepane.View) io.Reader {
 	if v.Rows == nil || !term.IsTerminal(int(os.Stdin.Fd())) {
-		return nil, nil
+		return nil
 	}
 	if on, err := f.T.Run("show-options", "-Av", "-t", fleet.Session, "mouse"); err == nil && strings.TrimSpace(on) != "on" {
 		if _, err := f.T.Run("set-option", "-t", fleet.Session, "mouse", "on"); err != nil {
 			logx.For("sidepane").Warn("turn tmux mouse on", "err", err)
 		}
 	}
-	return os.Stdin, panelAct(f)
+	return os.Stdin
 }
