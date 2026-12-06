@@ -215,7 +215,10 @@ func reclaimCache(pane string, pid, server int) {
 // Wake resumes a parked agent where it stopped: the profile's resume
 // command on the same session id, in the same dir and worktree, under the
 // same name (DESIGN §7, ADR-44). It is the adopt path without the session
-// lookup, since fleet stopped that process itself. While memory is still
+// lookup, since fleet stopped that process itself. A lost agent (its
+// process ended with the machine, ADR-297) wakes the same way, keeping its
+// card, team, owner and role. A gone one does not: its process may have
+// outlived its pane. While memory is still
 // under the guard's floor it refuses, so a wake isn't parked again on the
 // next check; force skips that (the user can see the machine).
 func (f *Fleet) Wake(name string, force bool) (*board.Agent, error) {
@@ -223,8 +226,8 @@ func (f *Fleet) Wake(name string, force bool) (*board.Agent, error) {
 	if !ok {
 		return nil, fmt.Errorf("no agent %q", name)
 	}
-	if old.Status != string(status.Parked) {
-		return nil, fmt.Errorf("agent %q is %s, not parked", name, old.Status)
+	if !status.Asleep(old.Status) {
+		return nil, fmt.Errorf("agent %q is %s, not parked or lost", name, old.Status)
 	}
 	p, ok := f.Profiles[old.Profile]
 	if !ok {
@@ -239,7 +242,7 @@ func (f *Fleet) Wake(name string, force bool) (*board.Agent, error) {
 	// A parked entry with a live pane is a park that did not take; waking
 	// it would put a second process on the same session.
 	if pane := f.paneOf(name); pane != "" {
-		return nil, fmt.Errorf("agent %q still has pane %s; it is not parked", name, pane)
+		return nil, fmt.Errorf("agent %q still has pane %s; it is not %s", name, pane, old.Status)
 	}
 	if low, free, m := f.LowMemory(); low && !force {
 		return nil, fmt.Errorf("not waking %s: %s; park something else, or force it (fleet wake %s --force, fleet_park force=true)", name, LowMemoryNote(free, m), name)
@@ -254,9 +257,11 @@ func (f *Fleet) Wake(name string, force bool) (*board.Agent, error) {
 		if !ok {
 			return fmt.Errorf("no agent %q", name)
 		}
-		if cur.Status != string(status.Parked) {
-			return fmt.Errorf("agent %q is %s, not parked", name, cur.Status)
+		if !status.Asleep(cur.Status) {
+			return fmt.Errorf("agent %q is %s, not parked or lost", name, cur.Status)
 		}
+		// A failed wake puts back what the claim found, not the earlier read.
+		old.Status, old.LastLine = cur.Status, cur.LastLine
 		now := time.Now()
 		f.Store.AppendEvent(board.Event{Time: now, Agent: name, From: cur.Status, To: string(status.Starting)})
 		cur.Status, cur.StatusSince = string(status.Starting), now
@@ -327,11 +332,11 @@ func (f *Fleet) Wake(name string, force bool) (*board.Agent, error) {
 	return a, nil
 }
 
-// unclaimWake puts a failed wake back on the board as parked.
+// unclaimWake puts a failed wake back on the board as it was.
 func (f *Fleet) unclaimWake(name string, old *board.Agent) {
 	if err := f.Store.Update(func(b *board.Board) error {
 		if cur, ok := b.Agents[name]; ok && cur.Status == string(status.Starting) {
-			cur.Status, cur.StatusSince, cur.LastLine = string(status.Parked), time.Now(), old.LastLine
+			cur.Status, cur.StatusSince, cur.LastLine = old.Status, time.Now(), old.LastLine
 		}
 		return nil
 	}); err != nil {

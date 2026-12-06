@@ -70,6 +70,7 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 	var stuck []stuckNote
 	var silent []stuckNote
 	var resume []string
+	var lost []*board.Agent
 	var ckpts []turnCheckpoint
 	resumeAt := map[string]time.Time{}
 	// Only the overview claims and reports stuck episodes, so a one-shot
@@ -106,6 +107,9 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 				next = a.Status
 			} else {
 				next = f.classify(a, byAgent[a.Name], dead[a.Name], ids[a.Name], capKeys[a.Name], now)
+			}
+			if byAgent[a.Name] && !dead[a.Name] && f.boot != "" {
+				a.Boot = f.boot
 			}
 			if byAgent[a.Name] && (next == string(status.Error) || next == string(status.Stuck)) {
 				switch {
@@ -161,6 +165,10 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 				f.Store.AppendEvent(board.Intervention(now, a, board.KindNoReportWake, ""))
 				silent = append(silent, stuckNote{name: a.Name, profile: a.Profile, pane: ids[a.Name], line: a.LastLine})
 			}
+			if tell && a.Status == string(status.Lost) && !a.LostTold {
+				a.LostTold = true
+				lost = append(lost, a)
+			}
 			if tell && a.Stuck.Stuck() && !a.Stuck.Notified {
 				a.Stuck.Notified = true
 				f.Store.AppendEvent(board.Intervention(now, a, board.KindStuckWake, stuckCause(a.Stuck)))
@@ -192,6 +200,9 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 	}
 	for _, n := range silent {
 		go f.reportNoReport(n)
+	}
+	if len(lost) > 0 {
+		f.tellLost(lost)
 	}
 	if len(resume) > 0 {
 		go f.resumeLimited(resume, resumeAt)
@@ -305,9 +316,14 @@ func (f *Fleet) classify(a *board.Agent, alive, dead bool, pane, ck string, now 
 		if pending(a.Status) {
 			return keepPending(a, now)
 		}
-		// A parked agent has no process on purpose (DESIGN §7): it is not gone.
-		if a.Status == string(status.Parked) {
+		// A parked agent has no process on purpose (DESIGN §7), and a lost
+		// one stays lost until it is woken: neither is gone.
+		if status.Asleep(a.Status) {
 			return a.Status
+		}
+		if lostOnReboot(a, f.boot) {
+			a.LastLine = "lost in a reboot; fleet wake " + a.Name + " resumes it"
+			return string(status.Lost)
 		}
 		return string(status.Gone)
 	}
@@ -361,7 +377,7 @@ func (f *Fleet) classify(a *board.Agent, alive, dead bool, pane, ck string, now 
 		st = status.Status(a.Status)
 		// A live pane under a gone or parked entry is a park that did
 		// not take: read it fresh rather than keep the stale label.
-		if st == "" || st == status.Gone || st == status.Parked {
+		if st == "" || st == status.Gone || status.Asleep(string(st)) {
 			st = status.Unknown
 		}
 	}

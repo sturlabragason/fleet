@@ -50,8 +50,8 @@ func runWorktrees(b *board.Board, bad error, args []string, out io.Writer) error
 			continue
 		}
 		held[a.Worktree.Path] = "live"
-		if a.Status == string(status.Parked) {
-			held[a.Worktree.Path] = "parked"
+		if status.Asleep(a.Status) {
+			held[a.Worktree.Path] = a.Status
 		}
 	}
 	results := fleet.ResultFiles(b)

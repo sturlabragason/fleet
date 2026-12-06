@@ -228,7 +228,7 @@ func SquadNote(leader string, members []*board.Agent) string {
 func LiveSquad(members []*board.Agent) []*board.Agent {
 	var out []*board.Agent
 	for _, a := range members {
-		if a.Status != string(status.Parked) {
+		if !status.Asleep(a.Status) {
 			out = append(out, a)
 		}
 	}

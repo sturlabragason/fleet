@@ -378,7 +378,7 @@ func ActiveFromBoard(agents []*board.Agent) []ActiveAgent {
 			Profile: a.Profile,
 			Working: a.Status == "working" || a.Status == "starting",
 			Model:   a.Model,
-			Live:    a.Status != "parked" && a.Status != "gone" && a.Status != "error" && (a.Report == nil || a.Report.State != "done"),
+			Live:    a.Status != "parked" && a.Status != "lost" && a.Status != "gone" && a.Status != "error" && (a.Report == nil || a.Report.State != "done"),
 		})
 	}
 	return out

@@ -37,7 +37,7 @@ func (f *Fleet) Takeover(name string, toACP bool) (*board.Agent, error) {
 	case !toACP && len(p.Resume) == 0:
 		return nil, fmt.Errorf("profile %s can't resume a session in its own screen", a.Profile)
 	}
-	parked := a.Status == string(status.Parked)
+	parked := status.Asleep(a.Status)
 	if !parked {
 		if err := f.Park(name, "taken over"); err != nil {
 			return nil, fmt.Errorf("can't take over %s: %w", name, err)
@@ -49,8 +49,8 @@ func (f *Fleet) Takeover(name string, toACP bool) (*board.Agent, error) {
 			if !ok {
 				return fmt.Errorf("no agent %q", name)
 			}
-			if cur.Status != string(status.Parked) {
-				return fmt.Errorf("agent %q is %s, not parked", name, cur.Status)
+			if !status.Asleep(cur.Status) {
+				return fmt.Errorf("agent %q is %s, not parked or lost", name, cur.Status)
 			}
 			cur.Driver, cur.ACPServer, cur.Where = d, "", ""
 			return nil

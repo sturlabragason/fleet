@@ -56,7 +56,7 @@ func actAgent(_ context.Context, f *fleet.Fleet, name string) (string, error) {
 		return "", fmt.Errorf("agent %s is gone (closed or not on this board)", name)
 	}
 	woke := ""
-	if ag.Status == string(status.Parked) {
+	if status.Asleep(ag.Status) {
 		if _, err := f.Wake(name, false); err != nil {
 			return "", err // the wake's own message (the memory guard's reason) is the hint
 		}

@@ -215,7 +215,7 @@ func (f *Fleet) classifyACP(a *board.Agent, dead bool, pane string, now time.Tim
 		if s.WaitingFor != "" {
 			a.LastLine = status.Cut(s.WaitingFor, 200)
 		}
-	case st == "" || st == status.Gone || st == status.Parked:
+	case st == "" || st == status.Gone || status.Asleep(string(st)):
 		st = status.Unknown
 	}
 	errLine := ""

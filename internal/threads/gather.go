@@ -157,7 +157,7 @@ func readBoard(home string) ([]agentRec, error) {
 	var out []agentRec
 	for _, a := range b.Agents {
 		r := fromAgent(a)
-		r.Live, r.Parked, r.At = true, a.Status == string(status.Parked), latest(a.LastChange, a.StatusSince, a.Created)
+		r.Live, r.Parked, r.At = true, status.Asleep(a.Status), latest(a.LastChange, a.StatusSince, a.Created)
 		out = append(out, r)
 	}
 	for _, c := range b.ClosedRecords() {

@@ -39,7 +39,15 @@ const (
 	// Limited is a live agent whose tool hit its account's usage limit
 	// (ADR-218): held until the reset, then resumed. Not an error.
 	Limited Status = "limited"
+	// Lost is an agent whose process ended with the machine (ADR-297): its
+	// pane was alive under an earlier boot and is not there now. Like
+	// Parked it keeps its session id and card, and `fleet wake` resumes it.
+	Lost Status = "lost"
 )
+
+// Asleep reports whether s is a status with no process on purpose or by a
+// reboot, whose board entry `fleet wake` resumes: parked or lost.
+func Asleep(s string) bool { return s == string(Parked) || s == string(Lost) }
 
 // DefaultPatterns, per tool. Detect reads the last Window non-empty lines:
 //

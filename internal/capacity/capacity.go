@@ -137,7 +137,7 @@ func (g *Gate) Count(as map[string]*board.Agent) {
 	for _, a := range as {
 		acct := g.Account(a.Profile)
 		switch status.Status(a.Status) {
-		case status.Queued, status.Parked, status.Gone:
+		case status.Queued, status.Parked, status.Lost, status.Gone:
 		default:
 			g.open[acct]++
 		}

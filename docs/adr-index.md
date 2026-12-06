@@ -288,3 +288,4 @@ One line per ADR in file order: number, status, title, gist of the decision. Fin
 - ADR-294 [accepted] the paid add-ons are part of every build; only the relay server stays private: Those files are now ordinary files in this repo…
 - ADR-295 [accepted] the panels todos take keys: Enter opens a todo's work, d, s, o and a act on it: Every todo row is selectable
 - ADR-296 [accepted] the window title, agent borders and team tiles name the profile; the per-admiral badge says "admiral reports"
+- ADR-297 [accepted] an agent whose process ended with the machine is `lost`, and wake resumes it with its card

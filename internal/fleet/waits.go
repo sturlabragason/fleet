@@ -124,7 +124,7 @@ func (f *Fleet) waitToAgent(it waits.Item, name string) (string, error) {
 			out = "→ resumed " + name
 		}
 		f.Tweak(name, todo.Queued, text)
-	case a.Status == string(status.Parked):
+	case status.Asleep(a.Status):
 		w, err := f.Wake(name, false)
 		if err != nil {
 			return "", err

@@ -19,6 +19,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/mail"
 	"github.com/sturlabragason/fleet/internal/prefs"
+	"github.com/sturlabragason/fleet/internal/proc"
 	"github.com/sturlabragason/fleet/internal/selfexe"
 	"github.com/sturlabragason/fleet/internal/status"
 	"github.com/sturlabragason/fleet/internal/summary"
@@ -145,6 +146,7 @@ type Fleet struct {
 	wakeMu      sync.Mutex
 	wakeWarn    map[string]time.Time // box -> last stalled-wake warning
 	lastCap     map[string]time.Time
+	boot        string            // this boot's kernel id; "" turns lost detection off (ADR-297)
 	disagree    map[string]string // agent -> last status_disagree recorded
 	caps        capCache
 	lastRecycle time.Time         // last recycle check (ADR-71)
@@ -193,7 +195,7 @@ func New(t *tmux.Client, home, exe string) (*Fleet, error) {
 		// tool results name the broken line.
 		logx.For("fleet").Error("tools.toml", "err", err)
 	}
-	return &Fleet{T: t, Store: board.NewStore(home), Home: home, Exe: exe, Profiles: ps, Patterns: status.Load(home), Prefs: pr, Teams: team.NewStore(home)}, nil
+	return &Fleet{T: t, Store: board.NewStore(home), Home: home, Exe: exe, Profiles: ps, Patterns: status.Load(home), Prefs: pr, Teams: team.NewStore(home), boot: proc.BootID()}, nil
 }
 
 // Async makes slow work (today: a done-check, ADR-43) run on its own

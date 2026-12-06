@@ -6,6 +6,10 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
+## 2026-12-06
+
+- After an unplanned reboot your agents show `lost` instead of `gone`, the admiral is told once which ones, and `fleet wake` (fleet_park action=wake) resumes each on its session with its card, team, owner and interactive flag, no close-and-adopt needed (ADR-297).
+
 ## 2026-12-05
 
 - You can see which profile an agent runs on at a glance: the terminal title names the focused agent or admiral and its profile, agent borders show the profile, team tiles keep it ahead of the team name, and the per-admiral badge reads "admiral reports:" (#66, ADR-296).

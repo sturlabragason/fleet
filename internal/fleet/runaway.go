@@ -267,7 +267,7 @@ func (f *Fleet) guardAgents(as []*board.Agent, ps []proc.Info, roots map[string]
 	seen := map[string]cpuSample{}
 	for _, a := range as {
 		root, ok := roots[a.Name]
-		if !ok || a.Status == string(status.Parked) {
+		if !ok || status.Asleep(a.Status) {
 			continue
 		}
 		own := proc.Own(ps, root)

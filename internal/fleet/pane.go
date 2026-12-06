@@ -34,8 +34,8 @@ func (f *Fleet) Pane(name string) (string, error) {
 		if pending(a.Status) {
 			return "", fmt.Errorf("agent %q is %s, not started yet", name, a.Status)
 		}
-		if a.Status == string(status.Parked) {
-			return "", fmt.Errorf("agent %q is parked; fleet wake %s resumes it", name, name)
+		if status.Asleep(a.Status) {
+			return "", fmt.Errorf("agent %q is %s; fleet wake %s resumes it", name, a.Status, name)
 		}
 	}
 	return "", fmt.Errorf("agent %q not running", name)

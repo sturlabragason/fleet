@@ -25,6 +25,7 @@ var states = map[string]State{
 	"gone":     {"gone", "·", 6},
 	"queued":   {"gone", "‖", 7},
 	"parked":   {"gone", "z", 8},
+	"lost":     {"gone", "↺", 7},
 }
 
 var unknownState = State{"idle", "?", 6}

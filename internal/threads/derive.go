@@ -540,7 +540,7 @@ func done(t *Thread, scanned map[string]bool) bool {
 func working(t *Thread) bool {
 	for _, e := range t.Evidence {
 		if e.Kind == "agent" && e.Ref == t.Live && e.Text != "" && e.Text != "closed" && e.Text != "started" {
-			return e.Text != "idle" && e.Text != "parked" && e.Text != "gone"
+			return e.Text != "idle" && e.Text != "parked" && e.Text != "lost" && e.Text != "gone"
 		}
 	}
 	return false

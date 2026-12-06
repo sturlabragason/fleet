@@ -178,7 +178,7 @@ var usage = `usage:
   fleet park <name>                         stop an idle agent's process to free RAM, keep it on the board
                                             as "parked" with its session id (refused while it works,
                                             waits, or sits on a prompt)
-  fleet wake <name> [--force]               resume a parked agent: the same session, dir and name
+  fleet wake <name> [--force]               resume a parked or lost agent: the same session, dir and card
                                             (--force: wake even while memory is still low)
   fleet takeover <name> [--acp]             move an idle acp agent's session into the tool's own screen
                                             (park, wake on tmux, same wall slot; Ctrl-T in its pane does

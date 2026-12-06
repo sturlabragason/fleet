@@ -172,6 +172,11 @@ type Agent struct {
 	// agent notes, the route (ADR-170). nil before v1.x or for an adopted
 	// session.
 	Config *RunConfig `json:"config,omitempty"`
+	// Boot is the kernel boot id under which fleet last saw the agent's
+	// pane alive; a paneless agent from an earlier boot is lost, not gone
+	// (ADR-297). LostTold: its owner was told it was lost.
+	Boot     string `json:"boot,omitempty"`
+	LostTold bool   `json:"lost_told,omitempty"`
 
 	// extra holds board keys this build does not know, so they survive a
 	// round trip (ADR-58).

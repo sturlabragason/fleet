@@ -11,7 +11,7 @@ func (f *Fleet) PaneOrWake(name string) (pane string, woke bool, err error) {
 	if err == nil {
 		return pane, false, nil
 	}
-	if a, ok := f.Store.Load().Agents[name]; !ok || a.Status != string(status.Parked) {
+	if a, ok := f.Store.Load().Agents[name]; !ok || !status.Asleep(a.Status) {
 		return "", false, err
 	}
 	a, err := f.Wake(name, false)

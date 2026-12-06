@@ -41,8 +41,8 @@ func runBranches(b *board.Board, bad error, args []string, out io.Writer) error 
 	held := map[string]string{}
 	for _, a := range b.Agents {
 		st := "live"
-		if a.Status == string(status.Parked) {
-			st = "parked"
+		if status.Asleep(a.Status) {
+			st = a.Status
 		}
 		// An agent's branch is on its board entry; one that made its own
 		// worktree by hand is on fleet/<name> by the playbook's rule.

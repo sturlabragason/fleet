@@ -131,7 +131,7 @@ func statusGlyph(st string) string {
 		return "✖"
 	case "stuck":
 		return "⧗"
-	case "gone":
+	case "gone", "lost":
 		return "·"
 	}
 	return "○"

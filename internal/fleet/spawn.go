@@ -63,8 +63,8 @@ func (f *Fleet) SpawnWith(o SpawnOpts, name, profile, dir, prompt string) (*boar
 		return nil, fmt.Errorf("unknown profile %q (have %v)", profile, tools.Names(f.Profiles))
 	}
 	if old, exists := f.Store.Load().Agents[name]; exists {
-		if old.Status == string(status.Parked) {
-			return nil, fmt.Errorf("agent %q is parked; resume it with fleet wake %s, or close it first", name, name)
+		if status.Asleep(old.Status) {
+			return nil, fmt.Errorf("agent %q is %s; resume it with fleet wake %s, or close it first", name, old.Status, name)
 		}
 		if pending(old.Status) || f.paneOf(name) != "" {
 			return nil, fmt.Errorf("agent %q already exists", name)
