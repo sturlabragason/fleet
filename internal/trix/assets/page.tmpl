@@ -23,8 +23,8 @@ body{max-width:64rem}
 </style>
 </head>
 <body>
-<p class="meta">bag-o-trix · built {{.Built}} · private</p>
 <h1>What we have already solved</h1>
+<p class="meta">bag-o-trix · built {{.Built}} · private</p>
 <div class="answer-first"><p>{{.Total}} reusable tricks: {{range $i, $k := .Kinds}}{{if $i}}, {{end}}{{$k.N}} from {{$k.Label}}{{end}}. Search, or pick a tag. Agents get the best three for a task with <code>fleet trix &lt;task words&gt;</code>.</p></div>
 <input id="q" type="search" placeholder="Search: e.g. tool descriptions too long, CI on branches, worktree per agent" autofocus>
 <div class="chips">{{range .Tags}}<button class="chip" data-tag="{{.}}">{{.}}</button>{{end}}</div>

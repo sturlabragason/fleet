@@ -93,7 +93,6 @@ aside h2{font-size:1.1rem;border:0;padding:0;margin:0 0 .5rem}
 {{if .Fold}}<details class="fold"><summary>{{end}}
 <h2><span>{{.Name}} <span class="num">{{.Count}}</span></span>{{if not .Fold}}<span class="k">{{.N}}</span>{{end}}</h2>
 {{if .Fold}}</summary>{{end}}
-{{if not .Count}}<p class="muted">{{.Empty}}</p>{{end}}
 {{range .Groups}}
 {{if .Area}}<h3>{{.Area}} <span class="num muted">{{len .Entries}}</span> <button type="button" class="a markall" data-area="{{.Area}}">Mark all to let go</button></h3>{{end}}
 {{range .Entries}}
@@ -110,6 +109,7 @@ aside h2{font-size:1.1rem;border:0;padding:0;margin:0 0 .5rem}
 </article>
 {{end}}
 {{end}}
+{{if not .Count}}<p class="muted">{{.Empty}}</p>{{end}}
 {{if .Fold}}</details>{{end}}
 </section>
 {{end}}

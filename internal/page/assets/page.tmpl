@@ -9,8 +9,8 @@
 <body>
 {{if or .B.Decisions .B.Defaults}}<div id="live" class="live" role="status" aria-live="polite" hidden><span id="live-text"></span> <button type="button" id="reload" hidden>Reload</button></div>{{end}}
 <header>
-<p class="meta"><span class="kind">{{.B.Kind}}</span>{{with .B.Confidence}} · <span class="conf conf-{{.Level}}" title="{{.Basis}}">{{.Level}} confidence</span>{{end}} · about {{.Minutes}} min{{with .B.Decisions}} · {{len .}} decision{{if gt (len .) 1}}s{{end}}{{end}}{{with .B.Date}} · {{.}}{{end}}</p>
 <h1>{{.B.Title}}</h1>
+<p class="meta">{{.B.Kind}}{{with .B.Confidence}} · <span class="conf conf-{{.Level}}" title="{{.Basis}}">{{.Level}} confidence</span>{{end}} · about {{.Minutes}} min{{with .B.Decisions}} · {{len .}} decision{{if gt (len .) 1}}s{{end}}{{end}}{{with .B.Date}} · {{.}}{{end}}</p>
 <div class="answer-first">{{rich .B.Summary.Answer}}</div>
 {{with .B.Summary.Points}}<ul class="points">{{range .}}<li>{{inline .}}</li>{{end}}</ul>{{end}}
 {{with .B.Summary.Ask}}<p class="ask"><b>What I need from you:</b> {{inline .}}{{if $.B.Decisions}} <a href="#decide">Go to the decisions</a>{{end}}</p>{{end}}

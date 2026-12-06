@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-06
 
+- `fleet page publish` and `fleet trix --publish` pass artifact publish's no-kicker check again: the page kind, date and build line now sit under the title instead of above it.
 - One-screen decision briefs that an agent publishes itself now show in `fleet deck`, and their answers go back to that agent: it runs `fleet page register <brief.json>` after `artifact publish` (ADR-245).
 - An agent's question the admiral handled itself (a route, a pin) no longer counts as waiting on you: the admiral closes it with `fleet_note done=<agent>`, and the tile, the waits list and "N waiting on you" update (ADR-90).
 - A finished interactive agent no longer keeps its old progress bar: a later progress report without a `progress:` line ends the bar (ADR-243).
