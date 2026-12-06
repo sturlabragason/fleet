@@ -296,3 +296,4 @@ One line per ADR in file order: number, status, title, gist of the decision. Fin
 - ADR-305 [accepted] the deck is a side pane, and a new card opens it: A `deck` side pane view (`fleet sidepane open deck`) shows the cards `fleet…
 - ADR-306 [accepted] build waits are measured from session logs, a hand-off breaks a dead holder's lock, and slow test waits go
 - ADR-307 [accepted] a burn profile's quota refusal holds its model group from the turn it happens; the stopped burn agent is closed and its task requeued, and the hold's end starts a burn tick
+- ADR-308 [proposed] an open item closes on evidence, not on the admiral's memory: asks carry a close condition fleet checks, the user's answers land on the item, and a handoff reconciles before it lists
