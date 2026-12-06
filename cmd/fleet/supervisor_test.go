@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"math/rand"
 	"os"
@@ -41,7 +42,7 @@ func testFleet(t *testing.T) *fleet.Fleet {
 
 func TestResetWithoutSupPane(t *testing.T) {
 	f := testFleet(t)
-	if _, err := resetSupervisorOf(f, supervisor.Main, false); err == nil || err.Error() != "no admiral pane; run fleet up" {
+	if _, err := resetSupervisorOf(f, supervisor.Main, false, ""); err == nil || err.Error() != "no admiral pane; run fleet up" {
 		t.Fatalf("err %v", err)
 	}
 }
@@ -59,7 +60,7 @@ func TestResetRespawnsSupervisor(t *testing.T) {
 	started := time.Now().Add(-time.Hour)
 	supervisor.Save(f.Home, supervisor.Session{SessionID: "old-id", Profile: "sup2", PaneID: sup, Started: started, Generation: 1})
 
-	gen, err := resetSupervisorOf(f, supervisor.Main, false)
+	gen, err := resetSupervisorOf(f, supervisor.Main, false, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,11 +88,27 @@ func TestResetRespawnsSupervisor(t *testing.T) {
 
 	// --handoff with a fresh handoff keeps it (no stub) and bumps the generation.
 	supervisor.WriteHandoffOf(f.Home, supervisor.Main, "open question: deploy web-nav?")
-	if gen, err := resetSupervisorOf(f, supervisor.Main, true); err != nil || gen != 3 {
+	if gen, err := resetSupervisorOf(f, supervisor.Main, true, ""); err != nil || gen != 3 {
 		t.Fatalf("second reset gen=%d err=%v", gen, err)
 	}
 	if h, _, _ := supervisor.ReadHandoffOf(f.Home, supervisor.Main); h != "open question: deploy web-nav?" {
 		t.Errorf("handoff overwritten: %q", h)
+	}
+
+	// A forced reset (ADR-302) stands down once its session was replaced, or
+	// when the admiral wrote its own handoff in it.
+	cur, _ := supervisor.Load(f.Home)
+	cur.SessionID, cur.Started = "cur-id", time.Now().Add(-time.Minute) // file mtimes are coarser than time.Now
+	supervisor.Save(f.Home, cur)
+	if _, err := resetSupervisorOf(f, supervisor.Main, true, "old-id"); !errors.Is(err, errResetDone) {
+		t.Errorf("forced reset of a replaced session: %v", err)
+	}
+	supervisor.WriteHandoffOf(f.Home, supervisor.Main, "own handoff")
+	if _, err := resetSupervisorOf(f, supervisor.Main, true, cur.SessionID); !errors.Is(err, errResetDone) {
+		t.Errorf("forced reset after the admiral's own handoff: %v", err)
+	}
+	if s, _ := supervisor.Load(f.Home); s.SessionID != cur.SessionID {
+		t.Errorf("session replaced: %s -> %s", cur.SessionID, s.SessionID)
 	}
 }
 

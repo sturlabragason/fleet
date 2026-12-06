@@ -41,6 +41,22 @@ func TestSafeDirRedirectsHomeAndRoot(t *testing.T) {
 	}
 }
 
+// An admiral's own dir is refused like $HOME: a worker session there is one
+// the admiral would follow as its own (ADR-101).
+func TestSafeDirRedirectsAdmiralDirs(t *testing.T) {
+	f := &Fleet{Home: t.TempDir()}
+	want := filepath.Join(f.Home, ScratchRoot, "a1")
+	for _, dir := range []string{filepath.Join(f.Home, "admiral"), filepath.Join(f.Home, "admirals", "ops")} {
+		if got, moved := f.safeDir("a1", dir); !moved || got != want {
+			t.Errorf("%s: got %q moved=%v want %q", dir, got, moved, want)
+		}
+	}
+	keep := filepath.Join(f.Home, "admirals-notes")
+	if got, moved := f.safeDir("a1", keep); moved || got != keep {
+		t.Errorf("%s: got %q moved=%v", keep, got, moved)
+	}
+}
+
 // A dir inside the home directory is a normal project dir; only $HOME itself
 // is out of bounds.
 func TestSafeDirKeepsDirsUnderHome(t *testing.T) {

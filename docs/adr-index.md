@@ -291,3 +291,4 @@ One line per ADR in file order: number, status, title, gist of the decision. Fin
 - ADR-297 [accepted] an agent whose process ended with the machine is `lost`, and wake resumes it with its card
 - ADR-300 [accepted] an agent that stops with open todo items gets them back, three times per task; the playbook names the early stops
 - ADR-301 [accepted] the admiral starts and stops the user's timewarrior timer itself, through a helper fleet resolves as a companion
+- ADR-302 [accepted] the admiral never follows a worker's session, no agent starts in an admiral's dir, and fleet forces the handoff at 75%

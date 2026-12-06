@@ -59,6 +59,23 @@ func DirOf(home, name string) string {
 	return filepath.Join(home, "admirals", name)
 }
 
+// IsAdmiralDir reports whether dir is an admiral's own dir or inside one:
+// <home>/admiral (or its pre-ADR-26 <home>/supervisor name) or
+// <home>/admirals/<name>.
+func IsAdmiralDir(home, dir string) bool {
+	if home == "" || dir == "" {
+		return false
+	}
+	c := filepath.Clean(dir)
+	for _, root := range []string{"admiral", "supervisor"} {
+		if rel, err := filepath.Rel(filepath.Join(home, root), c); err == nil && (rel == "." || filepath.IsLocal(rel)) {
+			return true
+		}
+	}
+	rel, err := filepath.Rel(filepath.Join(home, "admirals"), c)
+	return err == nil && rel != "." && filepath.IsLocal(rel)
+}
+
 func mkdirOf(home, name string) (string, error) {
 	if isMain(name) {
 		return legacy.MkdirAll(filepath.Join(home, "admiral"), filepath.Join(home, "supervisor"))

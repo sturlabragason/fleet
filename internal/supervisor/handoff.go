@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/sturlabragason/fleet/internal/sessions"
+	"github.com/sturlabragason/fleet/internal/tools"
 )
 
 const keepHandoffs = 20
@@ -17,6 +18,27 @@ const keepHandoffs = 20
 // HandoffCap is the most of a handoff a fresh admiral is shown: the
 // handoff budget (ADR-256), 4 KB unless $FLEET_HANDOFF_BUDGET sets it.
 func HandoffCap() int { return sessions.HandoffBudget() }
+
+// NameFlag is " --name X" for an admiral other than main, "" for main.
+func NameFlag(name string) string {
+	if isMain(name) {
+		return ""
+	}
+	return " --name " + name
+}
+
+// ResetShell is the tmux run-shell command that replaces admiral name's
+// session id with a fresh session after a handoff (qexe: the shell-quoted
+// fleet binary); it does nothing once id was replaced. The delay lets a tool
+// result reach the admiral first; tmux runs it, so it survives the admiral's
+// MCP server being killed with the admiral.
+func ResetShell(qexe, name, id string) string {
+	only := ""
+	if id != "" {
+		only = " --session " + tools.Quote(id)
+	}
+	return tools.Silent("sleep 2; " + qexe + " admiral reset" + NameFlag(name) + " --handoff" + only)
+}
 
 func handoffPath(home, name string) string { return filepath.Join(DirOf(home, name), "handoff.md") }
 

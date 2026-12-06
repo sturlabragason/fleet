@@ -12,6 +12,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/prefs"
 	"github.com/sturlabragason/fleet/internal/status"
+	"github.com/sturlabragason/fleet/internal/supervisor"
 	"github.com/sturlabragason/fleet/internal/tools"
 	"github.com/sturlabragason/fleet/internal/trust"
 )
@@ -29,11 +30,14 @@ func (f *Fleet) scratchDir(name string) string {
 // An agent started in $HOME reads every dotfile as project config, trips each
 // tool's own "this is a dangerous folder" guard, and shares one project
 // identity with every other agent; so fleet starts it in ~/.fleet/scratch/<name>
-// instead and says so. Any other dir is returned unchanged.
+// instead and says so. An admiral's own dir is refused the same way: the
+// admiral's MCP server runs there, so a spawn with no dir lands in it, and a
+// worker session there is one the admiral would follow as its own (ADR-101).
+// Any other dir is returned unchanged.
 //
 // redirected is true when the dir was moved, for the spawn reply.
 func (f *Fleet) safeDir(name, dir string) (safe string, redirected bool) {
-	if !isHomeOrRoot(dir) {
+	if !isHomeOrRoot(dir) && !supervisor.IsAdmiralDir(f.Home, dir) {
 		return dir, false
 	}
 	s := f.scratchDir(name)
@@ -42,13 +46,13 @@ func (f *Fleet) safeDir(name, dir string) (safe string, redirected bool) {
 			"agent", name, "dir", dir, "scratch", s, "err", err)
 		return dir, false
 	}
-	logx.For("fleet").Info("not starting an agent in the home directory", "agent", name, "asked", dir, "dir", s)
+	logx.For("fleet").Info("not starting an agent in the home directory or an admiral's dir", "agent", name, "asked", dir, "dir", s)
 	return s, true
 }
 
 // RedirectNote explains a dir that is not the one the caller asked for.
 func RedirectNote() string {
-	return "fleet does not start an agent in the home directory, so this is a scratch dir of its own"
+	return "fleet does not start an agent in the home directory or an admiral's dir, so this is a scratch dir of its own"
 }
 
 // InScratch reports whether dir is a per-agent scratch dir, i.e. the spawn

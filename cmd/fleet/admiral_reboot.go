@@ -21,9 +21,7 @@ func rebootLaunch(f *fleet.Fleet, adm, prof string) (sl supLaunch, old superviso
 	}
 	// After /clear the tool wrote a new session: resume that one (ADR-101).
 	if !f.SyncACPAdmiralSession(adm) {
-		if _, _, err := supervisor.FollowOf(f.Home, adm, f.Profiles); err != nil {
-			logx.For("admiral").Warn("follow session", "admiral", adm, "err", err)
-		}
+		f.FollowAdmiralSession(adm)
 	}
 	if s, ok := supervisor.LoadOf(f.Home, adm); ok && s.SessionID != "" {
 		old.SessionID = s.SessionID

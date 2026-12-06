@@ -1,6 +1,7 @@
 package supervisor
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -371,7 +372,7 @@ func TestFollowAfterClear(t *testing.T) {
 	s := Session{SessionID: "11111111-old", Profile: "claude", Dir: dir, Started: start}
 	write("00000000-before", start.Add(-time.Minute)) // an earlier generation: never followed
 	write(s.SessionID, start.Add(time.Minute))
-	if _, moved := Follow(p, s); moved {
+	if _, moved := Follow(p, s, nil); moved {
 		t.Fatal("moved with no newer session")
 	}
 	write("22222222-new", start.Add(2*time.Minute))
@@ -381,15 +382,58 @@ func TestFollowAfterClear(t *testing.T) {
 		w := filepath.Join(other, fmt.Sprintf("%08d-w.jsonl", i))
 		os.WriteFile(w, []byte(`{"type":"user","cwd":"/elsewhere","message":{"content":"x"}}`+"\n"), 0o644)
 	}
-	ns, moved := Follow(p, s)
+	ns, moved := Follow(p, s, nil)
 	if !moved || ns.SessionID != "22222222-new" || ns.Previous != s.SessionID {
 		t.Fatalf("follow %+v %v", ns, moved)
 	}
-	if _, moved := Follow(p, ns); moved {
+	if _, moved := Follow(p, ns, nil); moved {
 		t.Fatal("followed back to the previous session")
 	}
 	s.Dir = "/other"
-	if _, moved := Follow(p, s); moved {
+	if _, moved := Follow(p, s, nil); moved {
 		t.Fatal("followed a session in another dir")
+	}
+}
+
+// A worker spawned in the admiral's dir writes a newer session there: it is
+// not a /clear, so the admiral must not follow it, whether fleet knows it by
+// its playbook prompt or by its id on the board.
+func TestFollowSkipsWorkerInAdmiralDir(t *testing.T) {
+	store, dir := t.TempDir(), "/home/u/.fleet/admiral"
+	proj := filepath.Join(store, "-home-u--fleet-admiral")
+	os.MkdirAll(proj, 0o755)
+	write := func(id, prompt string, at time.Time) {
+		p := filepath.Join(proj, id+".jsonl")
+		b, _ := json.Marshal(map[string]any{"type": "user", "cwd": dir, "message": map[string]any{"content": prompt}})
+		os.WriteFile(p, append(b, '\n'), 0o644)
+		os.Chtimes(p, at, at)
+	}
+	p := tools.Profile{Name: "claude", SessionPath: store + "/*/{id}.jsonl"}
+	start := time.Now().Add(-time.Hour)
+	s := Session{SessionID: "11111111-adm", Profile: "claude", Dir: dir, Started: start}
+	write(s.SessionID, BootPrompt, start.Add(time.Minute))
+	write("22222222-worker", "# Fleet worker playbook (light)\n\nYou are one worker agent.\n\n## Your task\n\nmake a page", start.Add(2*time.Minute))
+	write("33333333-agent", "make a page", start.Add(3*time.Minute))
+	if ns, moved := Follow(p, s, map[string]bool{"33333333-agent": true}); moved {
+		t.Fatalf("followed a fleet worker's session: %s", ns.SessionID)
+	}
+	write("44444444-clear", "next thing", start.Add(4*time.Minute))
+	if ns, moved := Follow(p, s, map[string]bool{"33333333-agent": true}); !moved || ns.SessionID != "44444444-clear" {
+		t.Fatalf("a real /clear after the worker must still be followed: %+v %v", ns, moved)
+	}
+}
+
+// Fleet forces the handoff at FLEET_ADMIRAL_FORCE_PCT (75 when unset), past
+// the 70% warning; 0 turns it off.
+func TestForceDue(t *testing.T) {
+	for _, c := range []struct {
+		env  string
+		used int
+		want bool
+	}{{"", 74_000, false}, {"", 75_000, true}, {"90", 85_000, false}, {"90", 90_000, true}, {"0", 99_000, false}} {
+		t.Setenv("FLEET_ADMIRAL_FORCE_PCT", c.env)
+		if got := ForceDue(c.used, 100_000); got != c.want {
+			t.Errorf("FORCE_PCT=%q ForceDue(%d) = %v", c.env, c.used, got)
+		}
 	}
 }

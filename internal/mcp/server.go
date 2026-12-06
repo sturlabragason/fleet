@@ -167,12 +167,12 @@ func NewAdmiral(f *fleet.Fleet, w *wall.Wall, admiral string) *Server {
 	}
 	s.Reset = func() error {
 		// tmux runs the reset, so it survives this MCP server being killed with the admiral.
-		_, err := f.T.Run("run-shell", "-b", resetShell(tools.Quote(f.Exe), admiral))
+		_, err := f.T.Run("run-shell", "-b", supervisor.ResetShell(tools.Quote(f.Exe), admiral, ""))
 		return err
 	}
 	s.SwapProfile = func(name string) error {
 		// Like Reset: tmux runs the swap, which replaces this server's pane.
-		_, err := f.T.Run("run-shell", "-b", tools.Silent("sleep 2; "+tools.Quote(f.Exe)+" admiral profile"+nameFlag(admiral)+" "+tools.Quote(name)))
+		_, err := f.T.Run("run-shell", "-b", tools.Silent("sleep 2; "+tools.Quote(f.Exe)+" admiral profile"+supervisor.NameFlag(admiral)+" "+tools.Quote(name)))
 		return err
 	}
 	return s

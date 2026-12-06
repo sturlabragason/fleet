@@ -104,6 +104,7 @@ func cmdSupervisor(f *fleet.Fleet, args []string) error {
 	if len(args) > 0 && args[0] == "reset" {
 		fs := flag.NewFlagSet("admiral reset", flag.ContinueOnError)
 		handoff := fs.Bool("handoff", false, "called after fleet_handoff wrote a handoff (no stub)")
+		only := fs.String("session", "", "reset only while this is the admiral's session (a queued reset whose session was already replaced does nothing)")
 		adm, rest, err := nameFlag(f, args[1:])
 		if err != nil {
 			return err
@@ -111,7 +112,11 @@ func cmdSupervisor(f *fleet.Fleet, args []string) error {
 		if err := fs.Parse(rest); err != nil {
 			return err
 		}
-		gen, err := resetSupervisorOf(f, adm, *handoff)
+		gen, err := resetSupervisorOf(f, adm, *handoff, *only)
+		if errors.Is(err, errResetDone) {
+			fmt.Println(err)
+			return nil
+		}
 		if err != nil {
 			display(f, err.Error())
 			return err
@@ -183,9 +188,15 @@ func supLine(s supervisor.Session, used, max int, ok bool, now time.Time) string
 
 func kTok(n int) string { return fmt.Sprintf("%dk", (n+500)/1000) }
 
+// errResetDone: the session a reset was queued for was already replaced.
+var errResetDone = errors.New("admiral already reset")
+
 // resetSupervisorOf replaces admiral adm with a fresh session (DESIGN.md §6.5
-// Reset steps 1–4) and returns the new generation.
-func resetSupervisorOf(f *fleet.Fleet, adm string, handoff bool) (int, error) {
+// Reset steps 1–4) and returns the new generation. only is set by fleet's
+// forced handoff (ADR-302): the reset does nothing (errResetDone) once only is
+// no longer the admiral's session, or when the admiral wrote its own handoff
+// in it, whose reset is then queued too.
+func resetSupervisorOf(f *fleet.Fleet, adm string, handoff bool, only string) (int, error) {
 	if err := refuseExternal(f, adm, "reset"); err != nil {
 		return 0, err
 	}
@@ -203,8 +214,11 @@ func resetSupervisorOf(f *fleet.Fleet, adm string, handoff bool) (int, error) {
 	}
 	f.SyncACPAdmiralSession(adm)
 	old := supervisor.CurrentOf(f.Home, f.T, mainTarget(), adm)
-	d = withUnanswered(f, adm, old.SessionID, d)
 	_, hTime, hOK := supervisor.ReadHandoffOf(f.Home, adm)
+	if only != "" && (old.SessionID != only || hOK && !old.Started.IsZero() && hTime.After(old.Started)) {
+		return old.Generation, errResetDone
+	}
+	d = withUnanswered(f, adm, old.SessionID, d)
 	stale := !hOK || (!old.Started.IsZero() && hTime.Before(old.Started)) || (old.Started.IsZero() && !handoff)
 	if stale {
 		prev := old.SessionID
@@ -213,6 +227,11 @@ func resetSupervisorOf(f *fleet.Fleet, adm string, handoff bool) (int, error) {
 		}
 		stub := fmt.Sprintf("Manual reset at %s; previous admiral wrote no handoff. Previous session: %s.",
 			time.Now().Format("2006-01-02 15:04"), prev)
+		// A forced or manual reset still carries the old transcript's
+		// request and newest turns when fleet can read them (ADR-256).
+		if h := transcriptHandoff(f, old.SessionID, stub); h != "" {
+			stub = h
+		}
 		if err := supervisor.WriteHandoffOf(f.Home, adm, stub); err != nil {
 			return 0, err
 		}

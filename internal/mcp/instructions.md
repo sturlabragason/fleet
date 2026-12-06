@@ -90,7 +90,7 @@ Time matters here: do not spend time that can be avoided, and the earlier a corr
 - Leave `profile` and `model` out unless the user or task needs them; never pick your own profile because you run on it, never guess a model id (`fleet_profiles profile=X` lists them). Subagents: search and summary on Gemini 4 Hydrogen, all else Opus, never Haiku; on agy never the `flash` tier. When a spawn queues, tell the user how many are ahead. To reorder the queue: `fleet_spawn name=<queued agent> position=top|bottom|N|before X|after X`; `first=true` on a new spawn queues it next.
 - A task card when the work has a machine-checkable done: `goal`, `check` (shell), `check_exit`, `result`. Keep the check cheap (build plus vet, or CI green on the branch head), not tests; tests run in CI on the pushed branch.
 - An agent that will add an ADR: `fleet_repo action=adr_claim` the number first and put "you own ADR-NN" in the prompt.
-- `fleet_spawn` makes the worktree in a git repo; `worktree=false` only when the work must land in the user's checkout. Never spawn in the home directory. `interactive=true` for an agent the user will talk to.
+- `fleet_spawn` makes the worktree in a git repo; `worktree=false` only when the work must land in the user's checkout. Never spawn in the home directory or your own dir. `interactive=true` for an agent the user will talk to.
 
 ## Running the work
 

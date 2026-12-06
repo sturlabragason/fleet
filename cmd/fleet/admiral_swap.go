@@ -62,11 +62,7 @@ func swapAdmiralOf(f *fleet.Fleet, adm, name string) (string, error) {
 	// After /clear the tool writes a new session: resume that one (ADR-101).
 	// An ACP admiral's host transcript names it instead (ADR-227).
 	if !f.SyncACPAdmiralSession(adm) {
-		if from, to, err := supervisor.FollowOf(f.Home, adm, f.Profiles); err != nil {
-			log.Warn("follow session", "admiral", adm, "err", err)
-		} else if to != "" {
-			log.Info("session moved", "admiral", adm, "from", from, "to", to)
-		}
+		f.FollowAdmiralSession(adm)
 	}
 	old := supervisor.CurrentOf(f.Home, f.T, mainTarget(), adm)
 	oldName := runningAdmiralOf(f, adm, old)

@@ -35,6 +35,9 @@ type Session struct {
 	InUse     bool      `json:"in_use"`
 	PID       int       `json:"pid,omitempty"`
 	OnBoard   bool      `json:"on_board"`
+	// Worker is true when the first prompt is a fleet worker or leader
+	// playbook: a fleet agent's session, never an admiral's.
+	Worker bool `json:"-"`
 }
 
 // Opts filter List. The zero value lists everything with a user prompt.
@@ -234,6 +237,7 @@ func parse(c cand) Session {
 		prompt = parseClaude(&s)
 	}
 	s.HasPrompt = prompt != ""
+	s.Worker = WorkerPrompt(prompt)
 	if s.Title == "" {
 		s.Title = prompt
 	}
@@ -454,12 +458,24 @@ func Age(d time.Duration) string {
 // Short is the first 8 characters of an ID.
 func Short(id string) string { return id[:min(8, len(id))] }
 
+// workerHeads start the first prompt of every agent fleet spawns with a
+// playbook (playbook.Compose).
+var workerHeads = []string{"# Fleet worker playbook", "# Fleet leader playbook"}
+
+// WorkerPrompt reports whether prompt is a fleet worker's first prompt.
+func WorkerPrompt(prompt string) bool {
+	prompt = strings.TrimSpace(prompt)
+	return slices.ContainsFunc(workerHeads, func(h string) bool { return strings.HasPrefix(prompt, h) })
+}
+
 // Newest is the most recently written session in p's store that started in
 // dir, has a user prompt and was written after since: the session a tool
 // running in dir switched to after /clear (ADR-101). ok is false when none.
+// A fleet worker's session (WorkerPrompt) and any id in skip (the board's
+// agents) never count: a worker started in the same dir is not a /clear.
 // A cheap dir check (Claude's project folder name, Copilot's workspace.yaml
 // cwd) runs before any transcript is parsed.
-func Newest(p tools.Profile, dir string, since time.Time) (Session, bool) {
+func Newest(p tools.Profile, dir string, since time.Time, skip map[string]bool) (Session, bool) {
 	if p.SessionPath == "" || dir == "" {
 		return Session{}, false
 	}
@@ -476,7 +492,10 @@ func Newest(p tools.Profile, dir string, since time.Time) (Session, bool) {
 		} else if filepath.Base(filepath.Dir(c.path)) != proj {
 			continue
 		}
-		if s := parse(c); s.HasPrompt && s.Dir != "" && filepath.Clean(s.Dir) == dir {
+		if skip[c.id] {
+			continue
+		}
+		if s := parse(c); s.HasPrompt && !s.Worker && s.Dir != "" && filepath.Clean(s.Dir) == dir {
 			return s, true
 		}
 	}

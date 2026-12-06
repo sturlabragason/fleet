@@ -155,6 +155,23 @@ func HandoffDue(used, max int) bool {
 	return max > 0 && Pct(used, max) >= Threshold()
 }
 
+// ForcePct is the percent at which fleet hands off for an admiral that let
+// the handoff warning go unheeded: $FLEET_ADMIRAL_FORCE_PCT, else 75,
+// between the 70% warning and the tool's own compaction near 80%; 0 turns
+// it off.
+func ForcePct() int {
+	if v, err := strconv.Atoi(os.Getenv("FLEET_ADMIRAL_FORCE_PCT")); err == nil && v >= 0 && v <= 100 {
+		return v
+	}
+	return 75
+}
+
+// ForceDue: fleet should reset the admiral itself, at ForcePct.
+func ForceDue(used, limit int) bool {
+	n := ForcePct()
+	return n > 0 && limit > 0 && Pct(used, limit) >= n
+}
+
 // BandFill is Band for a fill, red when HandoffDue, so a red border and the
 // MCP warning always coincide.
 func BandFill(used, max int) string {
