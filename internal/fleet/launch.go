@@ -138,6 +138,9 @@ func (f *Fleet) launch(name, profile, dir, prompt string, claimed, wantWT bool, 
 	if gb := f.graphBrief(dir, prompt, lvl); gb != "" {
 		full = strings.TrimRight(full, "\n") + "\n\n" + gb
 	}
+	if ew := f.earlierWork(dir, prompt, lvl); ew != "" {
+		full = strings.TrimRight(full, "\n") + "\n\n" + ew
+	}
 	// The task card goes last, so it is the final thing the agent reads
 	// (ADR-43). A card with no prompt is still worth telling the agent.
 	if cp := CardPrompt(card); cp != "" {

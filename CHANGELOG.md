@@ -8,6 +8,8 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-06
 
+- A code agent's spawn brief now lists up to five earlier done reports that name the same ADRs or files as its task, so it starts from what earlier agents found (ADR-299).
+- Messages in `fleet_inbox` and the output of `fleet_peek` are fenced and show hidden characters as codes, so text from another agent cannot pass itself off as fleet's words (ADR-298).
 - An agent's question the admiral handled itself (a route, a pin) no longer counts as waiting on you: the admiral closes it with `fleet_note done=<agent>`, and the tile, the waits list and "N waiting on you" update (ADR-90).
 - A finished interactive agent no longer keeps its old progress bar: a later progress report without a `progress:` line ends the bar (ADR-243).
 - The admiral can schedule a route itself: `fleet_route set` with `fields={"schedule": "Mon 08:00"}` writes and starts its timer as `fleet schedule add` does, `"schedule": ""` removes it, and `fleet_route rm` of a scheduled route removes its timer too (ADR-211).
