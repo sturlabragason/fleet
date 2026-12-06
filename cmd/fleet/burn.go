@@ -124,6 +124,14 @@ func cmdBurn(f *fleet.Fleet, args []string) error {
 		}
 	}
 
+	holds, stopped := burnQuotaHolds(f, cfg, agents, now)
+	active := burn.ActiveFromBoard(agents)
+	for i := range active {
+		if stopped[active[i].Name] {
+			active[i].Live = false
+		}
+	}
+
 	res := burn.Plan(burn.PlanInput{
 		Now:         now,
 		Config:      cfg,
@@ -132,9 +140,10 @@ func cmdBurn(f *fleet.Fleet, args []string) error {
 		Runs:        history,
 		Tasks:       tasks,
 		TaskError:   taskErrStr,
-		Active:      burn.ActiveFromBoard(agents),
+		Active:      active,
 		DefaultDir:  cwd,
 		ModelErrors: burnModelErrors(f, cfg, profiles),
+		Holds:       holds,
 	})
 
 	if !res.DryRun {
