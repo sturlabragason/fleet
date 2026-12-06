@@ -1,22 +1,24 @@
 package mcp
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/conf"
 	"github.com/sturlabragason/fleet/internal/routes"
+	"github.com/sturlabragason/fleet/internal/schedule"
 	"github.com/sturlabragason/fleet/internal/supervisor"
 )
 
 // Request routes (ADR-120): the admiral matches a request to a route from
 // the brief's index; fleet stores the routes and fills a spawn from one.
 
-var routeToolDef = tool{"fleet_route", "Request routes: where and how a recurring kind of request runs (dir, profile, effort, skill, may, interactive, check, fallback, prompt template), kept in the user's local routes file. The brief lists them by name and trigger. list; show (name): the whole card; set (name, fields): create or change a route, e.g. when the user corrects one (\"no, that goes to X\"): save it at once with reason = the user's words; rm (name). fleet_spawn route=NAME applies a route.", obj([]string{"action"}, map[string]any{
+var routeToolDef = tool{"fleet_route", "Request routes: where and how a recurring kind of request runs (dir, profile, effort, skill, may, interactive, check, fallback, prompt template, schedule), kept in the user's local routes file. The brief lists them by name and trigger. list; show (name): the whole card; set (name, fields): create or change a route, e.g. when the user corrects one (\"no, that goes to X\"): save it at once with reason = the user's words; rm (name). fleet_spawn route=NAME applies a route.", obj([]string{"action"}, map[string]any{
 	"action": map[string]any{"type": "string", "enum": []string{"list", "show", "set", "rm"}},
 	"name":   str("route name: lowercase letters, digits, - and _"),
-	"fields": map[string]any{"type": "object", "description": "for set: the fields to change, e.g. {\"dir\": \"/abs/repo\", \"triggers\": [\"check my mail\"]}; \"\" unsets one. Fields: " + strings.Join(routes.Fields, ", ") + ". triggers and may are lists; worktree and interactive are true/false; effort is light, standard or pro; fallback is a list of profiles a spawn moves to, in order, when the route's profile's account is held (limit hit, max_agents, reserve); prompt is a template where {task} stands for the spawn's prompt (without {task} it goes before it); skill adds \"Use the <skill> skill\" to the prompt."},
+	"fields": map[string]any{"type": "object", "description": "for set: the fields to change, e.g. {\"dir\": \"/abs/repo\", \"triggers\": [\"check my mail\"]}; \"\" unsets one. Fields: " + strings.Join(routes.Fields, ", ") + ", schedule. triggers and may are lists; worktree and interactive are true/false; effort is light, standard or pro; fallback is a list of profiles a spawn moves to, in order, when the route's profile's account is held (limit hit, max_agents, reserve); prompt is a template where {task} stands for the spawn's prompt (without {task} it goes before it); skill adds \"Use the <skill> skill\" to the prompt; schedule is a systemd calendar (\"Mon 08:00\", \"*-*-01 09:00\") the route then runs on unattended: setting it writes and starts its timer, \"\" stops and removes it, as fleet schedule add/rm do (fleet schedule ls shows next and last runs)."},
 	"reason": str("for set: why, in the user's words (kept on the route as learned_from and in the decisions log)"),
 })}
 
@@ -52,8 +54,8 @@ func (s *Server) route(a args) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		_, ch, err := routes.Set(home, a.Name, f, a.Reason, time.Now())
-		if err != nil {
+		ch, timer, err := s.setRoute(home, a.Name, f, a.Reason)
+		if err != nil && len(ch) == 0 {
 			return "", err
 		}
 		if len(ch) == 0 {
@@ -67,17 +69,22 @@ func (s *Server) route(a args) (string, error) {
 			}
 			parts = append(parts, fmt.Sprintf("%s %s → %s", c.Field, short(c.Old), short(c.New)))
 		}
-		line := "route " + a.Name + ": " + strings.Join(parts, "; ")
+		line := "route " + a.Name + ": " + strings.Join(parts, "; ") + timer
 		if r := strings.TrimSpace(a.Reason); r != "" {
 			line += " (" + r + ")"
 		}
-		if err := supervisor.AppendNoteBy(home, s.Me(), "", oneLine(line)); err != nil {
-			return "", err
+		if err := errors.Join(err, supervisor.AppendNoteBy(home, s.Me(), "", oneLine(line))); err != nil {
+			return "", fmt.Errorf("saved %s, but: %w", line, err)
 		}
 		return "saved " + line, nil
 	case "rm":
 		if a.Name == "" {
 			return "", fmt.Errorf("name is required")
+		}
+		if r, err := routes.Get(home, a.Name); err == nil && r.Schedule != "" {
+			if err := schedule.Set(s.callCtx(), home, a.Name, "", time.Now()); err != nil {
+				return "", fmt.Errorf("remove the route's timer: %w", err)
+			}
 		}
 		if err := routes.Remove(home, a.Name); err != nil {
 			return "", err
@@ -85,6 +92,54 @@ func (s *Server) route(a args) (string, error) {
 		return "removed route " + a.Name, supervisor.AppendNoteBy(home, s.Me(), "", "route "+a.Name+" removed")
 	}
 	return "", fmt.Errorf("action must be list, show, set or rm")
+}
+
+// setRoute saves fields on route n. A schedule field goes through
+// schedule.Set, as fleet schedule add/rm do, so its timer is written or
+// removed with it (ADR-211); "" clears it. The calendar is checked before
+// anything is saved, and the timer is rewritten even when the calendar is
+// unchanged, as fleet schedule add does. The string is the reply's timer note.
+func (s *Server) setRoute(home, n string, f map[string]conf.Value, why string) ([]routes.Change, string, error) {
+	v, hasSched := f["schedule"]
+	delete(f, "schedule")
+	spec, ok := v.(string)
+	if hasSched && !ok {
+		return nil, "", fmt.Errorf("schedule: want a calendar string, e.g. \"Mon 08:00\", or \"\" to clear it")
+	}
+	spec = strings.TrimSpace(spec)
+	ctx := s.callCtx()
+	var next time.Time
+	if hasSched {
+		var err error
+		if next, err = schedule.Check(ctx, n, spec); err != nil {
+			return nil, "", err
+		}
+	}
+	var ch []routes.Change
+	if len(f) > 0 || strings.TrimSpace(why) != "" {
+		var err error
+		if _, ch, err = routes.Set(home, n, f, why, time.Now()); err != nil {
+			return nil, "", err
+		}
+	}
+	if !hasSched {
+		return ch, "", nil
+	}
+	r, err := routes.Get(home, n)
+	if err != nil {
+		return nil, "", err
+	}
+	if err := schedule.Set(ctx, home, n, spec, time.Now()); err != nil {
+		return ch, "", err // the other fields are saved: the caller logs them
+	}
+	if r.Schedule == spec {
+		return ch, "", nil
+	}
+	ch = append(ch, routes.Change{Field: "schedule", Old: r.Schedule, New: spec})
+	if spec == "" {
+		return ch, "; timer " + schedule.TimerUnit(n) + " removed", nil
+	}
+	return ch, "; next run " + next.Local().Format(schedule.TimeFmt) + " (timer " + schedule.TimerUnit(n) + ")", nil
 }
 
 // routeFields turns JSON values into route values: strings, booleans and

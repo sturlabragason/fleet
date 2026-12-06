@@ -74,7 +74,8 @@ scripts go in its `.fleet/worker.md`, and what `fleet merge` and `fleet adr` nee
 
 Every rule above came out of a retro: a worker's `retro:` line, a correction the user had to
 repeat, a merge that conflicted. A recurring review is a route with a calendar:
-`fleet schedule add <route> "Sat 09:00"` writes a systemd user timer that spawns the route's agent
+`fleet schedule add <route> "Sat 09:00"`, or the admiral's `fleet_route set` with
+`fields={"schedule": "Sat 09:00"}`, writes a systemd user timer that spawns the route's agent
 (ADR-211); `fleet schedule ls` shows the next and last runs. The route's prompt points the agent at the evidence (`fleet day --since 7d`, `fleet reports --all`,
 `fleet spend --json`, `~/.fleet/decisions.log`, the tools' session logs, the week's `retro:`
 lines). It asks for ranked, cited changes: text changes on `fleet/` branches for review, code

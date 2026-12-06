@@ -49,35 +49,20 @@ func scheduleAdd(ctx context.Context, f *fleet.Fleet, args []string) error {
 		return errors.New(`usage: fleet schedule add <route> "<calendar>"  (systemd OnCalendar, e.g. "Mon 08:00" or "*-*-01 09:00")`)
 	}
 	name, spec := args[0], strings.TrimSpace(args[1])
-	if err := scheduleName(name); err != nil {
-		return err
+	if spec == "" {
+		return errors.New("calendar is empty; fleet schedule rm removes a schedule")
 	}
 	if _, err := routes.Get(f.Home, name); err != nil {
 		return err
 	}
-	e, err := schedule.Elapses(ctx, spec, time.Time{}, 200)
+	next, err := schedule.Check(ctx, name, spec)
 	if err != nil {
 		return err
 	}
-	if len(e) == 0 {
-		return fmt.Errorf("calendar %q never fires", spec)
-	}
-	for _, t := range e {
-		if schedule.Quiet(t.Local()) {
-			return fmt.Errorf("calendar %q fires at %s, inside quiet hours (%02d:00-%02d:00), where a timer run is skipped", spec, t.Local().Format("Mon 15:04"), schedule.QuietFrom, schedule.QuietTo)
-		}
-	}
-	exe, err := selfexe.Path()
-	if err != nil {
-		return fmt.Errorf("find the fleet binary: %w", err)
-	}
-	if err := routes.SetSchedule(f.Home, name, spec, time.Now()); err != nil {
+	if err := schedule.Set(ctx, f.Home, name, spec, time.Now()); err != nil {
 		return err
 	}
-	if err := schedule.Install(ctx, name, spec, exe, os.Getenv("FLEET_HOME")); err != nil {
-		return fmt.Errorf("route %s scheduled, but its timer is not running: %w", name, err)
-	}
-	fmt.Printf("route %s runs on %q; next run %s (timer %s)\n", name, spec, e[0].Local().Format(schedule.TimeFmt), schedule.TimerUnit(name))
+	fmt.Printf("route %s runs on %q; next run %s (timer %s)\n", name, spec, next.Local().Format(schedule.TimeFmt), schedule.TimerUnit(name))
 	return nil
 }
 
@@ -85,13 +70,10 @@ func scheduleRm(ctx context.Context, f *fleet.Fleet, args []string) error {
 	if len(args) != 1 {
 		return errors.New("usage: fleet schedule rm <route>")
 	}
-	if err := scheduleName(args[0]); err != nil {
+	if _, err := schedule.Check(ctx, args[0], ""); err != nil {
 		return err
 	}
-	if err := schedule.Uninstall(ctx, args[0]); err != nil {
-		return err
-	}
-	if err := routes.SetSchedule(f.Home, args[0], "", time.Now()); err != nil {
+	if err := schedule.Set(ctx, f.Home, args[0], "", time.Now()); err != nil {
 		return err
 	}
 	fmt.Printf("route %s is no longer scheduled; its timer is removed\n", args[0])
@@ -241,15 +223,6 @@ func scheduleSpawn(ctx context.Context, f *fleet.Fleet, r routes.Route, e schedu
 	}
 	_, err = f.SpawnWith(o, name, profile, dir, prompt)
 	return err
-}
-
-// scheduleName refuses a route name that is unsafe in a unit file or too
-// long for its agents' names (32 characters with -MMDD-HHMM added).
-func scheduleName(route string) error {
-	if !routes.ValidName(route) || len(route) > 22 {
-		return fmt.Errorf("route name %q: a scheduled route needs lowercase letters, digits, - and _, at most 22 characters", route)
-	}
-	return nil
 }
 
 // scheduleAgentName is <route>-MMDD, with the time added when that name is

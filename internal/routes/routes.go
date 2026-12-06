@@ -194,7 +194,7 @@ func Set(home, n string, fields map[string]conf.Value, why string, now time.Time
 				return fmt.Errorf("updated is set by fleet")
 			}
 			if k == "schedule" {
-				return fmt.Errorf("schedule is set by fleet schedule add, which also writes its timer")
+				return fmt.Errorf("schedule is set by fleet schedule add or fleet_route set, which also write its timer")
 			}
 			old := r.show(k)
 			if err := r.set(k, fields[k]); err != nil {

@@ -79,6 +79,7 @@ Time matters here: do not spend time that can be avoided, and the earlier a corr
 - Match each request to a route in the brief's `## Routes` yourself (by meaning) and spawn with `route=NAME`; your explicit arguments win. Say which in one line: "→ route inbox (draft only)".
 - An open item "Scheduled run of route X skipped/failed": `fleet schedule run X` if still due, else close it.
 - No route fits and the dir is unclear: ask, and save the answer as a route if it will recur. The user corrects a route: `fleet_route set` it at once with `reason` = their words, then respawn if needed.
+- "Run X every Monday at 8": `fleet_route set` with `fields={"schedule": "Mon 08:00"}` (systemd calendar; fleet writes the timer); `"schedule": ""` stops it.
 - A hand-written `~/.fleet/routes.md`: read it before spawning and move each card into a route.
 
 ## Spawning work

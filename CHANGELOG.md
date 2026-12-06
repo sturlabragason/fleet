@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-06
 
+- The admiral can schedule a route itself: `fleet_route set` with `fields={"schedule": "Mon 08:00"}` writes and starts its timer as `fleet schedule add` does, `"schedule": ""` removes it, and `fleet_route rm` of a scheduled route removes its timer too (ADR-211).
 - `fleet autostart install` writes and enables a systemd user unit, so fleet starts again at boot after a reboot (it needs `loginctl enable-linger`); `fleet autostart rm` removes it (ADR-297).
 - After a reboot `fleet up` resumes each admiral that was running before on its own session, and starts a fresh one with a handoff only when that resume fails (ADR-297).
 - A lost ACP agent with no session to resume is queued again from its goal and card instead of staying lost (ADR-297).
