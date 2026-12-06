@@ -11,6 +11,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/graph"
 	"github.com/sturlabragason/fleet/internal/mail"
+	"github.com/sturlabragason/fleet/internal/prefs"
 	"github.com/sturlabragason/fleet/internal/runs"
 	"github.com/sturlabragason/fleet/internal/sysx"
 )
@@ -255,6 +256,13 @@ func TestDoneGateCodeMapRead(t *testing.T) {
 // the seeded goal itself is ticked by the done (#65).
 func TestDoneGateRefusesOpenTodoList(t *testing.T) {
 	f, dir, told, _ := gateFleet(t, "pro")
+	// cat never looks ready: without a short ready_timeout the prompt waits 15s.
+	os.WriteFile(os.Getenv("FLEET_CONFIG"), []byte("[defaults]\nready_timeout = \"100ms\"\n"), 0o600)
+	pr, err := prefs.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Prefs = pr
 	if _, err := f.Spawn("y", "cat", dir, "build the thing\nmore"); err != nil {
 		t.Fatal(err)
 	}

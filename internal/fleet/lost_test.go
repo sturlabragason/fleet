@@ -11,7 +11,7 @@ import (
 // A reboot is simulated the way ADR-297's test plan says: the tmux server
 // dies with every pane and the kernel's boot id changes.
 func TestRebootMarksAgentsLostAndWakeKeepsTheirCard(t *testing.T) {
-	f, _ := parkFleet(t, "")
+	f, _ := parkFleet(t, "[defaults]\nready_timeout = \"100ms\"\n")
 	idle := true
 	fakeAdm(f, nil, &idle)
 	f.boot = "boot-1"

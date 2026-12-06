@@ -294,3 +294,4 @@ One line per ADR in file order: number, status, title, gist of the decision. Fin
 - ADR-302 [accepted] the admiral never follows a worker's session, no agent starts in an admiral's dir, and fleet forces the handoff at 75%
 - ADR-303 [accepted] a route's `preflight` command runs before every spawn through it; a non-zero exit refuses the spawn
 - ADR-305 [accepted] the deck is a side pane, and a new card opens it: A `deck` side pane view (`fleet sidepane open deck`) shows the cards `fleet…
+- ADR-306 [accepted] build waits are measured from session logs, a hand-off breaks a dead holder's lock, and slow test waits go

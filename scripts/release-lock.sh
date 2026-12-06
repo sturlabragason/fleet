@@ -8,7 +8,8 @@
 #                                            main) for the holder to release, then report done
 #   scripts/release-lock.sh status            print the holder and hand-offs, exit 1 if free
 # A lock older than FLEET_RELEASE_LOCK_TTL seconds (default 7200) is stale and may be taken,
-# and so is one whose holder `fleet info` no longer knows on this host (the agent is gone).
+# and so is one whose holder `fleet info` no longer knows on this host (the agent is gone);
+# a hand-off breaks such a lock rather than queue behind it.
 # The same agent may acquire again; that refreshes the time.
 set -euo pipefail
 
@@ -54,6 +55,33 @@ gone() {
 	! fleet info "$1" >/dev/null 2>&1
 }
 
+# who: the holder as a person reads it. A watched lock is fleet's batch publisher (ADR-276),
+# which outlives the agent it is named after and publishes every hand-off that reaches it.
+who() {
+	local w
+	w=$(sed -n 's/^watch=//p' "$lock" 2>/dev/null)
+	if [[ -n $w ]] && kill -0 "$w" 2>/dev/null; then
+		echo "fleet's batch publisher for $(holder) (pid $w, still running)"
+	else
+		holder
+	fi
+}
+
+# expired: the lock is older than the TTL or its holder is gone.
+expired() { [[ $(age) -gt $ttl ]] || gone "$(holder)"; }
+
+# take_over <seen> moves away the lock whose content was seen before it was judged expired (or
+# own). mv is atomic: of two takers only one moves the old lock, and a lock written after seen
+# goes back, so a fresh lock is never dropped on a stale judgement.
+take_over() {
+	local seen=$1
+	if mv "$lock" "$lock.old.$$" 2>/dev/null; then
+		# Moved a lock someone took after we read it: put it back.
+		[[ $(cat "$lock.old.$$") == "$seen" ]] || ln "$lock.old.$$" "$lock" 2>/dev/null || true
+		rm -f "$lock.old.$$"
+	fi
+}
+
 write() {
 	local tmp
 	tmp=$(mktemp "$lock.XXXXXX")
@@ -74,23 +102,17 @@ acquire)
 			pending "handed off to you; release a main that contains them:"
 			exit 0
 		fi
+		seen=$(cat "$lock" 2>/dev/null || true)
 		h=$(holder)
-		[[ -n $h ]] || continue # released between ln and read: try again
-		if [[ $h == "$agent" || $(age) -gt $ttl ]] || gone "$h"; then
+		[[ -n $seen && -n $h ]] || continue # released between ln and read: try again
+		if [[ $h == "$agent" ]] || expired; then
 			[[ $h == "$agent" ]] || echo "taking stale release lock from $h ($(age)s old, or the agent is gone)" >&2
-			# mv is atomic: of two takers only one moves the old lock away; the other
-			# finds the winner's fresh lock on the next pass.
-			seen=$(cat "$lock" 2>/dev/null || true)
-			if mv "$lock" "$lock.old.$$" 2>/dev/null; then
-				# Moved a lock someone took after we read it: put it back.
-				[[ $(cat "$lock.old.$$") == "$seen" ]] || ln "$lock.old.$$" "$lock" 2>/dev/null || true
-				rm -f "$lock.old.$$"
-			fi
+			take_over "$seen"
 			continue
 		fi
 		break
 	done
-	echo "release lock held by $(holder) for $(age)s ($lock); don't wait and don't publish over them:" >&2
+	echo "release lock held by $(who) for $(age)s ($lock); don't wait and don't publish over them:" >&2
 	echo "run '$0 handoff $agent' once your commit is on local main, then report done" >&2
 	exit 1
 	;;
@@ -109,20 +131,26 @@ handoff)
 	agent=${2:?usage: release-lock.sh handoff <agent> [commit]}
 	c=$(git rev-parse --verify "${3:-main}^{commit}")
 	echo "$agent $c $(date +%s)" >>"$queue"
+	# A hand-off to a holder that is gone would wait for nobody: break its lock instead.
+	seen=$(cat "$lock" 2>/dev/null || true)
+	if [[ -n $seen ]] && expired; then
+		echo "release lock of $(holder) is stale or its holder is gone: broken" >&2
+		take_over "$seen"
+	fi
 	if [[ -e $lock ]]; then
-		echo "handed $(git log -1 --format=%h "$c") to $(holder): its release of main covers it; report done"
+		echo "handed $(git log -1 --format=%h "$c") to $(who): its release of main covers it; report done"
 	else
-		echo "lock is free: take it yourself ('$0 acquire $agent') or report done; the next publisher sees the hand-off"
+		echo "lock is free, so nobody will release this: take it yourself ('$0 acquire $agent') and release main"
 	fi
 	;;
 status)
 	pending "handed off, not on origin/main yet:"
 	[[ -e $lock ]] || { echo "free"; exit 1; }
-	echo "held by $(holder) for $(age)s"
+	echo "held by $(who) for $(age)s"
 	cat "$lock"
 	;;
 *)
-	sed -n '3,11s/^# \{0,1\}//p' "$0" >&2
+	sed -n '3,13s/^# \{0,1\}//p' "$0" >&2
 	exit 2
 	;;
 esac

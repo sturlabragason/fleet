@@ -38,7 +38,9 @@ scripts/release-lock.sh acquire <your-agent-name>   # exit 1: someone else is pu
 another publisher finished, when that publisher's release of main's head covered their commits anyway.
 Once your change is on local main, run `scripts/release-lock.sh handoff <your-agent-name>` (it records
 local main's head; pass a commit to name another) and report `done`, naming the holder. Don't poll,
-sleep or message the holder to wait for it.
+sleep or message the holder to wait for it. A holder that is gone or past the two-hour mark has its lock
+broken by the hand-off, which then tells you to take the lock and release yourself; do that (ADR-306).
+"fleet's batch publisher for X" is a live release run, not agent X: don't start a second publisher.
 
 **Holding the lock:** `acquire` lists the commits handed to you. Pin `REL` to a main that contains
 them when their CI is green; otherwise release what you have. `release` names any hand-off still

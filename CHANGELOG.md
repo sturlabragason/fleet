@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-06
 
+- A release hand-off no longer waits on a closed agent: `scripts/release-lock.sh handoff` breaks a lock whose holder is gone and tells you to release, and the lock now names fleet's own batch publisher as such. Branch CI also finishes about 30 s sooner, and standard and agy agents stop sitting on CI and backgrounded builds.
 - The decision deck now lives in the side column: `fleet sidepane open deck` (or the admiral's `fleet_wall action=deck`) shows every open question one card at a time, j/k to move, y/n/s or 1-5 to answer; it opens there by itself when an agent asks you something, instead of a full window (ADR-305)
 - A route can set `preflight = "<cmd>"` (a login check such as `az account show`): fleet runs it before every spawn through the route, and when it fails no agent starts and you see its output, so you sign in first instead of an agent stopping mid-task (ADR-303)
 - **Changed default:** `fleet burn` starts burns only on a weekly (7-day) quota window nearing its reset; a profile that reports only a 5-hour or session window is skipped instead of burning on it. To burn a profile's 5-hour window, set `quota_window = "5h"` in its `[burn.<profile>]` section (ADR-190)

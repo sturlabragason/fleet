@@ -50,6 +50,7 @@ ok "a lock whose watched process died is gone, though its agent lives" at "$d" a
 rm -f "$(git -C "$d" rev-parse --path-format=absolute --git-common-dir)/fleet-release.lock"
 git -C "$d" commit -q --allow-empty -m "feat: b's change"
 git -C "$d" update-ref refs/remotes/origin/main HEAD~1
+printf 'a\n' >"$tmp/live"
 ok "a acquires for hand-off" at "$d" acquire a
 ok "b hands off" at "$tmp/wt" handoff b
 at "$d" status | grep "feat: b's change (from b)" >/dev/null || { echo "FAIL: status lists the hand-off"; failed=1; }
@@ -58,6 +59,18 @@ at "$d" acquire a | grep "handed off to you" >/dev/null || { echo "FAIL: next ac
 git -C "$d" update-ref refs/remotes/origin/main main
 at "$d" release a 2>&1 | grep "b's change" >/dev/null && { echo "FAIL: a released hand-off is dropped"; failed=1; }
 no "handoff of a bad commit fails" at "$d" handoff b nosuchcommit
+
+# A hand-off to a holder that is gone breaks its lock instead of waiting for nobody.
+at "$d" release a >/dev/null 2>&1
+printf 'g\n' >"$tmp/live"
+ok "g acquires" at "$d" acquire g
+printf '' >"$tmp/live"
+at "$tmp/wt" handoff b | grep "take it yourself" >/dev/null || { echo "FAIL: hand-off to a gone holder frees the lock"; failed=1; }
+no "the gone holder's lock is broken" at "$d" status
+# A watched lock names fleet's batch publisher, not only the agent it is for.
+ok "x acquires as a publisher" env FLEET_RELEASE_LOCK_PID=$$ bash -c "cd '$d' && '$script' acquire x"
+at "$d" status | grep "batch publisher for x" >/dev/null || { echo "FAIL: status names the batch publisher"; failed=1; }
+at "$tmp/wt" handoff b | grep "batch publisher for x" >/dev/null || { echo "FAIL: hand-off names the batch publisher"; failed=1; }
 
 [[ $failed == 0 ]] && echo "release-lock: ok"
 exit $failed
