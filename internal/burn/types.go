@@ -101,6 +101,21 @@ func (t Task) ShortID() string {
 // AgentName returns the deterministic burn agent name for this task.
 func (t Task) AgentName() string { return "burn-" + t.ShortID() }
 
+// IsBurnAgent reports whether name is a burn agent's name (burn-<8 hex>), so
+// another agent that merely starts with "burn-" never takes a burn slot.
+func IsBurnAgent(name string) bool {
+	id, ok := strings.CutPrefix(name, "burn-")
+	if !ok || len(id) != 8 {
+		return false
+	}
+	for _, c := range id {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	return true
+}
+
 // NormalizedEffort returns light, standard or pro (default standard).
 func (t Task) NormalizedEffort() string {
 	switch t.Effort {

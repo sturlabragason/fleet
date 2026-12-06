@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/board"
@@ -26,7 +25,7 @@ func burnQuotaHolds(f *fleet.Fleet, cfg prefs.Burn, agents []*board.Agent, now t
 	stopped := map[string]bool{}
 	changed := false
 	for _, a := range agents {
-		if !strings.HasPrefix(a.Name, "burn-") || a.Status == "working" || a.Status == "starting" ||
+		if !burn.IsBurnAgent(a.Name) || a.Status == "working" || a.Status == "starting" ||
 			!slices.Contains(cfg.Profiles, a.Profile) || (a.Report != nil && a.Report.State == "done") {
 			continue
 		}

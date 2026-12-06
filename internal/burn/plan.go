@@ -95,7 +95,7 @@ func Plan(in PlanInput) TickResult {
 		if a.Working {
 			totalWorking++
 		}
-		if a.Live && strings.HasPrefix(a.Name, "burn-") {
+		if a.Live && IsBurnAgent(a.Name) {
 			activeBurn++
 		}
 	}
@@ -251,7 +251,7 @@ func inResetWindow(in PlanInput, q Quota, w Window, pcfg prefs.BurnProfile, mode
 	// this profile to commit and finish, and do not start new ones.
 	if in.Config.WrapUpBefore > 0 && ttr <= in.Config.WrapUpBefore {
 		for _, a := range in.Active {
-			if a.Working && strings.HasPrefix(a.Name, "burn-") && a.Profile == q.Profile && inGroup(a.Model, model, pcfg.GroupModels) {
+			if a.Working && IsBurnAgent(a.Name) && a.Profile == q.Profile && inGroup(a.Model, model, pcfg.GroupModels) {
 				pp.WrapUps = append(pp.WrapUps, WrapUpPlan{
 					Agent:       a.Name,
 					Profile:     q.Profile,
@@ -264,7 +264,8 @@ func inResetWindow(in PlanInput, q Quota, w Window, pcfg prefs.BurnProfile, mode
 	}
 
 	if ttr > pcfg.Window {
-		pp.SkipReason = fmt.Sprintf("outside burn window (%s until reset > %s)", ttr.Round(time.Minute), pcfg.Window)
+		opens := w.ResetAt.Add(-pcfg.Window).In(in.Now.Location())
+		pp.SkipReason = fmt.Sprintf("outside burn window (%s until reset > %s); burns from %s", ttr.Round(time.Minute), pcfg.Window, opens.Format("Mon 15:04"))
 		return false
 	}
 	return true

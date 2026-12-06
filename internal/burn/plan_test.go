@@ -101,7 +101,7 @@ func TestPlanSizingAndGates(t *testing.T) {
 
 	// agy outside window
 	agy := res.Profiles[1]
-	if agy.InWindow || !strings.Contains(agy.SkipReason, "outside burn window") {
+	if agy.InWindow || !strings.Contains(agy.SkipReason, "outside burn window") || !strings.HasSuffix(agy.SkipReason, "burns from Thu 18:00") {
 		t.Fatalf("agy plan = %+v", agy)
 	}
 
@@ -352,14 +352,14 @@ func TestPlanAgyGroups(t *testing.T) {
 
 	t.Run("wrap-up reaches only the group's agents", func(t *testing.T) {
 		res := Plan(PlanInput{Now: now, Config: cfg, Quotas: []Quota{quota}, Active: []ActiveAgent{
-			{Name: "burn-gemini01", Profile: "agy", Working: true, Live: true, Model: "gemini-4-neon-high"},
-			{Name: "burn-claude01", Profile: "agy", Working: true, Live: true, Model: "claude-opus-5-5-high"},
+			{Name: "burn-9e000001", Profile: "agy", Working: true, Live: true, Model: "gemini-4-neon-high"},
+			{Name: "burn-c1000001", Profile: "agy", Working: true, Live: true, Model: "claude-opus-5-5-high"},
 		}})
 		if w := res.Profiles[0].WrapUps; len(w) != 0 {
 			t.Fatalf("gemini group wrapped up %+v; its reset is hours away", w)
 		}
-		if w := res.Profiles[1].WrapUps; len(w) != 1 || w[0].Agent != "burn-claude01" {
-			t.Fatalf("claude group wrap-ups = %+v, want burn-claude01 only", w)
+		if w := res.Profiles[1].WrapUps; len(w) != 1 || w[0].Agent != "burn-c1000001" {
+			t.Fatalf("claude group wrap-ups = %+v, want burn-c1000001 only", w)
 		}
 	})
 }
@@ -392,5 +392,49 @@ func TestPlanAgyWindowNotStarted(t *testing.T) {
 				t.Fatalf("skip = %q, want %q", pp.SkipReason, tc.wantSkip)
 			}
 		})
+	}
+}
+
+// Worker agents that only start with "burn-" (burn-fixed, burn-visible) must
+// not fill the burn concurrency cap; only burn-<id8> agents do.
+func TestPlanCapCountsOnlyBurnAgents(t *testing.T) {
+	now := time.Date(2026, 12, 6, 19, 0, 0, 0, time.UTC)
+	cfg := prefs.DefaultBurn()
+	cfg.Profiles = []string{"pi"}
+	cfg.Window = 18 * time.Hour
+	cfg.ReservePct = 15
+	cfg.MaxPerTick = 2
+	cfg.MaxConcurrent = 3
+	active := []ActiveAgent{
+		{Name: "burn-3c2c1853", Profile: "agy", Live: true},
+		{Name: "burn-fixed", Profile: "copilot", Live: true, Working: true},
+		{Name: "burn-visible", Profile: "copilot", Live: true},
+		{Name: "burn-weekly-only", Profile: "copilot", Live: true},
+	}
+	res := Plan(PlanInput{
+		Now:    now,
+		Config: cfg,
+		Quotas: []Quota{{Profile: "pi", Reader: "nanogpt", Available: true, Windows: []Window{{
+			Kind: "weekly", RemainingPct: 80, ResetAt: now.Add(6 * time.Hour),
+		}}}},
+		Tasks: []Task{
+			{UUID: "11111111-aaaa-bbbb-cccc-000000000001", Description: "a"},
+			{UUID: "22222222-aaaa-bbbb-cccc-000000000002", Description: "b"},
+		},
+		Active: active,
+	})
+	if got := len(res.Profiles[0].PlannedSpawns); got != 2 {
+		t.Fatalf("planned %d spawns, want 2 (skip %q)", got, res.Profiles[0].SkipReason)
+	}
+}
+
+func TestIsBurnAgent(t *testing.T) {
+	for name, want := range map[string]bool{
+		"burn-3c2c1853": true, "burn-fixed": false, "burn-weekly-only": false,
+		"burn-3C2C1853": false, "burn-3c2c185": false, "x-3c2c1853": false,
+	} {
+		if got := IsBurnAgent(name); got != want {
+			t.Errorf("IsBurnAgent(%q) = %v, want %v", name, got, want)
+		}
 	}
 }
