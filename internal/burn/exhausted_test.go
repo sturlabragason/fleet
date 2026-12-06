@@ -84,11 +84,52 @@ func TestHoldsRoundTrip(t *testing.T) {
 	home := t.TempDir()
 	now := time.Date(2026, 12, 6, 19, 31, 0, 0, time.UTC)
 	h := Holds{"agy/claude": {Until: now.Add(time.Hour)}, "agy/gemini": {Until: now.Add(-time.Minute)}}
-	if err := WriteHolds(home, h); err != nil {
+	if err := SetHolds(home, h); err != nil {
 		t.Fatal(err)
 	}
 	got := ReadHolds(home, now)
 	if _, ok := got["agy/claude"]; !ok || len(got) != 1 {
 		t.Fatalf("ReadHolds = %v, want only the live agy/claude hold", got)
+	}
+}
+
+func TestQuotaNotice(t *testing.T) {
+	now := time.Date(2026, 12, 6, 20, 1, 0, 0, time.UTC)
+	tests := []struct {
+		line  string
+		until time.Duration
+		ok    bool
+	}{
+		{"⚠ Third-party quota reached. Please switch to Gemini models or upgrade your subscription to increase your limits. Resets in 4h30m24s.", 4*time.Hour + 30*time.Minute + 24*time.Second, true},
+		{"Quota reached.", time.Hour, true},
+		{"Fixed the burn hold for the third-party quota reached notice.", 0, false},
+		{"limited until 00:31", 0, false},
+	}
+	for _, tt := range tests {
+		until, _, ok := QuotaNotice(tt.line, now)
+		if ok != tt.ok || (ok && !until.Equal(now.Add(tt.until))) {
+			t.Errorf("QuotaNotice(%q) = %v %v, want %v %v", tt.line, until.Sub(now), ok, tt.until, tt.ok)
+		}
+	}
+}
+
+func TestTakeLapsed(t *testing.T) {
+	home := t.TempDir()
+	now := time.Date(2026, 12, 7, 0, 31, 0, 0, time.UTC)
+	if err := SetHolds(home, Holds{"agy/claude": {Until: now.Add(-time.Second)}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := SetHolds(home, Holds{"agy/gemini": {Until: now.Add(time.Hour)}}); err != nil {
+		t.Fatal(err)
+	}
+	gone, err := TakeLapsed(home, now)
+	if err != nil || len(gone) != 1 || gone[0] != "agy/claude" {
+		t.Fatalf("TakeLapsed = %v, %v; want [agy/claude]", gone, err)
+	}
+	if gone, _ = TakeLapsed(home, now); len(gone) != 0 {
+		t.Fatalf("second TakeLapsed = %v, want none", gone)
+	}
+	if h := ReadHolds(home, now); len(h) != 1 || h["agy/gemini"].Until.IsZero() {
+		t.Fatalf("holds left = %v, want agy/gemini", h)
 	}
 }

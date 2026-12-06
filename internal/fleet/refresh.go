@@ -13,7 +13,6 @@ import (
 	"github.com/sturlabragason/fleet/internal/prefs"
 	"github.com/sturlabragason/fleet/internal/status"
 	"github.com/sturlabragason/fleet/internal/team"
-	"github.com/sturlabragason/fleet/internal/theme"
 	"github.com/sturlabragason/fleet/internal/tmux"
 )
 
@@ -70,6 +69,7 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 	var stuck []stuckNote
 	var silent []stuckNote
 	var nudges []openNudge
+	var quota []quotaStop
 	var resume []string
 	var lost []*board.Agent
 	var ckpts []turnCheckpoint
@@ -152,6 +152,11 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 				// while idle, ADR-90): re-sync without resetting the age.
 				f.tagPane(id, a.Shown(), a.StatusSince)
 			}
+			if tell {
+				if q, ok := f.quotaStopped(a, prev, next, now); ok {
+					quota = append(quota, q)
+				}
+			}
 			nr := a.NoReportTag(now)
 			if id := ids[a.Name]; id != "" && nr != taggedNR[a.Name] {
 				f.tagNoReport(id, nr)
@@ -211,6 +216,9 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 	for _, n := range nudges {
 		go f.sendOpenNudge(n)
 	}
+	for _, q := range quota {
+		go f.stopForQuota(q)
+	}
 	if len(lost) > 0 {
 		f.tellLost(lost)
 	}
@@ -223,6 +231,7 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 	if tell {
 		f.tellLimits(out, now)
 		go f.readUsage(now)
+		go f.kickLapsedHolds(now)
 	}
 	f.syncTeams(agentPanes)
 	if snap != nil {
@@ -447,45 +456,6 @@ func answeredNow(a *board.Agent) bool {
 		return false
 	}
 	return a.PromptAt.After(r.At) || a.UserAt.After(r.At)
-}
-
-// tagNoReport sets or clears @fleet_noreport, the border's "…" mark for an
-// agent that went idle mid-task without a report: "1", or "user" for the
-// user's agent, drawn muted (ADR-68).
-func (f *Fleet) tagNoReport(pane, tag string) {
-	if tag != "" {
-		f.T.SetPaneOption(pane, "@fleet_noreport", tag)
-		return
-	}
-	f.T.UnsetPaneOption(pane, "@fleet_noreport")
-}
-
-// tagBars sets @fleet_progress, the wall border's progress bar (ADR-237),
-// on each agent pane whose bar changed since it was last set.
-func (f *Fleet) tagBars(as []*board.Agent, ids, tagged map[string]string) {
-	for name, b := range board.Bars(as) {
-		id, bar := ids[name], b.String()
-		switch {
-		case id == "" || bar == tagged[name]: // no pane, or unchanged
-		case bar == "":
-			f.T.UnsetPaneOption(id, "@fleet_progress")
-		default:
-			f.T.SetPaneOption(id, "@fleet_progress", bar)
-		}
-	}
-}
-
-// tagPane stores the status on the pane so tmux border formats can show it and
-// the wall can evict and emphasise by status. since is the time the agent
-// entered this status (now on a transition, the board's StatusSince on a re-sync).
-func (f *Fleet) tagPane(pane, st string, since time.Time) {
-	if pane == "" {
-		return
-	}
-	f.T.SetPaneOption(pane, "@fleet_status", st)
-	f.T.SetPaneOption(pane, "@fleet_status_since", strconv.FormatInt(since.UnixNano(), 10))
-	f.T.SetPaneOption(pane, "@fleet_color", theme.Status(st))
-	f.T.SetPaneOption(pane, "@fleet_glyph", theme.Glyph(st))
 }
 
 // stuckCause is the stuck rule that fired, for the event log: the reason
