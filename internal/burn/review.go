@@ -1,16 +1,16 @@
 package burn
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"html/template"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/sturlabragason/fleet/internal/page"
 )
 
 // BranchSummary describes one fleet/burn-* branch for the morning review page.
@@ -135,93 +135,56 @@ func nonEmptyLines(s string) []string {
 	return out
 }
 
-// RenderReviewHTML renders a self-contained light-mode Accept/Reject review page.
-func RenderReviewHTML(generatedAt time.Time, branches []BranchSummary) (string, error) {
-	var buf bytes.Buffer
-	data := struct {
-		Generated string
-		Branches  []BranchSummary
-	}{
-		Generated: generatedAt.Format("2006-01-02 15:04 MST"),
-		Branches:  branches,
+// ReviewPage is the artifact the morning review publishes as; each day
+// replaces the last.
+const ReviewPage = "burn-review"
+
+// ReviewBrief is the morning review as an ADR-197 status page: every
+// fleet/burn-* branch that waits for the user, oldest work first as git
+// lists it.
+func ReviewBrief(now time.Time, branches []BranchSummary) page.Brief {
+	n := len(branches)
+	b := page.Brief{
+		Page:   ReviewPage,
+		Kind:   "status",
+		Title:  fmt.Sprintf("Burn review %s: %d branch(es) wait for you", now.Format("2 Jan"), n),
+		Date:   now.Format("2006-01-02 15:04"),
+		Author: "fleet burn",
+		Summary: page.Summary{
+			Answer: fmt.Sprintf("%d burn branch(es) wait for your review. Burn agents never merge themselves.", n),
+		},
+		KPIs: []page.KPI{{Value: fmt.Sprint(n), Label: "branches to review", State: map[bool]string{true: "warn", false: "ok"}[n > 0]}},
 	}
-	if err := reviewTmpl.Execute(&buf, data); err != nil {
-		return "", fmt.Errorf("render review html: %w", err)
+	if n == 0 {
+		b.Status = []page.StatusRow{{Item: "Nothing waits on you", State: "ok"}}
+		return b
 	}
-	return buf.String(), nil
+	b.Summary.Ask = "Review each branch, then merge it with `fleet merge` or delete it."
+	t := &page.Table{Columns: []string{"Repo", "Branch", "Commits", "Last commit", "Changes"}}
+	for _, br := range branches {
+		item := "`" + br.Branch + "`"
+		if br.Repo != "" {
+			item = br.Repo + " " + item
+		}
+		t.Rows = append(t.Rows, []string{br.Repo, "`" + br.Branch + "`", fmt.Sprint(br.Commits), noCites(words(br.Subject, 20)), statSummary(br.Stat)})
+		b.Status = append(b.Status, page.StatusRow{Item: item, State: "warn", Note: noCites(words(br.Subject, 25)), Next: "Review it, then `fleet merge` it or delete the branch."})
+		if br.Stat != "" {
+			b.Details = append(b.Details, page.Detail{Heading: item, Text: noCites(clip(br.Stat, 3000))})
+		}
+	}
+	b.Sections = []page.Section{{
+		Heading: "Branches waiting",
+		Text:    "Each `fleet/burn-*` branch with work that is not on main, in the repos of the `+burn` tasks.",
+		Table:   t,
+	}}
+	return b
 }
 
-var reviewTmpl = template.Must(template.New("review").Parse(`<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>fleet burn — Morning Review</title>
-<style>
-  :root { --bg:#fafafa; --card:#fff; --ink:#111; --muted:#555; --line:#e2e4e8; --accent:#1b6ef3; --ok:#1a7f37; --no:#cf222e; }
-  body { margin:0; font:15px/1.5 system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--ink); padding:24px; max-width:900px; margin-inline:auto; }
-  h1 { font-size:22px; margin:0 0 4px; }
-  .meta { color:var(--muted); margin:0 0 20px; font-size:13px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:14px; }
-  .row { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
-  .branch { font-family:ui-monospace,monospace; font-weight:600; font-size:14px; }
-  .picks { display:flex; gap:8px; }
-  button.pick { border:1px solid var(--line); background:#fff; padding:6px 12px; border-radius:6px; cursor:pointer; font-weight:500; }
-  button.pick[data-val="accept"].active { background:var(--ok); color:#fff; border-color:var(--ok); }
-  button.pick[data-val="reject"].active { background:var(--no); color:#fff; border-color:var(--no); }
-  pre { background:#f6f8fa; padding:10px; border-radius:6px; overflow:auto; font-size:12px; margin:10px 0 0; }
-  .bar { margin-top:20px; display:flex; gap:12px; align-items:center; }
-  button.submit { background:var(--accent); color:#fff; border:none; padding:10px 18px; border-radius:6px; font-weight:600; cursor:pointer; }
-  #out { margin-top:12px; }
-</style>
-</head>
-<body>
-<h1>fleet burn — Morning Review</h1>
-<p class="meta">Generated {{.Generated}} · {{len .Branches}} burn branch(es) · Work stays on branches until you merge.</p>
-{{if not .Branches}}
-<div class="card">No <code>fleet/burn-*</code> branches waiting for review.</div>
-{{end}}
-{{range .Branches}}
-<div class="card" data-branch="{{.Branch}}" data-repo="{{.Repo}}">
-  <div class="row">
-    <div>{{if .Repo}}<span class="meta">{{.Repo}}</span> · {{end}}<span class="branch">{{.Branch}}</span> · {{.Commits}} commit(s)</div>
-    <div class="picks">
-      <button type="button" class="pick" data-val="accept" onclick="pick(this)">Accept</button>
-      <button type="button" class="pick" data-val="reject" onclick="pick(this)">Reject</button>
-    </div>
-  </div>
-  <p>{{.Subject}}</p>
-  {{if .Stat}}<pre>{{.Stat}}</pre>{{end}}
-</div>
-{{end}}
-<div class="bar">
-  <button type="button" class="submit" onclick="exportPicks()">Copy Decisions JSON</button>
-  <span id="status" class="meta" style="margin:0"></span>
-</div>
-<pre id="out" style="display:none"></pre>
-<script>
-function pick(btn) {
-  const card = btn.closest('.card');
-  card.querySelectorAll('.pick').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
-  card.dataset.choice = btn.dataset.val;
+// statSummary is the last line of git diff --stat: files changed and lines.
+func statSummary(stat string) string {
+	lines := nonEmptyLines(stat)
+	if len(lines) == 0 {
+		return "-"
+	}
+	return lines[len(lines)-1]
 }
-function exportPicks() {
-  const picks = {};
-  document.querySelectorAll('.card[data-branch]').forEach(c => {
-    picks[(c.dataset.repo ? c.dataset.repo + ':' : '') + c.dataset.branch] = c.dataset.choice || 'undecided';
-  });
-  const json = JSON.stringify({ generated: {{.Generated}}, decisions: picks }, null, 2);
-  const out = document.getElementById('out');
-  out.textContent = json;
-  out.style.display = 'block';
-  if (navigator.clipboard) {
-    navigator.clipboard.writeText(json).then(() => {
-      document.getElementById('status').textContent = 'Copied to clipboard.';
-    }).catch(() => {});
-  }
-}
-</script>
-</body>
-</html>
-`))

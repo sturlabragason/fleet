@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"text/tabwriter"
@@ -16,6 +15,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/burn"
 	"github.com/sturlabragason/fleet/internal/fleet"
+	"github.com/sturlabragason/fleet/internal/page"
 	"github.com/sturlabragason/fleet/internal/prefs"
 	"github.com/sturlabragason/fleet/internal/runs"
 )
@@ -27,8 +27,8 @@ func cmdBurn(f *fleet.Fleet, args []string) error {
 	dryRun := fs.Bool("dry-run", false, "override dry_run = false and log the plan without spawning or messaging")
 	asJSON := fs.Bool("json", false, "output JSON")
 	profileFlag := fs.String("profile", "", "check only this profile")
-	review := fs.Bool("review", false, "generate morning Accept/Reject HTML review page for fleet/burn-* branches")
-	outPath := fs.String("out", "", "output path for --review HTML (default: <fleet home>/burn-review.html; - for stdout); with --report, write the page there instead of publishing it")
+	review := fs.Bool("review", false, "publish the morning review page of the fleet/burn-* branches waiting for review and tell the admiral its link (a tick does this once a day from 06:00)")
+	outPath := fs.String("out", "", "with --review or --report: write the page here (- for stdout) instead of publishing it")
 	report := fs.Bool("report", false, "publish the burn report artifact for the burn windows since the last report and tell the admiral its link (ADR-235)")
 	sinceFlag := fs.String("since", "", "with --report: cover the burn windows that end after this (24h, 3d or 2006-01-02); default: since the last report")
 	if err := fs.Parse(args); err != nil {
@@ -39,7 +39,7 @@ func cmdBurn(f *fleet.Fleet, args []string) error {
 	now := time.Now()
 
 	if *review {
-		return runBurnReview(ctx, f.Home, f.Prefs.Burn().Tag, now, *outPath, os.Stdout)
+		return runBurnReview(ctx, f, now, *outPath, os.Stdout)
 	}
 	if *report {
 		var since time.Time
@@ -156,6 +156,11 @@ func cmdBurn(f *fleet.Fleet, args []string) error {
 				fmt.Fprintf(os.Stderr, "fleet burn: warning: burn report: %v\n", err)
 			}
 		}
+		if st, _ := burn.ReadPublished(f.Home); !res.DryRun && st.ReviewDue(now) {
+			if err := runBurnReview(ctx, f, now, "", io.Discard); err != nil {
+				fmt.Fprintf(os.Stderr, "fleet burn: warning: morning review: %v\n", err)
+			}
+		}
 	}
 
 	if *asJSON {
@@ -220,14 +225,18 @@ func executeBurnActions(f *fleet.Fleet, res *burn.TickResult) {
 	}
 }
 
-func runBurnReview(ctx context.Context, home, tag string, now time.Time, outPath string, stdout io.Writer) error {
+// runBurnReview builds the morning review of every fleet/burn-* branch
+// waiting for the user and publishes it as the burn-review artifact (or
+// writes it to outPath), records it for fleet_brief and tells the admiral
+// the link. With no branch to review it publishes nothing.
+func runBurnReview(ctx context.Context, f *fleet.Fleet, now time.Time, outPath string, stdout io.Writer) error {
 	cwd, err := os.Getwd()
 	if err != nil {
 		return fmt.Errorf("getwd: %w", err)
 	}
 	// Burn agents work in their task's repo, so look there as well as here.
 	dirs := []string{cwd}
-	tasks, err := burn.ReadTasks(ctx, tag)
+	tasks, err := burn.ReadTasks(ctx, f.Prefs.Burn().Tag)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "fleet burn: warning: only %s reviewed: %v\n", cwd, err)
 	}
@@ -241,21 +250,35 @@ func runBurnReview(ctx context.Context, home, tag string, now time.Time, outPath
 		}
 		fmt.Fprintf(os.Stderr, "fleet burn: warning: %v\n", err)
 	}
-	html, err := burn.RenderReviewHTML(now, branches)
-	if err != nil {
-		return err
+	b := burn.ReviewBrief(now, branches)
+	if p := page.Check(b); len(p) > 0 {
+		return fmt.Errorf("burn review does not meet the page format (ADR-197):\n  %s", strings.Join(p, "\n  "))
 	}
-	if outPath == "-" {
-		_, err = io.WriteString(stdout, html)
-		return err
+	if outPath != "" {
+		return writeBurnPageHTML(b, outPath, stdout)
 	}
-	if outPath == "" {
-		outPath = filepath.Join(home, "burn-review.html")
+	st, _ := burn.ReadPublished(f.Home)
+	st.ReviewAt, st.ReviewURL, st.ReviewBranches = now, "", len(branches)
+	if len(branches) > 0 {
+		out, err := publishPage(ctx, b, true)
+		if err != nil {
+			return err
+		}
+		st.ReviewURL = urlRe.FindString(out)
+		if st.ReviewURL == "" {
+			st.ReviewURL = "artifact " + b.Page
+		}
 	}
-	if err := os.WriteFile(outPath, []byte(html), 0o600); err != nil {
-		return fmt.Errorf("write review page: %w", err)
+	if err := burn.WritePublished(f.Home, st); err != nil {
+		fmt.Fprintf(os.Stderr, "fleet burn: warning: save review state: %v\n", err)
 	}
-	fmt.Fprintf(stdout, "wrote morning review page (%d branch(es)): %s\n", len(branches), outPath)
+	if len(branches) == 0 {
+		fmt.Fprintln(stdout, "fleet burn: no burn branches wait for review")
+		return nil
+	}
+	note := fmt.Sprintf("burn morning review published: %s (%d burn branch(es) wait for review). Give the user the link.", st.ReviewURL, len(branches))
+	f.TellAdmiral(note)
+	fmt.Fprintln(stdout, note)
 	return nil
 }
 

@@ -24,31 +24,6 @@ import (
 	"github.com/sturlabragason/fleet/internal/worktree"
 )
 
-// burnReportFile remembers the end of the last burn window a report
-// covered, so each window is published once (ADR-235).
-const burnReportFile = "burn-report.json"
-
-type burnReportState struct {
-	Through time.Time `json:"through"`
-}
-
-func readBurnReportState(home string) (burnReportState, bool) {
-	var st burnReportState
-	b, err := os.ReadFile(filepath.Join(home, burnReportFile))
-	if err != nil || json.Unmarshal(b, &st) != nil {
-		return st, false
-	}
-	return st, true
-}
-
-func writeBurnReportState(home string, st burnReportState) error {
-	b, err := json.Marshal(st)
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(filepath.Join(home, burnReportFile), append(b, '\n'), 0o600)
-}
-
 // burnReportOpts says which windows a report covers and where it goes.
 type burnReportOpts struct {
 	since   time.Time // windows that end after this; zero: after the last report
@@ -66,11 +41,12 @@ func runBurnReport(ctx context.Context, f *fleet.Fleet, o burnReportOpts, agents
 		return err
 	}
 	since := o.since
-	st, hasState := readBurnReportState(f.Home)
 	if since.IsZero() {
+		st, _ := burn.ReadPublished(f.Home)
 		since = st.Through
-		if !hasState {
-			// First report on this machine: the last day, not every window ever.
+		if since.IsZero() {
+			// First report on this machine (the review may have written the
+			// file first): the last day, not every window ever.
 			since = now.Add(-24 * time.Hour)
 		}
 	}
@@ -108,6 +84,8 @@ func (g *outcomeGatherer) report(ticks []burn.TickResult, s burn.Span, now time.
 		out := g.outcome(sp)
 		rep.Outcomes = append(rep.Outcomes, out)
 		switch {
+		case out.Error != "":
+			// never started: nothing to wait for
 		case out.Working || out.Finished.IsZero():
 			closeAt = now
 		case out.Finished.After(closeAt):
@@ -147,7 +125,7 @@ func publishBurnReport(ctx context.Context, f *fleet.Fleet, rep burn.Report, out
 		if several && outPath != "-" {
 			outPath = strings.TrimSuffix(outPath, ".html") + "-" + b.Page + ".html"
 		}
-		return writeBurnReportHTML(b, outPath, stdout)
+		return writeBurnPageHTML(b, outPath, stdout)
 	}
 	out, err := publishPage(ctx, b, true)
 	if err != nil {
@@ -157,18 +135,20 @@ func publishBurnReport(ctx context.Context, f *fleet.Fleet, rep burn.Report, out
 	if url == "" {
 		url = "artifact " + b.Page
 	}
-	if err := writeBurnReportState(f.Home, burnReportState{Through: rep.Span.End}); err != nil {
+	c := rep.Counts()
+	st, _ := burn.ReadPublished(f.Home)
+	st.Through, st.Period, st.URL, st.Tally = rep.Span.End, rep.Period(), url, c
+	if err := burn.WritePublished(f.Home, st); err != nil {
 		fmt.Fprintf(os.Stderr, "fleet burn: warning: save report state: %v\n", err)
 	}
-	ran, merged, waiting, working := rep.Counts()
-	note := fmt.Sprintf("burn report for %s published: %s (%d agent(s), %d merged, %d wait on the user, %d still working). Give the user the link.",
-		rep.Period(), url, ran, merged, waiting, working)
+	note := fmt.Sprintf("burn report for %s published: %s (%d agent(s), %d merged, %d wait on the user, %d still working, %d failed to start). Give the user the link.",
+		rep.Period(), url, c.Ran, c.Merged, c.Waiting, c.Working, c.Failed)
 	f.TellAdmiral(note)
 	fmt.Fprintln(stdout, note)
 	return nil
 }
 
-func writeBurnReportHTML(b page.Brief, outPath string, stdout io.Writer) error {
+func writeBurnPageHTML(b page.Brief, outPath string, stdout io.Writer) error {
 	html, err := page.Render(b, "")
 	if err != nil {
 		return err
@@ -178,9 +158,9 @@ func writeBurnReportHTML(b page.Brief, outPath string, stdout io.Writer) error {
 		return err
 	}
 	if err := os.WriteFile(outPath, html, 0o600); err != nil {
-		return fmt.Errorf("write burn report: %w", err)
+		return fmt.Errorf("write burn page: %w", err)
 	}
-	fmt.Fprintf(stdout, "wrote burn report: %s\n", outPath)
+	fmt.Fprintf(stdout, "wrote burn page: %s\n", outPath)
 	return nil
 }
 

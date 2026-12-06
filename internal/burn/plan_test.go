@@ -170,20 +170,6 @@ func TestPlanProjectAllowlist(t *testing.T) {
 	}
 }
 
-func TestRenderReviewHTML(t *testing.T) {
-	html, err := RenderReviewHTML(time.Date(2026, 11, 23, 7, 0, 0, 0, time.UTC), []BranchSummary{
-		{Branch: "fleet/burn-11111111", Commits: 2, Subject: "abc1234 feat: add parser tests", Stat: " 1 file changed, 20 insertions(+)"},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{"fleet/burn-11111111", "Accept", "Reject", "Copy Decisions JSON"} {
-		if !strings.Contains(html, want) {
-			t.Errorf("review html missing %q", want)
-		}
-	}
-}
-
 func TestDropPendingReview(t *testing.T) {
 	dir := t.TempDir()
 	for _, args := range [][]string{

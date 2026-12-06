@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sturlabragason/fleet/internal/burn"
 	"github.com/sturlabragason/fleet/internal/mail"
 	"github.com/sturlabragason/fleet/internal/pages"
 	"github.com/sturlabragason/fleet/internal/prefs"
@@ -63,6 +64,7 @@ func (s *Server) brief() (string, error) {
 	head.WriteString(s.handoverBrief())
 	head.WriteString(s.todoBrief(open, now))
 	head.WriteString(s.listBrief())
+	head.WriteString(s.burnBrief())
 	pins := supervisor.Pins(s.F.Home)
 	pinned, topics := splitPins(pins)
 	head.WriteString(pinnedBrief(pinned, topics, briefBudget-briefNotices-briefReserve-briefNotesFloor-head.Len()))
@@ -125,6 +127,24 @@ func (s *Server) answersBrief(now time.Time) string {
 		b.WriteString(l)
 	}
 	return b.String() + "\n"
+}
+
+// burnBrief is the last burn window's figures and report link and the
+// morning review link (ADR-235), for the main admiral only; "" before burn
+// published anything.
+func (s *Server) burnBrief() string {
+	if s.box() != mail.Admiral {
+		return ""
+	}
+	p, ok := burn.ReadPublished(s.F.Home)
+	if !ok {
+		return ""
+	}
+	l := p.BriefLines()
+	if l == "" {
+		return ""
+	}
+	return "## Burn (give the user these links)\n" + l + "\n"
 }
 
 // tipBrief is the tip on show as the brief's last line, once per tip

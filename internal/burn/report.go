@@ -60,30 +60,38 @@ type Span struct {
 }
 
 // Spans groups the live ticks that started agents into burn windows. A
-// dry-run tick only plans, so it is no part of one.
+// dry-run tick only plans, so it is no part of one. Only a spawn that
+// started opens or extends a window: a spawn that failed is listed in the
+// window it falls inside and is dropped outside one, or a profile that
+// fails every tick would hold its window open for good.
 func Spans(ticks []TickResult) []Span {
 	var out []Span
+	var failed []Spawn
 	for _, t := range ticks {
 		if t.DryRun {
 			continue
 		}
 		var sp []Spawn
+		started := false
 		for _, pp := range t.Profiles {
 			for _, s := range pp.PlannedSpawns {
 				if s.Spawned || s.Error != "" {
 					sp = append(sp, Spawn{At: t.At, Group: pp.Group, SpawnPlan: s})
+					started = started || s.Spawned
 				}
 			}
 		}
-		if len(sp) == 0 {
-			continue
-		}
-		if n := len(out); n > 0 && t.At.Sub(out[n-1].End) <= SpanGap {
+		switch n := len(out); {
+		case !started:
+			failed = append(failed, sp...)
+		case n > 0 && t.At.Sub(out[n-1].End) <= SpanGap:
 			out[n-1].End = t.At
-			out[n-1].Spawns = append(out[n-1].Spawns, sp...)
-			continue
+			out[n-1].Spawns = append(append(out[n-1].Spawns, failed...), sp...)
+			failed = nil
+		default:
+			out = append(out, Span{Start: t.At, End: t.At, Spawns: sp})
+			failed = nil
 		}
-		out = append(out, Span{Start: t.At, End: t.At, Spawns: sp})
 	}
 	return out
 }
@@ -210,27 +218,42 @@ func (r Report) Period() string {
 	return a.Format("2 Jan 15:04") + " - " + b.Format("2 Jan 15:04")
 }
 
-// Counts are the headline figures: agents run, merged, waiting on the user
-// and still working.
-func (r Report) Counts() (ran, merged, waiting, working int) {
+// Tally is a window's headline figures: agents that started, merged,
+// wait on the user and still work, and spawns that failed to start.
+type Tally struct {
+	Ran     int `json:"ran"`
+	Merged  int `json:"merged"`
+	Waiting int `json:"waiting"`
+	Working int `json:"working"`
+	Failed  int `json:"failed"`
+}
+
+// Counts tallies the outcomes; a spawn that failed counts as failed, not run.
+func (r Report) Counts() Tally {
+	var t Tally
 	for _, o := range r.Outcomes {
-		ran++
+		if o.Error != "" {
+			t.Failed++
+		} else {
+			t.Ran++
+		}
 		if o.Merged {
-			merged++
+			t.Merged++
 		}
 		if o.Waiting() != "" {
-			waiting++
+			t.Waiting++
 		}
 		if o.Working {
-			working++
+			t.Working++
 		}
 	}
-	return
+	return t
 }
 
 // Brief is the report as an ADR-197 status page.
 func (r Report) Brief() page.Brief {
-	ran, merged, waiting, working := r.Counts()
+	c := r.Counts()
+	ran, merged, waiting, working := c.Ran, c.Merged, c.Waiting, c.Working
 	var profiles []string
 	for _, q := range r.Quota {
 		if n := profileLabel(q.Profile, q.Group); !slices.Contains(profiles, n) {
@@ -245,6 +268,9 @@ func (r Report) Brief() page.Brief {
 		}
 	}
 	answer := fmt.Sprintf("%d burn agent(s) ran on %s. %d merged, %d wait on you", ran, strings.Join(profiles, ", "), merged, waiting)
+	if c.Failed > 0 {
+		answer += fmt.Sprintf(", %d failed to start", c.Failed)
+	}
 	if working > 0 {
 		answer += fmt.Sprintf(", %d still working", working)
 	}
