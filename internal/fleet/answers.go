@@ -226,9 +226,14 @@ func (f *Fleet) closeAnswer(o pages.Open, why string) {
 }
 
 // CloseItem is fleet_note done=<ref> and `fleet note --done`: an open
-// answer when ref is "page:<page>" (ADR-268), else a todo item (DoneItem).
-// It returns the reply line and logs a "done" note from admiral.
+// answer when ref is "page:<page>" (ADR-268), an agent's open question or
+// blocked report when ref names an agent on the board (closeAsk), else a
+// todo item (DoneItem). It returns the reply line and logs a "done" note
+// from admiral.
 func (f *Fleet) CloseItem(admiral, agent, ref, text string) (string, error) {
+	if line, ok, err := f.closeAsk(admiral, ref, text); ok || err != nil {
+		return line, err
+	}
 	if !strings.HasPrefix(ref, pages.KeyPrefix) {
 		it, err := f.DoneItem(admiral, agent, ref, text)
 		if err != nil {
@@ -324,4 +329,33 @@ func PageAnswerText(o pages.Open, now time.Time) string {
 	}
 	return fmt.Sprintf("answer from page %s (sent %s%s): %q. Top priority: take it with `artifact answer %s`, act on it or hand it to an agent, then fleet_note done=%s",
 		o.Page, o.Sent().Format("15:04"), again, o.Line, o.Page, o.Key())
+}
+
+// closeAsk marks the open question or blocked report of the board agent
+// name as handled by the admiral (board.Agent.AskHandled, ADR-90 (f)): it
+// acted on the ask itself (a route, a pin, a page) instead of a send, so the
+// agent no longer waits on the user. ok is false when no agent has that name.
+func (f *Fleet) closeAsk(admiral, name, text string) (line string, ok bool, err error) {
+	var r board.Report
+	err = f.Store.Update(func(b *board.Board) error {
+		a, found := b.Agents[name]
+		if !found {
+			return nil
+		}
+		ok = true
+		if !a.OpenAsk() {
+			return fmt.Errorf("%s has no open question or blocked report to close", name)
+		}
+		a.AskHandled = time.Now()
+		r = *a.Report
+		return nil
+	})
+	if err != nil || !ok {
+		return "", ok, err
+	}
+	note := fmt.Sprintf("done [%s] %s: %s", name, r.State, firstLine(r.Summary))
+	if t := strings.TrimSpace(text); t != "" {
+		note += " -- " + t
+	}
+	return "closed " + name + "'s open " + r.State, true, supervisor.AppendNoteBy(f.Home, admiral, name, note)
 }

@@ -192,3 +192,28 @@ func TestAnswerSpawnFromSavedPage(t *testing.T) {
 		t.Fatalf("deck still shows %+v", got)
 	}
 }
+
+// fleet_note done=<agent> closes the agent's open question when the admiral
+// acted on it without a send: it no longer waits on the user and reads as
+// answered (ADR-90 (f)); an agent with nothing open is refused.
+func TestCloseItemClosesAgentAsk(t *testing.T) {
+	f := pagesFleet(t)
+	asked := time.Now().Add(-time.Hour)
+	if err := f.Store.Update(func(b *board.Board) error {
+		b.Agents["asker"] = &board.Agent{Name: "asker", Status: "idle", TurnAt: asked.Add(-time.Minute), Report: &board.Report{State: "question", Summary: "Admiral: please apply 1 route + 1 pin", At: asked}}
+		b.Agents["quiet"] = &board.Agent{Name: "quiet", Status: "idle"}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	line, err := f.CloseItem("main", "", "asker", "route and pin applied")
+	if err != nil || line != "closed asker's open question" {
+		t.Fatalf("CloseItem = %q, %v", line, err)
+	}
+	if a := f.Store.Load().Agents["asker"]; a.OpenAsk() || !a.Answered() || a.Shown() != "idle" {
+		t.Errorf("after close: open=%v answered=%v shown=%q", a.OpenAsk(), a.Answered(), a.Shown())
+	}
+	if _, err := f.CloseItem("main", "", "quiet", ""); err == nil || !strings.Contains(err.Error(), "no open question") {
+		t.Errorf("close of an agent with nothing open: %v", err)
+	}
+}

@@ -138,6 +138,10 @@ type Agent struct {
 	// ResurfacedAt is the At of the open ask whose long wait the owner was
 	// last told about; once per report, so a newer report re-arms it (ADR-130).
 	ResurfacedAt time.Time `json:"resurfaced_at"`
+	// AskHandled is when the admiral closed the agent's open question or
+	// blocked report without a send (`fleet_note done=<agent>`): it acted on
+	// the ask itself, so it no longer waits on the user (ADR-90 (f)).
+	AskHandled time.Time `json:"ask_handled,omitzero"`
 	// TurnAt is when the agent's latest turn began: the refresher's last
 	// switch to working after an idle of at least NoReportAfter (a shorter
 	// idle is a boundary inside one turn). It is what the user's agents are
@@ -368,20 +372,20 @@ func (a *Agent) UserNoReport(now time.Time) bool {
 }
 
 // Answered reports whether the agent's newest report is a question or
-// blocked report and a turn started after it: someone answered and the agent
-// went back to work (ADR-90, fleet#14).
+// blocked report and a turn started after it, or the admiral closed it
+// (AskHandled): someone answered it (ADR-90, fleet#14).
 func (a *Agent) Answered() bool {
 	r := a.Report
-	return r != nil && (r.State == "question" || r.State == "blocked") && a.TurnAt.After(r.At)
+	return r != nil && (r.State == "question" || r.State == "blocked") && (a.TurnAt.After(r.At) || a.AskHandled.After(r.At))
 }
 
 // OpenAsk reports whether the agent's newest report is a question or
 // blocked report nobody has answered yet: no turn started and nothing was
-// sent to it since (ADR-90). It waits on the user whatever the screen shows
-// (ADR-130).
+// sent to it since, and the admiral has not closed it (ADR-90). It waits on
+// the user whatever the screen shows (ADR-130).
 func (a *Agent) OpenAsk() bool {
 	r := a.Report
-	return r != nil && (r.State == "question" || r.State == "blocked") && !a.TurnAt.After(r.At) && !a.PromptAt.After(r.At)
+	return r != nil && (r.State == "question" || r.State == "blocked") && !a.TurnAt.After(r.At) && !a.PromptAt.After(r.At) && !a.AskHandled.After(r.At)
 }
 
 // Age is a duration in its largest whole unit: 30s, 5m, 8h, 2d.

@@ -353,6 +353,16 @@ func TestAskingAndAnswered(t *testing.T) {
 			a.PromptAt = asked.Add(time.Second)
 			return a
 		}(), false, false, "idle"},
+		{"question, closed by the admiral", func() *Agent {
+			a := agent("question", asked.Add(-time.Minute), "idle")
+			a.AskHandled = asked.Add(time.Second)
+			return a
+		}(), false, true, "idle"},
+		{"question, closed before a newer question", func() *Agent {
+			a := agent("question", asked.Add(-time.Minute), "idle")
+			a.AskHandled = asked.Add(-time.Second)
+			return a
+		}(), true, false, "waiting"},
 		{"question, still in its turn", agent("question", asked.Add(-time.Minute), "working"), false, false, "working"},
 		{"question, a menu on screen", agent("question", asked.Add(-time.Minute), "waiting"), false, false, "waiting"},
 		{"question, next turn started", agent("question", asked.Add(time.Minute), "working"), false, true, "working"},

@@ -51,6 +51,9 @@ func TestBarAt(t *testing.T) {
 		{"next task after a done", Agent{Created: start, TaskAt: start.Add(20 * time.Minute), Status: "working", Report: &Report{State: "done", At: start.Add(10 * time.Minute)}}, ""},
 		{"done", Agent{Created: start, Report: &Report{State: "done", At: start.Add(time.Minute)}}, "▓▓▓▓▓▓▓▓▓▓ 100% done"},
 		{"question", Agent{Created: start, Status: "idle", Progress: &Progress{Pct: 50, At: start}, Report: &Report{State: "question", At: start.Add(time.Minute)}}, "▓▓▓▓▓░░░░░ 50% question"},
+		{"a later progress report without a line ends the bar", Agent{Created: start, Status: "idle", Interactive: true, Progress: &Progress{Pct: 50, ETA: start.Add(time.Hour), At: start}, Report: &Report{State: "progress", At: start.Add(time.Minute)}}, ""},
+		{"a progress report's own line", Agent{Created: start, Status: "idle", Progress: &Progress{Pct: 60, At: start.Add(time.Minute)}, Report: &Report{State: "progress", At: start.Add(time.Minute)}}, "▓▓▓▓▓▓░░░░ 60%"},
+		{"a bare line after the report", Agent{Created: start, Status: "working", Progress: &Progress{Pct: 70, At: start.Add(2 * time.Minute)}, Report: &Report{State: "progress", At: start.Add(time.Minute)}}, "▓▓▓▓▓▓▓░░░ 70%"},
 		{"nothing known", Agent{Created: start, Status: "working"}, ""},
 	}
 	for _, tt := range tests {

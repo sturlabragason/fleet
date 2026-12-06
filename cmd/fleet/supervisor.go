@@ -249,7 +249,7 @@ func cmdNote(f *fleet.Fleet, args []string) error {
 	until := fs.String("until", "", "with --pin: last day the pin applies (YYYY-MM-DD); then it moves to pinned.archive.log")
 	open := fs.String("open", "", "also an open item in the todo store: "+strings.Join(todo.AdmiralKinds, ", "))
 	itemCtx := fs.String("ctx", "", "the open item's context (default: the agent's dir, else the configured one)")
-	done := fs.String("done", "", "close the open item with this id (page:<page> for an open page answer); the text, if any, is the outcome")
+	done := fs.String("done", "", "close the open item with this id (page:<page> for an open page answer, an agent's name for its open question or blocked report); the text, if any, is the outcome")
 	archived := fs.Bool("archived", false, "list the admiral's archived (stale or superseded) items, newest first")
 	restore := fs.String("restore", "", "open the archived item with this id again")
 	if err := fs.Parse(args); err != nil {

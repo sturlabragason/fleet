@@ -75,9 +75,11 @@ func (f *Fleet) Report(me, state, summary string) (note string, err error) {
 	sum := mail.FoldSummary(strings.TrimPrefix(m.Text, state+": "))
 	err = f.Store.Update(func(b *board.Board) error {
 		if a, ok := b.Agents[me]; ok {
-			a.Report = &board.Report{State: state, Summary: sum, At: time.Now()}
+			now := time.Now()
+			a.Report = &board.Report{State: state, Summary: sum, At: now}
 			setHandoff(b, me, handoff) // any later report replaces a pending one
 			if hasProg {
+				prog.At = now // the report's own line, so the report does not supersede it (ADR-243 (f))
 				a.SetProgress(prog)
 			}
 		}

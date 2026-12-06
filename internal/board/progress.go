@@ -77,8 +77,9 @@ type Bar struct {
 }
 
 // BarAt is the agent's bar: done is 100%; else its own latest progress line
-// for the current task; else nothing, since fleet makes no guess of its own
-// (ADR-243). An open blocked or question report sets State.
+// for the current task, unless a later progress report without one replaced
+// it; else nothing, since fleet makes no guess of its own (ADR-243). An open
+// blocked or question report sets State.
 func (a *Agent) BarAt() Bar {
 	r := a.Report
 	start := a.taskStart()
@@ -87,13 +88,22 @@ func (a *Agent) BarAt() Bar {
 		return Bar{Known: true, Pct: 100, State: "done"}
 	}
 	var b Bar
-	if p := a.Progress; p != nil && current(p.At) {
+	if p := a.Progress; p != nil && current(p.At) && !superseded(p, r) {
 		b = Bar{Known: true, Pct: p.Pct, ETA: p.ETA}
 	}
 	if a.OpenAsk() {
 		b.State = r.State // kept on an unknown bar too, for a leader's roll-up
 	}
 	return b
+}
+
+// superseded reports whether r, a progress report later than p that did not
+// carry its own progress line, replaced p: the agent's newest word on its
+// work has no percent, as when an interactive agent's turn ends on a
+// progress report (ADR-243 (f)). A question or blocked report keeps the bar,
+// with its state.
+func superseded(p *Progress, r *Report) bool {
+	return r != nil && r.State == "progress" && r.At.After(p.At)
 }
 
 // taskStart is when the current task began: TaskAt, else creation.
