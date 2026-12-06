@@ -116,6 +116,9 @@ type Saved struct {
 	Dir       string      `json:"dir,omitempty"`
 	Profile   string      `json:"profile,omitempty"`
 	Card      *board.Card `json:"card,omitempty"`
+	// Source is the decision-brief/1 file a registered page was built from
+	// (`fleet page register`), whole, for a fresh agent acting on its answer.
+	Source json.RawMessage `json:"source,omitempty"`
 	// Expired is when fleet deleted the page unanswered (ADR-291); its
 	// cards stay on the deck until answered there.
 	Expired time.Time `json:"expired,omitzero"`

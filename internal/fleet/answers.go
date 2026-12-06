@@ -256,7 +256,8 @@ func (f *Fleet) CloseItem(admiral, agent, ref, text string) (string, error) {
 }
 
 // pageAuthorOf is the agent that published page with `fleet page publish`
-// (deck.SavePage), "" when fleet does not know.
+// or registered it with `fleet page register` (deck.SavePage), "" when
+// fleet does not know.
 func (f *Fleet) pageAuthorOf(page string) string {
 	s, _, _ := deck.FindPage(f.Home, page)
 	return s.Author

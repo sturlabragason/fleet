@@ -2,7 +2,7 @@
 // agents put to the user, as one queue of cards answered one at a time with
 // yes, no or skip. A card is an agent's open question or blocked report, or
 // one decision card of a decide- page an agent published with `fleet page
-// publish` that nobody answered yet. Skip sends a card to the back; the
+// publish` or registered with `fleet page register` that nobody answered yet. Skip sends a card to the back; the
 // agents keep working on their default meanwhile. The package is pure data
 // plus its state files; internal/fleet reads the board and delivers answers.
 package deck
@@ -190,13 +190,13 @@ func Reply(c Card, pick, text string) string {
 }
 
 func optionText(c Card, pick string) string {
-	if pick == "no" && c.Recommend != "" {
-		return "no to the recommended " + c.Recommend + "; ask again with other options"
-	}
 	for _, o := range c.Options {
 		if o.ID == pick {
 			return o.ID + " (" + o.Label + ")"
 		}
+	}
+	if pick == "no" && c.Recommend != "" {
+		return "no to the recommended " + c.Recommend + "; ask again with other options"
 	}
 	if pick == page.Reject {
 		return "reject: none of the options, do nothing about it"

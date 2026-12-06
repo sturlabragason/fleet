@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -18,10 +19,12 @@ import (
 	"github.com/sturlabragason/fleet/internal/sysx"
 )
 
-const pageUsage = "usage: fleet page check <brief.json> | fleet page render <brief.json> <dir> | fleet page publish [--replace] <brief.json>"
+const pageUsage = "usage: fleet page check <brief.json> | fleet page render <brief.json> <dir> | fleet page publish [--replace] <brief.json> | fleet page register <decision-brief.json>"
 
 // cmdPage runs "fleet page check|render|publish" (ADR-197): the executive
-// page format, from a brief an agent writes to a published page.
+// page format, from a brief an agent writes to a published page. "fleet
+// page register" adds a one-screen decision brief its agent published
+// itself to the deck (ADR-245 (f)).
 func cmdPage(args []string) error {
 	if len(args) == 0 {
 		return errors.New(pageUsage)
@@ -33,9 +36,12 @@ func cmdPage(args []string) error {
 	if err != nil {
 		return err
 	}
-	want := map[string]int{"check": 1, "render": 2, "publish": 1}[sub]
+	want := map[string]int{"check": 1, "render": 2, "publish": 1, "register": 1}[sub]
 	if want == 0 || len(pos) != want {
 		return errors.New(pageUsage)
+	}
+	if sub == "register" {
+		return registerPage(pos[0])
 	}
 	b, err := page.Load(pos[0])
 	if err != nil {
@@ -92,18 +98,47 @@ func publishPage(ctx context.Context, b page.Brief, replace bool) (string, error
 		return "", fmt.Errorf("publish %s: %w", b.Page, err)
 	}
 	res := string(out)
-	name, home := pageAuthor()
-	saved := deck.Saved{Brief: b, Author: name, Published: time.Now()}
-	if a, ok := board.NewStore(home).Load().Agents[name]; ok && name != "" {
-		saved.Dir, saved.Profile, saved.Card = a.Dir, a.Profile, a.Card
-	}
-	if err := deck.SavePage(home, saved); err != nil {
+	if _, err := savePage(b, nil); err != nil {
 		fmt.Fprintf(os.Stderr, "warning: the page's cards are not in fleet deck: %v\n", err)
 	}
 	if page.Asks(b) {
 		res += "Submit stays open until this page is republished or deleted; there is no timer. An answer no agent takes within a minute goes to this agent's next prompt (or a resumed or fresh agent once it closed) and stays open in fleet until that agent reports done.\n"
 	}
 	return res, nil
+}
+
+// registerPage is "fleet page register": the decision-brief/1 at path, whose
+// page decide-<id> its agent published with `artifact publish`, joins the
+// deck as a page from `fleet page publish` does, so its cards show in
+// `fleet deck` and an answer no one takes goes to that agent.
+func registerPage(path string) error {
+	b, src, err := deck.LoadDecisionBrief(path)
+	if err != nil {
+		return err
+	}
+	author, err := savePage(b, src)
+	if err != nil {
+		return err
+	}
+	if author == "" {
+		author = "the admiral"
+	}
+	fmt.Printf("registered %s: %d card(s) in fleet deck; an answer no one takes within a minute goes to %s and stays open until it is done\n",
+		b.Page, len(b.Decisions), author)
+	return nil
+}
+
+// savePage keeps b for the deck under the publishing agent, with where and
+// how that agent runs so an answer can start a fresh one once it closed
+// (ADR-268), and src, the file a registered brief came from. It returns
+// the agent, "" outside one.
+func savePage(b page.Brief, src json.RawMessage) (string, error) {
+	name, home := pageAuthor()
+	saved := deck.Saved{Brief: b, Author: name, Published: time.Now(), Source: src}
+	if a, ok := board.NewStore(home).Load().Agents[name]; ok && name != "" {
+		saved.Dir, saved.Profile, saved.Card = a.Dir, a.Profile, a.Card
+	}
+	return name, deck.SavePage(home, saved)
 }
 
 // pageAuthor is the agent publishing, from its FLEET_OWNER tag

@@ -305,6 +305,9 @@ var usage = `usage:
   fleet page publish [--replace] <brief.json>
                                             check, render and publish it with the artifact CLI; prints
                                             the URL. Submit sends the answers back (artifact answer)
+  fleet page register <decision-brief.json> after artifact publish decide-<id> of a one-screen
+                                            decision brief: its cards join fleet deck and an answer
+                                            no one takes goes to this agent (ADR-245)
   fleet merge [-C dir] [--dry-run [--json]] [--check CMD] [--retries N]
                                             rebase this worktree's branch onto main, run the checks,
                                             merge into the local main checkout and run them again.

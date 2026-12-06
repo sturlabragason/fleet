@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-06
 
+- One-screen decision briefs that an agent publishes itself now show in `fleet deck`, and their answers go back to that agent: it runs `fleet page register <brief.json>` after `artifact publish` (ADR-245).
 - An agent's question the admiral handled itself (a route, a pin) no longer counts as waiting on you: the admiral closes it with `fleet_note done=<agent>`, and the tile, the waits list and "N waiting on you" update (ADR-90).
 - A finished interactive agent no longer keeps its old progress bar: a later progress report without a `progress:` line ends the bar (ADR-243).
 - The admiral can schedule a route itself: `fleet_route set` with `fields={"schedule": "Mon 08:00"}` writes and starts its timer as `fleet schedule add` does, `"schedule": ""` removes it, and `fleet_route rm` of a scheduled route removes its timer too (ADR-211).
