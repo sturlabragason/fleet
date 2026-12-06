@@ -162,6 +162,12 @@ func dedupe(in []acp.ModelInfo) []acp.ModelInfo {
 	return out
 }
 
+// CheckModel is checkModel for a configured profile, for callers that
+// plan spawns ahead (fleet burn).
+func (f *Fleet) CheckModel(profile, model string) error {
+	return f.checkModel(profile, f.Profiles[profile], model)
+}
+
 // checkModel refuses a model the profile's tool says it doesn't offer, so
 // a typo never runs the tool's default instead (Copilot falls back without
 // a word). The probe starts the tool with the model applied: an adapter

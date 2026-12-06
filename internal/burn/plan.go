@@ -36,7 +36,13 @@ type PlanInput struct {
 	TaskError  string
 	Active     []ActiveAgent
 	DefaultDir string // fallback repo dir when a task has no dir UDA
+	// ModelErrors holds, by ModelKey, why the tool refuses a group's model;
+	// such a group plans no spawns (a model the tool doesn't list is never swapped).
+	ModelErrors map[string]string
 }
+
+// ModelKey keys PlanInput.ModelErrors.
+func ModelKey(profile, model string) string { return profile + "\x00" + model }
 
 // InferReader picks a reader name when [burn.<profile>] reader is unset.
 func InferReader(profile, command string) string {
@@ -151,6 +157,11 @@ func planProfile(in PlanInput, q Quota, group string, activeBurn, totalWorking *
 		return pp
 	}
 	pp.InWindow = true
+
+	if msg := in.ModelErrors[ModelKey(q.Profile, model)]; model != "" && msg != "" {
+		pp.SkipReason = "model refused: " + msg
+		return pp
+	}
 
 	if w.RemainingPct <= pcfg.ReservePct {
 		pp.SkipReason = fmt.Sprintf("at or below reserve (%.1f%% <= %.1f%%)", w.RemainingPct, pcfg.ReservePct)

@@ -314,6 +314,22 @@ func TestPlanAgyGroups(t *testing.T) {
 		}
 	})
 
+	t.Run("a model the tool refuses plans no spawns", func(t *testing.T) {
+		quota := quota
+		quota.Windows = slices.Clone(quota.Windows)
+		quota.Windows[1].ResetAt = now.Add(6 * time.Hour)
+		refused := `model "claude-opus-5-5-high" is not one profile agy's tool offers`
+		res := Plan(PlanInput{Now: now, Config: cfg, Quotas: []Quota{quota}, Tasks: tasks,
+			ModelErrors: map[string]string{ModelKey("agy", "claude-opus-5-5-high"): refused}})
+		if len(res.Profiles[0].PlannedSpawns) != 1 {
+			t.Fatalf("gemini group spawns = %+v, want 1", res.Profiles[0].PlannedSpawns)
+		}
+		pp := res.Profiles[1]
+		if len(pp.PlannedSpawns) != 0 || pp.SkipReason != "model refused: "+refused {
+			t.Fatalf("claude group = spawns %+v skip %q, want none and the refusal", pp.PlannedSpawns, pp.SkipReason)
+		}
+	})
+
 	t.Run("wrap-up reaches only the group's agents", func(t *testing.T) {
 		res := Plan(PlanInput{Now: now, Config: cfg, Quotas: []Quota{quota}, Active: []ActiveAgent{
 			{Name: "burn-gemini01", Profile: "agy", Working: true, Live: true, Model: "gemini-4-neon-high"},

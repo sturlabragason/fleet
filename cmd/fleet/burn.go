@@ -16,6 +16,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/burn"
 	"github.com/sturlabragason/fleet/internal/fleet"
+	"github.com/sturlabragason/fleet/internal/prefs"
 	"github.com/sturlabragason/fleet/internal/runs"
 )
 
@@ -124,15 +125,16 @@ func cmdBurn(f *fleet.Fleet, args []string) error {
 	}
 
 	res := burn.Plan(burn.PlanInput{
-		Now:        now,
-		Config:     cfg,
-		MaxWorking: f.MaxWorking(),
-		Quotas:     quotas,
-		Runs:       history,
-		Tasks:      tasks,
-		TaskError:  taskErrStr,
-		Active:     burn.ActiveFromBoard(agents),
-		DefaultDir: cwd,
+		Now:         now,
+		Config:      cfg,
+		MaxWorking:  f.MaxWorking(),
+		Quotas:      quotas,
+		Runs:        history,
+		Tasks:       tasks,
+		TaskError:   taskErrStr,
+		Active:      burn.ActiveFromBoard(agents),
+		DefaultDir:  cwd,
+		ModelErrors: burnModelErrors(f, cfg, profiles),
 	})
 
 	if !res.DryRun {
@@ -161,6 +163,28 @@ func cmdBurn(f *fleet.Fleet, args []string) error {
 	}
 	writeBurnText(os.Stdout, res)
 	return nil
+}
+
+// burnModelErrors asks each profile's tool whether it offers the models
+// [burn] group_models names, as fleet spawn does, so a refused model skips
+// its group with the reason instead of failing every spawn.
+func burnModelErrors(f *fleet.Fleet, cfg prefs.Burn, profiles []string) map[string]string {
+	out := map[string]string{}
+	for _, p := range profiles {
+		for _, m := range cfg.ForProfile(p).GroupModels {
+			if m == "" {
+				continue
+			}
+			if _, done := out[burn.ModelKey(p, m)]; done {
+				continue
+			}
+			out[burn.ModelKey(p, m)] = ""
+			if err := f.CheckModel(p, m); err != nil {
+				out[burn.ModelKey(p, m)] = err.Error()
+			}
+		}
+	}
+	return out
 }
 
 func executeBurnActions(f *fleet.Fleet, res *burn.TickResult) {
