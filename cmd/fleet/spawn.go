@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"os"
@@ -72,7 +73,7 @@ func cmdSpawn(f *fleet.Fleet, args []string) error {
 			return fmt.Errorf("--route and --fake don't mix: the route names the profile")
 		}
 		var err error
-		if name, profile, dir, prompt, err = spawnRoute(f, *route, a, &o, interactiveSet); err != nil {
+		if name, profile, dir, prompt, err = spawnRoute(context.Background(), f, *route, a, &o, interactiveSet); err != nil {
 			return err
 		}
 	} else if *isFake {

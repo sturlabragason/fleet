@@ -71,3 +71,31 @@ func TestRouteSetBriefAndSpawn(t *testing.T) {
 		t.Fatal("empty routes still in the brief")
 	}
 }
+
+// A route's preflight runs before fleet_spawn route=NAME: "false" refuses
+// the spawn and shows the command's output, "true" spawns as before (ADR-303).
+func TestRoutePreflight(t *testing.T) {
+	f, s := spawnHome(t, "")
+	for _, tt := range []struct{ name, preflight, agent string }{
+		{"refused", "echo please sign in; false", "no"},
+		{"passes", "true", "yes"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			set := map[string]any{"action": "set", "name": "r", "fields": map[string]any{"dir": f.Home, "profile": "m", "preflight": tt.preflight}}
+			if msg, isErr := callText(t, s, "fleet_route", set); isErr {
+				t.Fatalf("set: %q", msg)
+			}
+			msg, isErr := callText(t, s, "fleet_spawn", map[string]any{"name": tt.agent, "route": "r", "prompt": "p"})
+			spawned := f.Store.Load().Agents[tt.agent] != nil
+			if tt.agent == "no" {
+				if !isErr || spawned || !strings.Contains(msg, "please sign in") || !strings.Contains(msg, "no agent was started") {
+					t.Fatalf("want refused with output, got isErr=%v spawned=%v %q", isErr, spawned, msg)
+				}
+				return
+			}
+			if isErr || !spawned {
+				t.Fatalf("want spawned, got isErr=%v spawned=%v %q", isErr, spawned, msg)
+			}
+		})
+	}
+}

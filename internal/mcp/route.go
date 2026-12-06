@@ -15,10 +15,10 @@ import (
 // Request routes (ADR-120): the admiral matches a request to a route from
 // the brief's index; fleet stores the routes and fills a spawn from one.
 
-var routeToolDef = tool{"fleet_route", "Request routes: where and how a recurring kind of request runs (dir, profile, effort, skill, may, interactive, check, fallback, prompt template, schedule), kept in the user's local routes file. The brief lists them by name and trigger. list; show (name): the whole card; set (name, fields): create or change a route, e.g. when the user corrects one (\"no, that goes to X\"): save it at once with reason = the user's words; rm (name). fleet_spawn route=NAME applies a route.", obj([]string{"action"}, map[string]any{
+var routeToolDef = tool{"fleet_route", "Request routes: where and how a recurring kind of request runs (dir, profile, effort, skill, may, interactive, check, preflight, fallback, prompt template, schedule), kept in the user's local routes file. The brief lists them by name and trigger. list; show (name): the whole card; set (name, fields): create or change a route, e.g. when the user corrects one (\"no, that goes to X\"): save it at once with reason = the user's words; rm (name). fleet_spawn route=NAME applies a route.", obj([]string{"action"}, map[string]any{
 	"action": map[string]any{"type": "string", "enum": []string{"list", "show", "set", "rm"}},
 	"name":   str("route name: lowercase letters, digits, - and _"),
-	"fields": map[string]any{"type": "object", "description": "for set: the fields to change, e.g. {\"dir\": \"/abs/repo\", \"triggers\": [\"check my mail\"]}; \"\" unsets one. Fields: " + strings.Join(routes.Fields, ", ") + ", schedule. triggers and may are lists; worktree and interactive are true/false; effort is light, standard or pro; fallback is a list of profiles a spawn moves to, in order, when the route's profile's account is held (limit hit, max_agents, reserve); prompt is a template where {task} stands for the spawn's prompt (without {task} it goes before it); skill adds \"Use the <skill> skill\" to the prompt; schedule is a systemd calendar (\"Mon 08:00\", \"*-*-01 09:00\") the route then runs on unattended: setting it writes and starts its timer, \"\" stops and removes it, as fleet schedule add/rm do (fleet schedule ls shows next and last runs)."},
+	"fields": map[string]any{"type": "object", "description": "for set: the fields to change, e.g. {\"dir\": \"/abs/repo\", \"triggers\": [\"check my mail\"]}; \"\" unsets one. Fields: " + strings.Join(routes.Fields, ", ") + ", schedule. triggers and may are lists; worktree and interactive are true/false; effort is light, standard or pro; preflight is a shell command run in the spawn's dir before every spawn through the route (e.g. a login check): a non-zero exit refuses the spawn and the reply shows its output; fallback is a list of profiles a spawn moves to, in order, when the route's profile's account is held (limit hit, max_agents, reserve); prompt is a template where {task} stands for the spawn's prompt (without {task} it goes before it); skill adds \"Use the <skill> skill\" to the prompt; schedule is a systemd calendar (\"Mon 08:00\", \"*-*-01 09:00\") the route then runs on unattended: setting it writes and starts its timer, \"\" stops and removes it, as fleet schedule add/rm do (fleet schedule ls shows next and last runs)."},
 	"reason": str("for set: why, in the user's words (kept on the route as learned_from and in the decisions log)"),
 })}
 
@@ -189,6 +189,9 @@ func (s *Server) applyRoute(a *args) (string, error) {
 		sp.Interactive = &a.Interactive
 	}
 	r.Fill(&sp)
+	if err := r.CheckPreflight(s.callCtx(), sp.Dir); err != nil {
+		return "", err
+	}
 	p, steered := s.F.SteerProfile(sp.Profile, sp.Fallback)
 	sp.Profile = p
 	a.Dir, a.Profile, a.Effort, a.Model, a.Check = sp.Dir, sp.Profile, sp.Effort, sp.Model, sp.Check

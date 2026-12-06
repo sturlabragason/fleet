@@ -25,6 +25,7 @@ effort = "pro"
 worktree = true
 may = ["merge-local"]
 check = "make build"
+preflight = "gh auth status"  # must exit 0 or the spawn is refused, with its output
 
 [route.hours]
 triggers = ["log my hours", "timesheet", "sync the week"]

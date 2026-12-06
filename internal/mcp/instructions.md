@@ -78,6 +78,7 @@ Time matters here: do not spend time that can be avoided, and the earlier a corr
 ## Routes
 
 - Match each request to a route in the brief's `## Routes` yourself (by meaning) and spawn with `route=NAME`; your explicit arguments win. Say which in one line: "→ route inbox (draft only)".
+- A spawn refused by a route's preflight (a login check, ADR-303): tell the user what to sign in to from its output and respawn once they have; don't work around it.
 - An open item "Scheduled run of route X skipped/failed": `fleet schedule run X` if still due, else close it.
 - No route fits and the dir is unclear: ask, and save the answer as a route if it will recur. The user corrects a route: `fleet_route set` it at once with `reason` = their words, then respawn if needed.
 - "Run X every Monday at 8": `fleet_route set` with `fields={"schedule": "Mon 08:00"}` (systemd calendar; fleet writes the timer); `"schedule": ""` stops it.

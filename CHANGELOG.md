@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-06
 
+- A route can set `preflight = "<cmd>"` (a login check such as `az account show`): fleet runs it before every spawn through the route, and when it fails no agent starts and you see its output, so you sign in first instead of an agent stopping mid-task (ADR-303)
 - **Changed default:** `fleet burn` starts burns only on a weekly (7-day) quota window nearing its reset; a profile that reports only a 5-hour or session window is skipped instead of burning on it. To burn a profile's 5-hour window, set `quota_window = "5h"` in its `[burn.<profile>]` section (ADR-190)
 - `fleet burn` stops spawning into a model group the tool itself refuses: when an agy burn agent stops on "Third-party quota reached ... Resets in 4h55m", the tick holds that group until the stated reset (shown as 0% left with the reason), reports the agent blocked with the notice instead of "no report", and frees its burn slot (ADR-235)
 - The admiral's context meter no longer gets stuck on a worker's session: a worker started in the admiral's dir is never taken for the admiral's `/clear`, a spawn or adopt aimed at an admiral's dir starts in a scratch dir instead, and fleet resets an admiral with a handoff itself at 75% context when it ignored the 70% warning (`FLEET_ADMIRAL_FORCE_PCT`, 0 = off) (ADR-302).

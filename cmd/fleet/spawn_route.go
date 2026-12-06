@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"strings"
@@ -13,7 +14,7 @@ import (
 // spawnRoute is fleet spawn --route NAME: args are <name> ["task"], and the
 // route fills what the flags left unset, the same way fleet_spawn route=NAME
 // does. A systemd timer uses it to start a recurring pass through its route.
-func spawnRoute(f *fleet.Fleet, route string, args []string, o *fleet.SpawnOpts, interactive *bool) (name, profile, dir, prompt string, err error) {
+func spawnRoute(ctx context.Context, f *fleet.Fleet, route string, args []string, o *fleet.SpawnOpts, interactive *bool) (name, profile, dir, prompt string, err error) {
 	if len(args) < 1 {
 		return "", "", "", "", fmt.Errorf("usage: fleet spawn --route <route> <name> [\"task\"]")
 	}
@@ -30,6 +31,9 @@ func spawnRoute(f *fleet.Fleet, route string, args []string, o *fleet.SpawnOpts,
 	r.Fill(&sp)
 	if sp.Profile == "" || sp.Dir == "" {
 		return "", "", "", "", fmt.Errorf("route %s has no profile or dir", route)
+	}
+	if err := r.CheckPreflight(ctx, sp.Dir); err != nil {
+		return "", "", "", "", err
 	}
 	if p, note := f.SteerProfile(sp.Profile, sp.Fallback); note != "" {
 		sp.Profile = p

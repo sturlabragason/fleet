@@ -39,6 +39,9 @@ type Route struct {
 	May         []string
 	Interactive string // "", "true" or "false"
 	Check       string
+	// Preflight is a shell command run in the spawn's dir before any spawn
+	// through the route; a non-zero exit refuses the spawn (ADR-303).
+	Preflight string
 	// Fallback lists profiles a spawn may move to, in order, when the
 	// route's profile's account is held (ADR-218).
 	Fallback []string
@@ -56,7 +59,7 @@ type Route struct {
 }
 
 // Fields are the keys fleet_route set accepts, in file order.
-var Fields = []string{"description", "triggers", "dir", "profile", "effort", "model", "worktree", "skill", "may", "interactive", "check", "fallback", "prompt", "learned_from"}
+var Fields = []string{"description", "triggers", "dir", "profile", "effort", "model", "worktree", "skill", "may", "interactive", "check", "preflight", "fallback", "prompt", "learned_from"}
 
 // keyOrder is every field fleet writes, in file order.
 var keyOrder = append(append([]string{}, Fields...), "schedule", "updated")
@@ -301,6 +304,8 @@ func (r *Route) set(k string, v conf.Value) error {
 		r.Skill = s
 	case "check":
 		r.Check = s
+	case "preflight":
+		r.Preflight = s
 	case "schedule":
 		r.Schedule = s
 	case "prompt":
@@ -355,6 +360,8 @@ func (r *Route) value(k string) conf.Value {
 		return r.Interactive
 	case "check":
 		return r.Check
+	case "preflight":
+		return r.Preflight
 	case "schedule":
 		return r.Schedule
 	case "prompt":

@@ -217,7 +217,7 @@ func scheduleSpawn(ctx context.Context, f *fleet.Fleet, r routes.Route, e schedu
 	}
 	task := fmt.Sprintf("Scheduled run of route %s (due %s, fleet schedule, ADR-211). Nobody is watching: work unattended, then report done, or blocked/question if you need a decision.", r.Name, due)
 	o := fleet.SpawnOpts{Card: &board.Card{Goal: "scheduled " + r.Name + " run (" + due + ")"}}
-	name, profile, dir, prompt, err := spawnRoute(f, r.Name, []string{e.Agent, task}, &o, nil)
+	name, profile, dir, prompt, err := spawnRoute(ctx, f, r.Name, []string{e.Agent, task}, &o, nil)
 	if err != nil {
 		return err
 	}

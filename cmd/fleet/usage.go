@@ -46,7 +46,8 @@ var usage = `usage:
                                             spawn through a route in ~/.fleet/routes.toml, as
                                             fleet_spawn route= does: it fills dir, profile, effort,
                                             model, check, worktree, may and the prompt template;
-                                            flags win (for systemd timers, ADR-210)
+                                            flags win (for systemd timers, ADR-210); a route's
+                                            preflight command must exit 0 first (ADR-303)
   fleet run [--admiral NAME] <plan.toml>    start a plan: [task.<name>] sections with profile, dir, prompt,
                                             check, after = [...] and review = { profile = "...", max_rounds = 2 };
                                             fleet starts each task when its dependencies are done (reported
