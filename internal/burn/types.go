@@ -53,15 +53,11 @@ func (q Quota) InGroup(group string) Quota {
 }
 
 // PrimaryWindow selects the window matching kind (default "weekly") with the
-// soonest reset time. If kind is empty or not found, it falls back to the
-// first window with a non-zero ResetAt, else the first window.
+// soonest reset time. It never falls back to a window of another kind, so a
+// profile that reports only 5h or session windows has no burn window
+// (ADR-190, amended 2026-12-06).
 func (q Quota) PrimaryWindow(kind string) (Window, bool) {
-	if len(q.Windows) == 0 {
-		return Window{}, false
-	}
-	if kind == "" {
-		kind = "weekly"
-	}
+	kind = windowKind(kind)
 	var best Window
 	found := false
 	for _, w := range q.Windows {
@@ -73,15 +69,7 @@ func (q Quota) PrimaryWindow(kind string) (Window, bool) {
 			found = true
 		}
 	}
-	if found {
-		return best, true
-	}
-	for _, w := range q.Windows {
-		if !w.ResetAt.IsZero() {
-			return w, true
-		}
-	}
-	return q.Windows[0], true
+	return best, found
 }
 
 // Reader fetches a Quota snapshot for one profile.
@@ -180,4 +168,12 @@ type TickResult struct {
 	TasksFound int           `json:"tasks_found"`
 	TaskError  string        `json:"task_error,omitempty"`
 	Profiles   []ProfilePlan `json:"profiles"`
+}
+
+// windowKind is the window kind PrimaryWindow tracks for a configured kind.
+func windowKind(kind string) string {
+	if kind == "" {
+		return "weekly"
+	}
+	return kind
 }

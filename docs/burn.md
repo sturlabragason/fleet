@@ -14,6 +14,7 @@ On each tick (`fleet burn --tick`), fleet refreshes the board as `fleet ls` does
    - `ai-usagebar` (for `claude` profiles): runs `ai-usagebar usage --json` through the companion contract and reads the entry `anthropic@<account>`. Each Claude seat is one `[[anthropic.accounts]]` entry in `~/.config/ai-usagebar/config.toml` whose `label` is the `account` set in `[burn.<profile>]`; an `Extra usage` metric counts as overage.
 2. **Safety gates**:
    - Skips profiles whose reader reports paid overage or extra usage enabled (unless `allow_overage = true`).
+   - Burns only on the weekly (7-day) window: 5-hour and session windows never start a burn, and a profile or agy model group that reports no weekly window is skipped as `no weekly quota window reported`. `quota_window = "5h"` in `[burn.<profile>]` opts that profile into its 5-hour window instead.
    - Skips profiles outside the burn window (`time_to_reset > window`).
    - A window with no reset time and 100% left has not started yet (agy prints `1970-01-01T00:00:00Z` for a model group nobody has used; its windows start on first use). It counts as burnable now, with no wrap-up. A window with no reset and any use is skipped as `reset time unknown`.
    - Stops at the reserve (`remaining_pct <= reserve_pct`).

@@ -149,9 +149,9 @@ func planProfile(in PlanInput, q Quota, group string, activeBurn, totalWorking *
 	}
 	w, ok := q.InGroup(group).PrimaryWindow(pcfg.QuotaWindow)
 	if !ok {
-		pp.SkipReason = "no quota window reported"
+		pp.SkipReason = fmt.Sprintf("no %s quota window reported", windowKind(pcfg.QuotaWindow))
 		if group != "" {
-			pp.SkipReason = fmt.Sprintf("no quota window in group %q", group)
+			pp.SkipReason = fmt.Sprintf("no %s quota window in group %q", windowKind(pcfg.QuotaWindow), group)
 		}
 		return pp
 	}
