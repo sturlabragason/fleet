@@ -217,3 +217,42 @@ func TestCloseItemClosesAgentAsk(t *testing.T) {
 		t.Errorf("close of an agent with nothing open: %v", err)
 	}
 }
+
+// An untaken answer goes to the agent that published its page while that
+// agent is on the board, and to the admiral only when it is gone with no
+// record of where it ran (issue 62, ADR-268).
+func TestAnswerGoesToLivePublisher(t *testing.T) {
+	cases := []struct {
+		name, author, wantTo, wantHow string
+		wantMail                      int
+	}{
+		{"publisher alive", "a", "a", "author", 0},
+		{"publisher gone", "gone", "", "admiral", 1},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f, _ := mailFleet(t)
+			setUntaken(t, true)
+			b := page.Brief{Page: "decide-p", Decisions: []page.Decision{{ID: "k", Question: "Ship it?"}}}
+			if err := deck.SavePage(f.Home, deck.Saved{Brief: b, Author: c.author, Published: time.Now()}); err != nil {
+				t.Fatal(err)
+			}
+			now := time.Now()
+			f.takeAnswers(t.Context(), []pages.Answer{{Page: "decide-p", Decision: "decide-p-1", Line: "decide-p: ship", T: float64(now.Unix())}}, now)
+			open, err := pages.OpenAnswers(f.Home)
+			if err != nil || len(open) != 1 || open[0].To != c.wantTo || open[0].How != c.wantHow {
+				t.Fatalf("open answers = %+v, %v; want to %q how %s", open, err, c.wantTo, c.wantHow)
+			}
+			if n := len(f.Mail().Peek(mail.Admiral)); n != c.wantMail {
+				t.Errorf("admiral got %d reports, want %d", n, c.wantMail)
+			}
+			screen, err := f.T.Capture(f.Store.Load().Agents["a"].PaneID, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Contains(screen, "decide-p: ship"); got != (c.wantHow == "author") {
+				t.Errorf("answer on the publisher's screen = %v:\n%s", got, screen)
+			}
+		})
+	}
+}
