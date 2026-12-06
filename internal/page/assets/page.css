@@ -74,5 +74,4 @@ button:disabled{opacity:.6;cursor:default}
 .sources{padding-left:1.5rem;font-size:.9rem} .sources li{margin:.5rem 0}
 .sources q{display:block;color:var(--muted);font-style:italic}
 details{border-top:1px solid var(--line);padding:.5rem 0} summary{cursor:pointer;font-weight:500}
-footer{margin-top:3rem;color:var(--muted);font-size:.8rem;border-top:1px solid var(--line);padding-top:.6rem}
 @media print{.submit,#sendf,.live{display:none}}

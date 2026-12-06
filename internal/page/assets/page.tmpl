@@ -67,7 +67,6 @@
 
 {{with .B.Details}}<section><h2>Full analysis</h2>{{range .}}<details><summary>{{.Heading}}</summary>{{rich .Text}}</details>{{end}}</section>{{end}}
 
-<footer>{{with .B.Author}}By {{.}}. {{end}}Executive page format, fleet ADR-197.</footer>
 {{if or .B.Decisions .B.Defaults}}<script>{{.JS}}</script>{{end}}
 </body>
 </html>

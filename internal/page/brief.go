@@ -22,7 +22,7 @@ type Brief struct {
 	Kind       string      `json:"kind"`  // decision, status, report or research
 	Title      string      `json:"title"` // the answer, as a sentence
 	Date       string      `json:"date"`
-	Author     string      `json:"author"`
+	Author     string      `json:"author"`          // accepted so old briefs parse; not rendered
 	Round      int         `json:"round,omitempty"` // bump to ask again; Send counts once per round
 	Summary    Summary     `json:"summary"`
 	Confidence *Confidence `json:"confidence,omitempty"`
