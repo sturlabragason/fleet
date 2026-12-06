@@ -22,8 +22,8 @@ const quotaScanLines = 40
 // holds in force and the agents found, which no longer take a burn slot.
 func burnQuotaHolds(f *fleet.Fleet, cfg prefs.Burn, agents []*board.Agent, now time.Time) (burn.Holds, map[string]bool) {
 	holds := burn.ReadHolds(f.Home, now)
+	found := burn.Holds{}
 	stopped := map[string]bool{}
-	changed := false
 	for _, a := range agents {
 		if !burn.IsBurnAgent(a.Name) || a.Status == "working" || a.Status == "starting" ||
 			!slices.Contains(cfg.Profiles, a.Profile) || (a.Report != nil && a.Report.State == "done") {
@@ -41,8 +41,9 @@ func burnQuotaHolds(f *fleet.Fleet, cfg prefs.Burn, agents []*board.Agent, now t
 			continue
 		}
 		group := burn.GroupOf(a.Model, cfg.ForProfile(a.Profile))
-		holds[burn.HoldKey(a.Profile, group)] = burn.Hold{Until: until, Reason: reason, Agent: a.Name}
-		stopped[a.Name], changed = true, true
+		h := burn.Hold{Until: until, Reason: reason, Agent: a.Name}
+		holds[burn.HoldKey(a.Profile, group)], found[burn.HoldKey(a.Profile, group)] = h, h
+		stopped[a.Name] = true
 		if cfg.DryRun {
 			continue
 		}
@@ -55,8 +56,8 @@ func burnQuotaHolds(f *fleet.Fleet, cfg prefs.Burn, agents []*board.Agent, now t
 			fmt.Fprintf(os.Stderr, "fleet burn: warning: report %s blocked: %v\n", a.Name, err)
 		}
 	}
-	if changed {
-		if err := burn.WriteHolds(f.Home, holds); err != nil {
+	if len(found) > 0 {
+		if err := burn.SetHolds(f.Home, found); err != nil {
 			fmt.Fprintf(os.Stderr, "fleet burn: warning: %v\n", err)
 		}
 	}

@@ -243,3 +243,13 @@ func UnitState(ctx context.Context, unit string) (string, time.Time) {
 	}
 	return "active", fi.ModTime()
 }
+
+// StartUnit starts a user unit and returns without waiting for it to finish.
+func StartUnit(ctx context.Context, unit string) error {
+	return systemctl(ctx, "start", "--no-block", unit)
+}
+
+// UnitActive reports whether a user unit is active.
+func UnitActive(ctx context.Context, unit string) bool {
+	return systemctl(ctx, "is-active", "--quiet", unit) == nil
+}
