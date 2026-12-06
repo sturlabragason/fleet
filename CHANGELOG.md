@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-06
 
+- Ask the admiral to start or stop your timewarrior timer ("start acme 5 min ago", "stop at 17:30", "timer status") and it does it at once, with no agent; `fleet timer` does the same in a shell, and `[integrations.timer] path` points it at your own helper script (ADR-301)
 - `fleet burn` checks each `[burn.<profile>] group_models` model against the models the tool lists before it spawns, and skips that group with "model refused: ..." and the list instead of failing every spawn on a model the tool doesn't offer.
 - An agent that stops without a report while its todo list has open items now gets them sent back ("Open items: ... Continue, or report blocked.") up to three times per task before its owner is woken, and the standard and pro playbooks name the usual early stops (ADR-300).
 - Claude over ACP runs claude-agent-acp 0.115.0 (was 0.113.0): it follows the permission mode Claude Code reports and keeps history across a compaction, and it refuses to start when Claude Code skipped an invalid settings file, so fix that file if an ACP Claude agent won't start (ADR-300)

@@ -31,6 +31,8 @@ func TestDoOps(t *testing.T) {
 		{map[string]any{"action": "run", "op": "verb", "arg": "off"}, nil, "unknown op"},
 		{map[string]any{"action": "run", "op": "wv", "arg": "attach"}, nil, "unknown op"},
 		{map[string]any{"action": "run", "op": "w"}, nil, "unknown op"},
+		{map[string]any{"action": "timer", "arg": "start acme  5 min ago"}, []string{"timer", "start", "acme", "5", "min", "ago"}, ""},
+		{map[string]any{"action": "timer"}, nil, "needs arg"},
 		{map[string]any{"action": "ops"}, nil, "p <arg>: fleet wall preset {arg} (config.toml)"},
 	} {
 		s, runs := cliServer(t, "", 0)

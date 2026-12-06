@@ -385,6 +385,10 @@ var usage = `usage:
                                             notifies the desktop and the admiral and flashes the next phase,
                                             which waits for start (p or Enter in the pane). Durations,
                                             auto_start and sound in config.toml [pomodoro]
+  fleet timer [start <tag>... [N min ago|HH:MM] | stop [N min ago|HH:MM] | status]
+                                            start or stop your timewarrior timer, backdated by "5 min ago"
+                                            or a time today (ADR-301); status shows what runs and today's
+                                            total. Writes through [integrations.timer] path (default timew)
   fleet capture [--admiral NAME] ["text"]   tell the admiral from anywhere (ADR-250): no text opens a one-line
                                             prompt (fuzzel, rofi, wofi, zenity or kdialog); bind it to a desktop
                                             hotkey (docs/keys.md). Logged to ~/.fleet/capture.log first
