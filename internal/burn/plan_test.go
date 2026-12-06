@@ -205,7 +205,7 @@ func TestPlanAgyGroup(t *testing.T) {
 		{group: "", wantGroup: "Gemini Models"},
 		{group: "claude", wantGroup: "Claude and GPT models"},
 		{group: "GEMINI", wantGroup: "Gemini Models"},
-		{group: "argon", wantSkip: `no quota window in group "argon"`},
+		{group: "argon", wantSkip: `no weekly quota window in group "argon"`},
 	}
 	for _, tc := range tests {
 		t.Run(tc.group, func(t *testing.T) {
@@ -221,6 +221,40 @@ func TestPlanAgyGroup(t *testing.T) {
 			}
 			if pp.Window == nil || pp.Window.Group != tc.wantGroup {
 				t.Fatalf("window = %+v, want group %q", pp.Window, tc.wantGroup)
+			}
+		})
+	}
+}
+
+func TestPlanWeeklyOnly(t *testing.T) {
+	now := time.Date(2026, 12, 6, 18, 31, 0, 0, time.UTC)
+	fiveH := Window{Kind: "5h", RemainingPct: 83, ResetAt: now.Add(4 * time.Hour)}
+	weekly := Window{Kind: "weekly", RemainingPct: 90, ResetAt: now.Add(100 * time.Hour)}
+	tests := []struct {
+		name     string
+		kind     string
+		windows  []Window
+		wantKind string
+		wantSkip string
+	}{
+		{name: "5h only never burns", windows: []Window{fiveH}, wantSkip: "no weekly quota window reported"},
+		{name: "weekly picked over sooner 5h", windows: []Window{fiveH, weekly}, wantKind: "weekly"},
+		{name: "explicit 5h opts in", kind: "5h", windows: []Window{fiveH, weekly}, wantKind: "5h"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := prefs.DefaultBurn()
+			cfg.PerProfile["claude"] = prefs.BurnProfile{ReservePct: -1, QuotaWindow: tc.kind}
+			res := Plan(PlanInput{Now: now, Config: cfg, Quotas: []Quota{{Profile: "claude", Available: true, Windows: tc.windows}}})
+			pp := res.Profiles[0]
+			if tc.wantSkip != "" {
+				if pp.SkipReason != tc.wantSkip || pp.Window != nil {
+					t.Fatalf("skip = %q window = %+v, want %q", pp.SkipReason, pp.Window, tc.wantSkip)
+				}
+				return
+			}
+			if pp.Window == nil || pp.Window.Kind != tc.wantKind {
+				t.Fatalf("window = %+v, want kind %q", pp.Window, tc.wantKind)
 			}
 		})
 	}
