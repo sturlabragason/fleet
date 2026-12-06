@@ -63,7 +63,12 @@ func TestRunTimerHelperArgs(t *testing.T) {
 		return []byte("Tracking acme\n"), nil
 	}
 	origLook := companion.LookPath
-	companion.LookPath = func(p string) (string, error) { return p, nil }
+	companion.LookPath = func(p string) (string, error) {
+		if strings.Contains(p, " ") {
+			return "", errors.New("not found")
+		}
+		return p, nil
+	}
 	t.Cleanup(func() { companion.Runner, companion.LookPath = orig, origLook })
 	at := time.Date(2026, 12, 6, 18, 55, 0, 0, time.Local)
 	start := TimerOp{Verb: "start", Tags: []string{"acme", "ABC-12"}, At: at}
