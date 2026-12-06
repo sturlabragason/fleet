@@ -26,6 +26,16 @@ const ErrorRepeats = 2
 // staying red until it next reaches its prompt.
 const ErrorForget = 2 * time.Minute
 
+// RecoverMoves is how many refreshes with a changed screen end a reported
+// no-progress episode while the agent still reads as working. A working tool
+// redraws its spinner on every refresh; an idle one that merely went unread
+// redraws once in a while (a footer, a resize). Without it every such redraw
+// ended the episode and the next 10 minutes reported a new one.
+const RecoverMoves = 5
+
+// frozenReason starts the no-progress trigger's reason.
+const frozenReason = "working with no screen change for "
+
 // StuckState is one agent's stuck memory, kept on the board between
 // refreshes. nil means nothing worth remembering.
 type StuckState struct {
@@ -50,6 +60,13 @@ type StuckState struct {
 	// ErrWorking is when the agent started working without that banner, so
 	// the memory can be dropped after ErrorForget.
 	ErrWorking time.Time `json:"err_working"`
+	// Held records that a reported no-progress episode ended on a screen
+	// change but the agent has not shown progress since: it has not left
+	// working, and the screen moved on fewer than RecoverMoves refreshes
+	// (Moves). A freeze inside that span is the same episode, already
+	// reported, so the admiral is not told again.
+	Held  bool `json:"held,omitempty"`
+	Moves int  `json:"moves,omitempty"`
 }
 
 // Stuck reports whether a stuck episode is running.
@@ -84,7 +101,8 @@ type StuckIn struct {
 //
 // It clears when the screen changes. For the no-progress trigger that is
 // literal: a screen that moves resets the clock (the caller keeps it in
-// Still). For the error trigger it means the screen stopped showing that
+// Still), though a reported episode stays held until the screen has moved
+// on RecoverMoves refreshes (see released). For the error trigger it means the screen stopped showing that
 // failure — the agent reached its prompt, is asking me, hit a different
 // error, or has been working without that banner for ErrorForget. A working
 // screen between two sightings is the retry, not a recovery, which is what
@@ -119,31 +137,50 @@ func NextStuck(prev *StuckState, in StuckIn) (Status, *StuckState) {
 			next.ErrWorking = in.Now
 		}
 		if in.Now.Sub(next.ErrWorking) >= ErrorForget {
-			next = StuckState{Since: next.Since, Reason: next.Reason, Notified: next.Notified}
+			next = StuckState{Since: next.Since, Reason: next.Reason, Notified: next.Notified, Held: next.Held, Moves: next.Moves}
 		}
 	default:
 		// Idle or waiting: the agent reached its prompt or is asking me, so
 		// it is not grinding on that error any more.
 		next.ErrLine, next.ErrSeen, next.ErrGap, next.ErrWorking = "", 0, false, time.Time{}
+		next.Held, next.Moves = false, 0
 	}
 	var reason string
 	switch {
 	case next.ErrSeen >= ErrorRepeats:
 		reason = "the same error " + times(next.ErrSeen) + " in a row: " + next.ErrLine
 	case st == Working && in.After > 0 && in.Still >= in.After:
-		reason = "working with no screen change for " + shortDur(in.After)
+		reason = frozenReason + shortDur(in.After)
 	}
 	if reason == "" {
-		if next.ErrLine == "" {
-			return st, nil
-		}
-		return st, &StuckState{ErrLine: next.ErrLine, ErrSeen: next.ErrSeen, ErrGap: next.ErrGap, ErrWorking: next.ErrWorking}
+		return st, released(next, in.Changed)
 	}
 	if next.Since.IsZero() {
-		next.Since, next.Notified = in.Now, false
+		next.Since = in.Now
+		next.Notified = next.Held && strings.HasPrefix(reason, frozenReason)
 	}
+	next.Held, next.Moves = false, 0
 	next.Reason = reason
 	return Stuck, &next
+}
+
+// released is the memory kept once no trigger holds: the error memory, and
+// for a reported no-progress episode the hold that keeps a single redraw
+// from starting a new one. nil when there is nothing to keep.
+func released(s StuckState, changed bool) *StuckState {
+	if s.Stuck() && s.Notified && strings.HasPrefix(s.Reason, frozenReason) {
+		s.Held, s.Moves = true, 0
+	}
+	if s.Held && changed {
+		s.Moves++
+	}
+	if s.Moves >= RecoverMoves {
+		s.Held, s.Moves = false, 0
+	}
+	if s.ErrLine == "" && !s.Held {
+		return nil
+	}
+	return &StuckState{ErrLine: s.ErrLine, ErrSeen: s.ErrSeen, ErrGap: s.ErrGap, ErrWorking: s.ErrWorking, Held: s.Held, Moves: s.Moves}
 }
 
 func times(n int) string {

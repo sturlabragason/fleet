@@ -85,6 +85,12 @@ func Asleep(s string) bool { return s == string(Parked) || s == string(Lost) }
 // Claude's empty box is "❯" plus a non-breaking space, which `\s` does not
 // match, so its box patterns spell out \x{a0}.
 //
+// Claude's mode footer ("⏵⏵ auto mode on", "⏸ plan mode on", "⏵⏵ bypass
+// permissions on", "⏵⏵ accept edits on") is idle once no spinner is on
+// screen; it is the only idle sign while text sits in the box. Matching just
+// "… mode on" left a bypass-mode agent with typed text unmatched, so a
+// redraw read as working and it went stuck every 10 minutes (ADR-45).
+//
 // `error` must match failures only, never a warning the tool leaves on screen:
 // vibe's "⚠ WARNING: You are in the home directory" sits there all session, so
 // the ⚠ patterns are narrowed to ⚠ failed/error (as agy's already were).
@@ -130,7 +136,7 @@ placeholder = ['^Try "', '^Press up to edit queued messages']
 waiting = ['Do you want to', 'Quick safety check', '(?i)this command requires approval', '❯ 1\. Yes', '\[y/n\]', '(?i)enter to confirm · esc to cancel']
 error = ['(?i)^\s*●?\s*API Error', '(?i)^\s*(fatal|panic):']
 working = ['(?i)esc to interrupt', '^\s*[✢✳✶✻✽] \w+…', '^[·*] \w+…']
-idle = ['^[\s\x{a0}]*[>❯][\s\x{a0}]*$', '\? for shortcuts', '^\s*[⏸⏵]+ \w+ mode on']
+idle = ['^[\s\x{a0}]*[>❯][\s\x{a0}]*$', '\? for shortcuts', '^\s*[⏸⏵]+ [\w ]+ on\b']
 
 [agy]
 scan = 'window'

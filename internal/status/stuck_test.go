@@ -313,3 +313,75 @@ func TestStuckErrorMemoryExpiresWhileWorking(t *testing.T) {
 		}
 	}
 }
+
+// An interactive Claude agent the user stopped talking to, in bypass mode
+// with text left in its box (captured with `fleet snap`): the mode footer is
+// its only idle sign. When it matched nothing, an occasional redraw read as
+// working and the agent went stuck 10 minutes later, all night.
+func TestStuckIdleBypassFooterIsNeverStuck(t *testing.T) {
+	for _, name := range []string{"idle-bypass", "idle-bypass-typed", "idle-accept-typed"} {
+		t.Run(name, func(t *testing.T) {
+			screen := read(t, "claude", name)
+			screens := append(repeat(screen, 15), repeat(screen+"\n", 30)...) // one redraw
+			got, mem := feed(t, "claude", 10*time.Minute, time.Minute, screens)
+			for i, st := range got {
+				if st != Idle {
+					t.Fatalf("minute %d: got %s, want idle", i, st)
+				}
+			}
+			if mem != nil {
+				t.Errorf("memory: %+v", mem)
+			}
+		})
+	}
+}
+
+// One report per episode: a single redraw after the report is not progress,
+// so the freeze that follows is the same episode and is not reported again.
+// Screen movement on 5 refreshes is progress and ends it.
+func TestStuckRedrawDoesNotStartANewEpisode(t *testing.T) {
+	work := read(t, "fake", "working")
+	set := Load(t.TempDir())["fake"]
+	var screens []string
+	for _, n := range []int{12, 12, 12} { // freeze, redraw + freeze, redraw + freeze
+		screens = append(screens, repeat(work+strings.Repeat("\n", len(screens)), n)...)
+	}
+	for i := range RecoverMoves {
+		screens = append(screens, work+"\n  step "+strings.Repeat("x", i+1))
+	}
+	screens = append(screens, repeat(work+"\n  done", 12)...)
+
+	var mem *StuckState
+	now := time.Now()
+	last, lastChange := "", now
+	notifies := 0
+	for _, s := range screens {
+		now = now.Add(time.Minute)
+		changed := s != last
+		if changed {
+			last, lastChange = s, now
+		}
+		st, line, _ := set.Match(s)
+		_, mem = NextStuck(mem, StuckIn{Status: st, Line: line, Changed: changed, Still: now.Sub(lastChange), After: 10 * time.Minute, Now: now})
+		if mem.Stuck() && !mem.Notified { // what Refresh does
+			mem.Notified = true
+			notifies++
+		}
+	}
+	if notifies != 2 {
+		t.Errorf("notifies = %d, want 2: one for the frozen spell with redraws, one after real progress", notifies)
+	}
+}
+
+// Reaching the prompt or a question ends the hold, so the next freeze is new.
+func TestStuckHoldEndsWhenTheAgentLeavesWorking(t *testing.T) {
+	now := time.Now()
+	held := &StuckState{Held: true, Moves: 1}
+	if _, mem := NextStuck(held, StuckIn{Status: Idle, After: time.Minute, Now: now}); mem != nil {
+		t.Errorf("idle kept %+v", mem)
+	}
+	_, mem := NextStuck(held, StuckIn{Status: Working, Still: time.Hour, After: time.Minute, Now: now})
+	if !mem.Stuck() || !mem.Notified || mem.Held {
+		t.Errorf("a freeze while held must continue the reported episode: %+v", mem)
+	}
+}

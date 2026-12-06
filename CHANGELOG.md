@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-06
 
+- An idle `claude` agent in bypass-permissions or accept-edits mode with text left in its prompt box reads idle, and a stuck agent is reported once per frozen spell instead of again after every redraw (ADR-45).
 - After an unplanned reboot your agents show `lost` instead of `gone`, the admiral is told once which ones, and `fleet wake` (fleet_park action=wake) resumes each on its session with its card, team, owner and interactive flag, no close-and-adopt needed (ADR-297).
 
 ## 2026-12-05

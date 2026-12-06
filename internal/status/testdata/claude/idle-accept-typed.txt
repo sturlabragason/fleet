@@ -1,0 +1,39 @@
+
+❯ A, and note that the vendor side is out of scope
+
+● Bash(cat >> notes/requirements.md <<'EOF'
+      ### Q4. Vendor-side work (token exchange instead of a shared secret, status events back…)
+  ⎿  Updated notes/requirements.md +4
+
+      45  Summary: total = core platform + needed adapters. Extra agents: unit cost each, not in the total.
+
+      47 +### Q4. Vendor-side work: whose row?
+      48 +
+      49 +Answer: A, the vendor side is out of scope.
+
+● Recorded A.
+
+  Q5. Estimate method. How should the numbers be built?
+
+  - A. Bottom-up per component, with a low / likely / high range each.
+  - B. Top-down by comparison with a similar project.
+  - C. Both, with the gap between the two explained. My recommendation.
+  - D. Something else.
+
+✻ Cogitated for 12s · done Saturday 11:13 AM
+
+❯ Context from the admiral: the scope moved towards the assistant itself. Take this into account in your next questions.
+  ⎿  Interrupted · What should Claude do instead?
+
+❯ stop
+off lite [ full ] ultra                                                                                                                                                         Copy Review Audit Board Compact [-]
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+cost                                                                 tokens                                                               agent time
+$0.00                                                                0                                                                    0s
+                                                                     0 turns
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ also check the dates in the plan
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  usage n/a  ctx █░░░░░ 13%  Opus 5.5
+  ⏵⏵ accept edits on (shift+tab to cycle)
