@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/board"
+	"github.com/sturlabragason/fleet/internal/fence"
 	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/prefs"
 	"github.com/sturlabragason/fleet/internal/sessions"
@@ -261,7 +262,8 @@ func (s *Server) answer(a args) (string, error) {
 }
 
 // peek runs fleet_peek (and fleet_squad_peek): another agent's output,
-// headed by PeekHeader because that text is untrusted. Errors stay bare.
+// headed by PeekHeader and fenced because that text is untrusted. Errors
+// stay bare.
 func (s *Server) peek(a args) (string, error) {
 	if a.Name == "" {
 		return "", fmt.Errorf("name is required")
@@ -270,7 +272,7 @@ func (s *Server) peek(a args) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf(PeekHeader, a.Name) + "\n" + out, nil
+	return fmt.Sprintf(PeekHeader, a.Name) + "\n" + fence.Wrap("output of "+a.Name, out), nil
 }
 
 // peekBody is the cleaned screen by default, raw on request, a summary, or

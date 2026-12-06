@@ -120,7 +120,7 @@ func TestAgentMode(t *testing.T) {
 		t.Fatalf("FYI send: %q", msg)
 	}
 	msg, isErr := rb.tool("fleet_inbox", nil)
-	if isErr || !strings.HasPrefix(msg, InboxHeader) || !strings.Contains(msg, "a→b msg] schema is v2") || !strings.Contains(msg, "a→b msg fyi] merged, nothing to do") || strings.Contains(msg, "unread)") {
+	if isErr || !strings.HasPrefix(msg, InboxHeader) || !strings.Contains(msg, "a→b msg]\n--- message ") || !strings.Contains(msg, ") ---\nschema is v2\n--- end ") || !strings.Contains(msg, "a→b msg fyi]\n--- message ") || strings.Contains(msg, "unread)") {
 		t.Fatalf("inbox: %q", msg)
 	}
 	if msg, _ := rb.tool("fleet_inbox", nil); !strings.HasPrefix(msg, "no new messages") {

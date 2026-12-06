@@ -111,8 +111,8 @@ func TestSummaryArgumentTakesTextAndBool(t *testing.T) {
 	}
 }
 
-// Every fleet_peek mode heads its output with PeekHeader: another agent's
-// screen is untrusted. Errors carry no header.
+// Every fleet_peek mode heads its output with PeekHeader and fences it
+// (ADR-298): another agent's screen is untrusted. Errors carry no header.
 func TestPeekHeader(t *testing.T) {
 	s, _ := summaryServer(t)
 	head := fmt.Sprintf(PeekHeader, "a1") + "\n"
@@ -127,8 +127,8 @@ func TestPeekHeader(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			out, isErr := callText(t, s, "fleet_peek", tc.args)
-			if isErr || !strings.HasPrefix(out, head) {
-				t.Errorf("want header first: %q (isErr %v)", out, isErr)
+			if isErr || !strings.HasPrefix(out, head+"--- output of a1 ") || !strings.HasSuffix(out, " ---") {
+				t.Errorf("want header and fence: %q (isErr %v)", out, isErr)
 			}
 		})
 	}

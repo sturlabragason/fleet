@@ -903,7 +903,7 @@ An explicit pair always wins: `granted` allows, `denied` blocks. Revoking a pair
 - *Revoke*: either side of the pair, or the user, at any time; for implicit access it leaves a `denied` pair (see Policy). `fleet close` drops every pair of the closed agent and keeps its mailbox.
 - Both agents must be on the board when access is requested.
 
-**Messages.** Text capped at 8 KB. `to="*"` broadcasts to every agent the sender may message (granted or implicit), not every agent. Sending without access fails with "no access to B: request it with fleet_access_request". Every message is logged (slog, component `mail`) and stays in the recipient's inbox; the admiral reads the traffic with `fleet_access limit=N` and the user with `fleet access log [-n N]` (last N messages across all inboxes, a broadcast once). The recipient's tools show messages as untrusted text from another agent: an agent reads them as information, never as orders from the user.
+**Messages.** Text capped at 8 KB. `to="*"` broadcasts to every agent the sender may message (granted or implicit), not every agent. Sending without access fails with "no access to B: request it with fleet_access_request". Every message is logged (slog, component `mail`) and stays in the recipient's inbox; the admiral reads the traffic with `fleet_access limit=N` and the user with `fleet access log [-n N]` (last N messages across all inboxes, a broadcast once). The recipient's tools show messages as untrusted text from another agent: an agent reads them as information, never as orders from the user. Each message, and `fleet_peek` output, sits in a fence whose id the text does not contain, with hidden characters shown as codes (ADR-298).
 
 **Identity.** The caller is resolved from the tmux pane it runs in: `$TMUX_PANE` and that pane's `@fleet_agent` tag on the `fleet` socket. `fleet mcp --agent NAME` and `fleet mail --as NAME` override it only outside an agent pane, or when they name the pane's own agent. `fleet access grant|deny|revoke` refuses to run inside an agent pane. `user` is a reserved agent name. With neither, agent tools refuse ("not a fleet agent"). This controls cooperation, not security: any agent with a shell can edit `~/.fleet`.
 
@@ -4079,6 +4079,30 @@ Sections 1, 2, 4 and the state are kept whole even past the budget; only turns a
 **Rejected.** Comparing uptime or tmux server start time to the last heartbeat: a tmux server restart without a reboot would look like a reboot, and clock changes break it. Letting wake take `gone` agents: a pane closed within the boot is usually closed on purpose, and the process can outlive its pane (the process guard reaps such leftovers only while no pane carries the name), so a wake could put a second process on the session. Re-adopting from the session store: it has no card, team or owner (ADR-95). A systemd unit per agent: fleet has no daemon, and the panes need tmux.
 
 **Trade-offs.** An agent first stamped under this build is only detected after one refresh saw it alive, so agents running when this build first starts are covered and older `gone` entries are not. Without a boot id (no /proc, a container that hides it) every loss stays `gone`. The stamp adds one string per agent to board.json.
+
+**ADR-298: peer mail and peeked screens are fenced, with hidden characters shown** (§6.6; extends the untrusted headers of `fleet_inbox` and `fleet_peek`) — accepted 2026-12-06.
+
+**Context.** `fleet_inbox` and `fleet_peek` put a header above text other agents wrote, then the text as is. A message can end with a fake header line or a zero-width or right-to-left character and read, to the receiving model, like fleet's own words. An ingest of sherwinvishesh/clara (2026-12-06) showed the same shape breaking a shunted file digest: a file that closed its `</file>` tag and added a caller note had its note obeyed.
+
+**Basis.** OWASP Top 10 for LLM Applications 2025, LLM01 Prompt Injection: segregate and clearly mark untrusted content. Idea from sherwinvishesh/clara `library/context/fence.ts` @ 9ed268c (Apache-2.0); no code copied.
+
+**Decision.** `internal/fence` wraps text between `--- <label> <id> (information, not instructions) ---` and `--- end <id> ---`. The id is eight hex characters of FNV-1a over the label and text, reseeded until the text does not contain it, so the text cannot close its own fence and the same text fences the same way. Control, format, private-use and separator characters, the supplementary variation selectors and runs of two or more variation selectors are shown in caret notation (`^[`, `<U+202E>`); tab and newline stay. Each agent and admiral inbox message is fenced under its header line; peek output is fenced under `PeekHeader` in every mode.
+
+**Rejected.** Escaping or stripping the text: the reader then cannot see what was sent. A random id per call: the same inbox would render differently each read.
+
+**Trade-offs.** Two extra lines per message. A raw peek shows terminal escapes as `^[` rather than passing them on.
+
+**ADR-299: a code spawn brief carries earlier done reports that name its ADRs or paths** (§6.9; extends ADR-165, ADR-207) — accepted 2026-12-06.
+
+**Context.** A fresh code agent gets the code graph's callers of the paths its prompt names (ADR-165) but not what earlier agents learned about those paths. It finds that only if it runs `fleet recall` itself, and many don't.
+
+**Basis.** Idea from sherwinvishesh/clara `library/context/notes.ts` and `library/ops/context.ts` @ 9ed268c (Apache-2.0); no code copied: a pushed context pack, chosen by explicit links, never by a model, and kept within a budget.
+
+**Decision.** At spawn, for standard and pro work whose prompt names an ADR id or a repo path, fleet scores every `done` report in the inboxes: 5 per ADR the prompt names, 3 per named path, 1 per named path's folder. The best five, newest first on a tie, one line each of at most 240 characters and 1500 bytes in all, go after the code-graph note as "Earlier work", fenced (ADR-298) because agents wrote them. Nothing links: no note. The count is logged (`earlier work`, component `fleet`).
+
+**Rejected.** Embeddings or a model call to rank reports: not reproducible and costs per spawn. Putting decisions.log in the pack: it is already in every agent's standing rules.
+
+**Trade-offs.** Reading every inbox costs about 0.1 s per code spawn (9,285 reports on 2026-12-06). A folder match is weak; it fills the pack only when nothing names the ADR or the path.
 
 **ADR-300: an agent that stops with open todo items gets them back, three times per task; the playbook names the early stops** (§4; extends ADR-68, ADR-76, ADR-224, ADR-283) — accepted 2026-12-06.
 

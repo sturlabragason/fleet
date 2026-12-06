@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/sturlabragason/fleet/internal/board"
+	"github.com/sturlabragason/fleet/internal/fence"
 	"github.com/sturlabragason/fleet/internal/mail"
 	"github.com/sturlabragason/fleet/internal/supervisor"
 )
@@ -191,7 +192,7 @@ func renderAdmiralInbox(ms []mail.Msg, all bool) string {
 		if mail.IsAdmiralBox(from) {
 			from = mail.AdmiralOf(from)
 		}
-		fmt.Fprintf(&b, "\n[%s %s from %s, %s] %s\n", m.ID, m.T.Format("2006-01-02 15:04:05"), from, m.Kind, m.Text)
+		fmt.Fprintf(&b, "\n[%s %s from %s, %s]\n%s\n", m.ID, m.T.Format("2006-01-02 15:04:05"), from, m.Kind, fence.Wrap("message", m.Text))
 	}
 	return b.String()
 }

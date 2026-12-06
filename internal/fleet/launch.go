@@ -166,6 +166,9 @@ func (f *Fleet) firstPrompt(name, dir, prompt string, p tools.Profile, pr prefs.
 	if gb := f.graphBrief(dir, prompt, lvl); gb != "" {
 		full = strings.TrimRight(full, "\n") + "\n\n" + gb
 	}
+	if ew := f.earlierWork(dir, prompt, lvl); ew != "" {
+		full = strings.TrimRight(full, "\n") + "\n\n" + ew
+	}
 	if body := strings.TrimRight(full, "\n"); body != "" {
 		full = body + "\n\n" + startedLine(time.Now()) + full[len(body):]
 	}
