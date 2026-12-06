@@ -13,6 +13,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/prefs"
+	"github.com/sturlabragason/fleet/internal/timew"
 	"github.com/sturlabragason/fleet/internal/tools"
 )
 
@@ -37,6 +38,13 @@ var doOps = map[string]doOp{
 	"deck":     {"open fleet deck in its own window of the fleet session", "", (*Server).doDeck},
 	"open":     {"open a URL in the user's browser through the browser guard (refused while presenting, ADR-200)", "URL", (*Server).doOpen},
 	"pomodoro": {"the user's pomodoro timer in the panels side pane (ADR-286): fleet pomodoro arg", "start|pause|resume|skip|stop|status", (*Server).doPomodoro},
+	"timer":    {"the user's timewarrior timer (ADR-301): fleet timer arg", timew.TimerUsage, (*Server).doTimer},
+}
+
+// doTimer runs fleet timer with arg's words; the CLI refuses a word that
+// could be a flag.
+func (s *Server) doTimer(ctx context.Context, arg string) (string, error) {
+	return cliResult(s.runFleet(ctx, "", append([]string{"timer"}, strings.Fields(arg)...)...))
 }
 
 func (s *Server) doPomodoro(ctx context.Context, arg string) (string, error) {

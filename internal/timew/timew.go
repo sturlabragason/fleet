@@ -1,10 +1,11 @@
-// Package timew is fleet's read-only timewarrior adapter: it runs only
-// `timew export <range>` and reads its JSON, to show the time spent on a
-// thread today. Fleet never writes to timewarrior; with [ext.threads]
-// timew = true the task CLI task's start and stop drive timewarrior
-// through the user's own on-modify hook. Timewarrior is an optional
-// install: without it the time is unknown and fleet doctor says how to
-// get it. TIMEWARRIORDB comes from [integrations.timew] data.
+// Package timew is fleet's timewarrior adapter. It reads with `timew
+// export <range>` to show the time spent on a thread today, and with
+// [ext.threads] timew = true the task CLI task's start and stop drive
+// timewarrior through the user's own on-modify hook. Fleet writes only for
+// `fleet timer` start and stop (ADR-301), through a helper (timer.go).
+// Timewarrior is an optional install: without it the time is unknown and
+// fleet doctor says how to get it. TIMEWARRIORDB comes from
+// [integrations.timew] data.
 package timew
 
 import (

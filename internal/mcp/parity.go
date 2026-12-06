@@ -85,6 +85,7 @@ var CLIParity = map[string]string{
 	"away":            "user: the catch-up a pane focus shows the user; the admiral reads fleet_reports and fleet_brief",
 	"capture":         "user: the user's desktop hotkey to the admiral (ADR-250); it arrives as a report from capture",
 	"pomodoro":        "fleet_wall action=pomodoro",
+	"timer":           "fleet_wall action=timer",
 	"burst":           "user: the user's own focus timer (ADR-248); the watcher runs it from his activity and reports its summary from burst (ADR-271)",
 	"tips":            "user: feature tips for the user (ADR-259); the admiral gets the one on show at the end of a wake or fleet_brief",
 	"version":         "fleet_help topic=changes",
