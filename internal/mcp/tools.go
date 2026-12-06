@@ -462,6 +462,9 @@ func (s *Server) parkCall(a args) (string, error) {
 		if err != nil {
 			return "", err
 		}
+		if ag.Status == string(status.Queued) {
+			return fmt.Sprintf("queued %s again from its goal: it had no session to resume", ag.Name), nil
+		}
 		return fmt.Sprintf("woke %s (%s), session %s, in %s", ag.Name, ag.Profile, ag.SessionID, ag.Dir), nil
 	case "", "park":
 		if err := s.F.Park(a.Name, ""); err != nil {

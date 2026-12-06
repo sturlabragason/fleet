@@ -58,6 +58,19 @@ func newAdmiralPane(f *fleet.Fleet, adm, prof string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	pane, err := splitAdmiralPane(f, adm, sl)
+	if err != nil {
+		return "", err
+	}
+	if err := supervisor.SaveOf(f.Home, adm, supervisor.Session{SessionID: sl.ID, Profile: sl.Profile, PaneID: pane, Started: time.Now(), Dir: sl.Dir, Generation: 1, Driver: sl.Driver}); err != nil {
+		logx.For("admiral").Error("save admiral session", "admiral", adm, "err", err)
+	}
+	return pane, nil
+}
+
+// splitAdmiralPane starts sl as admiral adm's pane under the admirals in
+// main's window.
+func splitAdmiralPane(f *fleet.Fleet, adm string, sl supLaunch) (string, error) {
 	target := mainTarget()
 	if p, err := supervisor.FindPane(f.T, target); err == nil {
 		target = lastAdmiralWith(f, p)
@@ -71,9 +84,6 @@ func newAdmiralPane(f *fleet.Fleet, adm, prof string) (string, error) {
 		return "", err
 	}
 	setAdmiralPaneOptsOf(f, adm, pane, sl.Profile)
-	if err := supervisor.SaveOf(f.Home, adm, supervisor.Session{SessionID: sl.ID, Profile: sl.Profile, PaneID: pane, Started: time.Now(), Dir: sl.Dir, Generation: 1, Driver: sl.Driver}); err != nil {
-		logx.For("admiral").Error("save admiral session", "admiral", adm, "err", err)
-	}
 	logx.For("admiral").Info("admiral pane", "admiral", adm, "profile", sl.Profile, "pane", pane)
 	return pane, nil
 }
@@ -110,6 +120,14 @@ func ensureAdmirals(f *fleet.Fleet) {
 	for _, a := range supervisor.Admirals(f.Home) {
 		if have[a.Name] || a.External {
 			continue
+		}
+		if sl, old, ok := rebootLaunch(f, a.Name, ""); ok {
+			pane, err := splitAdmiralPane(f, a.Name, sl)
+			if err == nil {
+				settleRebootResume(f, a.Name, pane, old, sl)
+				continue
+			}
+			logx.For("admiral").Error("resume admiral after reboot", "admiral", a.Name, "err", err)
 		}
 		if _, err := newAdmiralPane(f, a.Name, a.Profile); err != nil {
 			logx.For("admiral").Error("start admiral", "admiral", a.Name, "err", err)

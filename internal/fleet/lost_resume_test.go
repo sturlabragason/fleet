@@ -222,3 +222,42 @@ func TestMayWakeLostAgentOfAbsentAdmiral(t *testing.T) {
 		}
 	}
 }
+
+// A lost ACP agent with no session id cannot be resumed, so a wake queues
+// it again from its goal and card; a parked ACP one with none is still
+// refused.
+func TestWakeRequeuesALostACPAgentWithNoSession(t *testing.T) {
+	f, _ := parkFleet(t, "")
+	pf := ACPPromptPath(f.Home, "a1")
+	os.MkdirAll(filepath.Dir(pf), 0o700)
+	os.WriteFile(pf, []byte("unsent"), 0o600)
+	for _, c := range []struct {
+		st, driver string
+		queued     bool
+	}{{"parked", board.DriverACP, false}, {"lost", board.DriverACP, true}} {
+		card := &board.Card{Goal: "fix it"}
+		if err := f.Store.Update(func(b *board.Board) error {
+			b.Agents["a1"] = &board.Agent{Name: "a1", Status: c.st, Driver: c.driver, Profile: "res", Dir: f.Home, Goal: "fix it", Card: card, LostFrom: "working"}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		a, err := f.Wake("a1", true)
+		if !c.queued {
+			if err == nil {
+				t.Errorf("%s %q: wake with no session id should fail", c.st, c.driver)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("lost ACP: %v", err)
+		}
+		cur := f.Store.Load().Agents["a1"]
+		if a.Status != "queued" || cur.Status != "queued" || !cur.NoWorktree || cur.LostFrom != "" || cur.Card == nil || cur.Goal != "fix it" {
+			t.Errorf("requeued entry: %+v", cur)
+		}
+		if b, _ := os.ReadFile(pf + ".held"); string(b) != "unsent\n" {
+			t.Errorf("unsent prompts not held: %q", b)
+		}
+	}
+}

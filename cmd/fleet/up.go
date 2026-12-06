@@ -36,9 +36,11 @@ func cmdUp(f *fleet.Fleet, args []string) error {
 	}
 	target := fleet.Session + ":main"
 	if _, err := t.Run("has-session", "-t", "="+fleet.Session); err != nil || !windowExists(f, "main") {
-		sl, err := supervisorCmd(f, prof, "")
-		if err != nil {
-			return err
+		sl, old, resumed := rebootLaunch(f, supervisor.Main, explicit)
+		if !resumed {
+			if sl, err = supervisorCmd(f, prof, ""); err != nil {
+				return err
+			}
 		}
 		var a []string
 		if t.HasSession(fleet.Session) {
@@ -60,7 +62,9 @@ func cmdUp(f *fleet.Fleet, args []string) error {
 		if explicit != "" {
 			saveChoice(f, explicit)
 		}
-		if err := supervisor.Save(f.Home, supervisor.Session{SessionID: sl.ID, Profile: sl.Profile, PaneID: sup, Started: time.Now(), Dir: sl.Dir, Generation: 1, Driver: sl.Driver}); err != nil {
+		if resumed {
+			settleRebootResume(f, supervisor.Main, sup, old, sl)
+		} else if err := supervisor.Save(f.Home, supervisor.Session{SessionID: sl.ID, Profile: sl.Profile, PaneID: sup, Started: time.Now(), Dir: sl.Dir, Generation: 1, Driver: sl.Driver}); err != nil {
 			log.Error("save admiral session", "err", err)
 		}
 		log.Info("created main window", "sup", sup)

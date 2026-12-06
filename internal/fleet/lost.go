@@ -131,16 +131,47 @@ func (f *Fleet) autoWake(a *board.Agent) {
 	if a.Interactive {
 		prompt = "" // the user's conversation: back on screen, nothing typed into it
 	}
-	_, err := f.wake(a.Name, false, prompt)
+	w, err := f.wake(a.Name, false, prompt)
 	detail := "ok"
-	if err != nil {
+	switch {
+	case err == nil && w.Status == string(status.Queued):
+		detail = "requeued"
+		log.Info("lost agent with no session queued again from its goal", "agent", a.Name)
+	case err != nil:
 		detail = "failed"
 		log.Warn("auto resume failed", "agent", a.Name, "err", err)
 		f.tellAdmiralBox(f.lostBox(a), fmt.Sprintf("fleet could not resume %s after the restart (%v); it stays lost: fleet_park action=wake name=%s (fleet wake %s).", a.Name, err, a.Name, a.Name))
-	} else {
+	default:
 		log.Info("auto resumed after reboot", "agent", a.Name, "interactive", a.Interactive, "was", a.Status)
 	}
 	f.Store.AppendEvent(board.Intervention(time.Now(), a, board.KindAutoResume, detail))
+}
+
+// requeueLost queues a lost ACP agent that has no session id to resume, so
+// it starts again from its goal and card (ADR-297 item 4, as revive does
+// after an outage). Its unsent prompts are held, as at a wake.
+func (f *Fleet) requeueLost(name string) (*board.Agent, error) {
+	if pane := f.paneOf(name); pane != "" {
+		return nil, fmt.Errorf("agent %q still has pane %s; it is not lost", name, pane)
+	}
+	if err := holdPrompts(ACPPromptPath(f.Home, name)); err != nil {
+		return nil, err
+	}
+	var a *board.Agent
+	if err := f.Store.Update(func(b *board.Board) error {
+		cur, ok := b.Agents[name]
+		if !ok || cur.Status != string(status.Lost) {
+			return fmt.Errorf("agent %q is no longer lost", name)
+		}
+		f.requeueEntry(cur, "queued again from its goal: no session to resume after the restart")
+		c := *cur
+		a = &c
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	logx.For("fleet").Info("lost agent requeued from its goal", "agent", name)
+	return a, nil
 }
 
 // wakePromptFile prepares a woken ACP agent's prompt file: a lost agent's

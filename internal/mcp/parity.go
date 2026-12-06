@@ -23,6 +23,7 @@ var CLIParity = map[string]string{
 	"spend":           "fleet_status",
 	"burn":            "infra: quota-burn tick driven by a systemd user timer (ADR-190); the user reviews branches from --review",
 	"harness":         "infra: agent CLI updates driven by a systemd user timer (ADR-236); changes and failures reach the admiral as notes and open items",
+	"autostart":       "user: installs the systemd user unit that starts fleet after a reboot on the user's machine (ADR-297); never run by an admiral",
 	"schedule":        "user: installs systemd user timers on the user's machine (ADR-211); a timer runs `fleet schedule run`, and missed runs reach the admiral as open items",
 	"rounds":          "infra: decision rounds, the Monday list, the trial and page expiry run from a systemd user timer (ADR-291); results reach the admiral as reports",
 	"estimate":        "user: tunes the estimator and shows its calibration (ADR-208); fleet shows the admiral only the agents' own progress ETAs (ADR-243)",

@@ -253,14 +253,14 @@ func (f *Fleet) revive(a *board.Agent) error {
 		if !ok {
 			return fmt.Errorf("no agent %q", a.Name)
 		}
+		if to == string(status.Queued) {
+			f.requeueEntry(cur, "restarting after the network outage")
+			return nil
+		}
 		now := time.Now()
 		f.Store.AppendEvent(board.Event{Time: now, Agent: a.Name, From: cur.Status, To: to})
 		cur.Status, cur.StatusSince, cur.PaneID, cur.Exit = to, now, "", nil
 		cur.LastLine = "restarting after the network outage"
-		if to == string(status.Queued) {
-			// The dir is already its worktree.
-			cur.NoWorktree = true
-		}
 		return nil
 	}); err != nil {
 		return err
@@ -275,6 +275,17 @@ func (f *Fleet) revive(a *board.Agent) error {
 	}
 	_, err := f.Wake(a.Name, true)
 	return err
+}
+
+// requeueEntry puts an ACP agent with no session to resume back in the
+// queue, so the drain starts it again from its goal and card in the same
+// dir (ADR-110, ADR-297). It runs inside a board update.
+func (f *Fleet) requeueEntry(cur *board.Agent, line string) {
+	now := time.Now()
+	f.Store.AppendEvent(board.Event{Time: now, Agent: cur.Name, From: cur.Status, To: string(status.Queued)})
+	cur.Status, cur.StatusSince, cur.PaneID, cur.Exit = string(status.Queued), now, "", nil
+	cur.LastLine, cur.LostFrom = line, ""
+	cur.NoWorktree = true // the dir is already its worktree
 }
 
 // retryNet sends another "continue" to a resumed agent whose turn failed

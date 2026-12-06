@@ -10,6 +10,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/prefs"
+	"github.com/sturlabragason/fleet/internal/status"
 	"github.com/sturlabragason/fleet/internal/tools"
 )
 
@@ -149,6 +150,10 @@ func cmdWake(f *fleet.Fleet, rest []string) error {
 	ag, err := f.Wake(rest[0], force)
 	if err != nil {
 		return err
+	}
+	if ag.Status == string(status.Queued) {
+		fmt.Printf("queued %s again from its goal: it had no session to resume\n", ag.Name)
+		return nil
 	}
 	fmt.Printf("woke %s (%s) session %s in %s pane %s\n", ag.Name, ag.Profile, ag.SessionID, ag.Dir, ag.PaneID)
 	return nil

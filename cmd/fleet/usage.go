@@ -89,6 +89,11 @@ var usage = `usage:
                                             compares a week against the one before, page_days deletes
                                             unanswered decide pages; install starts the fleet-rounds
                                             timer that runs tick every 15 minutes
+  fleet autostart [install | rm]            fleet back after a reboot (ADR-297): install writes and enables
+                                            the systemd user unit fleet.service (fleet up --no-attach once
+                                            in a login shell) to start at boot; it needs lingering
+                                            (loginctl enable-linger), or logging out would stop the agents;
+                                            rm disables and removes it; alone it prints the unit
   fleet schedule ls [--json] | add <route> "<calendar>" | rm <route> | run [--timer] [--force] <route>
                                             recurring routes (ADR-211): add stores a systemd calendar
                                             ("Mon 08:00") on the route and starts a fleet-sched-<route>

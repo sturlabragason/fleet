@@ -15,7 +15,12 @@ import (
 	"github.com/sturlabragason/fleet/internal/jsonx"
 
 	"github.com/sturlabragason/fleet/internal/legacy"
+	"github.com/sturlabragason/fleet/internal/proc"
 )
+
+// BootID is this boot's kernel id, stamped on each saved session; a var so
+// tests can simulate a reboot (ADR-297).
+var BootID = proc.BootID
 
 // BootPrompt starts a fresh admiral after a reset.
 const BootPrompt = "You are taking over as fleet admiral. Call fleet_brief, tell the user in 1–3 lines what needs them, then wait."
@@ -34,6 +39,10 @@ type Session struct {
 	// Driver is "acp" when the admiral runs under `fleet acp-host` (ADR-227):
 	// wakes go to its host as prompts, never typed into the pane.
 	Driver string `json:"driver,omitempty"`
+	// Boot is the kernel boot id the session was last saved under: one
+	// saved under an earlier boot was running when the machine stopped
+	// (ADR-297).
+	Boot string `json:"boot,omitempty"`
 
 	// extra keeps keys this build does not know (ADR-62).
 	extra jsonx.Extra
@@ -81,11 +90,20 @@ func SaveOf(home, name string, s Session) error {
 	if _, err := mkdirOf(home, name); err != nil {
 		return err
 	}
+	s.Boot = BootID()
 	b, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
 		return err
 	}
 	return fsx.WriteFile(sessionPath(home, name), append(b, '\n'), 0o644)
+}
+
+// FromEarlierBoot reports whether s was saved under a boot before this one
+// and has a session id to resume: its admiral was running when the machine
+// stopped (ADR-297).
+func (s Session) FromEarlierBoot() bool {
+	b := BootID()
+	return b != "" && s.Boot != "" && s.Boot != b && s.SessionID != ""
 }
 
 // sessionJSON is Session without its methods, for jsonx.

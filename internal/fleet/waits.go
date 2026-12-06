@@ -129,16 +129,24 @@ func (f *Fleet) waitToAgent(it waits.Item, name string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if w.ACP() {
+		switch {
+		case w.Status == string(status.Queued): // a lost agent with no session, started again from its goal
+			if _, err := f.HoldForQueued(name, text); err != nil {
+				return "", err
+			}
+			f.Tweak(name, todo.Queued, text)
+			out = "→ " + name + " (queued again from its goal; delivered when it starts)"
+		case w.ACP():
 			if _, err := f.Deliver(name, text, false, true); err != nil {
 				return "", fmt.Errorf("woke %s, but the send failed (send again once it is up): %w", name, err)
 			}
-		} else {
+			out = "→ woke " + name
+		default:
 			f.markSent(name, text) // fleet typed it, not the user (status.FleetSent)
 			f.PastePrompt(w.PaneID, f.Profiles[w.Profile], text, prefs.DefaultReadyTimeout)
 			f.Tweak(name, todo.Queued, text)
+			out = "→ woke " + name
 		}
-		out = "→ woke " + name
 	case a.Status == string(status.Queued):
 		if _, err := f.HoldForQueued(name, text); err != nil {
 			return "", err

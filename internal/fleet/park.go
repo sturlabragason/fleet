@@ -218,7 +218,9 @@ func reclaimCache(pane string, pid, server int) {
 // same name (DESIGN §7, ADR-44). It is the adopt path without the session
 // lookup, since fleet stopped that process itself. A lost agent (its
 // process ended with the machine, ADR-297) wakes the same way, keeping its
-// card, team, owner and role. A gone one does not: its process may have
+// card, team, owner and role; a lost ACP agent with no session id is
+// queued again from its goal instead (the returned entry is queued, with
+// no pane). A gone one does not: its process may have
 // outlived its pane. While memory is still
 // under the guard's floor it refuses, so a wake isn't parked again on the
 // next check; force skips that (the user can see the machine).
@@ -240,6 +242,9 @@ func (f *Fleet) wake(name string, force bool, prompt string) (*board.Agent, erro
 	}
 	if len(p.Resume) == 0 && !old.ACP() {
 		return nil, fmt.Errorf("profile %s can't resume", old.Profile)
+	}
+	if old.ACP() && old.SessionID == "" && old.Status == string(status.Lost) {
+		return f.requeueLost(name)
 	}
 	if old.ACP() && old.SessionID == "" {
 		return nil, fmt.Errorf("agent %q has no ACP session id recorded; it can't be resumed", name)

@@ -8,6 +8,9 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-06
 
+- `fleet autostart install` writes and enables a systemd user unit, so fleet starts again at boot after a reboot (it needs `loginctl enable-linger`); `fleet autostart rm` removes it (ADR-297).
+- After a reboot `fleet up` resumes each admiral that was running before on its own session, and starts a fresh one with a handoff only when that resume fails (ADR-297).
+- A lost ACP agent with no session to resume is queued again from its goal and card instead of staying lost (ADR-297).
 - After a reboot fleet resumes your lost agents by itself, interactive ones first with nothing typed into them and interrupted work next with a "continue" prompt, as memory and `max_working` allow; idle and done agents wait for `fleet wake`, queued prompts are held and listed instead of replayed, any admiral can wake an agent whose own admiral is not running, and the report names checkouts left with uncommitted changes (ADR-297).
 - An idle `claude` agent in bypass-permissions or accept-edits mode with text left in its prompt box reads idle, and a stuck agent is reported once per frozen spell instead of again after every redraw (ADR-45).
 - After an unplanned reboot your agents show `lost` instead of `gone`, the admiral is told once which ones, and `fleet wake` (fleet_park action=wake) resumes each on its session with its card, team, owner and interactive flag, no close-and-adopt needed (ADR-297).
