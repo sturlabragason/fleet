@@ -60,6 +60,9 @@ type Item struct {
 	Admiral     string
 	Queue       string
 	Kind        string
+	// Close is the fact that closes it, "<kind>:<arg>" (ADR-308); ""
+	// leaves it to the text (InferClose) or an explicit done.
+	Close string
 	// Sessions are the sessions that added to the item, oldest first
 	// (ADR-184): the admiral or agent that filed it, and those whose
 	// reports, queue or done touched it.
@@ -160,6 +163,11 @@ type Store interface {
 	End(ctx context.Context, agent, outcome string) error
 	// Context is the user's context for work in dir ("" for none).
 	Context(dir string) string
+	// Note annotates the pending item whose id starts with ref with text (evidence of a close, a
+	// question's answer; ADR-308).
+	Note(ctx context.Context, ref, text string) error
+	// Tagged is every pending task tagged +tag, fleet's or not.
+	Tagged(ctx context.Context, tag string) ([]Item, error)
 }
 
 // ErrNone is what an opener returns when its backend is not available

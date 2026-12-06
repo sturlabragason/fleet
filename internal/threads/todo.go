@@ -42,7 +42,7 @@ func OpenTodo() (todo.Store, error) {
 
 func item(t taskcli.Task) todo.Item {
 	e, _ := time.Parse("20060102T150405Z", t.Entry)
-	it := todo.Item{UUID: t.UUID, Description: t.Description, Entry: e, Ctx: t.Ctx, Admiral: t.Admiral, Queue: t.Queue, Kind: t.Kind}
+	it := todo.Item{UUID: t.UUID, Description: t.Description, Entry: e, Ctx: t.Ctx, Admiral: t.Admiral, Queue: t.Queue, Kind: t.Kind, Close: t.Close}
 	for _, a := range t.Annotations {
 		if c, ok := contributor(a.Description); ok {
 			it.Sessions = todo.Contribute(it.Sessions, c)
@@ -126,7 +126,7 @@ func (s *todoStore) Add(ctx context.Context, it todo.Item) (todo.Item, error) {
 		}
 	}
 	attrs := []string{"+fleet"}
-	for _, kv := range [][2]string{{"fleet_admiral", it.Admiral}, {"fleet_queue", it.Queue}, {"fleet_kind", it.Kind}, {"ctx", it.Ctx}, {"project", project}} {
+	for _, kv := range [][2]string{{"fleet_admiral", it.Admiral}, {"fleet_queue", it.Queue}, {"fleet_kind", it.Kind}, {"ctx", it.Ctx}, {"fleet_close", it.Close}, {"project", project}} {
 		if kv[1] != "" {
 			attrs = append(attrs, kv[0]+":"+kv[1])
 		}
@@ -170,24 +170,10 @@ func (s *todoStore) Queues(ctx context.Context) (map[string]int, error) {
 // Done completes the one pending fleet item whose uuid starts with ref
 // (8 characters or more), noting by among its sessions first.
 func (s *todoStore) Done(ctx context.Context, ref string, by ...todo.Contributor) (todo.Item, error) {
-	ref = strings.ToLower(strings.TrimSpace(ref))
-	if len(ref) < 8 {
-		return todo.Item{}, fmt.Errorf("task: %q is not a task id (the 8 characters in [ ])", ref)
-	}
-	is, err := s.export(ctx, "(", "fleet_admiral.any:", "or", "fleet_queue.any:", ")")
+	it, err := s.one(ctx, ref)
 	if err != nil {
-		return todo.Item{}, err
+		return it, err
 	}
-	var hit []todo.Item
-	for _, i := range is {
-		if strings.HasPrefix(i.UUID, ref) {
-			hit = append(hit, i)
-		}
-	}
-	if len(hit) != 1 {
-		return todo.Item{}, fmt.Errorf("task: %d open fleet items match %q", len(hit), ref)
-	}
-	it := hit[0]
 	if err := s.contribute(ctx, it.UUID, it.Sessions, by); err != nil {
 		return it, err
 	}
@@ -231,3 +217,51 @@ func (s *todoStore) Hand(ctx context.Context, agent, leader, admiral string) (in
 }
 
 func (s *todoStore) Context(dir string) string { return s.cfg.ctxFor(dir) }
+
+// Note annotates the task with uuid ref, done or not, else the one pending
+// fleet item whose uuid starts with ref.
+func (s *todoStore) Note(ctx context.Context, ref, text string) error {
+	if len(ref) == 36 {
+		return s.c.Annotate(ctx, ref, text)
+	}
+	it, err := s.one(ctx, ref)
+	if err != nil {
+		return err
+	}
+	return s.c.Annotate(ctx, it.UUID, text)
+}
+
+// one is the one pending fleet item whose uuid starts with ref (8
+// characters or more).
+func (s *todoStore) one(ctx context.Context, ref string) (todo.Item, error) {
+	ref = strings.ToLower(strings.TrimSpace(ref))
+	if len(ref) < 8 {
+		return todo.Item{}, fmt.Errorf("task: %q is not a task id (the 8 characters in [ ])", ref)
+	}
+	is, err := s.export(ctx, "(", "fleet_admiral.any:", "or", "fleet_queue.any:", ")")
+	if err != nil {
+		return todo.Item{}, err
+	}
+	var hit []todo.Item
+	for _, i := range is {
+		if strings.HasPrefix(i.UUID, ref) {
+			hit = append(hit, i)
+		}
+	}
+	if len(hit) != 1 {
+		return todo.Item{}, fmt.Errorf("task: %d open fleet items match %q", len(hit), ref)
+	}
+	return hit[0], nil
+}
+
+func (s *todoStore) Tagged(ctx context.Context, tag string) ([]todo.Item, error) {
+	ts, err := s.c.Export(ctx, "+"+strings.TrimPrefix(tag, "+"), "status:pending")
+	if err != nil {
+		return nil, err
+	}
+	is := make([]todo.Item, 0, len(ts))
+	for _, t := range ts {
+		is = append(is, item(t))
+	}
+	return is, nil
+}

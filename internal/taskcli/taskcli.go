@@ -118,6 +118,7 @@ type Task struct {
 	Queue   string `json:"fleet_queue,omitempty"`
 	Kind    string `json:"fleet_kind,omitempty"`
 	Admiral string `json:"fleet_admiral,omitempty"`
+	Close   string `json:"fleet_close,omitempty"`
 }
 
 // Active reports whether the task is started (and so timed by

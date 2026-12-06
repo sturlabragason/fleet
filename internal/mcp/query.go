@@ -376,7 +376,8 @@ func noteRow(l string) qrow {
 	return r
 }
 
-// queryTodos is the admiral's open items, newest first; the store keeps
+// queryTodos is the admiral's open items and the user's burn-tagged tasks,
+// newest first; the store keeps
 // only pending ones in reach, so state is always open.
 func queryTodos(s *Server) ([]qrow, error) {
 	mine, _, ok, err := s.todos()
@@ -387,6 +388,8 @@ func queryTodos(s *Server) ([]qrow, error) {
 		return nil, fmt.Errorf("no todo store in this build")
 	}
 	now := time.Now()
+	_, tagged := s.tagged(mine)
+	mine = append(mine, tagged...)
 	slices.SortFunc(mine, func(a, b todo.Item) int { return b.Entry.Compare(a.Entry) })
 	out := make([]qrow, 0, len(mine))
 	for _, it := range mine {

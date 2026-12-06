@@ -53,9 +53,14 @@ func (f *Fleet) markSent(name, text string) {
 }
 
 // UserPrompt records a prompt the agent's tool hook saw, unless fleet typed
-// it: the user's own tweak, typed into the pane.
+// it: the user's own tweak, typed into the pane, or for an admiral a line
+// of its chat log (ADR-308 c).
 func (f *Fleet) UserPrompt(name, text string) {
 	if text == "" || status.FleetSent(f.Home, name, text, time.Now()) {
+		return
+	}
+	if _, agent := f.Store.Load().Agents[name]; !agent && f.isAdmiral(name) {
+		f.AdmiralPrompt(name, text)
 		return
 	}
 	f.Tweak(name, todo.Prompt, "user: "+text)

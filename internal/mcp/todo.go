@@ -33,7 +33,12 @@ func (s *Server) noteTask(a args) string {
 	if kind == "" {
 		return ""
 	}
-	it, ok, err := s.F.AddItem(s.Me(), kind, text, a.Agent, a.Ctx)
+	if a.Close != "" {
+		if _, _, err := todo.ParseClose(a.Close); err != nil {
+			return "; not added to the todo store: " + err.Error()
+		}
+	}
+	it, ok, err := s.F.AddItem(s.Me(), kind, text, a.Agent, a.Ctx, a.Close)
 	switch {
 	case err != nil:
 		return "; not added to the todo store: " + err.Error()
@@ -50,8 +55,32 @@ func (s *Server) noteTask(a args) string {
 
 // noteDone is fleet_note done=<id>, or done=page:<page> for an open page
 // answer (ADR-268).
+// With answer=, the user's answer goes on the task first, so it keeps the
+// question, the answer and who gave it (ADR-308 c).
 func (s *Server) noteDone(a args) (string, error) {
-	return s.F.CloseItem(s.Me(), a.Agent, a.Done, a.Text)
+	text := a.Text
+	if ans := strings.TrimSpace(a.Answer); ans != "" {
+		if err := s.F.NoteItem(a.Done, "answer from the user (via "+s.Me()+"): "+ans); err != nil {
+			return "", err
+		}
+		text = strings.TrimSpace(text + " -- answer: " + ans)
+	}
+	return s.F.CloseItem(s.Me(), a.Agent, a.Done, text)
+}
+
+// chatAsks is the handoff's "Answered in chat?" section (ADR-308 d): the
+// open asks, after their close conditions are checked, that the user typed
+// to this admiral after; "" when there are none.
+func (s *Server) chatAsks() string {
+	mine, _, ok, err := s.todos()
+	if !ok || err != nil {
+		return ""
+	}
+	ls := s.F.AnsweredInChat(s.Me(), mine)
+	if len(ls) == 0 {
+		return ""
+	}
+	return "\n\nAnswered in chat? close or keep (fleet_note done=<id> answer=…):\n- " + strings.Join(ls, "\n- ")
 }
 
 // handoffTasks records fleet_handoff's open_items ("ask: …", "promise: …",
@@ -212,6 +241,7 @@ func (s *Server) todoBrief(o openState, now time.Time) string {
 	}
 	var b strings.Builder
 	b.WriteString(openItemsBrief(o.mine, o.waits, now))
+	b.WriteString(s.staleAsks(now))
 	var qs []string
 	for name, n := range o.queues {
 		if s.F.OwnerOf(name) == s.Me() {
@@ -223,6 +253,30 @@ func (s *Server) todoBrief(o openState, now time.Time) string {
 		b.WriteString("agent queues (fleet_info NAME lists one): " + strings.Join(qs, ", ") + "\n")
 	}
 	return b.String() + "\n"
+}
+
+// staleWindow is how long the brief asks "still true?" about an ask the
+// stale sweep archived (ADR-308 f, ADR-266).
+const staleWindow = 24 * time.Hour
+
+// staleAsks is the brief's "still true?" line: the admiral's asks archived
+// as stale in the last staleWindow, which a restore opens again; "" for
+// none.
+func (s *Server) staleAsks(now time.Time) string {
+	recs, err := todo.ArchivedItems(s.F.ArchiveFile())
+	if err != nil {
+		return ""
+	}
+	var ls []string
+	for _, r := range recs {
+		if r.Item.Admiral == s.Me() && r.Item.Kind == todo.Ask && strings.HasPrefix(r.Reason, "stale") && now.Sub(r.At) < staleWindow {
+			ls = append(ls, r.Item.Line())
+		}
+	}
+	if len(ls) == 0 {
+		return ""
+	}
+	return "## Still true? (asks archived after 3 days open; fleet_note restore=<id> opens one again)\n- " + strings.Join(ls, "\n- ") + "\n"
 }
 
 // openItemsBrief is the admiral's pending items ranked (rankItems) in
@@ -350,5 +404,36 @@ func (s *Server) todoLines() []string {
 			lines[i] += " <- " + w
 		}
 	}
+	tag, tagged := s.tagged(mine)
+	if len(tagged) > 0 {
+		lines = append(lines, fmt.Sprintf("+%s tasks (%d, the user's burn queue):", tag, len(tagged)))
+		for _, it := range tagged {
+			lines = append(lines, "  "+it.Line())
+		}
+	}
 	return lines
+}
+
+// tagged is the user's pending tasks with the burn tag that are not among
+// mine, so fleet_brief file=todo and fleet_query select=todos count them
+// too; nil when the store can't say.
+func (s *Server) tagged(mine []todo.Item) (string, []todo.Item) {
+	tag := s.F.Prefs.Burn().Tag
+	var all []todo.Item
+	if _, err := fleet.TodoDo(func(c context.Context, st todo.Store) error {
+		var err error
+		all, err = st.Tagged(c, tag)
+		return err
+	}); err != nil {
+		return tag, nil
+	}
+	out := slices.DeleteFunc(all, func(it todo.Item) bool {
+		return slices.ContainsFunc(mine, func(m todo.Item) bool { return m.UUID == it.UUID })
+	})
+	for i := range out {
+		if out[i].Kind == "" {
+			out[i].Kind = "+" + tag
+		}
+	}
+	return tag, out
 }

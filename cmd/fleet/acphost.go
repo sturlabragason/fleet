@@ -106,6 +106,10 @@ func cmdACPHost(args []string) error {
 	if f, err := fleet.Open(); err == nil {
 		animOn = f.Prefs.Animation()
 		cfg.OnUserPrompt = func(text string, held bool) {
+			if *admiral {
+				f.AdmiralPrompt(name, text)
+				return
+			}
 			kind := todo.Prompt
 			if held {
 				kind = todo.Queued

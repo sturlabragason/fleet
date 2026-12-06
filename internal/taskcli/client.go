@@ -32,6 +32,8 @@ var udas = []struct{ name, label string }{
 	{"fleet_queue", "Fleet queue"},
 	{"fleet_kind", "Fleet kind"},
 	{"fleet_admiral", "Fleet admiral"},
+	// ADR-308: the fact that closes an item, <kind>:<arg>.
+	{"fleet_close", "Fleet close"},
 }
 
 // Client runs task against one data dir.

@@ -115,9 +115,11 @@ var baseToolDefs = []tool{
 		"action": map[string]any{"type": "string", "enum": []string{"list", "create", "delete", "add", "remove", "color", "send", "show", "hide", "close"}},
 		"team":   str("team name"), "agents": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "agent names for add/remove"},
 		"color": str("team colour name of the theme (lane: purple, teal, cyan, lilac, aqua, slate) or #rrggbb"), "text": str("text for send"), "confirmed": confirmedProp})},
-	{"fleet_note", "Save one line to the decisions log: a user decision, preference or promise, or a RAID entry starting risk:, assumption:, issue: or decision:. Survives an admiral reset. pin=true for a standing user rule: fleet_brief always shows pinned notes, not just the last 30; topic=<route> shows the pin with that route (fleet_route show) instead of in every brief, until=YYYY-MM-DD archives it after that day. rule=true also adds it to every new spawn's playbook. open=promise|ask|request (or text starting \"promise:\", \"ask:\", \"request:\") also makes it an open task (if the build has a todo store), listed in fleet_brief until done=<id> closes it.", obj(nil, map[string]any{
+	{"fleet_note", "Save one line to the decisions log: a user decision, preference or promise, or a RAID entry starting risk:, assumption:, issue: or decision:. Survives an admiral reset. pin=true for a standing user rule: fleet_brief always shows pinned notes, not just the last 30; topic=<route> shows the pin with that route (fleet_route show) instead of in every brief, until=YYYY-MM-DD archives it after that day. rule=true also adds it to every new spawn's playbook. open=promise|ask|request (or text starting \"promise:\", \"ask:\", \"request:\") also makes it an open task (if the build has a todo store), listed in fleet_brief until done=<id> closes it or its close= fact holds.", obj(nil, map[string]any{
 		"text": str("the note, one line; with done, the outcome (optional)"), "agent": str("optional agent the note is about"), "restore": str("id of an archived task to open again (fleet_brief file=archived lists them)"),
 		"open":  map[string]any{"type": "string", "enum": []string{"promise", "ask", "request"}, "description": "also an open task: your promise, your ask waiting on the user, or the user's request or question in flight"},
+		"close": str("with open: the fact that closes it, checked by fleet with the evidence noted on the task (ADR-308): timer:stopped, push:<repo dir>, agent:<name>, page:<id> or task:<uuid>; a decide-<id> page or a stop-the-timer ask in the text needs none"),
+		"answer": str("with done: the user's answer to the ask, kept on the task with the question (ADR-308)"),
 		"done":  str("id of an open task or queue item to close (the 8 characters in [ ]), page:<page> for an open page answer, or an agent's name to close its open question or blocked report you handled without a send"),
 		"ctx":   str("the user's context for the task; default: from the agent's dir, else the configured default"),
 		"pin":   map[string]any{"type": "boolean", "description": "a standing rule, always shown in fleet_brief"},
@@ -152,6 +154,8 @@ type args struct {
 	To, From, Reason, Decision, A, B, State string
 	// Note is fleet_handover's word to the receiver (ADR-185).
 	Note string
+	// Close is fleet_note's close condition for an open item (ADR-308).
+	Close string
 	// Label picks a menu option by its text, for menus whose options are
 	// not numbered on screen (fleet_answer).
 	Label                string
@@ -589,7 +593,7 @@ func (s *Server) handoffCall(a args) (string, error) {
 	if err := need(strings.TrimSpace(a.Summary.Text), "summary"); err != nil {
 		return "", err
 	}
-	tasks := s.handoffTasks(a.OpenItems)
+	tasks := s.handoffTasks(a.OpenItems) + s.chatAsks()
 	if err := supervisor.WriteHandoffOf(s.F.Home, s.Me(), a.Summary.Text+tasks); err != nil {
 		return "", err
 	}

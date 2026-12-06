@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,7 +20,7 @@ import (
 // the agent's dir maps to, else the configured default. An open item that
 // says the same (todo.Same) is returned instead of a new one. ok is false
 // without a store.
-func (f *Fleet) AddItem(admiral, kind, text, agent, ctx string) (it todo.Item, ok bool, err error) {
+func (f *Fleet) AddItem(admiral, kind, text, agent, ctx string, closeWhen ...string) (it todo.Item, ok bool, err error) {
 	dir := ""
 	if ctx == "" {
 		if ag, found := f.Store.Load().Agents[agent]; found {
@@ -27,11 +28,19 @@ func (f *Fleet) AddItem(admiral, kind, text, agent, ctx string) (it todo.Item, o
 		}
 	}
 	ok, err = TodoDo(func(c context.Context, st todo.Store) error {
+		pinned := ""
+		if len(closeWhen) > 0 && closeWhen[0] != "" {
+			var err error
+			if pinned, err = pinClose(c, closeWhen[0]); err != nil {
+				return err
+			}
+		}
 		var err error
 		if ctx == "" {
 			ctx = st.Context(dir)
 		}
 		want := todo.Item{Admiral: admiral, Kind: kind, Ctx: ctx, Description: text, Sessions: f.sessions(admiral, agent)}
+		want.Close = pinned
 		open, err := st.Admiral(c, admiral)
 		if err != nil {
 			return fmt.Errorf("open items of %s: %w", admiral, err)
@@ -70,6 +79,19 @@ func (f *Fleet) DoneItem(admiral, agent, ref, text string) (todo.Item, error) {
 	return it, supervisor.AppendNoteBy(f.Home, admiral, agent, line)
 }
 
+// NoteItem annotates the open item ref (8 characters or more of its id)
+// with text; an agent name or page key is not an item and is refused.
+func (f *Fleet) NoteItem(ref, text string) error {
+	if len(ref) < 8 || strings.ContainsAny(ref, ":") {
+		return fmt.Errorf("answer= needs done=<task id>, not %q", ref)
+	}
+	ok, err := TodoDo(func(c context.Context, st todo.Store) error { return st.Note(c, ref, text) })
+	if err == nil && !ok {
+		err = errors.New("answer= needs a todo store, which this build does not have")
+	}
+	return err
+}
+
 // ArchiveFile is the log of archived open items (ADR-241).
 func (f *Fleet) ArchiveFile() string { return filepath.Join(f.Home, "todo-archive.jsonl") }
 
@@ -77,10 +99,26 @@ func (f *Fleet) ArchiveFile() string { return filepath.Join(f.Home, "todo-archiv
 // timeout; what is left goes on the next one.
 const sweepBudget = 3 * time.Second
 
-// TidyItems archives admiral's stale and superseded open items (todo.Sweep,
-// ADR-241) and returns the rest. A failed sweep is logged, not returned:
+// TidyItems archives admiral's items whose close condition holds, noting
+// the evidence on each (ADR-308), then its stale and superseded open items
+// (todo.Sweep, ADR-241), and returns the rest. A failed sweep is logged, not returned:
 // the list still reads.
 func (f *Fleet) TidyItems(c context.Context, st todo.Store, admiral string, open []todo.Item) []todo.Item {
+	if plan := f.closePlan(c, admiral, open, time.Now()); len(plan) > 0 {
+		kept, err := todo.Retire(c, st, f.ArchiveFile(), open, plan, time.Now(), sweepBudget)
+		if err != nil {
+			logx.For("todo").Warn("close met conditions", "admiral", admiral, "err", err)
+		}
+		for _, a := range plan {
+			if slices.ContainsFunc(kept, func(k todo.Item) bool { return k.UUID == a.Item.UUID }) {
+				continue
+			}
+			if err := st.Note(c, a.Item.UUID, a.Reason); err != nil {
+				logx.For("todo").Warn("note close evidence", "item", a.Item.ID(), "err", err)
+			}
+		}
+		open = kept
+	}
 	kept, err := todo.Sweep(c, st, f.ArchiveFile(), open, time.Now(), sweepBudget)
 	if err != nil {
 		logx.For("todo").Warn("archive sweep", "admiral", admiral, "err", err)

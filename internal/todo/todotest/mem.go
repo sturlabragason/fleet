@@ -4,6 +4,7 @@ package todotest
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -23,11 +24,15 @@ type Mem struct {
 	// Closed are the items Done completed, in order.
 	Closed []todo.Item
 	Ctx    string
+	// Notes are each item's annotations, by uuid.
+	Notes map[string][]string
+	// Tags are the tasks Tagged returns, by tag.
+	Tags map[string][]todo.Item
 }
 
 // New is an empty store with context "work".
 func New() *Mem {
-	return &Mem{sessions: map[string]todo.Item{}, Ended: map[string]string{}, Ctx: "work"}
+	return &Mem{sessions: map[string]todo.Item{}, Ended: map[string]string{}, Ctx: "work", Notes: map[string][]string{}, Tags: map[string][]todo.Item{}}
 }
 
 func (m *Mem) uuid() string {
@@ -145,3 +150,24 @@ func (m *Mem) End(_ context.Context, agent, outcome string) error {
 
 // Context is m.Ctx for every dir.
 func (m *Mem) Context(string) string { return m.Ctx }
+
+// Note records text on the item whose uuid starts with ref, pending or
+// just closed.
+func (m *Mem) Note(_ context.Context, ref, text string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, i := range append(slices.Clone(m.items), m.Closed...) {
+		if strings.HasPrefix(i.UUID, ref) {
+			m.Notes[i.UUID] = append(m.Notes[i.UUID], text)
+			return nil
+		}
+	}
+	return fmt.Errorf("no item %q", ref)
+}
+
+// Tagged is Tags[tag].
+func (m *Mem) Tagged(_ context.Context, tag string) ([]todo.Item, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.Clone(m.Tags[tag]), nil
+}
