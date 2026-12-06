@@ -39,6 +39,9 @@ type PlanInput struct {
 	// ModelErrors holds, by ModelKey, why the tool refuses a group's model;
 	// such a group plans no spawns (a model the tool doesn't list is never swapped).
 	ModelErrors map[string]string
+	// Holds are the groups a tool said are out of quota; they plan no spawns
+	// until the hold ends.
+	Holds Holds
 }
 
 // ModelKey keys PlanInput.ModelErrors.
@@ -135,6 +138,13 @@ func planProfile(in PlanInput, q Quota, group string, activeBurn, totalWorking *
 	}
 	if q.OverageOn && !in.Config.OverageAllowed(q.Profile) {
 		pp.SkipReason = "overage/extra usage is enabled"
+		return pp
+	}
+	if h, held := in.Holds[HoldKey(q.Profile, group)]; held && h.Until.After(in.Now) {
+		// The reader may still show quota left; the tool's own refusal wins.
+		pp.Window = &Window{Group: group, Kind: "held", Label: h.Reason, ResetAt: h.Until}
+		pp.TimeToReset = h.Until.Sub(in.Now)
+		pp.SkipReason = fmt.Sprintf("%s: %s", QuotaBlockedPrefix, h.Reason)
 		return pp
 	}
 	w, ok := q.InGroup(group).PrimaryWindow(pcfg.QuotaWindow)
@@ -389,7 +399,7 @@ func ActiveFromBoard(agents []*board.Agent) []ActiveAgent {
 			Profile: a.Profile,
 			Working: a.Status == "working" || a.Status == "starting",
 			Model:   a.Model,
-			Live:    a.Status != "parked" && a.Status != "lost" && a.Status != "gone" && a.Status != "error" && (a.Report == nil || a.Report.State != "done"),
+			Live:    a.Status != "parked" && a.Status != "lost" && a.Status != "gone" && a.Status != "error" && (a.Report == nil || a.Report.State != "done") && !QuotaBlocked(a.Report),
 		})
 	}
 	return out

@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-06
 
+- `fleet burn` stops spawning into a model group the tool itself refuses: when an agy burn agent stops on "Third-party quota reached ... Resets in 4h55m", the tick holds that group until the stated reset (shown as 0% left with the reason), reports the agent blocked with the notice instead of "no report", and frees its burn slot (ADR-235)
 - Burn results reach you again: a profile whose spawns fail every tick no longer keeps the burn window open (so its report gets published), the report counts failed spawns apart from agents that ran, `fleet_brief` shows the last window's figures and report link, and `fleet burn --review` is a published page the burn timer refreshes each morning, linked in the brief (ADR-235)
 - Ask the admiral to start or stop your timewarrior timer ("start acme 5 min ago", "stop at 17:30", "timer status") and it does it at once, with no agent; `fleet timer` does the same in a shell, and `[integrations.timer] path` points it at your own helper script (ADR-301)
 - `fleet burn` checks each `[burn.<profile>] group_models` model against the models the tool lists before it spawns, and skips that group with "model refused: ..." and the list instead of failing every spawn on a model the tool doesn't offer.
