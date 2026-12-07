@@ -53,7 +53,25 @@ publish() {
 	git push --quiet origin "$rel:refs/heads/main" >&2
 	local ci rr start
 	ci=$(run_for "" ci.yml push main)
-	gh run watch "$ci" --exit-status --interval 30 >/dev/null
+	if ! gh run watch "$ci" --exit-status --interval 30 >/dev/null; then
+		# A newer push to main cancels this run (ci.yml concurrency): release main's new head instead.
+		if [[ $(gh run view "$ci" --json conclusion -q .conclusion) == cancelled ]]; then
+			git fetch --quiet origin main
+			if [[ $(git rev-parse origin/main) != "$rel" ]] && git merge-base --is-ancestor "$rel" origin/main; then
+				echo "CI on $short was cancelled by a newer push; releasing origin/main instead" >&2
+				rel=$(git rev-parse origin/main)
+				short=$(git rev-parse --short "$rel")
+				ci=$(run_for "" ci.yml push main)
+				gh run watch "$ci" --exit-status --interval 30 >/dev/null || { gh run view "$ci" --log-failed | tail -20 >&2; return 1; }
+			else
+				echo "CI run $ci on $short was cancelled" >&2
+				return 1
+			fi
+		else
+			gh run view "$ci" --log-failed | tail -20 >&2
+			return 1
+		fi
+	fi
 	start=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 	gh workflow run release.yml -f dry_run=false >&2
 	rr=$(run_for "$start" release.yml workflow_dispatch)
