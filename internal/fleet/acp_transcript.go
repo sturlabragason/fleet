@@ -25,6 +25,9 @@ type transcript struct {
 	Error     string    // the last error entry
 	Lines     []string  // the tail, rendered as plain lines
 	UserAt    time.Time // the newest entry the user typed in the pane (ADR-82)
+	// SessionLimit: the agent's last words are its tool's session-limit
+	// notice (ADR-314).
+	SessionLimit bool
 }
 
 // readTranscript reads the transcript's tail. full reads the whole file,
@@ -68,6 +71,8 @@ func readTranscript(path string, full bool) transcript {
 			}
 		case acphost.KindError:
 			t.Error = e.Text
+		case acphost.KindAgent, acphost.KindTool:
+			t.SessionLimit = sessionLimitEntry(e, t.SessionLimit)
 		}
 		if e.By == acphost.ByPane && e.At.After(t.UserAt) {
 			t.UserAt = e.At

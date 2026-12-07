@@ -188,6 +188,7 @@ func (f *Fleet) classifyACP(a *board.Agent, dead bool, pane string, now time.Tim
 	if tr.UserAt.After(a.UserAt) && tr.UserAt.After(a.Created) {
 		a.UserAt = tr.UserAt
 	}
+	noteSessionLimit(a, tr.SessionLimit, now)
 	if dead {
 		a.Stuck, a.Plan = nil, ""
 		a.LastLine = "process exited"

@@ -293,6 +293,9 @@ func (f *Fleet) forgetACP(name string) {
 
 // acpCall sends one control request to the agent's host.
 func (f *Fleet) acpCall(name string, req acphost.Request) (acphost.Response, error) {
+	if err := f.refuseSessionLimited(name, req.Op); err != nil {
+		return acphost.Response{}, err
+	}
 	r, err := acphost.Call(f.Home, name, req, ACPCallTimeout)
 	if err != nil {
 		return r, fmt.Errorf("%s: %w", name, err)

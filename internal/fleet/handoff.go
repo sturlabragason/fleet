@@ -258,10 +258,16 @@ func (f *Fleet) fileReport(name, state, text string, wake bool) {
 		return
 	}
 	logx.For("fleet").Info("CI handoff ended", "agent", name, "state", state)
+	f.mailReport(name, state, text, wake)
+}
+
+// mailReport mails text as name's report to its report box; wake also
+// wakes the reader. The board entry's Report is the caller's.
+func (f *Fleet) mailReport(name, state, text string, wake bool) {
 	up := f.ReportBox(name)
 	m, err := f.Mail().ReportTo(name, up, state, text)
 	if err != nil {
-		logx.For("fleet").Warn("CI handoff report failed", "agent", name, "err", err)
+		logx.For("fleet").Warn("report not filed", "agent", name, "state", state, "err", err)
 		return
 	}
 	if wake {
