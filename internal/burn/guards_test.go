@@ -24,7 +24,7 @@ func TestPlanGuards(t *testing.T) {
 		return PlanInput{
 			Now: now, Config: cfg, DefaultDir: "/tmp/repo",
 			Quotas: []Quota{{Profile: "claude-x", Reader: "ai-usagebar", Available: true, Windows: []Window{
-				{Kind: "5h", RemainingPct: 80, ResetAt: now.Add(2 * time.Hour)},
+				{Kind: "5h", RemainingPct: 100},
 				{Kind: "weekly", RemainingPct: 60, ResetAt: reset},
 			}}},
 			Tasks: []Task{task},
@@ -59,6 +59,9 @@ func TestPlanGuards(t *testing.T) {
 		{"user's work: non-burn run closed within idle_before", func(in *PlanInput) {
 			in.Runs = []runs.Record{{Name: "worker", Profile: "claude-x", Closed: now.Add(-20 * time.Minute)}}
 		}, "profile used by worker", 0},
+		{"user's work: account used in its current 5h window", func(in *PlanInput) {
+			in.Quotas[0].Windows[0] = Window{Kind: "5h", RemainingPct: 70, ResetAt: now.Add(2 * time.Hour)}
+		}, "account used in its current 5h window", 0},
 		{"one burn run per window: ledger has one since the window opened", func(in *PlanInput) {
 			in.Runs = []runs.Record{{Name: "burn-77777777", Profile: "claude-x", Created: now.Add(-30 * time.Minute), Closed: now.Add(-25 * time.Minute)}}
 		}, "already burned this window", 0},

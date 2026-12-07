@@ -255,6 +255,8 @@ func executeBurnActions(f *fleet.Fleet, res *burn.TickResult) {
 		}
 		for j := range pp.Kills {
 			k := &pp.Kills[j]
+			// Logged before the close so the closed run's record counts it.
+			f.Store.AppendEvent(board.Event{Time: time.Now(), Agent: k.Agent, Profile: k.Profile, Kind: board.KindBurnKill, Detail: k.Reason})
 			if err := f.Close(k.Agent); err != nil {
 				k.Error = err.Error()
 			} else {

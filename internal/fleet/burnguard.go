@@ -10,6 +10,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/burn"
 	"github.com/sturlabragason/fleet/internal/logx"
+	"github.com/sturlabragason/fleet/internal/runs"
 )
 
 // Burn guards fleet keeps itself, apart from the burn planner (ADR-190), so
@@ -37,11 +38,19 @@ func burnWindowRefusal(name string, card *board.Card, now time.Time) error {
 	return nil
 }
 
-// burnRefused records a refused burn spawn in the event log and the run
-// ledger's interventions and tells the admiral in one line.
+// burnRefused records a refused burn spawn in the event log and as a
+// "refused" run in the run ledger and tells the admiral in one line.
 func (f *Fleet) burnRefused(name, profile string, err error) {
 	logx.For("burn").Warn("burn spawn refused", "agent", name, "profile", profile, "err", err)
-	f.Store.AppendEvent(board.Event{Time: time.Now(), Agent: name, Profile: profile, Kind: board.KindBurnRefused, Detail: err.Error()})
+	now := time.Now()
+	f.Store.AppendEvent(board.Event{Time: now, Agent: name, Profile: profile, Kind: board.KindBurnRefused, Detail: err.Error()})
+	// A run record too: the planner never plans a burn task again once its
+	// agent has a run in the ledger, so a refused burn is not retried.
+	rec := runs.Record{Name: name, Profile: profile, Created: now, Closed: now, Exit: "refused",
+		Interventions: map[string]int{board.KindBurnRefused: 1}}
+	if aerr := runs.Append(f.Home, rec); aerr != nil {
+		logx.For("burn").Warn("record burn refusal", "agent", name, "err", aerr)
+	}
 	f.TellAdmiral("fleet burn: refused " + name + ": " + err.Error())
 }
 
@@ -70,11 +79,15 @@ func (f *Fleet) closeExpiredBurns(expired map[string]string, agents []*board.Age
 			continue
 		}
 		name := a.Name
+		_, told := burnKillTold.LoadOrStore(name, true)
+		if !told {
+			// Logged before the close so the closed run's record counts it.
+			f.Store.AppendEvent(board.Intervention(time.Now(), a, board.KindBurnKill, why))
+		}
 		err := f.Close(name)
-		if _, told := burnKillTold.LoadOrStore(name, true); told {
+		if told {
 			continue // closing already, or a close that failed: one line per agent
 		}
-		f.Store.AppendEvent(board.Intervention(time.Now(), a, board.KindBurnKill, why))
 		logx.For("burn").Warn("burn watchdog closed agent", "agent", name, "why", why, "err", err)
 		f.TellAdmiral("fleet burn: closed " + name + ": " + why)
 	}

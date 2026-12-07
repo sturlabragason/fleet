@@ -187,6 +187,10 @@ func planProfile(in PlanInput, q Quota, group string, activeBurn, totalWorking *
 		pp.SkipReason = why
 		return pp
 	}
+	if why := usedRecently(gq, pcfg.QuotaWindow, in.Now); why != "" {
+		pp.SkipReason = why
+		return pp
+	}
 
 	if msg := in.ModelErrors[ModelKey(q.Profile, model)]; model != "" && msg != "" {
 		pp.SkipReason = "model refused: " + msg

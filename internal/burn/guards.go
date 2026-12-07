@@ -76,6 +76,23 @@ func profileInUse(in PlanInput, profile string) string {
 	return ""
 }
 
+// usedRecently is why the account's quota readings show the user's own use:
+// its 5-hour window has started (a reset ahead) and is no longer full. Burns
+// are capped at one run per window and this runs before the first, so any
+// use there is the user's, inside or outside fleet. A profile that burns its
+// 5-hour window (quota_window = "5h") skips this.
+func usedRecently(q Quota, primaryKind string, now time.Time) string {
+	if primaryKind == "5h" {
+		return ""
+	}
+	for _, w := range q.Windows {
+		if w.Kind == "5h" && w.ResetAt.After(now) && w.RemainingPct < 100 {
+			return fmt.Sprintf("account used in its current 5h window (%.0f%% left)", w.RemainingPct)
+		}
+	}
+	return ""
+}
+
 // burnedThisWindow is why profile's group already had its one burn run of
 // this weekly window (opened at opened): a burn agent of it on the board or
 // in the run ledger created since then.

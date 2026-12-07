@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/board"
+	"github.com/sturlabragason/fleet/internal/runs"
 )
 
 // TestBurnSpawnGuard: fleet itself refuses a burn agent with no window end,
@@ -34,6 +35,10 @@ func TestBurnSpawnGuard(t *testing.T) {
 		if _, on := f.Store.Load().Agents[tt.name]; on {
 			t.Errorf("%s left on the board", tt.name)
 		}
+	}
+	recs, err := runs.Read(f.Home, time.Time{})
+	if err != nil || len(recs) != len(tests) || recs[0].Exit != "refused" {
+		t.Errorf("run ledger = %+v (%v), want one refused run per refusal", recs, err)
 	}
 	if _, err := f.SpawnWith(SpawnOpts{Card: tests[2].card}, "worker", "cat", "", "x"); errors.Is(err, errBurnNoQueue) {
 		t.Error("a non-burn agent was refused the queue")
