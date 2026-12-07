@@ -158,6 +158,8 @@ idle = ['^[\s\x{a0}]*>[\s\x{a0}]*$', '(?i)/\d+k tokens \(']
 
 [pi]
 scan = 'window'
+waiting = ['^\s*Trust project folder\?', '↑↓ navigate +enter select']
+error = ['If this looks like a pi bug, /bug ', '^\s*Error: \d{3}: ']
 working = ['^── [⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] Working ─', '^[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] Working$']
 idle = ['\d%/\d+(\.\d+)?[kM]?(\s|$)']
 `
