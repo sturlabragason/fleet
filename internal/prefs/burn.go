@@ -19,7 +19,7 @@ type Burn struct {
 	// Profiles lists the tool profiles allowed to burn leftover quota.
 	// Empty means nothing is burned; exclusions live in config, not code.
 	Profiles []string
-	// Window is how far before a quota reset burning begins (default 18h).
+	// Window is how far before a quota reset burning begins (default 4h).
 	Window time.Duration
 	// ReservePct is the remaining quota percentage to keep untouched (default 15).
 	ReservePct float64
@@ -91,7 +91,7 @@ type BurnProfile struct {
 
 // Defaults for [burn] (ADR-190).
 const (
-	DefaultBurnWindow        = 18 * time.Hour
+	DefaultBurnWindow        = 4 * time.Hour
 	DefaultBurnReservePct    = 15.0
 	DefaultBurnWrapUpBefore  = 30 * time.Minute
 	DefaultBurnMaxPerTick    = 2

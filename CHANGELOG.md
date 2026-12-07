@@ -7,6 +7,7 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
 ## 2026-12-07
+- **Changed default:** `fleet burn` starts burning 4 hours before a weekly quota reset instead of 18, so burn agents no longer use a week's quota the night before it resets; set `window = "18h"` under `[burn]` to keep the old lead-up (ADR-190).
 - A Copilot admiral you switch to autopilot no longer blocks your pane waiting for reports: it does its own next step, ends with a short summary while agents work, and a report still wakes it.
 - `fleet clara init` sets a repo up with a Clara board (a Markdown kanban in `.clara/` that people and their agents share through git) and its claim rules; `fleet clara` lists its cards, and the admiral sees and delegates them with `fleet_query select=cards` (ADR-310).
 

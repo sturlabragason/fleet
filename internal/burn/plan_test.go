@@ -312,7 +312,7 @@ func TestPlanAgyGroups(t *testing.T) {
 	t.Run("each group on its own window", func(t *testing.T) {
 		quota := quota
 		quota.Windows = slices.Clone(quota.Windows)
-		quota.Windows[1].ResetAt = now.Add(6 * time.Hour)
+		quota.Windows[1].ResetAt = now.Add(3 * time.Hour)
 		res := Plan(PlanInput{Now: now, Config: cfg, Quotas: []Quota{quota}, Tasks: tasks})
 		if len(res.Profiles) != 2 {
 			t.Fatalf("want 2 plans, got %d", len(res.Profiles))
@@ -337,7 +337,7 @@ func TestPlanAgyGroups(t *testing.T) {
 	t.Run("a model the tool refuses plans no spawns", func(t *testing.T) {
 		quota := quota
 		quota.Windows = slices.Clone(quota.Windows)
-		quota.Windows[1].ResetAt = now.Add(6 * time.Hour)
+		quota.Windows[1].ResetAt = now.Add(3 * time.Hour)
 		refused := `model "claude-opus-5-5-high" is not one profile agy's tool offers`
 		res := Plan(PlanInput{Now: now, Config: cfg, Quotas: []Quota{quota}, Tasks: tasks,
 			ModelErrors: map[string]string{ModelKey("agy", "claude-opus-5-5-high"): refused}})

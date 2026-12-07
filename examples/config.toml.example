@@ -381,7 +381,7 @@ mode_args = { autopilot = "--allow-all --autopilot", plan = "--plan" }
 # [burn]
 # dry_run = true
 # profiles = ["agy", "pi", "claude"]
-# window = "18h"            # burn window before reset
+# window = "4h"             # burn window before the weekly reset
 # reserve_pct = 15          # stop burning at 15% remaining
 # wrap_up_before = "30m"    # ask running burn agents to wrap up before reset
 # max_per_tick = 2          # cap new spawns per profile per tick
