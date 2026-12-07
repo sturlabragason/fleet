@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/sturlabragason/fleet/internal/mcp"
+	"github.com/sturlabragason/fleet/internal/prefs"
 	"github.com/sturlabragason/fleet/internal/supervisor"
 
 	"github.com/sturlabragason/fleet/internal/tools"
@@ -241,5 +242,38 @@ func TestClaudeAdmiralAsksForHourCache(t *testing.T) {
 	}
 	if !slices.Contains(sl.Env, "ENABLE_PROMPT_CACHING_1H=1") {
 		t.Errorf("env %v lacks ENABLE_PROMPT_CACHING_1H=1", sl.Env)
+	}
+}
+
+// [admiral] remote_control puts --remote-control on a claude admiral's own
+// launch, new or resumed, and on no other tool's (ADR-309).
+func TestAdmiralRemoteControl(t *testing.T) {
+	f := testFleet(t)
+	cfg := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(cfg, []byte("[admiral]\nremote_control = true\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FLEET_CONFIG", cfg)
+	pr, err := prefs.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Prefs = pr
+	flag := tools.Quote("--remote-control=fleet admiral")
+	for _, tc := range []struct {
+		prof, resume string
+		want         bool
+	}{{"claude", "", true}, {"claude", "sess-9", true}, {"copilot", "", false}} {
+		sl, err := admiralLaunchOf(f, supervisor.Main, tc.prof, tc.resume, supervisor.BootPrompt)
+		if err != nil || strings.Contains(sl.Cmd, flag) != tc.want || strings.Contains(sl.Cmd, "--remote-control") != tc.want {
+			t.Errorf("%s resume %q: %s %v, want flag %v", tc.prof, tc.resume, sl.Cmd, err, tc.want)
+		}
+	}
+	if got := remoteControlName("print"); got != "fleet admiral print" {
+		t.Errorf("other admiral named %q", got)
+	}
+	f.Prefs = nil
+	if sl, _ := supervisorCmd(f, "claude", ""); strings.Contains(sl.Cmd, "--remote-control") {
+		t.Errorf("off: %s", sl.Cmd)
 	}
 }

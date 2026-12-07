@@ -9,6 +9,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 ## 2026-12-07
 - The automatic batch release no longer fails when a newer push to main cancels the CI run it waits on; it releases the newer head instead.
 
+- A claude admiral can start with Claude Code Remote Control on every time: set `remote_control = true` under `[admiral]`. Its border shows `rc on` or `rc off`, and `fleet doctor` warns when it is off (ADR-309).
 - `fleet web` prints a second link at start, `/phone?token=…`, that opens the phone page and logs that browser in (ADR-253).
 
 ## 2026-12-06

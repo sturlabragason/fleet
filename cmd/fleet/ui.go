@@ -35,6 +35,8 @@ type backend struct {
 	owners   map[string]string // pane -> owner chip last set on its border
 	supProf  string            // last @fleet_admiral_profile set on the admiral border
 	otherCtx map[string]string // other admirals' pane -> profile|ctx|color last set
+	rc       map[string]string // admiral pane -> Remote Control state last set (ADR-309)
+	rcAt     time.Time         // when the Remote Control state was last read
 	// lastAct is when this overview last changed the wall (unix ns). A
 	// shared snapshot taken before it is stale for this process (ADR-98).
 	lastAct atomic.Int64

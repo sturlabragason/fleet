@@ -59,6 +59,7 @@ type doctorEnv struct {
 	orphans             func() ([]fleet.Orphan, error) // nil: not checked
 	companions          func() []companion.Status      // nil: not checked
 	schedules           bool                           // check scheduled routes' timers (ADR-211)
+	remote              func() string                  // main admiral's Remote Control link; nil: not read (ADR-309)
 }
 
 func cmdDoctor(args []string) error {
@@ -85,6 +86,13 @@ func cmdDoctor(args []string) error {
 		return out
 	}
 	env.schedules = true
+	env.remote = func() string {
+		f, err := fleet.Open()
+		if err != nil {
+			return ""
+		}
+		return f.AdmiralRemote(supervisor.Main)
+	}
 	return writeDoctor(os.Stdout, doctor(env), *asJSON)
 }
 
@@ -132,6 +140,9 @@ func doctor(env doctorEnv) []doctorCheck {
 		cs = append(cs, doctorCheck{Name: "profiles", Level: levelWarn, Detail: "not checked: tools.toml does not load"})
 	} else {
 		cs = append(cs, checkProfiles(env, pr, userTools, profiles)...)
+		if c, ok := checkRemote(env, pr, profiles); ok {
+			cs = append(cs, c)
+		}
 	}
 	if env.companions != nil {
 		cs = append(cs, checkCompanions(env.companions())...)

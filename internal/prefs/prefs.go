@@ -137,6 +137,7 @@ type Prefs struct {
 	admiral      string
 	admiralMax   int
 	admiralDrv   string
+	admiralRC    []string // [admiral] remote_control: admiral names, "*" = all (ADR-309)
 	agentMail    string
 	summary      Summary
 	memory       Memory
@@ -337,6 +338,7 @@ func Load() (*Prefs, error) {
 	}
 	if sec, ok := d["admiral"]; ok {
 		p.admiral = strings.TrimSpace(conf.Str(sec, "profile"))
+		p.admiralRC = applyRemoteControl(sec)
 		if ParseDriver(conf.Str(sec, "driver")) == DriverACP {
 			p.admiralDrv = DriverACP
 		}
