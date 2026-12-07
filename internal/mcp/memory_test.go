@@ -13,6 +13,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/pages"
 	"github.com/sturlabragason/fleet/internal/playbook"
+	"github.com/sturlabragason/fleet/internal/rules"
 	"github.com/sturlabragason/fleet/internal/supervisor"
 	"github.com/sturlabragason/fleet/internal/tmux"
 	"github.com/sturlabragason/fleet/internal/wall"
@@ -180,6 +181,36 @@ func TestBriefShowsPinnedNotes(t *testing.T) {
 	out, _ = callText(t, s, "fleet_brief", nil)
 	if strings.Count(out, "User rule: two") != 1 {
 		t.Fatalf("a recent pinned note was shown twice:\n%s", out)
+	}
+}
+
+// A rule added with fleet_note rule=true and no pin reaches the admiral's
+// brief whole, not only every worker's playbook; past briefRulesMax the
+// newest rules stay and the older ones are counted (ADR-304, issue 58).
+func TestBriefShowsStandingRules(t *testing.T) {
+	s, _, _ := memServer(t)
+	const rule = "Present yes/no decisions as one numbered list and restate each in full"
+	if out, isErr := callText(t, s, "fleet_note", map[string]any{"text": rule, "rule": true}); isErr || !strings.Contains(out, "standing rule") {
+		t.Fatalf("note rule: %q", out)
+	}
+	out, _ := callText(t, s, "fleet_brief", nil)
+	if !strings.Contains(out, "## Standing user rules") || !strings.Contains(out, "- "+rule+"\n") || strings.Contains(out, "older rules") {
+		t.Fatalf("brief lacks the rule:\n%s", out)
+	}
+	for i := range 15 {
+		if _, _, err := rules.Add(rules.UserFile(s.F.Home), fmt.Sprintf("RULE-%02d %s", i, strings.Repeat("z", 280))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out, _ = callText(t, s, "fleet_brief", nil)
+	start := strings.Index(out, "## Standing user rules")
+	end := start + strings.Index(out[start:], "\n\n")
+	if sec := out[start:end]; len(sec) > briefRulesMax || !strings.Contains(sec, "RULE-14 ") || strings.Contains(sec, rule) ||
+		!strings.Contains(sec, "older rules not shown: read them with fleet_brief file=rules") {
+		t.Errorf("rules section (%d bytes):\n%s", len(sec), sec)
+	}
+	if len(out) > briefBudget {
+		t.Errorf("brief is %d bytes, budget %d", len(out), briefBudget)
 	}
 }
 

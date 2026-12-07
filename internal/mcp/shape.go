@@ -91,11 +91,11 @@ var shapes = map[string]shapeSpec{
 	}},
 	"fleet_brief": {on: func(a args) bool { return a.File == "" }, limit: 5, detail: detailSummary, item: briefItem,
 		sections: map[string]section{
-			"## Handoff": {whole: true}, "## Where you left off": {whole: true},
+			"## Handoff": {whole: true}, "## Where you left off": {whole: true}, "## Standing user rules": {whole: true},
 			"## Unread reports": {nolimit: true}, "## Pinned": {tail: true}, "## Notes": {tail: true},
 			"## Open asks": {}, "## Quiet": {},
 		},
-		heads: []string{"## Agents", "## Routes", "## Standing user rules", "## Handovers"}},
+		heads: []string{"## Agents", "## Routes", "## Handovers"}},
 	"fleet_recall": {ownLimit: true, ownQuery: true, detail: detailSummary, item: stampItem},
 	"fleet_thread": {on: func(a args) bool { return a.Action == "list" }, limit: 20, detail: detailSummary, item: threadItem,
 		keep: func(it string) bool { return !strings.Contains(it, " [quiet] ") }},

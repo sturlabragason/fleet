@@ -67,8 +67,8 @@ func (s *Server) brief() (string, error) {
 	head.WriteString(s.burnBrief())
 	pins := supervisor.Pins(s.F.Home)
 	pinned, topics := splitPins(pins)
+	head.WriteString(s.rulesBrief(min(briefRulesMax, briefBudget-briefNotices-briefReserve-briefNotesFloor-head.Len())))
 	head.WriteString(pinnedBrief(pinned, topics, briefBudget-briefNotices-briefReserve-briefNotesFloor-head.Len()))
-	head.WriteString(s.rulesBrief())
 	left := briefBudget - briefNotices - briefNotesFloor - head.Len()
 	take := func(full, short string) string {
 		if len(full) <= left || len(full) <= len(short) {
@@ -240,14 +240,45 @@ func (s *Server) notesBrief(pinned []string, room int) string {
 	return b.String()
 }
 
-// rulesBrief points at the standing user rules every worker gets, which
-// never reached the admiral (ADR-188); "" when there are none.
-func (s *Server) rulesBrief() string {
+// briefRulesMax bounds the standing user rules section: the whole file is
+// often as big as the brief (ADR-188), so the newest rules come first.
+const briefRulesMax = 2 << 10
+
+// rulesBrief is the newest standing user rules every worker gets that fit
+// in room, whole and in file order, ahead of the pinned notes: a rule added
+// with fleet_note rule=true reached every worker and never the admiral
+// (ADR-304). The older ones are counted and read with fleet_brief
+// file=rules; "" when there are none.
+func (s *Server) rulesBrief(room int) string {
 	rs, err := rules.List(rules.UserFile(s.F.Home))
 	if err != nil || len(rs) == 0 {
 		return ""
 	}
-	return fmt.Sprintf("## Standing user rules\n%d rules every worker gets apply to you too: fleet_brief file=rules reads them.\n\n", len(rs))
+	const h = "## Standing user rules (every worker gets them; they apply to you too)\n"
+	for i, r := range rs {
+		rs[i] = "- " + r
+	}
+	n, _ := newestFit(rs, room-len(h)-90)
+	var b strings.Builder
+	b.WriteString(h)
+	if n < len(rs) {
+		fmt.Fprintf(&b, "(%d older rules not shown: read them with fleet_brief file=rules)\n", len(rs)-n)
+	}
+	for _, r := range rs[len(rs)-n:] {
+		b.WriteString(r + "\n")
+	}
+	b.WriteString("\n")
+	return b.String()
+}
+
+// newestFit is how many of the last lines fit in room, one newline each,
+// and the bytes they take.
+func newestFit(lines []string, room int) (n, used int) {
+	for n < len(lines) && used+len(lines[len(lines)-1-n])+1 <= room {
+		used += len(lines[len(lines)-1-n]) + 1
+		n++
+	}
+	return n, used
 }
 
 // pinnedBrief is the newest pinned notes that fit in room, in file order:
@@ -271,11 +302,7 @@ func pinnedBrief(pinned []string, topics string, room int) string {
 	}
 	const h = "## Pinned\n"
 	room -= len(h) + len(warn) + len(topics) + 120
-	n, used := 0, 0
-	for n < len(pinned) && used+len(pinned[len(pinned)-1-n])+1 <= room {
-		used += len(pinned[len(pinned)-1-n]) + 1
-		n++
-	}
+	n, used := newestFit(pinned, room)
 	var b strings.Builder
 	b.WriteString(h)
 	if n < len(pinned) {
