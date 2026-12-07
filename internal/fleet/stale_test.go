@@ -9,7 +9,9 @@ import (
 )
 
 // An ACP agent whose host runs another binary than f.Exe is stale; a tmux
-// agent never is, and a parked one has no host to restart.
+// agent never is, and a parked one has no host to restart. The host is
+// started by path: on darwin ps shows argv[0] only, and RunsExe can't judge
+// a bare name.
 func TestStaleHosts(t *testing.T) {
 	f, _ := parkFleet(t, "")
 	exe, err := os.Executable()
@@ -17,7 +19,7 @@ func TestStaleHosts(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.Exe = exe
-	pane, err := f.T.Run("new-session", "-d", "-s", Session, "-P", "-F", "#{pane_id}", "exec sleep 600")
+	pane, err := f.T.Run("new-session", "-d", "-s", Session, "-P", "-F", "#{pane_id}", `exec "$(command -v sleep)" 600`)
 	if err != nil {
 		t.Fatal(err)
 	}
