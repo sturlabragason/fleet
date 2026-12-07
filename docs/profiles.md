@@ -167,6 +167,7 @@ Tools ask "do you trust this folder?" the first time they run somewhere new. Nob
 | `claude-personal`, `claude-work` | the same file under that profile's `CLAUDE_CONFIG_DIR` (`~/.claude-personal`, `~/.claude-work`) | the same keys |
 | `copilot`, `claude-copilot` | `~/.copilot/config.json` | the dir appended to `trustedFolders` |
 | `vibe` | `$VIBE_HOME/trusted_folders.toml` (default `~/.vibe`) | the dir added to `trusted`, removed from `untrusted` |
+| `pi` | `$PI_CODING_AGENT_DIR/trust.json` (default `~/.pi/agent`) | `"<dir>": true`, keyed by the dir's real path as pi does |
 | `agy` | — | no trust store on disk; the dialog is answered on screen instead |
 
 Every other key in those files is kept, and the file is rewritten under a lock and renamed into place, so a running agent writing its own config at the same moment cannot lose anything. A config dir that does not exist means you have never run that tool; fleet logs it and does not create one.
