@@ -134,14 +134,16 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if r.URL.Path == "/" && r.URL.Query().Has("token") {
+	// The token URL works on / and /phone, so `fleet web` can print a
+	// phone link; the redirect keeps the path, never one from the request.
+	if (r.URL.Path == "/" || r.URL.Path == "/phone") && r.URL.Query().Has("token") {
 		if !s.tokenOK(r.URL.Query().Get("token")) {
 			http.Error(w, "fleet web: wrong token", http.StatusUnauthorized)
 			return
 		}
 		http.SetCookie(w, &http.Cookie{Name: cookieName, Value: s.Token, Path: "/", HttpOnly: true,
 			SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https"})
-		http.Redirect(w, r, "/", http.StatusSeeOther)
+		http.Redirect(w, r, r.URL.Path, http.StatusSeeOther)
 		return
 	}
 	if !s.authed(r) {

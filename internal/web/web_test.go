@@ -62,6 +62,7 @@ type reply struct {
 	StatusCode int
 	Body       string
 	Cookies    []*http.Cookie
+	Location   string
 }
 
 func req(t *testing.T, hs *httptest.Server, method, path, body string, hdr map[string]string) reply {
@@ -85,7 +86,7 @@ func req(t *testing.T, hs *httptest.Server, method, path, body string, hdr map[s
 	if err != nil {
 		t.Fatal(err)
 	}
-	return reply{resp.StatusCode, string(b), resp.Cookies()}
+	return reply{resp.StatusCode, string(b), resp.Cookies(), resp.Header.Get("Location")}
 }
 
 func waitScreen(t *testing.T, f *fleet.Fleet, name, want string) string {
@@ -139,6 +140,13 @@ func TestAuth(t *testing.T) {
 	ck := resp.Cookies
 	if resp.StatusCode != http.StatusSeeOther || len(ck) != 1 || ck[0].Value != tok || !ck[0].HttpOnly || ck[0].SameSite != http.SameSiteStrictMode {
 		t.Errorf("token exchange: %d %+v", resp.StatusCode, ck)
+	}
+	// The phone link `fleet web` prints logs in and lands on /phone.
+	if r := req(t, hs, "GET", "/phone?token="+tok, "", nil); r.StatusCode != http.StatusSeeOther || r.Location != "/phone" || len(r.Cookies) != 1 {
+		t.Errorf("phone token: %d %q %+v", r.StatusCode, r.Location, r.Cookies)
+	}
+	if r := req(t, hs, "GET", "/phone?token=nope", "", nil); r.StatusCode != http.StatusUnauthorized {
+		t.Errorf("phone wrong token: %d", r.StatusCode)
 	}
 }
 

@@ -41,7 +41,9 @@ func cmdWeb(f *fleet.Fleet, args []string) error {
 		fmt.Fprintf(os.Stderr, "fleet web: listening on %s, not only on this machine: anyone who reaches it needs the token\n", ln.Addr())
 		host = "localhost"
 	}
-	fmt.Printf("fleet web: http://%s/?token=%s\n", net.JoinHostPort(host, port), token)
+	base := "http://" + net.JoinHostPort(host, port)
+	fmt.Printf("fleet web: %s/?token=%s\n", base, token)
+	fmt.Printf("fleet web: phone: %s/phone?token=%s\n", base, token)
 	srv := &http.Server{Handler: s, ReadHeaderTimeout: 10 * time.Second}
 	return srv.Serve(ln)
 }
