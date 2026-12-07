@@ -16,7 +16,7 @@ On each tick (`fleet burn --tick`), fleet refreshes the board as `fleet ls` does
    - Skips profiles whose reader reports paid overage or extra usage enabled (unless `allow_overage = true`).
    - Burns only on the weekly (7-day) window: 5-hour and session windows never start a burn, and a profile or agy model group that reports no weekly window is skipped as `no weekly quota window reported`. `quota_window = "5h"` in `[burn.<profile>]` opts that profile into its 5-hour window instead.
    - Skips profiles outside the burn window (`time_to_reset > window`, default 4 hours before the weekly reset).
-   - A window with no reset time and 100% left has not started yet (agy prints `1970-01-01T00:00:00Z` for a model group nobody has used; its windows start on first use). It counts as burnable now, with no wrap-up. A window with no reset and any use is skipped as `reset time unknown`.
+   - A window with no reset time and 100% left has not started yet (agy prints `1970-01-01T00:00:00Z` for a model group nobody has used; its windows start on first use). It is skipped as `window not started`: a burn runs only in the lead-up to a known weekly reset, and burning an unused window would open a fresh week. A window with no reset and any use is skipped as `reset time unknown`.
    - Stops at the reserve (`remaining_pct <= reserve_pct`).
 3. **Wrap-up before reset**: when `time_to_reset <= wrap_up_before`, asks any running `burn-*` agent on that profile to commit its work to its branch and report done.
 4. **Size N**:

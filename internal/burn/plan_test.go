@@ -365,8 +365,8 @@ func TestPlanAgyGroups(t *testing.T) {
 }
 
 // agy prints the epoch as the reset of a group nobody has used yet: its
-// windows start on first use. Unused counts as burnable now; a used window
-// with no reset is still a missing reading.
+// windows start on first use. Burns run only before a known weekly reset, so
+// an unused window is not burnable; a used one with no reset is a missing reading.
 func TestPlanAgyWindowNotStarted(t *testing.T) {
 	now := time.Date(2026, 11, 30, 0, 30, 0, 0, time.UTC)
 	tests := []struct {
@@ -375,7 +375,7 @@ func TestPlanAgyWindowNotStarted(t *testing.T) {
 		wantIn   bool
 		wantSkip string
 	}{
-		{name: "unused", left: 100, wantIn: true},
+		{name: "unused", left: 100, wantSkip: "window not started"},
 		{name: "used", left: 60, wantSkip: "reset time unknown"},
 	}
 	for _, tc := range tests {

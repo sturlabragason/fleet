@@ -157,13 +157,15 @@ func planProfile(in PlanInput, q Quota, group string, activeBurn, totalWorking *
 	}
 	pp.Window = &w
 	// No reset and nothing used: the window has not started (agy starts it on
-	// first use), so it is burnable now and there is no reset to wrap up for.
-	notStarted := w.ResetAt.IsZero() && w.RemainingPct >= 100
-	if w.ResetAt.IsZero() && !notStarted {
+	// first use). Burning would open a fresh week, not spend one about to reset.
+	if w.ResetAt.IsZero() {
 		pp.SkipReason = "reset time unknown"
+		if w.RemainingPct >= 100 {
+			pp.SkipReason = "window not started"
+		}
 		return pp
 	}
-	if !notStarted && !inResetWindow(in, q, w, pcfg, model, &pp) {
+	if !inResetWindow(in, q, w, pcfg, model, &pp) {
 		return pp
 	}
 	pp.InWindow = true
@@ -348,11 +350,7 @@ func estimateN(history []runs.Record, profile string, w Window, pcfg prefs.BurnP
 // BuildPrompt produces the worktree-only burn task prompt.
 func BuildPrompt(t Task, profile string, w Window) string {
 	var b strings.Builder
-	reset := "window not started"
-	if !w.ResetAt.IsZero() {
-		reset = w.ResetAt.UTC().Format("2006-01-02 15:04 UTC")
-	}
-	fmt.Fprintf(&b, "Quota-burn task [%s] (profile %s, reset %s).\n\n", t.ShortID(), profile, reset)
+	fmt.Fprintf(&b, "Quota-burn task [%s] (profile %s, reset %s).\n\n", t.ShortID(), profile, w.ResetAt.UTC().Format("2006-01-02 15:04 UTC"))
 	fmt.Fprintf(&b, "Task: %s\n", t.Description)
 	if t.Project != "" {
 		fmt.Fprintf(&b, "Project: %s\n", t.Project)

@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-07
 - **Changed default:** `fleet burn` starts burning 4 hours before a weekly quota reset instead of 18, so burn agents no longer use a week's quota the night before it resets; set `window = "18h"` under `[burn]` to keep the old lead-up (ADR-190).
+- `fleet burn` no longer burns an agy model group whose weekly window has not started (no reset time, nothing used); it showed up right after each weekly reset and spent the new week's quota (ADR-190).
 - A Copilot admiral you switch to autopilot no longer blocks your pane waiting for reports: it does its own next step, ends with a short summary while agents work, and a report still wakes it.
 - `fleet clara init` sets a repo up with a Clara board (a Markdown kanban in `.clara/` that people and their agents share through git) and its claim rules; `fleet clara` lists its cards, and the admiral sees and delegates them with `fleet_query select=cards` (ADR-310).
 
