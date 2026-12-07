@@ -21,8 +21,6 @@ func Load(home string) (map[string]Profile, error) { return LoadWith(home, nil) 
 // tools.toml that does not parse is skipped, not fatal: the profiles come
 // back without it, together with the error naming the file and line, so a
 // broken file can't stop every fleet command (and every agent hook).
-//
-//nolint:gocognit,gocyclo // moved as is from tools.go; splitting it is a separate change
 func LoadWith(home string, local conf.Doc) (map[string]Profile, error) {
 	def, err := conf.Parse(Defaults)
 	if err != nil {
@@ -32,31 +30,7 @@ func LoadWith(home string, local conf.Doc) (map[string]Profile, error) {
 	if userErr != nil {
 		user, userErr = nil, fmt.Errorf("%s: %w", Path(home), userErr)
 	}
-	out := map[string]Profile{}
-	for i, d := range []conf.Doc{def, user, local} {
-		local := i == 2
-		for name, sec := range d {
-			if name == "" {
-				continue
-			}
-			// A [profile.<name>] section in the local config is the only layer
-			// that can invent a profile, so a typo there would otherwise create
-			// a nameless, command-less profile that spawns into a dead pane.
-			// Only honour a local-only section when it actually sets a command.
-			if _, known := out[name]; local && !known && conf.Str(sec, "command") == "" {
-				logx.For("tools").Warn("ignoring local profile section: no command and no such tool profile",
-					"profile", name)
-				continue
-			}
-			p := out[name]
-			p.Name = name
-			apply(&p, sec)
-			if p.Patterns == "" {
-				p.Patterns = name
-			}
-			out[name] = p
-		}
-	}
+	out := layer(def, user, local)
 	for name, p := range out {
 		if p.ACPFrom == "" || p.ACPFrom == name {
 			continue
@@ -86,55 +60,89 @@ func LoadWith(home string, local conf.Doc) (map[string]Profile, error) {
 	// and default_model (ADR-100).
 	for name, p := range out {
 		t := filepath.Base(p.Command)
-		b, ok := out[t]
-		if t == name || !ok {
-			continue
+		if b, ok := out[t]; ok && t != name {
+			out[name] = inheritTool(p, b)
 		}
-		// The plugin carries the hooks and (plugin_mcp) fleet-peer, so it
-		// is inherited only by a profile that set neither peer_args nor
-		// hook_args: an opt-out ([]) or its own peer server stays as set.
-		if p.PluginArgs == nil && p.PeerArgs == nil && p.HookArgs == nil {
-			p.PluginArgs, p.PluginMCP = b.PluginArgs, b.PluginMCP
-		}
-		if p.PeerArgs == nil {
-			p.PeerArgs = b.PeerArgs
-		}
-		if p.HookArgs == nil {
-			p.HookArgs = b.HookArgs
-		}
-		if p.ContextArgs == nil { // effort, skills and compaction per level (ADR-195); {} opts out
-			p.ContextArgs = b.ContextArgs
-		}
-		if p.ReadOnlyArgs == nil {
-			p.ReadOnlyArgs = b.ReadOnlyArgs
-		}
-		if p.UserMCPConfig == "" {
-			p.UserMCPConfig = b.UserMCPConfig
-		}
-		if p.UserMCPOff == nil {
-			p.UserMCPOff = b.UserMCPOff
-		}
-		if p.ModelArgs == nil {
-			p.ModelArgs = b.ModelArgs
-		}
-		// model_family comes only with default_model, so an own
-		// default_model is never overridden by the base's family.
-		if p.DefaultModel == "" {
-			p.DefaultModel = b.DefaultModel
-			if p.ModelFamily == "" {
-				p.ModelFamily = b.ModelFamily
-			}
-		}
-		if p.PromptNote == "" {
-			p.PromptNote = b.PromptNote
-		}
-		if p.EffortPrefix == "" {
-			p.EffortPrefix = b.EffortPrefix
-		}
-		out[name] = p
 	}
 	checkCaps(out)
 	return out, userErr
+}
+
+// layer overlays the built-in, user and local docs into profiles.
+func layer(docs ...conf.Doc) map[string]Profile {
+	out := map[string]Profile{}
+	for i, d := range docs {
+		local := i == 2
+		for name, sec := range d {
+			if name == "" {
+				continue
+			}
+			// A [profile.<name>] section in the local config is the only layer
+			// that can invent a profile, so a typo there would otherwise create
+			// a nameless, command-less profile that spawns into a dead pane.
+			// Only honour a local-only section when it actually sets a command.
+			if _, known := out[name]; local && !known && conf.Str(sec, "command") == "" {
+				logx.For("tools").Warn("ignoring local profile section: no command and no such tool profile",
+					"profile", name)
+				continue
+			}
+			p := out[name]
+			p.Name = name
+			apply(&p, sec)
+			if p.Patterns == "" {
+				p.Patterns = name
+			}
+			out[name] = p
+		}
+	}
+	return out
+}
+
+// inheritTool fills what p leaves unset from b, the built-in profile of
+// the tool p runs.
+func inheritTool(p, b Profile) Profile {
+	// The plugin carries the hooks and (plugin_mcp) fleet-peer, so it
+	// is inherited only by a profile that set neither peer_args nor
+	// hook_args: an opt-out ([]) or its own peer server stays as set.
+	if p.PluginArgs == nil && p.PeerArgs == nil && p.HookArgs == nil {
+		p.PluginArgs, p.PluginMCP = b.PluginArgs, b.PluginMCP
+	}
+	if p.PeerArgs == nil {
+		p.PeerArgs = b.PeerArgs
+	}
+	if p.HookArgs == nil {
+		p.HookArgs = b.HookArgs
+	}
+	if p.ContextArgs == nil { // effort, skills and compaction per level (ADR-195); {} opts out
+		p.ContextArgs = b.ContextArgs
+	}
+	if p.ReadOnlyArgs == nil {
+		p.ReadOnlyArgs = b.ReadOnlyArgs
+	}
+	if p.UserMCPConfig == "" {
+		p.UserMCPConfig = b.UserMCPConfig
+	}
+	if p.UserMCPOff == nil {
+		p.UserMCPOff = b.UserMCPOff
+	}
+	if p.ModelArgs == nil {
+		p.ModelArgs = b.ModelArgs
+	}
+	// model_family comes only with default_model, so an own
+	// default_model is never overridden by the base's family.
+	if p.DefaultModel == "" {
+		p.DefaultModel = b.DefaultModel
+		if p.ModelFamily == "" {
+			p.ModelFamily = b.ModelFamily
+		}
+	}
+	if p.PromptNote == "" {
+		p.PromptNote = b.PromptNote
+	}
+	if p.EffortPrefix == "" {
+		p.EffortPrefix = b.EffortPrefix
+	}
+	return p
 }
 
 // inheritACP fills the acp keys p leaves unset from b (acp_from).
@@ -173,143 +181,91 @@ func inheritACP(p, b Profile) Profile {
 }
 
 // apply overlays one TOML section onto a profile; absent keys are left alone.
-//
-//nolint:gocognit,gocyclo // moved as is from tools.go; splitting it is a separate change
 func apply(p *Profile, sec map[string]conf.Value) {
-	if v := conf.Str(sec, "command"); v != "" {
-		p.Command = v
+	setStr(sec, "command", &p.Command)
+	setRaw(sec, "args", &p.Args)
+	setMap(sec, "env", &p.Env)
+	setRaw(sec, "launch_id", &p.LaunchID)
+	setRaw(sec, "resume", &p.Resume)
+	setStr(sec, "patterns", &p.Patterns)
+	setStr(sec, "family", &p.FamilyKey)
+	setRaw(sec, "session_path", &p.SessionPath)
+	setRaw(sec, "subagent_log", &p.SubagentLog)
+	setRaw(sec, "prompt_args", &p.PromptArgs)
+	setModes(sec, "mode_args", &p.ModeArgs)
+	setModes(sec, "context_args", &p.ContextArgs)
+	setList(sec, "readonly_args", &p.ReadOnlyArgs)
+	setModes(sec, "mode_keys", &p.ModeKeys)
+	setRaw(sec, "ready", &p.Ready)
+	setRaw(sec, "peer_args", &p.PeerArgs)
+	setRaw(sec, "hook_args", &p.HookArgs)
+	setList(sec, "plugin_args", &p.PluginArgs)
+	setBool(sec, "native_binary", &p.NativeBinary)
+	setBool(sec, "plugin_mcp", &p.PluginMCP)
+	setRaw(sec, "user_mcp_config", &p.UserMCPConfig)
+	setList(sec, "user_mcp_off", &p.UserMCPOff)
+	setRaw(sec, "acp", &p.ACP)
+	setStr(sec, "driver", &p.Driver)
+	setModes(sec, "acp_mode_args", &p.ACPModeArgs)
+	setRaw(sec, "acp_command", &p.ACPCommand)
+	setMap(sec, "acp_modes", &p.ACPModes)
+	setMap(sec, "acp_env", &p.ACPEnvVars)
+	setRaw(sec, "acp_mcp", &p.ACPMCP)
+	setStr(sec, "acp_steer", &p.ACPSteer)
+	setRaw(sec, "acp_unset_env", &p.ACPUnsetEnv)
+	setRaw(sec, "acp_from", &p.ACPFrom)
+	setRaw(sec, "acp_meta", &p.ACPMeta)
+	setRaw(sec, "model_args", &p.ModelArgs)
+	setRaw(sec, "default_model", &p.DefaultModel)
+	setRaw(sec, "model_family", &p.ModelFamily)
+	setRaw(sec, "acp_model_env", &p.ACPModelEnv)
+	setRaw(sec, "prompt_note", &p.PromptNote)
+	setRaw(sec, "effort_prefix", &p.EffortPrefix)
+	setList(sec, "capabilities", &p.Capabilities) // [] = none, not the family's
+	setStr(sec, "install", &p.Install)
+}
+
+// setStr sets dst to a key's string when it is not empty.
+func setStr(sec map[string]conf.Value, key string, dst *string) {
+	if v := conf.Str(sec, key); v != "" {
+		*dst = v
 	}
-	if v, ok := sec["args"]; ok {
-		p.Args, _ = v.([]string)
+}
+
+// setRaw sets dst to a present key's value, or to T's zero value when the
+// value has another type.
+func setRaw[T any](sec map[string]conf.Value, key string, dst *T) {
+	if v, ok := sec[key]; ok {
+		*dst, _ = v.(T)
 	}
-	if v := conf.Map(sec, "env"); v != nil {
-		p.Env = v
-	}
-	if v, ok := sec["launch_id"]; ok {
-		p.LaunchID, _ = v.([]string)
-	}
-	if v, ok := sec["resume"]; ok {
-		p.Resume, _ = v.([]string)
-	}
-	if v := conf.Str(sec, "patterns"); v != "" {
-		p.Patterns = v
-	}
-	if v := conf.Str(sec, "family"); v != "" {
-		p.FamilyKey = v
-	}
-	if v, ok := sec["session_path"]; ok {
-		p.SessionPath, _ = v.(string)
-	}
-	if v, ok := sec["subagent_log"]; ok {
-		p.SubagentLog, _ = v.(string)
-	}
-	if v, ok := sec["prompt_args"]; ok {
-		p.PromptArgs, _ = v.([]string)
-	}
-	if v := conf.Map(sec, "mode_args"); v != nil {
-		p.ModeArgs = splitModes(v)
-	}
-	if v := conf.Map(sec, "context_args"); v != nil {
-		p.ContextArgs = splitModes(v)
-	}
-	if v, ok := sec["readonly_args"]; ok {
-		p.ReadOnlyArgs, _ = v.([]string)
-		if p.ReadOnlyArgs == nil {
-			p.ReadOnlyArgs = []string{}
+}
+
+// setList is setRaw for a list where a present key never leaves nil:
+// an explicit [] opts out of what the profile would otherwise inherit.
+func setList(sec map[string]conf.Value, key string, dst *[]string) {
+	if v, ok := sec[key]; ok {
+		*dst, _ = v.([]string)
+		if *dst == nil {
+			*dst = []string{}
 		}
 	}
-	if v := conf.Map(sec, "mode_keys"); v != nil {
-		p.ModeKeys = splitModes(v)
+}
+
+func setMap(sec map[string]conf.Value, key string, dst *map[string]string) {
+	if v := conf.Map(sec, key); v != nil {
+		*dst = v
 	}
-	if v, ok := sec["ready"]; ok {
-		p.Ready, _ = v.(string)
+}
+
+func setModes(sec map[string]conf.Value, key string, dst *map[string][]string) {
+	if v := conf.Map(sec, key); v != nil {
+		*dst = splitModes(v)
 	}
-	if v, ok := sec["peer_args"]; ok {
-		p.PeerArgs, _ = v.([]string)
-	}
-	if v, ok := sec["hook_args"]; ok {
-		p.HookArgs, _ = v.([]string)
-	}
-	if v, ok := sec["plugin_args"]; ok {
-		p.PluginArgs, _ = v.([]string)
-		if p.PluginArgs == nil {
-			p.PluginArgs = []string{}
-		}
-	}
-	if v, ok := conf.Bool(sec, "native_binary"); ok {
-		p.NativeBinary = v
-	}
-	if v, ok := conf.Bool(sec, "plugin_mcp"); ok {
-		p.PluginMCP = v
-	}
-	if v, ok := sec["user_mcp_config"]; ok {
-		p.UserMCPConfig, _ = v.(string)
-	}
-	if v, ok := sec["user_mcp_off"]; ok {
-		p.UserMCPOff, _ = v.([]string)
-		if p.UserMCPOff == nil {
-			p.UserMCPOff = []string{}
-		}
-	}
-	if v, ok := sec["acp"]; ok {
-		p.ACP, _ = v.([]string)
-	}
-	if v := conf.Str(sec, "driver"); v != "" {
-		p.Driver = v
-	}
-	if v := conf.Map(sec, "acp_mode_args"); v != nil {
-		p.ACPModeArgs = splitModes(v)
-	}
-	if v, ok := sec["acp_command"]; ok {
-		p.ACPCommand, _ = v.([]string)
-	}
-	if v := conf.Map(sec, "acp_modes"); v != nil {
-		p.ACPModes = v
-	}
-	if v := conf.Map(sec, "acp_env"); v != nil {
-		p.ACPEnvVars = v
-	}
-	if v, ok := sec["acp_mcp"]; ok {
-		p.ACPMCP, _ = v.(string)
-	}
-	if v := conf.Str(sec, "acp_steer"); v != "" {
-		p.ACPSteer = v
-	}
-	if v, ok := sec["acp_unset_env"]; ok {
-		p.ACPUnsetEnv, _ = v.([]string)
-	}
-	if v, ok := sec["acp_from"]; ok {
-		p.ACPFrom, _ = v.(string)
-	}
-	if v, ok := sec["acp_meta"]; ok {
-		p.ACPMeta, _ = v.(string)
-	}
-	if v, ok := sec["model_args"]; ok {
-		p.ModelArgs, _ = v.([]string)
-	}
-	if v, ok := sec["default_model"]; ok {
-		p.DefaultModel, _ = v.(string)
-	}
-	if v, ok := sec["model_family"]; ok {
-		p.ModelFamily, _ = v.(string)
-	}
-	if v, ok := sec["acp_model_env"]; ok {
-		p.ACPModelEnv, _ = v.(string)
-	}
-	if v, ok := sec["prompt_note"]; ok {
-		p.PromptNote, _ = v.(string)
-	}
-	if v, ok := sec["effort_prefix"]; ok {
-		p.EffortPrefix, _ = v.(string)
-	}
-	if v, ok := sec["capabilities"]; ok {
-		p.Capabilities, _ = v.([]string)
-		if p.Capabilities == nil { // [] = none, not the family's
-			p.Capabilities = []string{}
-		}
-	}
-	if v := conf.Str(sec, "install"); v != "" {
-		p.Install = v
+}
+
+func setBool(sec map[string]conf.Value, key string, dst *bool) {
+	if v, ok := conf.Bool(sec, key); ok {
+		*dst = v
 	}
 }
 

@@ -42,19 +42,7 @@ func cmdBurn(f *fleet.Fleet, args []string) error {
 		return runBurnReview(ctx, f, now, *outPath, os.Stdout)
 	}
 	if *report {
-		var since time.Time
-		if *sinceFlag != "" {
-			var err error
-			if since, err = parseSince(*sinceFlag, now); err != nil {
-				return err
-			}
-		}
-		agents, err := f.Refresh()
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "fleet burn: warning: board refresh: %v\n", err)
-		}
-		history, _ := runs.Read(f.Home, now.AddDate(0, 0, -30))
-		return runBurnReport(ctx, f, burnReportOpts{since: since, outPath: *outPath}, agents, history, now, os.Stdout)
+		return burnReportCmd(ctx, f, *sinceFlag, *outPath, now)
 	}
 
 	cfg := f.Prefs.Burn()
@@ -65,13 +53,9 @@ func cmdBurn(f *fleet.Fleet, args []string) error {
 		cfg.DryRun = true
 	}
 
-	profiles := cfg.Profiles
-	if p := strings.TrimSpace(*profileFlag); p != "" {
-		// --profile narrows the allowlist, never widens it: an owner's opt-in is the gate.
-		if !slices.Contains(cfg.Profiles, p) {
-			return fmt.Errorf("profile %q is not in [burn] profiles; add it there to allow burning it", p)
-		}
-		profiles = []string{p}
+	profiles, err := burnProfiles(cfg, *profileFlag)
+	if err != nil {
+		return err
 	}
 	if len(profiles) == 0 {
 		if *asJSON {
@@ -81,6 +65,92 @@ func cmdBurn(f *fleet.Fleet, args []string) error {
 		return nil
 	}
 
+	res, agents := burnPlan(ctx, f, cfg, profiles, now)
+	if !res.DryRun {
+		executeBurnActions(f, &res)
+	}
+
+	if *tick {
+		burnAfterTick(ctx, f, res, agents, now, *asJSON)
+	}
+
+	if *asJSON {
+		return writeBurnJSON(os.Stdout, res)
+	}
+	writeBurnText(os.Stdout, res)
+	return nil
+}
+
+// burnPlan gathers a tick's inputs (quotas, runs, tasks, the board) and
+// plans it. agents is the board it read.
+func burnPlan(ctx context.Context, f *fleet.Fleet, cfg prefs.Burn, profiles []string, now time.Time) (burn.TickResult, []*board.Agent) {
+	quotas := burnQuotas(ctx, f, cfg, profiles, now)
+	history, _ := runs.Read(f.Home, now.AddDate(0, 0, -30))
+	tasks, taskErr := burn.ReadTasks(ctx, cfg.Tag)
+	taskErrStr := ""
+	if taskErr != nil {
+		taskErrStr = taskErr.Error()
+	}
+
+	cwd, _ := os.Getwd()
+	tasks = burn.DropPendingReview(ctx, tasks, cwd)
+
+	agents := burnBoard(f)
+	holds, stopped := burnQuotaHolds(f, cfg, agents, now)
+	active := burn.ActiveFromBoard(agents)
+	for i := range active {
+		if stopped[active[i].Name] {
+			active[i].Live = false
+		}
+	}
+
+	return burn.Plan(burn.PlanInput{
+		Now:         now,
+		Config:      cfg,
+		MaxWorking:  f.MaxWorking(),
+		Quotas:      quotas,
+		Runs:        history,
+		Tasks:       tasks,
+		TaskError:   taskErrStr,
+		Active:      active,
+		DefaultDir:  cwd,
+		ModelErrors: burnModelErrors(f, cfg, profiles),
+		Holds:       holds,
+	}), agents
+}
+
+// burnReportCmd is fleet burn --report.
+func burnReportCmd(ctx context.Context, f *fleet.Fleet, sinceFlag, outPath string, now time.Time) error {
+	var since time.Time
+	if sinceFlag != "" {
+		var err error
+		if since, err = parseSince(sinceFlag, now); err != nil {
+			return err
+		}
+	}
+	agents, err := f.Refresh()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "fleet burn: warning: board refresh: %v\n", err)
+	}
+	history, _ := runs.Read(f.Home, now.AddDate(0, 0, -30))
+	return runBurnReport(ctx, f, burnReportOpts{since: since, outPath: outPath}, agents, history, now, os.Stdout)
+}
+
+// burnProfiles is the [burn] profiles allowlist, narrowed to --profile.
+func burnProfiles(cfg prefs.Burn, profileFlag string) ([]string, error) {
+	p := strings.TrimSpace(profileFlag)
+	if p == "" {
+		return cfg.Profiles, nil
+	}
+	// --profile narrows the allowlist, never widens it: an owner's opt-in is the gate.
+	if !slices.Contains(cfg.Profiles, p) {
+		return nil, fmt.Errorf("profile %q is not in [burn] profiles; add it there to allow burning it", p)
+	}
+	return []string{p}, nil
+}
+
+// burnQuotas reads each profile's quota with its configured reader.
+func burnQuotas(ctx context.Context, f *fleet.Fleet, cfg prefs.Burn, profiles []string, now time.Time) []burn.Quota {
 	quotas := make([]burn.Quota, 0, len(profiles))
 	for _, p := range profiles {
 		pcfg := cfg.ForProfile(p)
@@ -102,81 +172,47 @@ func cmdBurn(f *fleet.Fleet, args []string) error {
 		}
 		quotas = append(quotas, r.Read(ctx, p, pcfg, expandProfileEnv(prof.Env)))
 	}
+	return quotas
+}
 
-	history, _ := runs.Read(f.Home, now.AddDate(0, 0, -30))
-	tasks, taskErr := burn.ReadTasks(ctx, cfg.Tag)
-	taskErrStr := ""
-	if taskErr != nil {
-		taskErrStr = taskErr.Error()
-	}
-
-	cwd, _ := os.Getwd()
-	tasks = burn.DropPendingReview(ctx, tasks, cwd)
-
-	// Refresh as `fleet ls` does: the timer runs with no TUI open, and a stale
-	// "working" entry with no pane would hold a burn slot.
+// burnBoard refreshes the board as `fleet ls` does: the timer runs with no
+// TUI open, and a stale "working" entry with no pane would hold a burn slot.
+// A failed refresh falls back to the stored board.
+func burnBoard(f *fleet.Fleet) []*board.Agent {
 	agents, err := f.Refresh()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "fleet burn: warning: board refresh: %v\n", err)
-		agents = nil
-		for _, a := range f.Store.Load().Agents {
-			agents = append(agents, a)
+	if err == nil {
+		return agents
+	}
+	fmt.Fprintf(os.Stderr, "fleet burn: warning: board refresh: %v\n", err)
+	agents = nil
+	for _, a := range f.Store.Load().Agents {
+		agents = append(agents, a)
+	}
+	return agents
+}
+
+// burnAfterTick logs a tick, reports a burn window it may have closed and
+// publishes the morning review when it is due.
+func burnAfterTick(ctx context.Context, f *fleet.Fleet, res burn.TickResult, agents []*board.Agent, now time.Time, asJSON bool) {
+	if err := burn.AppendLog(f.Home, res); err != nil {
+		fmt.Fprintf(os.Stderr, "fleet burn: warning: %v\n", err)
+	}
+	// A live tick that starts nothing may close a burn window: report it.
+	if len(burn.Spans([]burn.TickResult{res})) == 0 {
+		history, _ := runs.Read(f.Home, now.AddDate(0, 0, -30))
+		var w io.Writer = os.Stdout
+		if asJSON {
+			w = os.Stderr // keep stdout valid JSON
+		}
+		if err := runBurnReport(ctx, f, burnReportOpts{auto: true}, agents, history, now, w); err != nil {
+			fmt.Fprintf(os.Stderr, "fleet burn: warning: burn report: %v\n", err)
 		}
 	}
-
-	holds, stopped := burnQuotaHolds(f, cfg, agents, now)
-	active := burn.ActiveFromBoard(agents)
-	for i := range active {
-		if stopped[active[i].Name] {
-			active[i].Live = false
+	if st, _ := burn.ReadPublished(f.Home); !res.DryRun && st.ReviewDue(now) {
+		if err := runBurnReview(ctx, f, now, "", io.Discard); err != nil {
+			fmt.Fprintf(os.Stderr, "fleet burn: warning: morning review: %v\n", err)
 		}
 	}
-
-	res := burn.Plan(burn.PlanInput{
-		Now:         now,
-		Config:      cfg,
-		MaxWorking:  f.MaxWorking(),
-		Quotas:      quotas,
-		Runs:        history,
-		Tasks:       tasks,
-		TaskError:   taskErrStr,
-		Active:      active,
-		DefaultDir:  cwd,
-		ModelErrors: burnModelErrors(f, cfg, profiles),
-		Holds:       holds,
-	})
-
-	if !res.DryRun {
-		executeBurnActions(f, &res)
-	}
-
-	if *tick {
-		if err := burn.AppendLog(f.Home, res); err != nil {
-			fmt.Fprintf(os.Stderr, "fleet burn: warning: %v\n", err)
-		}
-		// A live tick that starts nothing may close a burn window: report it.
-		if len(burn.Spans([]burn.TickResult{res})) == 0 {
-			history, _ = runs.Read(f.Home, now.AddDate(0, 0, -30))
-			var w io.Writer = os.Stdout
-			if *asJSON {
-				w = os.Stderr // keep stdout valid JSON
-			}
-			if err := runBurnReport(ctx, f, burnReportOpts{auto: true}, agents, history, now, w); err != nil {
-				fmt.Fprintf(os.Stderr, "fleet burn: warning: burn report: %v\n", err)
-			}
-		}
-		if st, _ := burn.ReadPublished(f.Home); !res.DryRun && st.ReviewDue(now) {
-			if err := runBurnReview(ctx, f, now, "", io.Discard); err != nil {
-				fmt.Fprintf(os.Stderr, "fleet burn: warning: morning review: %v\n", err)
-			}
-		}
-	}
-
-	if *asJSON {
-		return writeBurnJSON(os.Stdout, res)
-	}
-	writeBurnText(os.Stdout, res)
-	return nil
 }
 
 // burnModelErrors asks each profile's tool whether it offers the models

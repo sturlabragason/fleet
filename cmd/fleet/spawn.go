@@ -13,7 +13,6 @@ import (
 	"github.com/sturlabragason/fleet/internal/supervisor"
 )
 
-//nolint:gocyclo // flag handling moved as is from commands.go; splitting it is a separate change
 func cmdSpawn(f *fleet.Fleet, args []string) error {
 	fs := flag.NewFlagSet("spawn", flag.ContinueOnError)
 	isFake := fs.Bool("fake", false, "use the fake agent profile")
@@ -66,55 +65,13 @@ func cmdSpawn(f *fleet.Fleet, args []string) error {
 	if len(set) > 1 {
 		return fmt.Errorf("--worktree and --no-worktree are opposites; pass one")
 	}
-	a := fs.Args()
-	var name, profile, dir, prompt string
-	if *route != "" {
-		if *isFake {
-			return fmt.Errorf("--route and --fake don't mix: the route names the profile")
-		}
-		var err error
-		if name, profile, dir, prompt, err = spawnRoute(context.Background(), f, *route, a, &o, interactiveSet); err != nil {
-			return err
-		}
-	} else if *isFake {
-		if len(a) < 1 {
-			return fmt.Errorf("usage: fleet spawn --fake <name> [dir]")
-		}
-		name, profile = a[0], "fake"
-		if len(a) > 1 {
-			dir = a[1]
-		}
-	} else {
-		if len(a) < 2 {
-			return fmt.Errorf("usage: fleet spawn <name> <profile> [dir] [\"prompt\"]")
-		}
-		name, profile = a[0], a[1]
-		if len(a) > 2 {
-			dir = a[2]
-		}
-		if len(a) > 3 {
-			prompt = strings.Join(a[3:], " ")
-		}
+	name, profile, dir, prompt, err := spawnTarget(f, *route, *isFake, fs.Args(), &o, interactiveSet)
+	if err != nil {
+		return err
 	}
-	// A leader that reaches for the CLI instead of fleet_squad_spawn used to
-	// get a sibling: not in its squad, not in its team, reporting to the
-	// admiral. Give it the squad member it meant (ADR-58).
-	spawn := f.SpawnWith
-	squadNote := ""
-	me := f.Whoami("")
-	if a, ok := f.Store.Load().Agents[me]; ok && me != "" && a.LeadBy != "" && *leader {
-		// A top-level leader started from inside a squad would step
-		// around max_depth (ADR-59).
-		return fmt.Errorf("you are in %s's squad; your agents may not lead squads. Report to your leader instead", a.LeadBy)
-	}
-	if me != "" && f.IsLeader(me) {
-		if *leader {
-			return fmt.Errorf("you lead a squad; your agents may not lead squads of their own. Spawn with the fleet_squad_spawn tool")
-		}
-		spawn = func(o fleet.SpawnOpts, name, profile, dir, prompt string) (*board.Agent, error) {
-			return f.SquadSpawn(me, o, name, profile, dir, prompt)
-		}
-		squadNote = "in your squad: it reports to you, not to the admiral. Spawn with the fleet_squad_spawn tool, not the CLI\n"
+	spawn, squadNote, err := spawnFunc(f, *leader)
+	if err != nil {
+		return err
 	}
 	ag, err := spawn(o, name, profile, dir, prompt)
 	if err != nil {
@@ -123,13 +80,74 @@ func cmdSpawn(f *fleet.Fleet, args []string) error {
 	if n := fleet.BasisNote(ag, prompt); n != "" {
 		fmt.Fprintln(os.Stderr, strings.TrimPrefix(n, "\n"))
 	}
+	printSpawned(f, ag, squadNote)
+	return nil
+}
+
+// spawnTarget reads the name, profile, dir and prompt of a spawn from its
+// positional args, or from --route.
+func spawnTarget(f *fleet.Fleet, route string, isFake bool, a []string, o *fleet.SpawnOpts, interactiveSet *bool) (name, profile, dir, prompt string, err error) {
+	switch {
+	case route != "":
+		if isFake {
+			return "", "", "", "", fmt.Errorf("--route and --fake don't mix: the route names the profile")
+		}
+		return spawnRoute(context.Background(), f, route, a, o, interactiveSet)
+	case isFake:
+		if len(a) < 1 {
+			return "", "", "", "", fmt.Errorf("usage: fleet spawn --fake <name> [dir]")
+		}
+		name, profile = a[0], "fake"
+		if len(a) > 1 {
+			dir = a[1]
+		}
+		return name, profile, dir, "", nil
+	}
+	if len(a) < 2 {
+		return "", "", "", "", fmt.Errorf("usage: fleet spawn <name> <profile> [dir] [\"prompt\"]")
+	}
+	name, profile = a[0], a[1]
+	if len(a) > 2 {
+		dir = a[2]
+	}
+	if len(a) > 3 {
+		prompt = strings.Join(a[3:], " ")
+	}
+	return name, profile, dir, prompt, nil
+}
+
+// spawnFunc picks how the CLI spawns. A leader that reaches for the CLI
+// instead of fleet_squad_spawn used to get a sibling: not in its squad, not
+// in its team, reporting to the admiral. Give it the squad member it meant
+// (ADR-58). squadNote is the line that tells it so.
+func spawnFunc(f *fleet.Fleet, leader bool) (spawn func(fleet.SpawnOpts, string, string, string, string) (*board.Agent, error), squadNote string, err error) {
+	me := f.Whoami("")
+	if a, ok := f.Store.Load().Agents[me]; ok && me != "" && a.LeadBy != "" && leader {
+		// A top-level leader started from inside a squad would step
+		// around max_depth (ADR-59).
+		return nil, "", fmt.Errorf("you are in %s's squad; your agents may not lead squads. Report to your leader instead", a.LeadBy)
+	}
+	if me == "" || !f.IsLeader(me) {
+		return f.SpawnWith, "", nil
+	}
+	if leader {
+		return nil, "", fmt.Errorf("you lead a squad; your agents may not lead squads of their own. Spawn with the fleet_squad_spawn tool")
+	}
+	spawn = func(o fleet.SpawnOpts, name, profile, dir, prompt string) (*board.Agent, error) {
+		return f.SquadSpawn(me, o, name, profile, dir, prompt)
+	}
+	return spawn, "in your squad: it reports to you, not to the admiral. Spawn with the fleet_squad_spawn tool, not the CLI\n", nil
+}
+
+// printSpawned says where a spawned agent went, or where it queued.
+func printSpawned(f *fleet.Fleet, ag *board.Agent, squadNote string) {
 	if ag.Status == string(status.Queued) {
 		sp := f.Spot(ag.Name)
 		fmt.Printf("queued %s (%s): %d ahead of it, %d busy, %s %d\n", ag.Name, f.SpawnLabel(ag), sp.Ahead, sp.Busy, sp.Key, sp.Limit)
 		if ag.LastLine != "" {
 			fmt.Println(ag.LastLine)
 		}
-		return nil
+		return
 	}
 	fmt.Printf("spawned %s (%s) in %s pane %s%s\n", ag.Name, f.SpawnLabel(ag), ag.Dir, ag.PaneID, dirNote(f, ag.Dir))
 	fmt.Print(squadNote)
@@ -145,7 +163,6 @@ func cmdSpawn(f *fleet.Fleet, args []string) error {
 			fmt.Printf("done-check on report done: %s (want exit %d)\n", c.Check, c.Want)
 		}
 	}
-	return nil
 }
 
 // leaderScope keeps the CLI run from inside a leader's pane to that

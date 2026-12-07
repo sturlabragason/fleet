@@ -34,79 +34,106 @@ func cmdMail(f *fleet.Fleet, args []string) error {
 	if err != nil {
 		return err
 	}
-	m := f.Mail()
-	one := func() (string, error) {
-		if len(rest) != 1 {
-			return "", fmt.Errorf("usage: fleet mail %s <who>", sub)
-		}
-		return rest[0], nil
+	h, ok := mailVerbs[sub]
+	if !ok {
+		return fmt.Errorf("unknown mail command %q\n%s", sub, mailUsage)
 	}
-	switch sub {
-	case "agents":
-		w := tabwriter.NewWriter(os.Stdout, 0, 2, 2, ' ', 0)
-		fmt.Fprintln(w, "NAME\tPROFILE\tSTATUS\tACCESS\tDIR")
-		for _, p := range f.MailAgents(me) {
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", p.Name, p.Profile, p.Status, p.Access, p.Dir)
-		}
-		return w.Flush()
-	case "inbox":
-		ifs := flag.NewFlagSet("inbox", flag.ContinueOnError)
-		all := ifs.Bool("all", false, "show the last N messages, read or not")
-		n := ifs.Int("n", 20, "N for --all")
-		if err := ifs.Parse(rest); err != nil {
-			return err
-		}
-		ms, err := m.Inbox(me, *all, *n)
-		if err != nil {
-			return err
-		}
-		fmt.Println(mcp.RenderInbox(ms, *all))
-		return nil
-	case "send":
-		sfs := flag.NewFlagSet("send", flag.ContinueOnError)
-		fyi := sfs.Bool("fyi", false, "needs no action: don't wake an idle recipient (the default for *)")
-		act := sfs.Bool("act", false, "needs action: wake an idle recipient (the default for one agent)")
-		if err := sfs.Parse(rest); err != nil {
-			return err
-		}
-		rest = sfs.Args()
-		if len(rest) < 2 || (*fyi && *act) {
-			return fmt.Errorf("usage: fleet mail send [--fyi|--act] <to|*> \"text\"")
-		}
-		needs := fleet.NeedsAction(rest[0])
-		if *fyi || *act {
-			needs = *act
-		}
-		rcpt, err := f.MailSendAs(me, rest[0], strings.Join(rest[1:], " "), needs)
-		if err != nil {
-			return err
-		}
-		fmt.Println("sent to " + strings.Join(rcpt, ", "))
-		return nil
-	case "request":
-		if len(rest) < 1 {
-			return fmt.Errorf("usage: fleet mail request <to> [\"reason\"]")
-		}
-		st, err := f.MailRequest(me, rest[0], strings.Join(rest[1:], " "))
-		if err != nil {
-			return err
-		}
-		fmt.Printf("access to %s: %s\n", rest[0], st)
-		return nil
-	case "grant", "deny":
-		who, err := one()
-		if err != nil {
-			return err
-		}
-		return m.Respond(me, who, sub == "grant")
-	case "revoke":
-		who, err := one()
+	return h(f, f.Mail(), me, sub, rest)
+}
+
+// mailHandler runs one `fleet mail` subcommand as agent me.
+type mailHandler func(f *fleet.Fleet, m *mail.Store, me, sub string, rest []string) error
+
+// mailVerbs is the `fleet mail` handler table.
+var mailVerbs = map[string]mailHandler{
+	"agents":  mailAgents,
+	"inbox":   mailInbox,
+	"send":    mailSend,
+	"request": mailRequest,
+	"grant":   mailRespond,
+	"deny":    mailRespond,
+	"revoke": func(_ *fleet.Fleet, m *mail.Store, me, sub string, rest []string) error {
+		who, err := mailOne(sub, rest)
 		if err != nil {
 			return err
 		}
 		return m.Revoke(me, who)
+	},
+}
+
+// mailOne is the single <who> argument of grant, deny and revoke.
+func mailOne(sub string, rest []string) (string, error) {
+	if len(rest) != 1 {
+		return "", fmt.Errorf("usage: fleet mail %s <who>", sub)
 	}
-	return fmt.Errorf("unknown mail command %q\n%s", sub, mailUsage)
+	return rest[0], nil
+}
+
+func mailAgents(f *fleet.Fleet, _ *mail.Store, me, _ string, _ []string) error {
+	w := tabwriter.NewWriter(os.Stdout, 0, 2, 2, ' ', 0)
+	fmt.Fprintln(w, "NAME\tPROFILE\tSTATUS\tACCESS\tDIR")
+	for _, p := range f.MailAgents(me) {
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", p.Name, p.Profile, p.Status, p.Access, p.Dir)
+	}
+	return w.Flush()
+}
+
+func mailInbox(_ *fleet.Fleet, m *mail.Store, me, _ string, rest []string) error {
+	ifs := flag.NewFlagSet("inbox", flag.ContinueOnError)
+	all := ifs.Bool("all", false, "show the last N messages, read or not")
+	n := ifs.Int("n", 20, "N for --all")
+	if err := ifs.Parse(rest); err != nil {
+		return err
+	}
+	ms, err := m.Inbox(me, *all, *n)
+	if err != nil {
+		return err
+	}
+	fmt.Println(mcp.RenderInbox(ms, *all))
+	return nil
+}
+
+func mailSend(f *fleet.Fleet, _ *mail.Store, me, _ string, rest []string) error {
+	sfs := flag.NewFlagSet("send", flag.ContinueOnError)
+	fyi := sfs.Bool("fyi", false, "needs no action: don't wake an idle recipient (the default for *)")
+	act := sfs.Bool("act", false, "needs action: wake an idle recipient (the default for one agent)")
+	if err := sfs.Parse(rest); err != nil {
+		return err
+	}
+	rest = sfs.Args()
+	if len(rest) < 2 || (*fyi && *act) {
+		return fmt.Errorf("usage: fleet mail send [--fyi|--act] <to|*> \"text\"")
+	}
+	needs := fleet.NeedsAction(rest[0])
+	if *fyi || *act {
+		needs = *act
+	}
+	rcpt, err := f.MailSendAs(me, rest[0], strings.Join(rest[1:], " "), needs)
+	if err != nil {
+		return err
+	}
+	fmt.Println("sent to " + strings.Join(rcpt, ", "))
+	return nil
+}
+
+func mailRequest(f *fleet.Fleet, _ *mail.Store, me, _ string, rest []string) error {
+	if len(rest) < 1 {
+		return fmt.Errorf("usage: fleet mail request <to> [\"reason\"]")
+	}
+	st, err := f.MailRequest(me, rest[0], strings.Join(rest[1:], " "))
+	if err != nil {
+		return err
+	}
+	fmt.Printf("access to %s: %s\n", rest[0], st)
+	return nil
+}
+
+func mailRespond(_ *fleet.Fleet, m *mail.Store, me, sub string, rest []string) error {
+	who, err := mailOne(sub, rest)
+	if err != nil {
+		return err
+	}
+	return m.Respond(me, who, sub == "grant")
 }
 
 const reportUsage = `usage: fleet report [--as NAME] <done|blocked|question|progress> "summary"`

@@ -27,8 +27,6 @@ import (
 // for the agent's own git worktree; the playbook and the baseline are then
 // read from that worktree, not from the spawn dir. card is the task card
 // (ADR-43): it goes on the board and its block is appended to the prompt.
-//
-//nolint:gocyclo // moved as is from fleet.go; splitting it is a separate change
 func (f *Fleet) launch(name, profile, dir, prompt string, claimed, wantWT bool, card *board.Card, role Role, effort, driver, model string) (*board.Agent, error) {
 	p, ok := f.Profiles[profile]
 	if !ok {
@@ -90,6 +88,34 @@ func (f *Fleet) launch(name, profile, dir, prompt string, claimed, wantWT bool, 
 	pr := f.Prefs.For(profile)
 	pr.ExtraArgs = modelExtra(p, ex.Model, pr.ExtraArgs)
 	pr.Mode = f.modeFor(name, profile, p, pr.Mode)
+	full := f.firstPrompt(name, dir, prompt, p, pr, lvl, role, card, &ex)
+	if acp {
+		ex.Base = Baseline(dir)
+		return f.launchACP(name, profile, p, dir, prompt, full, claimed, lvl, ex)
+	}
+	argv, file, embedded := f.launchArgv(name, p, f.launchVars(name, id, p, pr, fenceDir(ex.Worktree, pr.FenceWrites), false),
+		tools.Launch{Mode: pr.Mode, Context: contextKey(p, lvl, role.Leader), ReadOnly: ro, Extra: pr.ExtraArgs,
+			Prompt: full, NoPromptArgs: !pr.AutoSubmit})
+	ex.PromptFile = file
+	ex.Base = Baseline(dir) // before the agent can touch anything
+	f.markSent(name, full)
+	a, err := f.start(name, profile, p, dir, prompt, full, id, argv, claimed, ex)
+	if err != nil {
+		return nil, err
+	}
+	// Before autostart: the dialog reads as waiting, so an unanswered one
+	// would swallow the first prompt (ADR-47).
+	if !marked {
+		f.answerTrust(f.T, time.Sleep, a.PaneID, p, pr)
+	}
+	f.autostart(f.T, time.Sleep, a.PaneID, p, pr, full, embedded)
+	return a, nil
+}
+
+// firstPrompt builds the first prompt a launch sends: the worker playbook
+// or leader orientation, the user's prompt, the graph brief and the task
+// card. It records the playbook's fingerprint in ex.Config.
+func (f *Fleet) firstPrompt(name, dir, prompt string, p tools.Profile, pr prefs.Spawn, lvl playbook.Level, role Role, card *board.Card, ex *startExtra) string {
 	// The worker playbook goes in front of the first prompt only; the board
 	// keeps the user's prompt as the goal (DESIGN §4, ADR-22). No prompt, no
 	// playbook. A leader also gets its squad orientation, at every effort
@@ -146,27 +172,7 @@ func (f *Fleet) launch(name, profile, dir, prompt string, claimed, wantWT bool, 
 		}
 		full += cp
 	}
-	if acp {
-		ex.Base = Baseline(dir)
-		return f.launchACP(name, profile, p, dir, prompt, full, claimed, lvl, ex)
-	}
-	argv, file, embedded := f.launchArgv(name, p, f.launchVars(name, id, p, pr, fenceDir(ex.Worktree, pr.FenceWrites), false),
-		tools.Launch{Mode: pr.Mode, Context: contextKey(p, lvl, role.Leader), ReadOnly: ro, Extra: pr.ExtraArgs,
-			Prompt: full, NoPromptArgs: !pr.AutoSubmit})
-	ex.PromptFile = file
-	ex.Base = Baseline(dir) // before the agent can touch anything
-	f.markSent(name, full)
-	a, err := f.start(name, profile, p, dir, prompt, full, id, argv, claimed, ex)
-	if err != nil {
-		return nil, err
-	}
-	// Before autostart: the dialog reads as waiting, so an unanswered one
-	// would swallow the first prompt (ADR-47).
-	if !marked {
-		f.answerTrust(f.T, time.Sleep, a.PaneID, p, pr)
-	}
-	f.autostart(f.T, time.Sleep, a.PaneID, p, pr, full, embedded)
-	return a, nil
+	return full
 }
 
 // modeFor returns the starting mode to launch an agent with: the configured

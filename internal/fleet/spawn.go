@@ -53,8 +53,6 @@ func (f *Fleet) Spawn(name, profile, dir, prompt string) (*board.Agent, error) {
 
 // SpawnWith is Spawn with per-spawn overrides (the CLI flags and the
 // fleet_spawn MCP arguments).
-//
-//nolint:gocyclo // moved as is from fleet.go; splitting it is a separate change
 func (f *Fleet) SpawnWith(o SpawnOpts, name, profile, dir, prompt string) (*board.Agent, error) {
 	if !validName(name) {
 		return nil, fmt.Errorf("bad name %q", name)
@@ -62,66 +60,23 @@ func (f *Fleet) SpawnWith(o SpawnOpts, name, profile, dir, prompt string) (*boar
 	if _, ok := f.Profiles[profile]; !ok {
 		return nil, fmt.Errorf("unknown profile %q (have %v)", profile, tools.Names(f.Profiles))
 	}
-	if old, exists := f.Store.Load().Agents[name]; exists {
-		if status.Asleep(old.Status) {
-			return nil, fmt.Errorf("agent %q is %s; resume it with fleet wake %s, or close it first", name, old.Status, name)
-		}
-		if pending(old.Status) || f.paneOf(name) != "" {
-			return nil, fmt.Errorf("agent %q already exists", name)
-		}
-	}
-	if dir == "" {
-		dir, _ = DefaultDir()
-	}
-	if abs, err := filepath.Abs(dir); err == nil {
-		dir = abs
-	}
-	if err := checkDir(dir); err != nil {
+	if err := f.checkNew(name); err != nil {
 		return nil, err
 	}
-	// Never start an agent in the home directory (ADR-47); do it before the
-	// queue so a queued agent remembers where it will really start.
-	dir, _ = f.safeDir(name, dir)
+	dir, err := f.spawnDir(name, dir)
+	if err != nil {
+		return nil, err
+	}
 	wt := f.Prefs.For(profile).Worktree
 	if o.Worktree != nil {
 		wt = *o.Worktree
 	}
-	if o.Effort != "" {
-		l, err := playbook.ParseLevel(o.Effort)
-		if err != nil {
-			return nil, err
-		}
-		o.Effort = string(l) // the board keeps the canonical name, not "PRO"
-	}
-	if o.Place != "" {
-		if _, err := parseQueuePlace(o.Place); err != nil {
-			return nil, err
-		}
-	}
-	// Only a spawn that names effort light is an errand (ADR-263): a plain
-	// no-worktree spawn defaults to light too, but may be long work.
-	o.Role.Errand = !wt && o.Effort == string(playbook.Light)
-	o.Model = strings.TrimSpace(o.Model)
-	if _, err := f.pickModel(profile, f.Profiles[profile], o.Model); err != nil {
+	if err := normalizeOpts(&o, wt); err != nil {
 		return nil, err
 	}
-	driver, err := f.driverFor(o.Driver, profile)
+	driver, err := f.checkSpawnTool(o, name, profile)
 	if err != nil {
 		return nil, err
-	}
-	if err := f.CheckCommand(profile, f.Profiles[profile], driver); err != nil {
-		return nil, err
-	}
-	if o.Model != "" {
-		if err := f.checkModel(profile, f.Profiles[profile], o.Model); err != nil {
-			f.Store.AppendEvent(board.Intervention(time.Now(), &board.Agent{Name: name, Profile: profile, Model: o.Model}, board.KindModelRefused, ""))
-			return nil, err
-		}
-	}
-	if driver == prefs.DriverACP {
-		if err := acpSocketFits(f.Home, name); err != nil {
-			return nil, err
-		}
 	}
 	card := NormalizeCard(o.Card)
 	if _, err := readOnlyLaunch(name, f.Profiles[profile], card, driver == prefs.DriverACP); err != nil {
@@ -147,6 +102,88 @@ func (f *Fleet) SpawnWith(o SpawnOpts, name, profile, dir, prompt string) (*boar
 		f.sessionOpen(a)
 	}
 	return a, err
+}
+
+// checkNew refuses a spawn under the name of an agent that is still around.
+func (f *Fleet) checkNew(name string) error {
+	old, exists := f.Store.Load().Agents[name]
+	if !exists {
+		return nil
+	}
+	if status.Asleep(old.Status) {
+		return fmt.Errorf("agent %q is %s; resume it with fleet wake %s, or close it first", name, old.Status, name)
+	}
+	if pending(old.Status) || f.paneOf(name) != "" {
+		return fmt.Errorf("agent %q already exists", name)
+	}
+	return nil
+}
+
+// spawnDir resolves the dir an agent starts in: the default when none is
+// given, absolute, existing, and never the home directory.
+func (f *Fleet) spawnDir(name, dir string) (string, error) {
+	if dir == "" {
+		dir, _ = DefaultDir()
+	}
+	if abs, err := filepath.Abs(dir); err == nil {
+		dir = abs
+	}
+	if err := checkDir(dir); err != nil {
+		return "", err
+	}
+	// Never start an agent in the home directory (ADR-47); do it before the
+	// queue so a queued agent remembers where it will really start.
+	dir, _ = f.safeDir(name, dir)
+	return dir, nil
+}
+
+// normalizeOpts checks and canonicalises the effort, queue place and model
+// of a spawn, and marks it an errand. wt is whether it gets a worktree.
+func normalizeOpts(o *SpawnOpts, wt bool) error {
+	if o.Effort != "" {
+		l, err := playbook.ParseLevel(o.Effort)
+		if err != nil {
+			return err
+		}
+		o.Effort = string(l) // the board keeps the canonical name, not "PRO"
+	}
+	if o.Place != "" {
+		if _, err := parseQueuePlace(o.Place); err != nil {
+			return err
+		}
+	}
+	// Only a spawn that names effort light is an errand (ADR-263): a plain
+	// no-worktree spawn defaults to light too, but may be long work.
+	o.Role.Errand = !wt && o.Effort == string(playbook.Light)
+	o.Model = strings.TrimSpace(o.Model)
+	return nil
+}
+
+// checkSpawnTool checks the profile's model, driver and command for a
+// spawn and returns the driver it runs under.
+func (f *Fleet) checkSpawnTool(o SpawnOpts, name, profile string) (string, error) {
+	if _, err := f.pickModel(profile, f.Profiles[profile], o.Model); err != nil {
+		return "", err
+	}
+	driver, err := f.driverFor(o.Driver, profile)
+	if err != nil {
+		return "", err
+	}
+	if err := f.CheckCommand(profile, f.Profiles[profile], driver); err != nil {
+		return "", err
+	}
+	if o.Model != "" {
+		if err := f.checkModel(profile, f.Profiles[profile], o.Model); err != nil {
+			f.Store.AppendEvent(board.Intervention(time.Now(), &board.Agent{Name: name, Profile: profile, Model: o.Model}, board.KindModelRefused, ""))
+			return "", err
+		}
+	}
+	if driver == prefs.DriverACP {
+		if err := acpSocketFits(f.Home, name); err != nil {
+			return "", err
+		}
+	}
+	return driver, nil
 }
 
 // agentWorktree gives the agent its own worktree and branch for a spawn into

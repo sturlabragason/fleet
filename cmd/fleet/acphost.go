@@ -59,101 +59,137 @@ func cmdACPHost(args []string) error {
 	if err != nil {
 		return err
 	}
-	var meta json.RawMessage
-	if *metaJSON != "" {
-		if !json.Valid([]byte(*metaJSON)) {
-			return fmt.Errorf("acp-host: --meta is not JSON")
-		}
-		meta = json.RawMessage(*metaJSON)
-	}
-	var drop []string
-	for k := range strings.SplitSeq(*unset, ",") {
-		if k = strings.TrimSpace(k); k != "" {
-			drop = append(drop, k)
-		}
+	meta, err := hostMeta(*metaJSON)
+	if err != nil {
+		return err
 	}
 	// A second host for the same agent must fail before it eats the first
 	// prompt that belongs to the running one's spawn.
 	if _, err := acphost.Call(logx.Home(), name, acphost.Request{Op: acphost.OpState}, 500*time.Millisecond); err == nil {
 		return fmt.Errorf("acp-host: %s: a host is already running", name)
 	}
-	prompt := ""
-	if *promptFile != "" {
-		b, err := os.ReadFile(*promptFile)
-		if err != nil {
-			return err
-		}
-		prompt = string(b)
-	}
-	// The file goes only once its prompt is with the agent: a host that
-	// fails to start leaves it for the next one.
-	var sent func()
-	if *promptFile != "" {
-		sent = func() { _ = os.Remove(*promptFile) }
+	prompt, sent, err := hostPrompt(*promptFile)
+	if err != nil {
+		return err
 	}
 	logx.Init()
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGHUP, syscall.SIGTERM, os.Interrupt)
 	defer stop()
 	cfg := acphost.Config{
-		Home: logx.Home(), Name: name, Dir: *dir, Argv: argv, Env: acphost.FilterEnv(os.Environ(), drop),
+		Home: logx.Home(), Name: name, Dir: *dir, Argv: argv, Env: acphost.FilterEnv(os.Environ(), splitEnvList(*unset)),
 		SessionID: *session, Prompt: prompt, OnPromptSent: sent, CopilotEvents: *copilotEvents,
 		Mode: *mode, Model: *model, MCP: mcp, Meta: meta, Profile: *profile, Admiral: *admiral,
 		Out: os.Stdout, In: os.Stdin,
 	}
-	// The usage footer reads spend as fleet spend does (ADR-151); the
-	// user's own prompts go on the agent's queue (ADR-164).
-	animOn := true
-	if f, err := fleet.Open(); err == nil {
-		animOn = f.Prefs.Animation()
-		cfg.OnUserPrompt = func(text string, held bool) {
-			if *admiral {
-				f.AdmiralPrompt(name, text)
-				return
-			}
-			kind := todo.Prompt
-			if held {
-				kind = todo.Queued
-			}
-			f.Tweak(name, kind, "user: "+text)
-		}
-		cfg.Spend = func(sid string) (spend.Spend, bool) {
-			return f.SpendOf(&board.Agent{Name: name, Profile: *profile, SessionID: sid, Driver: board.DriverACP})
-		}
-	}
-	// A terminal gets the input line: raw key presses, so Esc cancels and
-	// Ctrl-C never stops the agent (ADR-82).
-	if fd := int(os.Stdin.Fd()); term.IsTerminal(fd) {
-		if old, err := term.MakeRaw(fd); err == nil {
-			defer func() { _ = term.Restore(fd, old) }() // exiting; nothing to do if it fails
-			os.Stdout.WriteString(acphost.ScreenOn + acphost.PasteOn + acphost.MouseOn + acphost.FocusOn)
-			defer os.Stdout.WriteString(acphost.FocusOff + acphost.MouseOff + acphost.PasteOff + acphost.ScreenOff)
-			cfg.Keys = true
-			// fleet's tmux titles every pane with the agent and its status.
-			cfg.Bordered = os.Getenv("TMUX") != ""
-			cfg.Color = theme.Profile(os.Environ())
-			cfg.Backdrop = os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
-			cfg.Still = !animOn || logo.Still(os.Getenv)
-			if !cfg.Still {
-				cfg.BgSeed = rand.Uint64() | 1
-			}
-			cfg.Size = func() (int, int) {
-				w, h, err := term.GetSize(int(os.Stdout.Fd()))
-				if err != nil {
-					return 0, 0
-				}
-				return w, h
-			}
-			winch := make(chan os.Signal, 1)
-			sysx.NotifyResize(winch)
-			defer signal.Stop(winch)
-			cfg.Resized = winch
-			// The admiral is not an agent: there is nothing to take over.
-			if exe, err := selfexe.Path(); err == nil && !*admiral {
-				cfg.Takeover = func(say func(string)) error { return paneTakeover(ctx, exe, logx.Home(), name, say) }
-			}
-		}
-	}
+	animOn := hostFleetHooks(&cfg)
+	defer hostTerminal(ctx, &cfg, animOn)()
 	return acphost.Run(ctx, cfg)
+}
+
+// hostMeta checks the --meta JSON.
+func hostMeta(metaJSON string) (json.RawMessage, error) {
+	if metaJSON == "" {
+		return nil, nil
+	}
+	if !json.Valid([]byte(metaJSON)) {
+		return nil, fmt.Errorf("acp-host: --meta is not JSON")
+	}
+	return json.RawMessage(metaJSON), nil
+}
+
+// splitEnvList splits the comma-separated --unset-env list.
+func splitEnvList(unset string) []string {
+	var drop []string
+	for k := range strings.SplitSeq(unset, ",") {
+		if k = strings.TrimSpace(k); k != "" {
+			drop = append(drop, k)
+		}
+	}
+	return drop
+}
+
+// hostPrompt reads the --prompt-file text. The file goes only once its
+// prompt is with the agent (sent): a host that fails to start leaves it for
+// the next one.
+func hostPrompt(promptFile string) (prompt string, sent func(), err error) {
+	if promptFile == "" {
+		return "", nil, nil
+	}
+	b, err := os.ReadFile(promptFile)
+	if err != nil {
+		return "", nil, err
+	}
+	return string(b), func() { _ = os.Remove(promptFile) }, nil
+}
+
+// hostFleetHooks wires the host to the fleet: the usage footer reads spend
+// as fleet spend does (ADR-151); the user's own prompts go on the agent's
+// queue (ADR-164). It returns whether animation is on.
+func hostFleetHooks(cfg *acphost.Config) bool {
+	f, err := fleet.Open()
+	if err != nil {
+		return true
+	}
+	name, profile, admiral := cfg.Name, cfg.Profile, cfg.Admiral
+	cfg.OnUserPrompt = func(text string, held bool) {
+		if admiral {
+			f.AdmiralPrompt(name, text)
+			return
+		}
+		kind := todo.Prompt
+		if held {
+			kind = todo.Queued
+		}
+		f.Tweak(name, kind, "user: "+text)
+	}
+	cfg.Spend = func(sid string) (spend.Spend, bool) {
+		return f.SpendOf(&board.Agent{Name: name, Profile: profile, SessionID: sid, Driver: board.DriverACP})
+	}
+	return f.Prefs.Animation()
+}
+
+// hostTerminal gives a terminal the input line: raw key presses, so Esc
+// cancels and Ctrl-C never stops the agent (ADR-82). It returns what puts
+// the terminal back.
+func hostTerminal(ctx context.Context, cfg *acphost.Config, animOn bool) (restore func()) {
+	fd := int(os.Stdin.Fd())
+	if !term.IsTerminal(fd) {
+		return func() {}
+	}
+	old, err := term.MakeRaw(fd)
+	if err != nil {
+		return func() {}
+	}
+	os.Stdout.WriteString(acphost.ScreenOn + acphost.PasteOn + acphost.MouseOn + acphost.FocusOn)
+	cfg.Keys = true
+	// fleet's tmux titles every pane with the agent and its status.
+	cfg.Bordered = os.Getenv("TMUX") != ""
+	cfg.Color = theme.Profile(os.Environ())
+	cfg.Backdrop = os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
+	cfg.Still = !animOn || logo.Still(os.Getenv)
+	if !cfg.Still {
+		cfg.BgSeed = rand.Uint64() | 1
+	}
+	cfg.Size = func() (int, int) {
+		w, h, err := term.GetSize(int(os.Stdout.Fd()))
+		if err != nil {
+			return 0, 0
+		}
+		return w, h
+	}
+	winch := make(chan os.Signal, 1)
+	sysx.NotifyResize(winch)
+	cfg.Resized = winch
+	// The admiral is not an agent: there is nothing to take over.
+	if exe, err := selfexe.Path(); err == nil && !cfg.Admiral {
+		name := cfg.Name
+		cfg.Takeover = func(say func(string)) error { return paneTakeover(ctx, exe, logx.Home(), name, say) }
+	}
+	return func() {
+		signal.Stop(winch)
+		os.Stdout.WriteString(acphost.FocusOff + acphost.MouseOff + acphost.PasteOff + acphost.ScreenOff)
+		_ = term.Restore(fd, old) // exiting; nothing to do if it fails
+	}
 }
 
 // paneTakeover runs `fleet takeover <name>` for Ctrl-T in the pane. The
