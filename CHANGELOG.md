@@ -7,6 +7,7 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
 ## 2026-12-07
+- On macOS, closing or parking an agent now stops the processes its CLI started, the memory and CPU caps park agents, and `fleet up` notices a rebuilt binary: fleet reads processes with `ps` and memory from the kernel there, as it reads `/proc` on Linux. `fleet doctor` says leftover processes are not checked on macOS, which hides another process's environment (#54)
 - The automatic batch release no longer fails when a newer push to main cancels the CI run it waits on; it releases the newer head instead.
 
 - A claude admiral can start with Claude Code Remote Control on every time: set `remote_control = true` under `[admiral]`. Its border shows `rc on` or `rc off`, and `fleet doctor` warns when it is off (ADR-309).

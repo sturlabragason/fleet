@@ -81,6 +81,9 @@ func waitGone(pid int) bool {
 }
 
 func TestGuardReapsProcessesThatOutliveTheirAgent(t *testing.T) {
+	if !proc.OwnerTags {
+		t.Skip("orphans are found by owner tag, which this OS does not expose")
+	}
 	treeGrace = 100 * time.Millisecond
 	t.Cleanup(func() { treeGrace = 2 * time.Second })
 	guardNow(t, time.Hour)
