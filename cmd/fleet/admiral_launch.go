@@ -105,7 +105,7 @@ func admiralLaunchOf(f *fleet.Fleet, adm, prof, resumeID, boot string) (supLaunc
 	if adm != supervisor.Main {
 		name += "-" + adm
 	}
-	extra := admiralMCPArgsOf(p, f.Exe, f.Home, adm)
+	extra := append(admiralMCPArgsOf(p, f.Exe, f.Home, adm), remoteControlArgs(f, adm, p, driver)...)
 	var argv []string
 	embedded := true // under ACP the host sends the boot prompt itself
 	if driver == board.DriverACP {
@@ -133,6 +133,27 @@ func admiralLaunchOf(f *fleet.Fleet, adm, prof, resumeID, boot string) (supLaunc
 		sl.Paste = boot
 	}
 	return sl, nil
+}
+
+// remoteControlArgs turns Claude Code's Remote Control on for a claude
+// admiral in its own pane when [admiral] remote_control names it (ADR-309).
+// It goes on the admiral's launch only, never in the profile's settings:
+// workers share the profile, and each would register its own remote session.
+// Every start, reset, swap, restore and resume builds its argv here.
+func remoteControlArgs(f *fleet.Fleet, adm string, p tools.Profile, driver string) []string {
+	if p.Family() != tools.FamilyClaude || driver == board.DriverACP || !f.Prefs.RemoteControl(adm) {
+		return nil
+	}
+	return []string{"--remote-control=" + remoteControlName(adm)}
+}
+
+// remoteControlName is the session name the Claude app lists the admiral
+// under: "fleet admiral", or "fleet admiral <name>" for another admiral.
+func remoteControlName(adm string) string {
+	if adm == supervisor.Main {
+		return "fleet admiral"
+	}
+	return "fleet admiral " + adm
 }
 
 // admiralDriver is board.DriverACP when [admiral] driver = "acp" and the

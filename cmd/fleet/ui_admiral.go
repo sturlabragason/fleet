@@ -17,6 +17,7 @@ func (b *backend) SupCtx() (string, string) {
 	}
 	b.syncAdmiralProfile()
 	b.syncOtherCtx()
+	b.syncRemote()
 	used, limit, ok := supervisor.CurrentFill(b.f.Home, b.f.T, mainTarget())
 	if !ok {
 		return "", ""
