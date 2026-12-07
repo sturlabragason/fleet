@@ -72,7 +72,7 @@ var CLIParity = map[string]string{
 	"design":          "agent: prints one part of the repo's DESIGN.md for an agent working in it (ADR-195)",
 	"page":            "agent: an agent writes a page brief and publishes it from its shell (ADR-197); the admiral runs the same command",
 	"merge":           "agent: runs in the agent's own worktree (playbook checklist step 8); the admiral asks the agent",
-	"graph":           "user: builds the repo's code graph; fleet hands it to agents through GRAPHIFY_OUT (ADR-128, ADR-141)",
+	"graph":           "user: builds the repo's code graph; fleet hands it to agents through GRAPHIFY_OUT (ADR-128, ADR-141); agent: `fleet graph find|show` reads its floorplan in the agent's own worktree (ADR-282)",
 	"profiles":        "fleet_profiles",
 	"models":          "fleet_profiles",
 	"snap":            "user: captures status fixtures for fleet's own tests",

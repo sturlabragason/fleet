@@ -114,7 +114,7 @@ func TestMapNote(t *testing.T) {
 		t.Errorf("graph, no floorplan (builds %d): %q", builds, got)
 	}
 	write(t, FloorplanQuery(out), "")
-	if got := MapNote(t.Context(), home, wt, nil); !strings.Contains(got, FloorplanQuery(out)+" find") {
+	if got := MapNote(t.Context(), home, wt, nil); !strings.Contains(got, "`fleet graph find") {
 		t.Errorf("graph and floorplan: %q", got)
 	}
 }
