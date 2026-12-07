@@ -20,7 +20,7 @@ import (
 const pageBytes = 8 << 10
 
 // spillMark is in the name of every file Copilot CLI saves a long tool reply
-// to; fleet_brief file=… reads only those, and only under the temp dir.
+// to; fleet_brief file=… reads only those under the temp dir (readRoots).
 const spillMark = "copilot-tool-output"
 
 // pinnedFile is the file= name for every pinned note.
@@ -66,7 +66,7 @@ func (s *Server) openFile(file string) (io.ReaderAt, int64, func(), error) {
 		}
 		return strings.NewReader(text), int64(len(text)), func() {}, nil
 	}
-	dir, rel, err := spillPath(file)
+	dir, rel, err := spillPath(file, s.readRoots())
 	if err != nil {
 		return nil, 0, nil, err
 	}
@@ -77,14 +77,25 @@ func (s *Server) openFile(file string) (io.ReaderAt, int64, func(), error) {
 	return f, size, func() { _ = f.Close() }, nil
 }
 
-func refuseFile() error {
-	return fmt.Errorf("file must be pinned, todo, rules or the path of a saved tool reply (a *%s* file in %s)", spillMark, os.TempDir())
+// readRoot is a dir fleet_brief file=… reads from, and the mark every file
+// it reads there has in its name.
+type readRoot struct{ dir, mark string }
+
+// readRoots are the saved tool replies under the temp dir (the MCP server
+// inherits the client's TMPDIR, so this is where it saves) and the old
+// admiral's carry-over a reset saves under ~/.fleet/drafts (ADR-312).
+func (s *Server) readRoots() []readRoot {
+	return []readRoot{{os.TempDir(), spillMark}, {supervisor.DraftsDir(s.F.Home), supervisor.UnansweredMark}}
 }
 
-// spillPath is file as a path relative to the resolved temp dir, when it is
-// a saved tool reply there; anything else is refused, so the admiral can't
-// read other files.
-func spillPath(file string) (dir, rel string, err error) {
+func refuseFile() error {
+	return fmt.Errorf("file must be pinned, todo, rules, the path of a saved tool reply (a *%s* file in %s) or an admiral carry-over (a *%s* file in ~/.fleet/drafts)", spillMark, os.TempDir(), supervisor.UnansweredMark)
+}
+
+// spillPath is file as a path relative to the resolved dir of one of roots,
+// when its name has that root's mark; anything else is refused, so the
+// admiral can't read other files.
+func spillPath(file string, roots []readRoot) (dir, rel string, err error) {
 	if !filepath.IsAbs(file) {
 		return "", "", refuseFile()
 	}
@@ -92,18 +103,18 @@ func spillPath(file string) (dir, rel string, err error) {
 	if err != nil {
 		return "", "", fmt.Errorf("read %s: %w", file, err)
 	}
-	if !strings.Contains(filepath.Base(resolved), spillMark) {
-		return "", "", refuseFile()
+	for _, r := range roots {
+		if !strings.Contains(filepath.Base(resolved), r.mark) {
+			continue
+		}
+		if dir, err = filepath.EvalSymlinks(r.dir); err != nil {
+			continue
+		}
+		if rel, err = filepath.Rel(dir, resolved); err == nil && filepath.IsLocal(rel) {
+			return dir, rel, nil
+		}
 	}
-	// The MCP server inherits the client's TMPDIR, so this is where it saves.
-	dir, err = filepath.EvalSymlinks(os.TempDir())
-	if err != nil {
-		return "", "", fmt.Errorf("temp dir: %w", err)
-	}
-	if rel, err = filepath.Rel(dir, resolved); err != nil || !filepath.IsLocal(rel) {
-		return "", "", refuseFile()
-	}
-	return dir, rel, nil
+	return "", "", refuseFile()
 }
 
 // openSpill opens rel inside dir through an os.Root, so a path component

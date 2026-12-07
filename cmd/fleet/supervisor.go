@@ -192,13 +192,16 @@ func kTok(n int) string { return fmt.Sprintf("%dk", (n+500)/1000) }
 var errResetDone = errors.New("admiral already reset")
 
 // resetSupervisorOf replaces admiral adm with a fresh session (DESIGN.md §6.5
-// Reset steps 1–4) and returns the new generation. only is set by fleet's
-// forced handoff (ADR-302): the reset does nothing (errResetDone) once only is
-// no longer the admiral's session, or when the admiral wrote its own handoff
-// in it, whose reset is then queued too.
+// Reset steps 1–4) and returns the new generation. only is set by
+// fleet_handoff and fleet's forced handoff (ADR-302): the reset does nothing
+// (errResetDone) once only is no longer the admiral's session, so of several
+// resets queued for one session only the first replaces it (ADR-312).
 func resetSupervisorOf(f *fleet.Fleet, adm string, handoff bool, only string) (int, error) {
 	if err := refuseExternal(f, adm, "reset"); err != nil {
 		return 0, err
+	}
+	if only != "" && supervisor.CurrentOf(f.Home, f.T, mainTarget(), adm).SessionID != only {
+		return 0, errResetDone // replaced already: don't hold for the new admiral's turn
 	}
 	log := logx.For("admiral")
 	d := holdForDraft(f, adm)
@@ -215,7 +218,7 @@ func resetSupervisorOf(f *fleet.Fleet, adm string, handoff bool, only string) (i
 	f.SyncACPAdmiralSession(adm)
 	old := supervisor.CurrentOf(f.Home, f.T, mainTarget(), adm)
 	_, hTime, hOK := supervisor.ReadHandoffOf(f.Home, adm)
-	if only != "" && (old.SessionID != only || hOK && !old.Started.IsZero() && hTime.After(old.Started)) {
+	if only != "" && old.SessionID != only {
 		return old.Generation, errResetDone
 	}
 	d = withUnanswered(f, adm, old.SessionID, d)

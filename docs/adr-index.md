@@ -302,3 +302,4 @@ One line per ADR in file order: number, status, title, gist of the decision. Fin
 - ADR-309 [accepted] a passkey-gated web portal drives the main admiral from any device, reached by the laptop dialling out; the Claude remote link is fixed first
 - ADR-310 [accepted] a repo's Clara board is how people and agents share work in a repo: fleet reads it, sets it up and teaches its claim rules; clara itself is a companion
 - ADR-311 [accepted] an admiral in Copilot autopilot ends a waiting turn with `task_complete`, which its lean tool list now keeps
+- ADR-312 [accepted] a reset queued by `fleet_handoff` is tied to the admiral's session, so repeated handoffs replace it once

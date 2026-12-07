@@ -270,7 +270,7 @@ func (s *Server) handoffCall(a args) (string, error) {
 	if err := s.Reset(); err != nil {
 		return "", fmt.Errorf("handoff saved, but reset failed: %w", err)
 	}
-	return "handoff saved; a fresh admiral takes over in a few seconds. Stop here.", nil
+	return "handoff saved; a fresh admiral takes over once this turn ends. End your turn now (in autopilot: call task_complete) and don't call fleet_handoff again.", nil
 }
 
 // queueNote adds the memory guard's reason to a "queued" reply when that is

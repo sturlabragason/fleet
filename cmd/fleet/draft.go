@@ -88,7 +88,7 @@ func withUnanswered(f *fleet.Fleet, adm, id string, d draft) draft {
 	log := logx.For("admiral")
 	// Quoting for the shell and tmux turns each ' into up to 17 bytes.
 	if m := carryOver(d); len(m)+16*strings.Count(m, "'") > maxInline {
-		if file, err := saveDraft(f, adm+"-unanswered-", ".md", m); err != nil {
+		if file, err := saveDraft(f, adm+supervisor.UnansweredMark, ".md", m); err != nil {
 			log.Warn("save unanswered", "err", err)
 			d.Unanswered, d.Steps = nil, nil // never inline past what tmux takes
 		} else {
@@ -161,7 +161,7 @@ func userCount(path string) int {
 // saveDraft writes text to a new file under ~/.fleet/drafts named prefix,
 // the time and ext, and returns its path.
 func saveDraft(f *fleet.Fleet, prefix, ext, text string) (string, error) {
-	dir := filepath.Join(f.Home, "drafts")
+	dir := supervisor.DraftsDir(f.Home)
 	path := filepath.Join(dir, prefix+time.Now().Format("20060102-150405")+ext)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return path, fmt.Errorf("create %s: %w", dir, err)
@@ -265,7 +265,7 @@ func sentToAdmiral(f *fleet.Fleet, adm string) bool {
 // old session inline or, when too long, the file that holds it.
 func bootPrompt(d draft) string {
 	if d.UnansweredFile != "" {
-		return supervisor.BootPrompt + "\n\n" + fmt.Sprintf("## Last user messages and unfinished steps\n\nThe previous admiral was replaced with %d unanswered user message(s) and %d unfinished step(s). Read %s before anything else and answer those messages first.",
+		return supervisor.BootPrompt + "\n\n" + fmt.Sprintf("## Last user messages and unfinished steps\n\nThe previous admiral was replaced with %d unanswered user message(s) and %d unfinished step(s). Read it with fleet_brief file=%s before anything else and answer those messages first.",
 			len(d.Unanswered)+len(d.Copies), unfinished(d.Steps), d.UnansweredFile)
 	}
 	if m := carryOver(d); m != "" {

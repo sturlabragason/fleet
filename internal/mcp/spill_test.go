@@ -7,6 +7,8 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+
+	"github.com/sturlabragason/fleet/internal/supervisor"
 )
 
 // An admiral with only fleet tools reads all of a 24 KB saved reply through
@@ -64,6 +66,26 @@ func TestBriefReadsSavedReply(t *testing.T) {
 		if out, isErr := callText(t, s, "fleet_brief", map[string]any{"file": f}); !isErr || strings.Contains(out, "secret") {
 			t.Errorf("%s was not refused: %s", f, out)
 		}
+	}
+}
+
+// A fresh admiral reads the old one's carry-over under ~/.fleet/drafts
+// (ADR-312), and nothing else there.
+func TestBriefReadsCarryOver(t *testing.T) {
+	s, _, _ := memServer(t)
+	dir := supervisor.DraftsDir(s.F.Home)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	carry := filepath.Join(dir, "main"+supervisor.UnansweredMark+"20261207-133003.md")
+	typed := filepath.Join(dir, "main-20261207-133003.txt")
+	_ = os.WriteFile(carry, []byte("user: deploy web-nav?\n"), 0o600)
+	_ = os.WriteFile(typed, []byte("secret"), 0o600)
+	if out, isErr := callText(t, s, "fleet_brief", map[string]any{"file": carry}); isErr || !strings.Contains(out, "deploy web-nav?") {
+		t.Errorf("carry-over: error=%v %s", isErr, out)
+	}
+	if out, isErr := callText(t, s, "fleet_brief", map[string]any{"file": typed}); !isErr || strings.Contains(out, "secret") {
+		t.Errorf("%s was not refused: %s", typed, out)
 	}
 }
 
