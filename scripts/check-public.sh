@@ -5,7 +5,8 @@
 #        scripts/check-public.sh --text <file         scan plain text (e.g. a CI agent's task) line by line
 #
 # A commit range fails when a commit in it:
-#   - has an author or committer email that is not allowed (skip with --no-emails, e.g. for PRs)
+#   - has an author or committer email that is not allowed (skip with --no-emails, e.g. for PRs);
+#     GitHub's noreply addresses are always allowed, as a merged PR's commit carries them
 #   - has a commit message, or adds a diff line, matching a deny pattern or an unexpected email
 #   - leaves a tip tree containing a deny pattern or an unexpected email
 #   - is flagged by gitleaks (if installed)
@@ -111,6 +112,7 @@ commits=$(git rev-list "$@")
 if ((check_emails)); then
   for c in $commits; do
     for e in $(git log -1 --format='%ae %ce' "$c"); do
+      [[ $e == noreply@github.com || $e =~ ^[A-Za-z0-9+-]+@users\.noreply\.github\.com$ ]] && continue
       printf '%s\n' "${emails[@]}" | grep -qxF -- "$e" || err "$(git log -1 --format=%h "$c"): email $e is not allowed"
     done
   done

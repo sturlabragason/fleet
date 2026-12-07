@@ -71,6 +71,8 @@ at="@"; other="someone${at}corp.test"
 repo; GIT_AUTHOR_EMAIL=$other commit "$d" a.txt "hello"
 expect fail "author email not allowed" "$d" main~1..main
 expect pass "--no-emails skips commit emails" "$d" --no-emails main~1..main
+repo; GIT_AUTHOR_EMAIL=1+someone@users.noreply.github.com GIT_COMMITTER_EMAIL=noreply@github.com commit "$d" a.txt "hello"
+expect pass "GitHub noreply emails of a merged PR" "$d" main~1..main
 
 repo; rm "$d/.git/info/public-emails"; commit "$d" a.txt "hello"
 expect fail "no allowed emails configured" "$d" main~1..main
