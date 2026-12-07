@@ -92,6 +92,7 @@ func TestReportProgressLine(t *testing.T) {
 }
 
 func TestAdmiralIsReservedName(t *testing.T) {
+	t.Parallel()
 	for _, n := range []string{"admiral", "supervisor"} {
 		if validName(n) {
 			t.Fatalf("%q must be reserved", n)

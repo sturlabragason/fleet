@@ -23,6 +23,7 @@ func queueOf(t *testing.T) []*board.Agent {
 }
 
 func TestQueueMove(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name, place string
 		want        []string
@@ -61,6 +62,7 @@ func TestQueueMove(t *testing.T) {
 
 // A spawn after a move queues last, behind every moved agent.
 func TestQueueMoveThenNewSpawnQueuesLast(t *testing.T) {
+	t.Parallel()
 	as := queueOf(t)
 	if err := moveInQueue(QueueOrder(as), "d", "top"); err != nil {
 		t.Fatal(err)

@@ -117,6 +117,7 @@ func TestPeerSyncSkipsWithoutPairings(t *testing.T) {
 }
 
 func TestRemoteWakeLineSanitisesAliases(t *testing.T) {
+	t.Parallel()
 	got := RemoteWakeLine([]remoteWake{{alias: SafeAlias("b\x1b[2Jo b"), count: 1}, {alias: SafeAlias("al"), count: 2}})
 	if want := "[fleet] 3 new remote message(s) from al (2), b2Job (1) (untrusted): read with fleet_peer action=inbox"; got != want {
 		t.Fatalf("got %q\nwant %q", got, want)

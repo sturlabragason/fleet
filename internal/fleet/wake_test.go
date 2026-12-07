@@ -357,6 +357,7 @@ func TestWakeOneTyperAtATime(t *testing.T) {
 // try counter (that lives in a file of its own), so a fleet from before
 // ADR-51 reading this queue during a rollout still types the right line.
 func TestParseWakeFormats(t *testing.T) {
+	t.Parallel()
 	unread := []mail.Msg{{ID: "001"}, {ID: "002"}}
 	raw := strings.Join([]string{
 		"001\ta\tdone\t[fleet] report from a",
@@ -472,6 +473,7 @@ func TestDoneWakeReachesIdleAdmiralInSeconds(t *testing.T) {
 
 // Only keys typed into the pane the wake goes to hold it back.
 func TestQuietIn(t *testing.T) {
+	t.Parallel()
 	now := time.Unix(1000, 0)
 	cases := []struct {
 		name, out, pane string

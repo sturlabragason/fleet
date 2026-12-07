@@ -21,6 +21,7 @@ adr 72 body
 `
 
 func TestDesignSection(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		query, want, not string
 	}{

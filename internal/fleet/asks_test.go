@@ -99,6 +99,7 @@ func TestAnswerFromReport(t *testing.T) {
 }
 
 func TestReadOnlyLaunch(t *testing.T) {
+	t.Parallel()
 	ro := &board.Card{May: []string{ReadOnly}}
 	can := tools.Profile{ReadOnlyArgs: []string{"--deny"}}
 	adapter := tools.Profile{ReadOnlyArgs: []string{"--deny"}, ACPCommand: []string{"npx"}}

@@ -219,6 +219,7 @@ func TestSpawnLongPromptViaFile(t *testing.T) {
 // and the repo's layers and the task card, so the next playbook line cannot
 // quietly push spawns off the embedded path.
 func TestProPromptBudget(t *testing.T) {
+	t.Parallel()
 	const budget = 10 << 10
 	argv := []string{"copilot", "-i", playbook.Compose(playbook.Text(playbook.Pro), "fix the bug")}
 	if n := len(tools.ShellCommand(argv)); n > budget {
@@ -252,6 +253,7 @@ func TestSpawnEffortLevel(t *testing.T) {
 
 // Without a worktree the default is light; with one it is pro.
 func TestEffortLevel(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		effort   string
 		worktree bool
@@ -367,6 +369,7 @@ func TestLeaderPromptCarriesSquadOrientation(t *testing.T) {
 // The context level follows the effort level; a leader uses the profile's
 // leader entry when there is one (ADR-60).
 func TestContextKey(t *testing.T) {
+	t.Parallel()
 	withLeader := tools.Profile{ContextArgs: map[string][]string{"leader": nil, "light": nil}}
 	cases := []struct {
 		p      tools.Profile

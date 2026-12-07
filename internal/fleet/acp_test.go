@@ -143,6 +143,7 @@ func TestDriverDefaultOverrides(t *testing.T) {
 }
 
 func TestACPHostArgvGolden(t *testing.T) {
+	t.Parallel()
 	got := ACPHostArgv("/bin/fleet", "a1", "/w", ACPHostOpts{Session: "S1", PromptFile: "/h/acp/a1.prompt", CopilotEvents: true}, []string{"copilot", "--acp"})
 	want := []string{"/bin/fleet", "acp-host", "a1", "--dir", "/w", "--session", "S1", "--prompt-file", "/h/acp/a1.prompt",
 		"--copilot-events", "--", "copilot", "--acp"}
@@ -786,6 +787,7 @@ func TestRefreshDuringACPParkKeepsParked(t *testing.T) {
 // Copilot's session events follow the family, and still any profile that
 // runs copilot (ADR-126).
 func TestCopilotEventsByFamily(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		p    tools.Profile
 		want bool

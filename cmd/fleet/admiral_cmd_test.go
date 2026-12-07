@@ -11,6 +11,7 @@ import (
 )
 
 func TestResolveAdmiralName(t *testing.T) {
+	t.Parallel()
 	env := func(v string) func(string) string {
 		return func(k string) string {
 			if k == AdmiralEnv {
@@ -39,6 +40,7 @@ func TestResolveAdmiralName(t *testing.T) {
 }
 
 func TestCheckAdmiral(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	if _, err := supervisor.Add(home, "print", "", 3); err != nil {
 		t.Fatal(err)

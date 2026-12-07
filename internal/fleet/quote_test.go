@@ -7,6 +7,7 @@ import (
 )
 
 func TestQuote(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 11, 22, 14, 5, 0, 0, time.Local)
 	long := strings.Repeat("line\n", 12)
 	tests := []struct {

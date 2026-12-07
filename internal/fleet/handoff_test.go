@@ -124,6 +124,7 @@ func TestHandoffMergedPublishesLastOfBatch(t *testing.T) {
 }
 
 func TestPublishGrant(t *testing.T) {
+	t.Parallel()
 	for may, want := range map[string]string{"merge-local": "", "merge-local push-main": PublishPush, "Release push-main": PublishRelease} {
 		a := &board.Agent{Card: &board.Card{May: strings.Fields(may)}}
 		if got := publishGrant(a); got != want {

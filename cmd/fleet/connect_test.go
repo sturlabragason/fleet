@@ -10,6 +10,7 @@ import (
 )
 
 func TestClaudeDesktopConfig(t *testing.T) {
+	t.Parallel()
 	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
 	for _, tc := range []struct {
 		goos string
@@ -32,6 +33,7 @@ func TestClaudeDesktopConfig(t *testing.T) {
 }
 
 func TestMergeDesktop(t *testing.T) {
+	t.Parallel()
 	entry := desktopEntry("/opt/fleet", "desktop", "/usr/bin", func(k string) string {
 		return map[string]string{"FLEET_HOME": "/fh"}[k]
 	})

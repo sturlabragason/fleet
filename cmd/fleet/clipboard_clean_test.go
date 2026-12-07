@@ -9,6 +9,7 @@ import (
 // Copilot CLI pane: its input box draws a ╹▀▀▀ row under the prompt and a ┃
 // scrollbar at the right edge, and a copy took them along with the text.
 func TestCleanCopyDropsTUIChrome(t *testing.T) {
+	t.Parallel()
 	bar := strings.Repeat("▀", 64)
 	for _, c := range []struct{ name, in, want string }{
 		{"input box frame only", "\n╹" + bar, ""},

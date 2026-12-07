@@ -253,6 +253,7 @@ func TestCarryOverAfterHandoff(t *testing.T) {
 }
 
 func TestUnlogged(t *testing.T) {
+	t.Parallel()
 	steps := []sessions.Step{{User: "yes, but skip the tests"}, {Tool: "fleet-fleet_send"}, {User: "and check  the\nlogs please"}}
 	tests := []struct {
 		name   string
@@ -302,6 +303,7 @@ func TestHoldSendWhileWorking(t *testing.T) {
 
 // The handoff is found by its old name and through fleet_admiral (ADR-242).
 func TestIsHandoff(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		s    sessions.Step
 		want bool

@@ -13,6 +13,7 @@ import (
 )
 
 func TestTerminalArgv(t *testing.T) {
+	t.Parallel()
 	cmd := []string{"/bin/fleet", "wall", "attach"}
 	has := func(names ...string) func(string) (string, error) {
 		return func(n string) (string, error) {

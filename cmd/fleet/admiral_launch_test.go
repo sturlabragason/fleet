@@ -17,6 +17,7 @@ import (
 )
 
 func TestSupervisorMCPArgs(t *testing.T) {
+	t.Parallel()
 	got := supervisorMCPArgs(tools.Profile{Patterns: "copilot"})
 	want := []string{"--no-custom-instructions", "--allow-all-mcp-server-instructions", "--available-tools", "fleet", "--allow-tool", "fleet", "--disable-builtin-mcps"}
 	if !reflect.DeepEqual(got[:len(want)], want) {
@@ -28,6 +29,7 @@ func TestSupervisorMCPArgs(t *testing.T) {
 }
 
 func TestDisableUserMCPArgs(t *testing.T) {
+	t.Parallel()
 	p := filepath.Join(t.TempDir(), "mcp-config.json")
 	os.WriteFile(p, []byte(`{"mcpServers":{"zeta":{},"fleet":{},"alpha":{}}}`), 0o600)
 	want := []string{"--disable-mcp-server", "alpha", "--disable-mcp-server", "zeta"}

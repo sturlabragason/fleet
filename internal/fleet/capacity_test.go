@@ -73,6 +73,7 @@ func TestAccountGateQueues(t *testing.T) {
 }
 
 func TestLimitStatus(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 27, 22, 0, 0, 0, time.UTC)
 	until := now.Add(time.Hour)
 	tests := []struct {
@@ -136,6 +137,7 @@ func TestTellLimitsOnce(t *testing.T) {
 
 // A notice left on screen past its reset is not a new limit the next day.
 func TestScreenLimitStale(t *testing.T) {
+	t.Parallel()
 	loc := time.FixedZone("x", 0)
 	text := "You've hit your 5-hour limit · resets 11:30pm\n> "
 	claude := tools.Profile{Patterns: tools.FamilyClaude}

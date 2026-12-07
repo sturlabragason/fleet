@@ -7,6 +7,7 @@ import (
 )
 
 func TestThemeName(t *testing.T) {
+	t.Parallel()
 	names := theme.Names()
 	for _, c := range []struct {
 		arg, want string

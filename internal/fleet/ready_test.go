@@ -49,6 +49,7 @@ func testFleet(t *testing.T) *Fleet {
 }
 
 func TestWaitReadyMatchesAndTimesOut(t *testing.T) {
+	t.Parallel()
 	f := testFleet(t)
 	ready := f.readyFunc(tools.Profile{Patterns: "copilot"})
 
@@ -79,6 +80,7 @@ func TestWaitReadyMatchesAndTimesOut(t *testing.T) {
 }
 
 func TestReadyFuncUsesProfileRegex(t *testing.T) {
+	t.Parallel()
 	f := testFleet(t)
 	ready := f.readyFunc(tools.Profile{Patterns: "copilot", Ready: `READY NOW`})
 	if ready("> ") {
@@ -188,6 +190,7 @@ func TestWaitReadyGivesUpOnCaptureErrors(t *testing.T) {
 // working and can render before the TUI enters raw mode — the exact
 // pre-condition of the lost-prompt bug — so it is not ready.
 func TestReadyFuncRejectsWorkingAndError(t *testing.T) {
+	t.Parallel()
 	f := testFleet(t)
 	ready := f.readyFunc(tools.Profile{Patterns: "copilot"})
 	for _, s := range []string{"⠹", "⠙ thinking", "esc to interrupt", "error: boom", "total gibberish"} {

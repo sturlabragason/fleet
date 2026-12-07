@@ -11,6 +11,7 @@ import (
 // Every command in the usage text has a CLIParity entry (a tool or a reason
 // why the admiral needs none), and every tool it names exists (ADR-86).
 func TestEveryCommandHasAdmiralParity(t *testing.T) {
+	t.Parallel()
 	re := regexp.MustCompile(`(?m)^  fleet (?:\[[^\]]*\] )*([a-z][a-z-]*)(?: ([a-z][a-z-]*))?`)
 	tools := mcp.ToolNames()
 	seen := map[string]bool{}
