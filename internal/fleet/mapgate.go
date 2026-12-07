@@ -38,13 +38,13 @@ func (f *Fleet) mapBounce(a *board.Agent, summary string) (gateVerdict, bool) {
 		logx.For("fleet").Warn("code-map nudge not recorded", "agent", a.Name, "err", err)
 		return gateVerdict{}, false // unrecorded, it could repeat; let the done through
 	}
-	f.Store.AppendEvent(board.Intervention(time.Now(), a, board.KindDoneRefused, "no_map_read"))
+	f.Store.AppendEvent(board.Intervention(time.Now(), a, board.KindDoneRefused, board.RefusedNoMapRead))
 	reason := fmt.Sprintf("%d code file(s) changed and the code map was not read", len(files))
 	shown := files[:min(len(files), mapShown)]
 	return gateVerdict{
 		state:   "progress",
 		summary: "done refused by fleet (code map): " + reason + ". " + summary,
-		reply: DoneRefused + "you changed code without consulting the code map (no `fleet recall`, `fleet touching <files>` or" +
+		reply: DoneRefused + "you changed code without consulting the code map (no `fleet recall`, `fleet graph find|show`, `fleet touching <files>` or" +
 			" `fleet merge --dry-run` since spawn). Run `fleet recall " + strings.Join(shown, " ") +
 			"`, check that what uses them still works, then report done again. This goes back to you once per task.",
 	}, true

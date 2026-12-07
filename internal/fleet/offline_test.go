@@ -125,6 +125,7 @@ func TestNetworkOutage(t *testing.T) {
 // An offline file no prober rewrites stops counting after NetStale, so a
 // watcher that died in an outage does not hold the fleet forever.
 func TestOfflineStale(t *testing.T) {
+	t.Parallel()
 	f := &Fleet{Home: t.TempDir()}
 	f.writeOffline(offlineFile{Since: time.Now()})
 	if off, _ := f.Offline(); !off {

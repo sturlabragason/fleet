@@ -49,6 +49,7 @@ func spendFleet(t *testing.T) *Fleet {
 }
 
 func TestSpendAll(t *testing.T) {
+	t.Parallel()
 	f := spendFleet(t)
 	rows, total := f.SpendAll()
 	if len(rows) != 2 || rows[0].Name != "one" || rows[1].Name != "two" {

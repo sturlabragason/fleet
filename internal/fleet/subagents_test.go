@@ -56,6 +56,7 @@ patterns = "fake"
 }
 
 func TestSubagentsGoneOrNoLog(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	f := &Fleet{Profiles: map[string]tools.Profile{"p": {}}}
 	a := &board.Agent{Profile: "p", SessionID: "x", Subagents: []status.Subagent{
@@ -99,6 +100,7 @@ func TestRefreshListPanesErrorKeepsSubagents(t *testing.T) {
 // TestSubagentAsks: a subagent waiting on an approval makes a working parent
 // waiting, named in its line (ADR-258); other statuses are left alone.
 func TestSubagentAsks(t *testing.T) {
+	t.Parallel()
 	ask := []status.Subagent{{Name: "explore", State: status.SubRunning, Asks: "url: https://example.com"}}
 	for _, c := range []struct {
 		name, next, want, line string

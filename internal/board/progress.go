@@ -15,9 +15,19 @@ type Progress struct {
 	At  time.Time `json:"at"`
 }
 
-// progressRe matches a "progress: 40% eta 13:15" line; the eta is optional
-// and may be a clock time or a duration ("eta 25m", "eta 1h").
-var progressRe = regexp.MustCompile(`(?i)^\s*[-*]?\s*progress:\s*(\d{1,3})\s*%\s*(?:(?:eta|~)\s*(?:(\d{1,2}):(\d{2})|(\d+)\s*(m|min|h)))?\s*$`)
+// progressCore is a "progress: 40% eta 13:15" line's start; the eta is
+// optional and may be a clock time or a duration ("eta 25m", "eta 1h"). The
+// prefix may repeat, as in a report read back with its kind in front
+// ("progress: progress: 40%").
+const progressCore = `(?i)^\s*[-*]?\s*(?:progress:\s*)+(\d{1,3})\s*%\s*(?:(?:eta:?|~)\s*(?:(\d{1,2}):(\d{2})|(\d+)\s*(m|min|h)))?`
+
+// progressRe matches a progress line that may go on with what the agent is
+// doing ("progress: 45% eta 14:15 — KOM-7 pipeline registered");
+// progressOnlyRe one that is nothing else.
+var (
+	progressRe     = regexp.MustCompile(progressCore + `(?:[^\w%].*)?$`)
+	progressOnlyRe = regexp.MustCompile(progressCore + `\s*$`)
+)
 
 // ParseProgress finds the first progress line in a report summary. A clock
 // time more than an hour behind now is tomorrow's.
@@ -63,7 +73,7 @@ func (a *Agent) SetProgress(p Progress) {
 // such a report updates the bar and wakes nobody (ADR-237).
 func OnlyProgress(text string) bool {
 	t := strings.TrimSpace(text)
-	return t != "" && !strings.Contains(t, "\n") && progressRe.MatchString(t)
+	return t != "" && !strings.Contains(t, "\n") && progressOnlyRe.MatchString(t)
 }
 
 // Bar is what the progress column draws for one agent, a leader's squad or

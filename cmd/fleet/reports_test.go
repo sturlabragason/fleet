@@ -137,6 +137,7 @@ func TestCmdReportRefusesFlagOrEmptyText(t *testing.T) {
 }
 
 func TestInfoFields(t *testing.T) {
+	t.Parallel()
 	got := infoFields("name: a1\nteam: \ndriver: acp via copilot: --acp\nqueue: 1 pending\n  [ab12] todo: fix it\ngit ahead of main: 3")
 	want := map[string]string{"name": "a1", "team": "", "driver": "acp via copilot: --acp",
 		"queue": "1 pending\n  [ab12] todo: fix it", "git_ahead_of_main": "3"}

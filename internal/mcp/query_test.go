@@ -166,3 +166,17 @@ func TestQueryRegisteredSource(t *testing.T) {
 		t.Errorf("registered source: %q", out)
 	}
 }
+
+// select=cards reads a repo's Clara board (ADR-310); a filter shows only
+// the cards it matches.
+func TestQueryCards(t *testing.T) {
+	s := New(mailHome(t), nil)
+	board, _ := filepath.Abs("../clara/testdata/board")
+	out := queryOf(t, s, map[string]any{"select": "cards", "where": "repo=" + board + " ready=yes"})
+	if !strings.Contains(out, "DEMO-2") || strings.Contains(out, "DEMO-1 ") {
+		t.Errorf("ready cards:\n%s", out)
+	}
+	if out := queryOf(t, s, map[string]any{"select": "cards"}); !strings.Contains(out, "give the repo") {
+		t.Errorf("no repo: %q", out)
+	}
+}

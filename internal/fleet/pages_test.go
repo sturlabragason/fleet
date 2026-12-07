@@ -148,6 +148,7 @@ func setUntaken(t *testing.T, untaken bool) {
 }
 
 func TestAgainAfterDoubles(t *testing.T) {
+	t.Parallel()
 	for tells, want := range map[int]time.Duration{0: answerAgain, 1: answerAgain, 2: 2 * answerAgain, 3: 4 * answerAgain, 20: answerAgainMax} {
 		if got := againAfter(tells); got != want {
 			t.Errorf("againAfter(%d) = %v, want %v", tells, got, want)

@@ -151,7 +151,7 @@ func doctor(env doctorEnv) []doctorCheck {
 		cs = append(cs, c)
 	}
 	now := time.Now()
-	if c, ok := checkGraphs(graph.List(env.home), graph.Reads(env.home, now.Add(-graphReadsWindow)), env.userHome, now); ok {
+	if c, ok := checkGraphs(graph.List(env.home), graph.Reads(env.home, now.Add(-graphReadsWindow)), mapRefusals(env.home, now.Add(-graphReadsWindow)), env.userHome, now); ok {
 		cs = append(cs, c)
 	}
 	if c, ok := checkThemes(env, prefs.ThemeDir()); ok {
@@ -209,9 +209,9 @@ func checkCompanions(sts []companion.Status) []doctorCheck {
 const graphReadsWindow = 7 * 24 * time.Hour
 
 // checkGraphs lists the code graphs fleet keeps (DESIGN §6.15) with their
-// age, and the graph reads of the last week by use (ADR-165); ok is false
-// when there are none.
-func checkGraphs(sts []graph.Stamp, reads map[string]int, userHome string, now time.Time) (doctorCheck, bool) {
+// age, the graph reads of the last week by use (ADR-165) and the dones the
+// code-map gate refused in it (ADR-282); ok is false when there are none.
+func checkGraphs(sts []graph.Stamp, reads map[string]int, refused int, userHome string, now time.Time) (doctorCheck, bool) {
 	if len(sts) == 0 {
 		return doctorCheck{}, false
 	}
@@ -237,7 +237,25 @@ func checkGraphs(sts []graph.Stamp, reads map[string]int, userHome string, now t
 	if total > 0 {
 		detail += " (" + strings.Join(uses, ", ") + ")"
 	}
+	detail += fmt.Sprintf("; %d done(s) refused for no code-map read in 7 days", refused)
 	return doctorCheck{Name: "code graphs", Level: levelInfo, Detail: detail}, true
+}
+
+// mapRefusals counts the dones the code-map gate sent back since t
+// (done_refused events with code no_map_read, ADR-282); 0 when the event
+// log can't be read.
+func mapRefusals(home string, since time.Time) int {
+	evs, err := board.NewStore(home).ReadEvents(since)
+	if err != nil {
+		return 0 // doctor's line is a measure; a broken log shows on the board check
+	}
+	n := 0
+	for _, e := range evs {
+		if e.Kind == board.KindDoneRefused && e.Detail == board.RefusedNoMapRead {
+			n++
+		}
+	}
+	return n
 }
 
 var tmuxVersionRe = regexp.MustCompile(`^tmux (?:next-)?(\d+)\.(\d+)`)

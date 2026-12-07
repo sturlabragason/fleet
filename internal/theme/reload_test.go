@@ -45,7 +45,7 @@ func TestReloader(t *testing.T) {
 		{"fixed again", write("[overrides]\nwaiting = \"#ffff33\"\n"), true, "", "mine", "#ffff33"},
 		{"an unterminated quote keeps the last good theme", write("[overrides]\nwaiting = \"#00ff00\n"), false, "kept mine", "mine", "#ffff33"},
 		{"a duplicate key keeps the last good theme", write("[overrides]\nwaiting = \"#ffff44\"\nwaiting = \"#ffff55\"\n"), false, "duplicate key", "mine", "#ffff33"},
-		{"a bad value loads and warns", write("[overrides]\nwaiting = \"red\"\n"), true, "not a #rrggbb", "mine", lane.Waiting},
+		{"a bad value loads and warns", write("[overrides]\nwaiting = \"red\"\n"), true, "want #rrggbb", "mine", lane.Waiting},
 		{"config names a built-in", func() { name = "catppuccin"; write("")() }, true, "", "catppuccin", palettes["catppuccin"].Waiting},
 		{"config does not parse", func() { nameErr = errors.New("line 2: bad"); write("# touch")() }, false, "line 2: bad", "catppuccin", palettes["catppuccin"].Waiting},
 		{"config names an unknown theme", func() { name, nameErr = "nope", nil; write("")() }, false, "unknown theme", "catppuccin", palettes["catppuccin"].Waiting},

@@ -15,6 +15,7 @@ import (
 )
 
 func TestAdmiralACPArgv(t *testing.T) {
+	t.Parallel()
 	copilot := tools.Profile{Command: "copilot", ACP: []string{"--acp"}, Args: []string{"--model", "m1"}}
 	agentMode := copilot
 	agentMode.ACPModes = map[string]string{"interactive": "#agent"}

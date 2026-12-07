@@ -79,6 +79,10 @@ func (f *Fleet) SpawnWith(o SpawnOpts, name, profile, dir, prompt string) (*boar
 		return nil, err
 	}
 	card := NormalizeCard(o.Card)
+	if err := burnWindowRefusal(name, card, time.Now()); err != nil {
+		f.burnRefused(name, profile, err)
+		return nil, err
+	}
 	if _, err := readOnlyLaunch(name, f.Profiles[profile], card, driver == prefs.DriverACP); err != nil {
 		return nil, err
 	}
@@ -89,6 +93,9 @@ func (f *Fleet) SpawnWith(o SpawnOpts, name, profile, dir, prompt string) (*boar
 		f.MakeLeader(name)
 	}
 	a, err := f.enqueue(name, profile, dir, prompt, wt, card, o.Role, o.Effort, driver, o.Model)
+	if errors.Is(err, errBurnNoQueue) {
+		f.burnRefused(name, profile, err)
+	}
 	if a == nil && err == nil {
 		// The busy count and the launch are not one critical section, so two
 		// concurrent spawns can both see the last free slot: the cap is

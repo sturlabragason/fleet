@@ -15,6 +15,7 @@ import (
 )
 
 func TestNormalizeCardDefaultsAndEmpty(t *testing.T) {
+	t.Parallel()
 	if c := NormalizeCard(nil); c != nil {
 		t.Fatalf("nil card: %+v", c)
 	}
@@ -42,6 +43,7 @@ func TestNormalizeCardDefaultsAndEmpty(t *testing.T) {
 }
 
 func TestCardPromptTellsGoalCheckAndResult(t *testing.T) {
+	t.Parallel()
 	if CardPrompt(nil) != "" {
 		t.Fatal("prompt for no card")
 	}
@@ -63,6 +65,7 @@ func TestCardPromptTellsGoalCheckAndResult(t *testing.T) {
 // ADR-129: merge-local, push-main and release are gated by green CI and the
 // pre-merge checks, not by asking the user.
 func TestCardPromptGatesMergeOnCI(t *testing.T) {
+	t.Parallel()
 	p := CardPrompt(NormalizeCard(&board.Card{May: []string{"merge-local", "push-main", "release"}}))
 	for _, want := range []string{"Permissions: you may merge-local, push-main, release without asking.", "green CI on your branch head", "pre-merge checks", "once per batch", "lock"} {
 		if !strings.Contains(p, want) {
@@ -135,6 +138,7 @@ func TestSpawnStoresCardAndQueueKeepsIt(t *testing.T) {
 }
 
 func TestRunCheckPassFailAndTimeout(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	pass := RunCheck(dir, &board.Card{Check: "exit 0"}, time.Minute)
 	if !pass.Pass || pass.Code != 0 || pass.Verdict() != "pass (exit 0)" {
@@ -161,6 +165,7 @@ func TestRunCheckPassFailAndTimeout(t *testing.T) {
 }
 
 func TestRunCheckRunsInTheAgentDir(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	r := RunCheck(dir, &board.Card{Check: "pwd"}, time.Minute)
 	if !r.Pass || !strings.Contains(r.Out, dir) {
@@ -382,6 +387,7 @@ func TestCheckStateAndResultPath(t *testing.T) {
 }
 
 func TestResultForSharedDir(t *testing.T) {
+	t.Parallel()
 	def := NormalizeCard(&board.Card{Goal: "g"})
 	if c := ResultFor(def, "a1", true); c.Result != DefaultResult {
 		t.Fatalf("own worktree: %q", c.Result)
@@ -400,6 +406,7 @@ func TestResultForSharedDir(t *testing.T) {
 
 // ADR-190: review-only is its own instruction, not a "you may" permission.
 func TestCardPromptReviewOnly(t *testing.T) {
+	t.Parallel()
 	p := CardPrompt(NormalizeCard(&board.Card{May: []string{ReviewOnly}}))
 	if strings.Contains(p, "Permissions:") || !strings.Contains(p, "Review-only:") || !strings.Contains(p, "Do not merge") {
 		t.Fatalf("review-only card prompt:\n%s", p)

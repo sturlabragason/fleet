@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "key": "DEMO",
+  "name": "Demo",
+  "people": [
+    "ana"
+  ],
+  "review": {
+    "mode": "human",
+    "reviewer": null
+  },
+  "checks": [],
+  "conductor": {
+    "max_parallel": 3,
+    "max_minutes": 45,
+    "max_attempts": 2,
+    "max_turns": 100,
+    "max_budget_usd": 5,
+    "daily_budget_usd": 20,
+    "base_branch": "main",
+    "setup": [],
+    "on_approve": "merge"
+  },
+  "routing": [
+    {
+      "agent": "claude"
+    }
+  ],
+  "router": {
+    "command": null
+  },
+  "wip_limits": {},
+  "stale_after_minutes": 120,
+  "git": {
+    "auto_commit": false
+  },
+  "notify": [],
+  "automations": {
+    "epic_auto_done": true,
+    "flag_stale": true,
+    "sprint_digest": true
+  },
+  "routines": []
+}

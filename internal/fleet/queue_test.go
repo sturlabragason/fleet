@@ -132,6 +132,7 @@ func TestQueuedSendFailsAndCloseRemoves(t *testing.T) {
 }
 
 func TestQueueOrderAndStartTimeout(t *testing.T) {
+	t.Parallel()
 	t0 := time.Now()
 	as := []*board.Agent{
 		{Name: "c", Status: "queued", Created: t0.Add(time.Second)},
@@ -222,6 +223,7 @@ func TestRefreshDuringQueuedStartKeepsPane(t *testing.T) {
 }
 
 func TestUnknownBusyOnlyWhileFresh(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	cases := []struct {
 		a    board.Agent

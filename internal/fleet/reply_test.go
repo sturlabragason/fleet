@@ -6,6 +6,7 @@ import (
 )
 
 func TestGate(t *testing.T) {
+	t.Parallel()
 	menu := Pending{Question: "Allow write to go.mod?", Options: []string{"1. Yes", "2. No"}}
 	bare := Pending{Options: []string{"1. Yes, I trust this folder", "2. No, exit"}}
 	tests := []struct {

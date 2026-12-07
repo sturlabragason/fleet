@@ -70,6 +70,7 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 	var silent []stuckNote
 	var nudges []openNudge
 	var quota []quotaStop
+	var expired map[string]string
 	var resume []string
 	var lost []*board.Agent
 	var ckpts []turnCheckpoint
@@ -193,6 +194,9 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 		if f.DrainQueue && perr == nil && !off {
 			claimed = f.claimQueued(b, now, low, sl, gate)
 		}
+		if tell {
+			expired = burnExpired(b, now)
+		}
 		out = b.Sorted()
 		return nil
 	})
@@ -218,6 +222,9 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 	}
 	for _, q := range quota {
 		go f.stopForQuota(q)
+	}
+	if len(expired) > 0 {
+		go f.closeExpiredBurns(expired, out)
 	}
 	if len(lost) > 0 {
 		f.tellLost(lost)

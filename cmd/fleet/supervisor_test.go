@@ -95,8 +95,10 @@ func TestResetRespawnsSupervisor(t *testing.T) {
 		t.Errorf("handoff overwritten: %q", h)
 	}
 
-	// A forced reset (ADR-302) stands down once its session was replaced, or
-	// when the admiral wrote its own handoff in it.
+	// A reset tied to a session (fleet_handoff, or fleet's forced handoff,
+	// ADR-302) stands down once that session was replaced: of several
+	// queued for one session only the first replaces it (ADR-312), even when
+	// the admiral wrote its own handoff.
 	cur, _ := supervisor.Load(f.Home)
 	cur.SessionID, cur.Started = "cur-id", time.Now().Add(-time.Minute) // file mtimes are coarser than time.Now
 	supervisor.Save(f.Home, cur)
@@ -104,11 +106,20 @@ func TestResetRespawnsSupervisor(t *testing.T) {
 		t.Errorf("forced reset of a replaced session: %v", err)
 	}
 	supervisor.WriteHandoffOf(f.Home, supervisor.Main, "own handoff")
-	if _, err := resetSupervisorOf(f, supervisor.Main, true, cur.SessionID); !errors.Is(err, errResetDone) {
-		t.Errorf("forced reset after the admiral's own handoff: %v", err)
+	if gen, err := resetSupervisorOf(f, supervisor.Main, true, cur.SessionID); err != nil || gen != 4 {
+		t.Fatalf("first queued reset gen=%d err=%v", gen, err)
 	}
-	if s, _ := supervisor.Load(f.Home); s.SessionID != cur.SessionID {
-		t.Errorf("session replaced: %s -> %s", cur.SessionID, s.SessionID)
+	fresh, _ := supervisor.Load(f.Home)
+	if h, _, _ := supervisor.ReadHandoffOf(f.Home, supervisor.Main); h != "own handoff" {
+		t.Errorf("handoff overwritten: %q", h)
+	}
+	for range 2 {
+		if _, err := resetSupervisorOf(f, supervisor.Main, true, cur.SessionID); !errors.Is(err, errResetDone) {
+			t.Errorf("a second reset queued for %s replaced the fresh admiral: %v", cur.SessionID, err)
+		}
+	}
+	if s, _ := supervisor.Load(f.Home); s.SessionID != fresh.SessionID || s.Generation != 4 {
+		t.Errorf("fresh admiral replaced: %s gen %d -> %s gen %d", fresh.SessionID, fresh.Generation, s.SessionID, s.Generation)
 	}
 }
 

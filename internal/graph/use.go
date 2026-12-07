@@ -151,7 +151,7 @@ func MapNote(ctx context.Context, home, dir string, build func() bool) string {
 	b.WriteString("Code map (from main, rebuilt after each merge):\n")
 	report := filepath.Join(out, "GRAPH_REPORT.md")
 	if HasFloorplan(out) {
-		fmt.Fprintf(&b, "- Orientation before a change: the floorplan, `node %s find \"<words>\"` or `show <file>`; hubs and clusters in %s.\n", FloorplanQuery(out), report)
+		fmt.Fprintf(&b, "- Orientation before a change: the floorplan, `fleet graph find \"<words>\"` or `fleet graph show <file>`; hubs and clusters in %s.\n", report)
 	} else {
 		fmt.Fprintf(&b, "- Orientation before a change: hubs and clusters in %s.\n", report)
 	}

@@ -227,6 +227,11 @@ type Tile struct {
 	// "cluster:admin@homelab" and "☁ homelab"; both empty for a local one.
 	Where string `json:"where,omitempty"`
 	Badge string `json:"badge,omitempty"`
+	// ReportColour and ReportGlyph draw the last report line the way the
+	// TUI does, from the shared state table (ADR-219): done green ✓,
+	// blocked red ✗, question amber ?; empty when there is no report.
+	ReportColour string `json:"reportColour,omitempty"`
+	ReportGlyph  string `json:"reportGlyph,omitempty"`
 }
 
 // View is what /events pushes: every agent, and whether the watcher that
@@ -246,7 +251,9 @@ func (s *Server) view(phone bool) View {
 			Profile: a.Profile, Goal: a.Goal, Admiral: a.Admiral, Where: a.Where, Badge: board.WhereBadge(a.Where)}
 		if a.Report != nil {
 			first, _, _ := strings.Cut(a.Report.Summary, "\n")
-			t.Report = a.Report.State + ": " + first
+			glyph, hex := theme.Report(a.Report.State)
+			t.Report = first
+			t.ReportGlyph, t.ReportColour = glyph, hex
 		}
 		v.Agents = append(v.Agents, t)
 	}

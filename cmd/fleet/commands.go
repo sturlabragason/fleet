@@ -104,6 +104,7 @@ var statelessCmds = map[string]func(args []string) error{
 	"touching":  cmdTouching,
 	"exec":      cmdExec,
 	"adr":       cmdADR,
+	"clara":     cmdClara,
 	"design":    cmdDesign,
 	"page":      cmdPage,
 	"stats":     cmdStats,

@@ -152,6 +152,7 @@ type ProfilePlan struct {
 	SkipReason    string        `json:"skip_reason,omitempty"`
 	PlannedSpawns []SpawnPlan   `json:"planned_spawns,omitempty"`
 	WrapUps       []WrapUpPlan  `json:"wrap_ups,omitempty"`
+	Kills         []KillPlan    `json:"kills,omitempty"`
 }
 
 // SpawnPlan is one agent that would be (or was) spawned in this tick.
@@ -163,8 +164,12 @@ type SpawnPlan struct {
 	Effort  string `json:"effort"`
 	Model   string `json:"model,omitempty"` // the group's model; "" = profile default
 	Prompt  string `json:"prompt"`
-	Spawned bool   `json:"spawned,omitempty"`
-	Error   string `json:"error,omitempty"`
+	// Until is when the burn window ends (the weekly reset): fleet refuses
+	// the spawn after it and closes the agent when it passes.
+	Until   time.Time `json:"until,omitzero"`
+	Args    []string  `json:"args,omitempty"` // the tool's maximum reasoning effort
+	Spawned bool      `json:"spawned,omitempty"`
+	Error   string    `json:"error,omitempty"`
 }
 
 // WrapUpPlan is one running burn agent asked to finish before reset.

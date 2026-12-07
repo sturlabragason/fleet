@@ -19,7 +19,8 @@ header h1 .lane{color:var(--select)}
 .tile .n{font-weight:bold}
 .tile.remote{border-style:dashed;border-left-style:solid}
 .tile .w{background:var(--sub);color:var(--crust);padding:0 4px;margin-left:6px;border-radius:3px}
-.tile .s,.tile .l,.tile .r{color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .s,.tile .l{color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .r{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 {{.States}}
 #drawer{display:none;position:fixed;inset:0 0 0 auto;width:min(900px,100%);background:var(--mantle);border-left:1px solid var(--surface);flex-direction:column}
 #drawer.open{display:flex}
@@ -67,7 +68,8 @@ function tile(a) {
   if (a.badge) { const w = document.createElement("span"); w.className = "w"; w.title = a.where; w.textContent = a.badge; b.lastChild.appendChild(w); }
   row("s", a.status + " · " + a.profile + (a.admiral ? " · " + a.admiral : ""));
   row("l", a.line || a.goal || "");
-  if (a.report) row("r", "✉ " + a.report);
+  if (a.report) { const r = document.createElement("div"); r.className = "r";
+    r.style.color = a.reportColour; r.textContent = a.reportGlyph + " " + a.report; b.appendChild(r); }
   b.onclick = () => show(a.name);
   return b;
 }

@@ -79,6 +79,7 @@ func TestTallyEvents(t *testing.T) {
 
 // An escalation to the admiral is a refused done but not a bounce.
 func TestTallyEventsEscalationIsNoBounce(t *testing.T) {
+	t.Parallel()
 	rec := runs.Record{Name: "a"}
 	tallyEvents(&rec, []board.Event{{Agent: "a", Kind: board.KindDoneRefused, Detail: "no_merge_perm"}}, time.Now())
 	if rec.DoneBounces != 0 || rec.DoneRefusals["no_merge_perm"] != 1 {
@@ -87,6 +88,7 @@ func TestTallyEventsEscalationIsNoBounce(t *testing.T) {
 }
 
 func TestOldestOwn(t *testing.T) {
+	t.Parallel()
 	tests := []struct{ name, log, want string }{
 		{"never rebased: every commit", "2026-11-26T10:05:00Z\t\n2026-11-26T10:02:00Z\t\n", "2026-11-26T10:02:00Z"},
 		{"rebased: only its own", "2026-11-26T10:09:00Z\ta\n2026-11-26T09:00:00Z\tb\n2026-11-26T10:07:00Z\ta\n", "2026-11-26T10:07:00Z"},

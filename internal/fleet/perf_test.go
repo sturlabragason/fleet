@@ -47,6 +47,7 @@ env = { KEEP = "profile", GOMAXPROCS = "9" }
 }
 
 func TestSkipCaptureOnlyOffWallAndThrottled(t *testing.T) {
+	t.Parallel()
 	f := &Fleet{OffWallEvery: 5 * time.Second}
 	now := time.Now()
 	a := &board.Agent{Name: "a", Status: "working"}

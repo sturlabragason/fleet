@@ -266,6 +266,7 @@ patterns = "pend"
 }
 
 func TestMode(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{
 		" Autopilot · Allow All · ● Working · 32.6 KiB esc esc interrupt\nctx ██ 5%":        "Autopilot · Allow All",
 		" ← open sidebar · Interactive · Manual Approval · @ files · space hold to record ": "Interactive · Manual Approval",
@@ -292,6 +293,7 @@ func noPlaybook(t *testing.T, home string) {
 // A Claude agent's file tools are fenced to its <repo>.wt/ dir only when it
 // has a fleet worktree and fence_writes is on (ADR-79).
 func TestFenceDir(t *testing.T) {
+	t.Parallel()
 	w := &board.Worktree{Path: "/src/repo.wt/a1"}
 	if got := fenceDir(w, true); got != "/src/repo.wt" {
 		t.Fatalf("got %q", got)

@@ -23,6 +23,7 @@ func TestExampleExtCommand(t *testing.T) {
 }
 
 func TestExampleExtUsage(t *testing.T) {
+	t.Parallel()
 	if !strings.Contains(usage, exampleUsage+"  fleet doctor [--json]") {
 		t.Fatal("usage lacks the example line before fleet doctor")
 	}
@@ -40,6 +41,7 @@ func TestExampleExtBefore(t *testing.T) {
 }
 
 func TestExampleExtOpen(t *testing.T) {
+	t.Parallel()
 	f := &fleet.Fleet{Home: t.TempDir()}
 	runExtOpen(f)
 	example.mu.Lock()

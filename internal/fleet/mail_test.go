@@ -129,6 +129,7 @@ func TestWhoami(t *testing.T) {
 }
 
 func TestUserIsReservedName(t *testing.T) {
+	t.Parallel()
 	if validName("user") || !validName("user2") {
 		t.Fatal(`"user" must be reserved, other names not`)
 	}

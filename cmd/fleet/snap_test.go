@@ -8,6 +8,7 @@ import (
 )
 
 func TestCheckState(t *testing.T) {
+	t.Parallel()
 	for _, s := range []string{"idle", "waiting-approval", "error"} {
 		if err := checkState(s); err != nil {
 			t.Errorf("%s: %v", s, err)
@@ -21,6 +22,7 @@ func TestCheckState(t *testing.T) {
 }
 
 func TestWriteSnapAndDir(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	dir := filepath.Join(root, testdataDir, "claude")
 	if _, err := snapDir(root); err == nil {

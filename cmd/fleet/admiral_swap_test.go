@@ -15,6 +15,7 @@ import (
 )
 
 func TestSwapHandoff(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 11, 5, 9, 30, 0, 0, time.UTC)
 	head := "Admiral profile swap at 2026-11-05 09:30: copilot → claude-personal. Previous session: abc (resume: copilot --resume abc)."
 	if got := swapHandoff("copilot", "claude-personal", "abc", "copilot --resume abc", "open question: deploy?", "pane stuff", at); got != head+"\n\nopen question: deploy?" {
