@@ -10,6 +10,7 @@ import (
 
 	"github.com/sturlabragason/fleet/internal/acphost"
 	"github.com/sturlabragason/fleet/internal/board"
+	"github.com/sturlabragason/fleet/internal/burn"
 	"github.com/sturlabragason/fleet/internal/cgroup"
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/park"
@@ -235,6 +236,11 @@ func (f *Fleet) wake(name string, force bool, prompt string) (*board.Agent, erro
 	}
 	if !status.Asleep(old.Status) {
 		return nil, fmt.Errorf("agent %q is %s, not parked or lost", name, old.Status)
+	}
+	if burn.IsBurnAgent(name) {
+		err := fmt.Errorf("%s is a burn agent: never woken or resumed (ADR-190)", name)
+		f.burnRefused(name, old.Profile, err)
+		return nil, err
 	}
 	p, ok := f.Profiles[old.Profile]
 	if !ok {

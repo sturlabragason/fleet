@@ -85,8 +85,13 @@ func cmdBurn(f *fleet.Fleet, args []string) error {
 // plans it. agents is the board it read.
 func burnPlan(ctx context.Context, f *fleet.Fleet, cfg prefs.Burn, profiles []string, now time.Time) (burn.TickResult, []*board.Agent) {
 	quotas := burnQuotas(ctx, f, cfg, profiles, now)
-	history, _ := runs.Read(f.Home, now.AddDate(0, 0, -30))
+	// The whole ledger: a burn task that ran is never respawned, however long ago.
+	history, runErr := runs.Read(f.Home, time.Time{})
 	tasks, taskErr := burn.ReadTasks(ctx, cfg.Tag)
+	if runErr != nil && taskErr == nil {
+		// Without the ledger the respawn, in-use and one-run guards are blind.
+		tasks, taskErr = nil, fmt.Errorf("read run ledger: %w", runErr)
+	}
 	taskErrStr := ""
 	if taskErr != nil {
 		taskErrStr = taskErr.Error()
@@ -238,7 +243,6 @@ func burnModelErrors(f *fleet.Fleet, cfg prefs.Burn, profiles []string) map[stri
 }
 
 func executeBurnActions(f *fleet.Fleet, res *burn.TickResult) {
-	yes := true
 	for i := range res.Profiles {
 		pp := &res.Profiles[i]
 		for j := range pp.WrapUps {
@@ -249,25 +253,43 @@ func executeBurnActions(f *fleet.Fleet, res *burn.TickResult) {
 				w.Sent = true
 			}
 		}
-		for j := range pp.PlannedSpawns {
-			sp := &pp.PlannedSpawns[j]
-			opts := fleet.SpawnOpts{
-				Worktree: &yes,
-				Effort:   sp.Effort,
-				Model:    sp.Model,
-				Card: &board.Card{
-					Goal:   sp.Task.Description,
-					Result: "result.md",
-					May:    []string{fleet.ReviewOnly},
-				},
-			}
-			if _, err := f.SpawnWith(opts, sp.Agent, sp.Profile, sp.Dir, sp.Prompt); err != nil {
-				sp.Error = err.Error()
+		for j := range pp.Kills {
+			k := &pp.Kills[j]
+			if err := f.Close(k.Agent); err != nil {
+				k.Error = err.Error()
 			} else {
-				sp.Spawned = true
+				k.Closed = true
 			}
+			f.TellAdmiral(fmt.Sprintf("fleet burn: closed %s on %s: %s", k.Agent, k.Profile, k.Reason))
+		}
+		for j := range pp.PlannedSpawns {
+			burnSpawn(f, &pp.PlannedSpawns[j])
 		}
 	}
+}
+
+// burnSpawn starts one planned burn agent with its window end and maximum
+// reasoning effort on the card, and tells the admiral in one line.
+func burnSpawn(f *fleet.Fleet, sp *burn.SpawnPlan) {
+	yes := true
+	opts := fleet.SpawnOpts{
+		Worktree: &yes,
+		Effort:   sp.Effort,
+		Model:    sp.Model,
+		Card: &board.Card{
+			Goal:      sp.Task.Description,
+			Result:    "result.md",
+			May:       []string{fleet.ReviewOnly},
+			BurnUntil: sp.Until,
+			Args:      sp.Args,
+		},
+	}
+	if _, err := f.SpawnWith(opts, sp.Agent, sp.Profile, sp.Dir, sp.Prompt); err != nil {
+		sp.Error = err.Error()
+		return // SpawnWith told the admiral when a burn guard refused it
+	}
+	sp.Spawned = true
+	f.TellAdmiral(fmt.Sprintf("fleet burn: started %s on %s until %s", sp.Agent, sp.Profile, sp.Until.Local().Format("Mon 15:04")))
 }
 
 // runBurnReview builds the morning review of every fleet/burn-* branch

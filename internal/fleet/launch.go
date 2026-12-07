@@ -87,6 +87,7 @@ func (f *Fleet) launch(name, profile, dir, prompt string, claimed, wantWT bool, 
 	}
 	pr := f.Prefs.For(profile)
 	pr.ExtraArgs = modelExtra(p, ex.Model, pr.ExtraArgs)
+	pr.ExtraArgs = cardArgs(card, pr.ExtraArgs)
 	pr.Mode = f.modeFor(name, profile, p, pr.Mode)
 	full := f.firstPrompt(name, dir, prompt, p, pr, lvl, role, card, &ex)
 	if acp {

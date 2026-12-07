@@ -92,10 +92,10 @@ func TestPlanSizingAndGates(t *testing.T) {
 	if len(pi.PlannedSpawns) != 2 {
 		t.Fatalf("pi PlannedSpawns = %d, want 2", len(pi.PlannedSpawns))
 	}
-	if pi.PlannedSpawns[0].Agent != "burn-11111111" || pi.PlannedSpawns[0].Effort != "standard" {
+	if pi.PlannedSpawns[0].Agent != "burn-11111111" || pi.PlannedSpawns[0].Effort != "pro" {
 		t.Fatalf("first spawn = %+v", pi.PlannedSpawns[0])
 	}
-	if pi.PlannedSpawns[1].Agent != "burn-22222222" || pi.PlannedSpawns[1].Effort != "light" {
+	if pi.PlannedSpawns[1].Agent != "burn-22222222" || pi.PlannedSpawns[1].Effort != "pro" {
 		t.Fatalf("second spawn = %+v", pi.PlannedSpawns[1])
 	}
 

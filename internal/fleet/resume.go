@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/board"
+	"github.com/sturlabragason/fleet/internal/burn"
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/status"
 )
@@ -74,6 +75,9 @@ func closedAt(t, now time.Time) string {
 // memory it is queued instead and text waits for its start (held=true).
 // A worktree that was removed is never re-created: that is an error.
 func (f *Fleet) Resume(name, text string) (a *board.Agent, held bool, err error) {
+	if burn.IsBurnAgent(name) {
+		return nil, false, fmt.Errorf("%s is a burn agent: never woken or resumed (ADR-190)", name)
+	}
 	b := f.Store.Load()
 	if _, ok := b.Agents[name]; ok || f.paneOf(name) != "" {
 		return nil, false, fmt.Errorf("agent %q is on the board; nothing to resume", name)

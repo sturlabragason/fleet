@@ -230,7 +230,7 @@ func (f *Fleet) launchACP(name, profile string, p tools.Profile, dir, goal, full
 		return nil, err
 	}
 	tool := p.ACPArgv(v, tools.Launch{
-		Mode: mode, Context: contextKey(p, lvl, ex.Role.Leader), ReadOnly: ro, Extra: modelExtra(p, ex.Model, pr.ExtraArgs)})
+		Mode: mode, Context: contextKey(p, lvl, ex.Role.Leader), ReadOnly: ro, Extra: cardArgs(ex.Card, modelExtra(p, ex.Model, pr.ExtraArgs))})
 	p, o, err := f.acpSetup(name, profile, p, mode, v)
 	if err != nil {
 		return nil, err

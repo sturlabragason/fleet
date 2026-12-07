@@ -207,6 +207,13 @@ type Card struct {
 	// Stage is the plan stage the agent runs, write or review, "" outside
 	// a plan (ADR-203).
 	Stage string `json:"stage,omitempty"`
+	// BurnUntil is when a burn agent's window ends (its account's weekly
+	// reset, ADR-190): fleet refuses to spawn or start it after this and
+	// closes it once this passes. A burn agent without one is refused.
+	BurnUntil time.Time `json:"burn_until,omitzero"`
+	// Args are extra launch args the spawner asked for (fleet burn: the
+	// tool's maximum reasoning effort).
+	Args []string `json:"args,omitempty"`
 	// Checked is the last done-check run; nil until one has finished.
 	Checked *Check `json:"checked,omitempty"`
 	// Started is when a done-check run was claimed. It is the claim marker

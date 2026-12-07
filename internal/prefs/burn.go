@@ -43,6 +43,9 @@ type Burn struct {
 	// AllowOverage permits burning even when a reader reports paid overage/extra
 	// usage enabled (default false).
 	AllowOverage bool
+	// IdleBefore: a profile burns only when no non-burn agent ran on it in
+	// this long (default 60m); the user's own work comes first.
+	IdleBefore time.Duration
 	// PerProfile holds [burn.<profile>] overrides.
 	PerProfile map[string]BurnProfile
 }
@@ -87,6 +90,9 @@ type BurnProfile struct {
 	// Projects optionally restricts this profile to tasks whose project
 	// matches one of these names (case-insensitive). Empty = any project.
 	Projects []string
+	// Args are extra launch args for burn agents, e.g. the tool's maximum
+	// reasoning effort ("--effort", "max" for Claude, the default there).
+	Args []string
 }
 
 // Defaults for [burn] (ADR-190).
@@ -100,6 +106,7 @@ const (
 	DefaultBurnCostTokens    = int64(2_000_000)
 	DefaultBurnMinSamples    = 3
 	DefaultBurnTag           = "burn"
+	DefaultBurnIdleBefore    = time.Hour
 )
 
 // DefaultBurn returns the safe Phase 1 defaults: dry-run on, no profiles enabled.
@@ -107,6 +114,7 @@ func DefaultBurn() Burn {
 	return Burn{
 		DryRun:            true,
 		Window:            DefaultBurnWindow,
+		IdleBefore:        DefaultBurnIdleBefore,
 		ReservePct:        DefaultBurnReservePct,
 		WrapUpBefore:      DefaultBurnWrapUpBefore,
 		MaxPerTick:        DefaultBurnMaxPerTick,
@@ -150,6 +158,7 @@ func (b Burn) ForProfile(profile string) BurnProfile {
 	eff.UsageURL = ov.UsageURL
 	eff.LimitTokens = ov.LimitTokens
 	eff.AllowOverage = ov.AllowOverage
+	eff.Args = ov.Args
 	if len(ov.Projects) > 0 {
 		eff.Projects = append([]string(nil), ov.Projects...)
 	}
@@ -251,6 +260,12 @@ func applyBurn(b Burn, sec map[string]conf.Value, path string) (Burn, error) {
 	if v, ok := conf.Bool(sec, "allow_overage"); ok {
 		b.AllowOverage = v
 	}
+	if v, ok := conf.Dur(sec, "idle_before"); ok {
+		if v < 0 {
+			return b, fmt.Errorf("%s: [burn] idle_before: want a duration >= 0", path)
+		}
+		b.IdleBefore = v
+	}
 	return b, nil
 }
 
@@ -271,6 +286,7 @@ func applyBurnProfile(sec map[string]conf.Value, path, name string) (BurnProfile
 		}
 	}
 	bp.TokenEnv = strings.TrimSpace(conf.Str(sec, "token_env"))
+	bp.Args = conf.List(sec, "args")
 	bp.UsageURL = strings.TrimSpace(conf.Str(sec, "usage_url"))
 	if v, ok := conf.Dur(sec, "window"); ok {
 		if v <= 0 {

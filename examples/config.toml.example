@@ -384,6 +384,7 @@ mode_args = { autopilot = "--allow-all --autopilot", plan = "--plan" }
 # window = "4h"             # burn window before the weekly reset
 # reserve_pct = 15          # stop burning at 15% remaining
 # wrap_up_before = "30m"    # ask running burn agents to wrap up before reset
+# idle_before = "60m"       # skip a profile a non-burn agent used this recently
 # max_per_tick = 2          # cap new spawns per profile per tick
 # max_concurrent = 3        # cap total concurrent burn agents
 # default_cost_pct = 5.0    # fallback % per run when runs.jsonl has < min_samples

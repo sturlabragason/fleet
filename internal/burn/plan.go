@@ -20,6 +20,8 @@ type ActiveAgent struct {
 	Profile string
 	Working bool
 	Model   string // "" = the profile's default model
+	Created time.Time
+	Since   time.Time // when its status last changed
 	// Live: on the board, not failed and not reported done (waiting, idle,
 	// stuck, queued...). A live burn agent counts toward max_concurrent.
 	Live bool
@@ -101,9 +103,11 @@ func Plan(in PlanInput) TickResult {
 	}
 
 	// Build candidate task queue excluding tasks already running as burn-<id8>.
+	// A task whose burn agent ran before is never respawned (ADR-190).
+	ran := ranBefore(in.Runs)
 	var queue []Task
 	for _, t := range in.Tasks {
-		if !activeNames[t.AgentName()] {
+		if !activeNames[t.AgentName()] && !ran[t.AgentName()] {
 			queue = append(queue, t)
 		}
 	}
@@ -147,7 +151,13 @@ func planProfile(in PlanInput, q Quota, group string, activeBurn, totalWorking *
 		pp.SkipReason = fmt.Sprintf("%s: %s", QuotaBlockedPrefix, h.Reason)
 		return pp
 	}
-	w, ok := q.InGroup(group).PrimaryWindow(pcfg.QuotaWindow)
+	gq := q.InGroup(group)
+	if fw, low := floorBreach(gq, pcfg.ReservePct, in.Now); low {
+		pp.SkipReason = fmt.Sprintf("at or below reserve (%s %.1f%% <= %.1f%%)", windowKind(fw.Kind), fw.RemainingPct, pcfg.ReservePct)
+		pp.Kills = floorKills(in, q.Profile, model, pcfg.GroupModels, pp.SkipReason)
+		return pp
+	}
+	w, ok := gq.PrimaryWindow(pcfg.QuotaWindow)
 	if !ok {
 		pp.SkipReason = fmt.Sprintf("no %s quota window reported", windowKind(pcfg.QuotaWindow))
 		if group != "" {
@@ -169,14 +179,17 @@ func planProfile(in PlanInput, q Quota, group string, activeBurn, totalWorking *
 		return pp
 	}
 	pp.InWindow = true
-
-	if msg := in.ModelErrors[ModelKey(q.Profile, model)]; model != "" && msg != "" {
-		pp.SkipReason = "model refused: " + msg
+	if why := profileInUse(in, q.Profile); why != "" {
+		pp.SkipReason = why
+		return pp
+	}
+	if why := burnedThisWindow(in, q.Profile, model, pcfg.GroupModels, w.ResetAt.Add(-pcfg.Window)); why != "" {
+		pp.SkipReason = why
 		return pp
 	}
 
-	if w.RemainingPct <= pcfg.ReservePct {
-		pp.SkipReason = fmt.Sprintf("at or below reserve (%.1f%% <= %.1f%%)", w.RemainingPct, pcfg.ReservePct)
+	if msg := in.ModelErrors[ModelKey(q.Profile, model)]; model != "" && msg != "" {
+		pp.SkipReason = "model refused: " + msg
 		return pp
 	}
 
@@ -216,19 +229,16 @@ func planProfile(in PlanInput, q Quota, group string, activeBurn, totalWorking *
 		}
 		claimed[t.UUID] = true
 		dir := t.WorkDir(in.DefaultDir)
-		effort := t.NormalizedEffort()
-		if effort == "pro" {
-			// A pro agent may merge into main itself (donegate.mayMerge); burn work stays on its branch for review.
-			effort = "standard"
-		}
 		pp.PlannedSpawns = append(pp.PlannedSpawns, SpawnPlan{
 			Agent:   t.AgentName(),
 			Profile: q.Profile,
 			Task:    t,
 			Dir:     dir,
-			Effort:  effort,
+			Effort:  BurnEffort,
 			Model:   model,
 			Prompt:  BuildPrompt(t, q.Profile, w),
+			Until:   w.ResetAt,
+			Args:    burnArgs(q.Profile, q.Reader, pcfg),
 		})
 		*activeBurn++
 		*totalWorking++
@@ -398,6 +408,8 @@ func ActiveFromBoard(agents []*board.Agent) []ActiveAgent {
 			Profile: a.Profile,
 			Working: a.Status == "working" || a.Status == "starting",
 			Model:   a.Model,
+			Created: a.Created,
+			Since:   a.StatusSince,
 			Live:    a.Status != "parked" && a.Status != "lost" && a.Status != "gone" && a.Status != "error" && (a.Report == nil || a.Report.State != "done") && !QuotaBlocked(a.Report),
 		})
 	}
