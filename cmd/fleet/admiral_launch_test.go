@@ -19,7 +19,9 @@ import (
 func TestSupervisorMCPArgs(t *testing.T) {
 	t.Parallel()
 	got := supervisorMCPArgs(tools.Profile{Patterns: "copilot"})
-	want := []string{"--no-custom-instructions", "--allow-all-mcp-server-instructions", "--available-tools", "fleet", "--allow-tool", "fleet", "--disable-builtin-mcps"}
+	// task_complete must stay available: autopilot nudges until it is called,
+	// and an admiral without it parks in fleet_wait (ADR-311).
+	want := []string{"--no-custom-instructions", "--allow-all-mcp-server-instructions", "--available-tools", "fleet", "task_complete", "--allow-tool", "fleet", "--disable-builtin-mcps"}
 	if !reflect.DeepEqual(got[:len(want)], want) {
 		t.Fatalf("copilot: %v", got)
 	}

@@ -299,3 +299,4 @@ One line per ADR in file order: number, status, title, gist of the decision. Fin
 - ADR-308 [accepted] an open item closes on evidence, not on the admiral's memory: asks carry a close condition fleet checks, the user's answers land on the item, and a handoff reconciles before it lists
 - ADR-309 [accepted] a passkey-gated web portal drives the main admiral from any device, reached by the laptop dialling out; the Claude remote link is fixed first
 - ADR-310 [accepted] a repo's Clara board is how people and agents share work in a repo: fleet reads it, sets it up and teaches its claim rules; clara itself is a companion
+- ADR-311 [accepted] an admiral in Copilot autopilot ends a waiting turn with `task_complete`, which its lean tool list now keeps

@@ -212,6 +212,9 @@ func admiralMode(p tools.Profile) string {
 // global instructions and skills are skipped. The admiral rules arrive as
 // the fleet MCP server instructions. Measured: ~8k input tokens per turn
 // instead of ~160k, and no reading of Go code or shelling out.
+// task_complete stays available: it is how a turn ends in autopilot, and
+// without it autopilot nudges the admiral until it blocks in fleet_wait
+// (ADR-311).
 func supervisorMCPArgs(p tools.Profile) []string {
 	if p.Family() != tools.FamilyCopilot {
 		return nil
@@ -219,7 +222,7 @@ func supervisorMCPArgs(p tools.Profile) []string {
 	return append([]string{
 		"--no-custom-instructions",
 		"--allow-all-mcp-server-instructions",
-		"--available-tools", "fleet",
+		"--available-tools", "fleet", "task_complete",
 		"--allow-tool", "fleet",
 		"--disable-builtin-mcps",
 	}, disableUserMCPArgs(userMCPConfig())...)
