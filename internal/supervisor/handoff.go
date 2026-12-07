@@ -40,6 +40,14 @@ func ResetShell(qexe, name, id string) string {
 	return tools.Silent("sleep 2; " + qexe + " admiral reset" + NameFlag(name) + " --handoff" + only)
 }
 
+// DraftsDir is where a restart saves the user's text and the old admiral's
+// carry-over (ADR-140, ADR-231).
+func DraftsDir(home string) string { return filepath.Join(home, "drafts") }
+
+// UnansweredMark is in the name of a carry-over file in DraftsDir, which the
+// fresh admiral reads with fleet_brief file=… (ADR-312).
+const UnansweredMark = "-unanswered-"
+
 func handoffPath(home, name string) string { return filepath.Join(DirOf(home, name), "handoff.md") }
 
 // WriteHandoffOf writes one admiral's handoff.md, moving the previous one to

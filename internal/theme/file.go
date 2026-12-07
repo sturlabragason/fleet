@@ -7,7 +7,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -21,10 +20,9 @@ import (
 //	base = "lane"          # the built-in to start from; lane when left out
 //	label = "My lane"      # optional
 //	[overrides]
-//	waiting = "#ffd75f"    # any role in Roles, as #rrggbb
+//	waiting = "#ffd75f"    # any role in Roles; a colour is #rrggbb or #rgb,
+//	                       # rgb(r,g,b), ansi256(n) or ansi:<name> (ADR-219)
 var user = map[string]Palette{}
-
-var hexColour = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 // floors is the least contrast each role keeps on the palette's own base:
 // the drafts' measured numbers rounded down, so a palette or a user theme
@@ -134,6 +132,9 @@ func readFile(path, name string) (Palette, []string, error) {
 }
 
 // override sets each role the file names and returns what it could not set.
+// A colour may be #rrggbb, #rgb, rgb(r,g,b), ansi256(n) or ansi:<name>
+// (ADR-219); every form resolves to the hex the palette holds, so contrast
+// is measured on what draws.
 func override(p *Palette, kv map[string]conf.Value) []string {
 	var probs []string
 	roles := p.roles()
@@ -147,10 +148,13 @@ func override(p *Palette, kv map[string]conf.Value) []string {
 				msg += fmt.Sprintf(": %s is a status, drawn with role %q", k, s.Role)
 			}
 			probs = append(probs, msg)
-		case !hexColour.MatchString(v):
-			probs = append(probs, fmt.Sprintf("%s: %q is not a #rrggbb colour, kept %s", k, v, *field))
 		default:
-			*field = strings.ToLower(v)
+			hex, err := ParseColour(v)
+			if err != nil {
+				probs = append(probs, fmt.Sprintf("%s: %v, kept %s", k, err, *field))
+				continue
+			}
+			*field = hex
 		}
 	}
 	return probs

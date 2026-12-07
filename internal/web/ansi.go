@@ -5,23 +5,23 @@ import (
 	"html"
 	"strconv"
 	"strings"
+
+	"github.com/sturlabragason/fleet/internal/theme"
 )
 
 // ANSI to HTML for pane captures (tmux capture-pane -e). tmux emits SGR
 // only; any other escape is dropped.
-
-// basic16 are the 16 standard terminal colours (xterm defaults).
-var basic16 = [16]string{
-	"#000000", "#cd0000", "#00cd00", "#cdcd00", "#0000ee", "#cd00cd", "#00cdcd", "#e5e5e5",
-	"#7f7f7f", "#ff0000", "#00ff00", "#ffff00", "#5c5cff", "#ff00ff", "#00ffff", "#ffffff",
-}
+//
+// Colours come from theme.Basic16 and theme.Color256 (ADR-219): the same
+// table a user theme's ansi: and ansi256() values resolve through, so a
+// captured pane and a themed board agree on what "ansi:green" is.
 
 func color256(n int) string {
 	switch {
 	case n < 0 || n > 255:
 		return ""
 	case n < 16:
-		return basic16[n]
+		return theme.Basic16[n]
 	case n < 232:
 		n -= 16
 		lv := func(v int) int {
@@ -62,7 +62,7 @@ func (s sgr) apply(params string) sgr {
 	ext := func(i int) (string, int) {
 		switch num(i + 1) {
 		case 5:
-			return color256(num(i + 2)), 2
+			return theme.Color256(num(i + 2)), 2
 		case 2:
 			r, g, b := num(i+2), num(i+3), num(i+4)
 			if r < 0 || g < 0 || b < 0 || r > 255 || g > 255 || b > 255 {
@@ -95,15 +95,15 @@ func (s sgr) apply(params string) sgr {
 		case n == 27:
 			s.rev = false
 		case n >= 30 && n <= 37:
-			s.fg = basic16[n-30]
+			s.fg = theme.Basic16[n-30]
 		case n >= 90 && n <= 97:
-			s.fg = basic16[n-90+8]
+			s.fg = theme.Basic16[n-90+8]
 		case n == 39:
 			s.fg = ""
 		case n >= 40 && n <= 47:
-			s.bg = basic16[n-40]
+			s.bg = theme.Basic16[n-40]
 		case n >= 100 && n <= 107:
-			s.bg = basic16[n-100+8]
+			s.bg = theme.Basic16[n-100+8]
 		case n == 49:
 			s.bg = ""
 		case n == 38:

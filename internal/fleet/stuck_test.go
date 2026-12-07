@@ -180,6 +180,7 @@ func TestRefreshStuckOnlyReportsWhenDraining(t *testing.T) {
 }
 
 func TestStuckLine(t *testing.T) {
+	t.Parallel()
 	got := StuckLine("a1", "the same error twice in a row: ✖ Error: build failed.", "none")
 	if !strings.Contains(got, "a1 looks stuck: the same error twice in a row: ✖ Error: build failed.") {
 		t.Errorf("got %q", got)

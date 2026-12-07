@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/companion"
 	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/graph"
@@ -213,18 +214,19 @@ func TestCheckCompanions(t *testing.T) {
 
 func TestCheckGraphs(t *testing.T) {
 	now := time.Date(2026, 1, 2, 12, 0, 0, 0, time.UTC)
-	if _, ok := checkGraphs(nil, nil, "/home/u", now); ok {
+	if _, ok := checkGraphs(nil, nil, 0, "/home/u", now); ok {
 		t.Error("no graphs should add no check")
 	}
 	st := []graph.Stamp{{Root: "/home/u/git/x", BuiltAt: now.Add(-3 * time.Hour)}}
 	for _, c := range []struct {
-		reads map[string]int
-		want  string
+		reads   map[string]int
+		refused int
+		want    string
 	}{
-		{nil, "~/git/x 3h0m0s old; 0 reads in 7 days"},
-		{map[string]int{"touching": 3, "recall": 1}, "~/git/x 3h0m0s old; 4 reads in 7 days (recall 1, touching 3)"},
+		{nil, 0, "~/git/x 3h0m0s old; 0 reads in 7 days; 0 done(s) refused for no code-map read in 7 days"},
+		{map[string]int{"touching": 3, "recall": 1}, 2, "~/git/x 3h0m0s old; 4 reads in 7 days (recall 1, touching 3); 2 done(s) refused for no code-map read in 7 days"},
 	} {
-		got, ok := checkGraphs(st, c.reads, "/home/u", now)
+		got, ok := checkGraphs(st, c.reads, c.refused, "/home/u", now)
 		if want := (doctorCheck{Name: "code graphs", Level: levelInfo, Detail: c.want}); !ok || got != want {
 			t.Errorf("got %+v, want %+v", got, want)
 		}
@@ -233,5 +235,25 @@ func TestCheckGraphs(t *testing.T) {
 	write(t, filepath.Join(env.home, "graphs", "k", "fleet-graph.json"), `{"root":"/r","built_at":"2026-01-02T03:04:05Z","schema_version":1}`)
 	if got := levels(doctor(env))["code graphs"]; got != levelInfo {
 		t.Errorf("doctor code graphs = %q", got)
+	}
+}
+
+// mapRefusals counts only the code-map gate's refusals inside the window
+// (ADR-282).
+func TestMapRefusals(t *testing.T) {
+	home := t.TempDir()
+	now := time.Date(2026, 1, 9, 12, 0, 0, 0, time.UTC)
+	write(t, filepath.Join(home, board.EventsFile), strings.Join([]string{
+		`{"t":"2026-01-01T12:00:00Z","agent":"a","kind":"done_refused","detail":"no_map_read"}`, // before the window
+		`{"t":"2026-01-05T12:00:00Z","agent":"a","kind":"done_refused","detail":"no_map_read"}`,
+		`{"t":"2026-01-06T12:00:00Z","agent":"b","kind":"done_refused","detail":"uncommitted"}`,
+		`{"t":"2026-01-07T12:00:00Z","agent":"c","kind":"done_refused","detail":"no_map_read"}`,
+		`{"t":"2026-01-08T12:00:00Z","agent":"c","from":"working","to":"idle"}`,
+	}, "\n")+"\n")
+	if got := mapRefusals(home, now.Add(-graphReadsWindow)); got != 2 {
+		t.Errorf("mapRefusals = %d, want 2", got)
+	}
+	if got := mapRefusals(t.TempDir(), now); got != 0 {
+		t.Errorf("mapRefusals with no event log = %d, want 0", got)
 	}
 }

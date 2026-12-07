@@ -58,6 +58,7 @@ func TestLsWhere(t *testing.T) {
 }
 
 func TestConfirmClose(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]bool{"y\n": true, "YES\n": true, "\n": false, "n\n": false, "sure\n": false, "": false} {
 		var out bytes.Buffer
 		if got := confirmClose(strings.NewReader(in), &out, "alpha", []string{"a1", "a2"}); got != want {

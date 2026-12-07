@@ -3,6 +3,7 @@ package main
 import "testing"
 
 func TestVersionLine(t *testing.T) {
+	t.Parallel()
 	// go test binaries carry no vcs build info, so the build part is "(unknown build)".
 	for _, c := range []struct{ linked, module, want string }{
 		{"v0.4.0", "", "fleet v0.4.0"},
@@ -18,6 +19,7 @@ func TestVersionLine(t *testing.T) {
 }
 
 func TestShortVersion(t *testing.T) {
+	t.Parallel()
 	if got := shortVersion("v1.2.0", "v1.1.0"); got != "v1.2.0" {
 		t.Errorf("linked tag: %q", got)
 	}

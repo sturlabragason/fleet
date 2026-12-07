@@ -94,6 +94,7 @@ func TestRecycleTellsOwnerOnce(t *testing.T) {
 // the tool did not compact at fleet's --autocompact cap; a working agent
 // waits for its next idle (ADR-284, ADR-285).
 func TestRecycleCounts(t *testing.T) {
+	t.Parallel()
 	claude := tools.Profile{ContextArgs: map[string][]string{"light": {"--effort", "low", "--autocompact", "250000"}, "pro": {"--autocompact=250000"}}}
 	limit := autocompactAt(claude)
 	if limit != 250_000 || autocompactAt(tools.Profile{}) != 0 {
@@ -134,6 +135,7 @@ func TestRecycleCounts(t *testing.T) {
 }
 
 func TestRecycleLine(t *testing.T) {
+	t.Parallel()
 	got := RecycleLine("w1", spend.Spend{AIC: 1200, HasAIC: true}, "")
 	if !strings.HasPrefix(got, "[fleet] w1 has spent 1200 AIC: hand over") {
 		t.Fatal(got)

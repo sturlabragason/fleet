@@ -16,6 +16,7 @@ import (
 
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/fleet"
+	"github.com/sturlabragason/fleet/internal/theme"
 	"github.com/sturlabragason/fleet/internal/tmux"
 )
 
@@ -297,4 +298,29 @@ func TestPhoneListsAndAnswersPrompts(t *testing.T) {
 		}
 	}
 	waitScreen(t, s.F, "m1", "^[")
+}
+
+// A report line carries its state's colour and glyph from the same table,
+// not one flat grey with "done: " in front of it (ADR-219).
+func TestViewReportColours(t *testing.T) {
+	s, _ := testServer(t)
+	if err := s.F.Store.Update(func(b *board.Board) error {
+		b.Agents["c1"].Report = &board.Report{State: "blocked", Summary: "tests red: 2 failures\nmore"}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var tile Tile
+	for _, a := range s.view(false).Agents {
+		if a.Name == "c1" {
+			tile = a
+		}
+	}
+	if tile.Report != "tests red: 2 failures" {
+		t.Errorf("report line %q", tile.Report)
+	}
+	wantGlyph, wantHex := theme.Report("blocked")
+	if tile.ReportGlyph != wantGlyph || tile.ReportColour != wantHex || wantHex == "" {
+		t.Errorf("report draw %q %q, want %q %q", tile.ReportGlyph, tile.ReportColour, wantGlyph, wantHex)
+	}
 }

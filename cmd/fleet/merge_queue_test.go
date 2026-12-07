@@ -3,6 +3,7 @@ package main
 import "testing"
 
 func TestCIRunsState(t *testing.T) {
+	t.Parallel()
 	const br, sha = "fleet/a", "abc"
 	other := ciRun{ID: 9, Branch: "main", HeadSha: sha, Status: "completed", Conclusion: "failure"}
 	tests := []struct {

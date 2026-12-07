@@ -92,10 +92,10 @@ func TestPlanSizingAndGates(t *testing.T) {
 	if len(pi.PlannedSpawns) != 2 {
 		t.Fatalf("pi PlannedSpawns = %d, want 2", len(pi.PlannedSpawns))
 	}
-	if pi.PlannedSpawns[0].Agent != "burn-11111111" || pi.PlannedSpawns[0].Effort != "standard" {
+	if pi.PlannedSpawns[0].Agent != "burn-11111111" || pi.PlannedSpawns[0].Effort != "pro" {
 		t.Fatalf("first spawn = %+v", pi.PlannedSpawns[0])
 	}
-	if pi.PlannedSpawns[1].Agent != "burn-22222222" || pi.PlannedSpawns[1].Effort != "light" {
+	if pi.PlannedSpawns[1].Agent != "burn-22222222" || pi.PlannedSpawns[1].Effort != "pro" {
 		t.Fatalf("second spawn = %+v", pi.PlannedSpawns[1])
 	}
 
@@ -312,7 +312,7 @@ func TestPlanAgyGroups(t *testing.T) {
 	t.Run("each group on its own window", func(t *testing.T) {
 		quota := quota
 		quota.Windows = slices.Clone(quota.Windows)
-		quota.Windows[1].ResetAt = now.Add(6 * time.Hour)
+		quota.Windows[1].ResetAt = now.Add(3 * time.Hour)
 		res := Plan(PlanInput{Now: now, Config: cfg, Quotas: []Quota{quota}, Tasks: tasks})
 		if len(res.Profiles) != 2 {
 			t.Fatalf("want 2 plans, got %d", len(res.Profiles))
@@ -337,7 +337,7 @@ func TestPlanAgyGroups(t *testing.T) {
 	t.Run("a model the tool refuses plans no spawns", func(t *testing.T) {
 		quota := quota
 		quota.Windows = slices.Clone(quota.Windows)
-		quota.Windows[1].ResetAt = now.Add(6 * time.Hour)
+		quota.Windows[1].ResetAt = now.Add(3 * time.Hour)
 		refused := `model "claude-opus-5-5-high" is not one profile agy's tool offers`
 		res := Plan(PlanInput{Now: now, Config: cfg, Quotas: []Quota{quota}, Tasks: tasks,
 			ModelErrors: map[string]string{ModelKey("agy", "claude-opus-5-5-high"): refused}})
@@ -365,8 +365,8 @@ func TestPlanAgyGroups(t *testing.T) {
 }
 
 // agy prints the epoch as the reset of a group nobody has used yet: its
-// windows start on first use. Unused counts as burnable now; a used window
-// with no reset is still a missing reading.
+// windows start on first use. Burns run only before a known weekly reset, so
+// an unused window is not burnable; a used one with no reset is a missing reading.
 func TestPlanAgyWindowNotStarted(t *testing.T) {
 	now := time.Date(2026, 11, 30, 0, 30, 0, 0, time.UTC)
 	tests := []struct {
@@ -375,7 +375,7 @@ func TestPlanAgyWindowNotStarted(t *testing.T) {
 		wantIn   bool
 		wantSkip string
 	}{
-		{name: "unused", left: 100, wantIn: true},
+		{name: "unused", left: 100, wantSkip: "window not started"},
 		{name: "used", left: 60, wantSkip: "reset time unknown"},
 	}
 	for _, tc := range tests {

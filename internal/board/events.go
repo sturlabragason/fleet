@@ -40,17 +40,23 @@ const (
 	KindStatusDisagree = "status_disagree" // hook state and screen differ (ADR-49)
 	KindAutoResume     = "auto_resume"     // lost agent woken after a reboot; detail ok or failed (ADR-297)
 	KindOpenNudge      = "open_nudge"      // agent sent its open todo items; detail the count (ADR-300)
+	KindBurnRefused    = "burn_refused"    // burn spawn or start refused by a fleet guard; detail why (ADR-190)
+	KindBurnKill       = "burn_kill"       // burn agent closed by a guard; detail why (ADR-190)
 )
 
 // Friction kinds (ADR-187): what happened to an agent's run besides
 // fleet's policy, each with a fixed short code as Detail.
 const (
-	KindDoneRefused = "done_refused" // uncommitted, unmerged, open_queue, no_merge_perm, max_bounces
+	KindDoneRefused = "done_refused" // uncommitted, unmerged, open_queue, no_merge_perm, max_bounces, no_map_read
 	KindDeliver     = "deliver"      // sent, steered, interrupted, queued, held, user_pane
 	KindTakeover    = "takeover"     // to_tmux, to_acp
 	KindMerge       = "merge"        // fleet merge landed the agent's branch on main (ADR-208)
 	KindCrash       = "crash"        // exit=<N>, sig=<N>, acp_exit
 )
+
+// RefusedNoMapRead is the KindDoneRefused code of the code-map gate
+// (ADR-282): code changed and the code map was not read.
+const RefusedNoMapRead = "no_map_read"
 
 // Kinds lists every intervention kind.
 var Kinds = []string{

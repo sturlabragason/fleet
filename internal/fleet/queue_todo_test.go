@@ -17,6 +17,7 @@ import (
 )
 
 func TestNextLines(t *testing.T) {
+	t.Parallel()
 	got := nextLines("done: shipped\nnext: write the docs\n- next: add a test\nnext:\nrisks: none")
 	if want := []string{"write the docs", "add a test"}; !slices.Equal(got, want) {
 		t.Errorf("nextLines = %q, want %q", got, want)
@@ -220,6 +221,7 @@ func TestTodoSessions(t *testing.T) {
 }
 
 func TestQueueException(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]bool{"done\nqueue: stop": true, "- queue: urgent": true, "done, queue: x": false, "done": false} {
 		if got := queueException(in); got != want {
 			t.Errorf("queueException(%q) = %v", in, got)

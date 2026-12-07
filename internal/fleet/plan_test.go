@@ -213,6 +213,7 @@ func TestPlanReviewPassWithWriterGoneIsDone(t *testing.T) {
 }
 
 func TestPassVerdict(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]bool{"pass": true, "PASS.": true, "done: pass, nothing": true, "`pass`": true, "pass\n\nNo issues.": true,
 		"findings: x": false, "passing grade?": false, "": false} {
 		if passVerdict(in) != want {

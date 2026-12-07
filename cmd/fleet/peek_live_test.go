@@ -104,6 +104,7 @@ func TestBorderFormatPin(t *testing.T) {
 // the crop: no reset between lines, one at the very end, and the cut never
 // splits an escape sequence.
 func TestFitScreenKeepsColoursAcrossLines(t *testing.T) {
+	t.Parallel()
 	in := "\x1b[31mred starts here\nstill red\nabcd\x1b[38;2;1;2;3mefgh\n"
 	got := fitScreen(in, 4, 3)
 	lines := strings.Split(got, "\n")

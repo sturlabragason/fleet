@@ -26,6 +26,7 @@ func runCopy(t *testing.T, cc, sel string, env ...string) {
 // A clip-clean that cannot run (binary moved, older fleet) must not turn
 // every copy into a no-op: the raw selection is copied instead.
 func TestGuardedCopyFallsBackWhenCleanFails(t *testing.T) {
+	t.Parallel()
 	out := filepath.Join(t.TempDir(), "clip")
 	runCopy(t, guardedCopyCommand(filepath.Join(t.TempDir(), "gone"), "tee "+out), "fix it\n")
 	if got, _ := os.ReadFile(out); string(got) != "fix it\n" {
@@ -36,6 +37,7 @@ func TestGuardedCopyFallsBackWhenCleanFails(t *testing.T) {
 // A click into a pane runs copy-command with an empty or blank selection;
 // passing that on wiped the user's clipboard.
 func TestGuardedCopySkipsBlankSelections(t *testing.T) {
+	t.Parallel()
 	out := filepath.Join(t.TempDir(), "clip")
 	cc := guardedCopyCommand(os.Args[0], "tee "+out)
 	for _, c := range []struct{ name, sel, want string }{
@@ -118,6 +120,7 @@ func TestGuardedWlCopyReplacesThePreviousOne(t *testing.T) {
 // fleet pane never reached the system clipboard. copy-command must name the
 // session's clipboard tool.
 func TestCopyCommand(t *testing.T) {
+	t.Parallel()
 	env := func(kv ...string) func(string) string {
 		return func(k string) string {
 			for i := 0; i+1 < len(kv); i += 2 {

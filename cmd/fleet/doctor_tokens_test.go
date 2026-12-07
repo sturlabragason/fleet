@@ -9,6 +9,7 @@ import (
 )
 
 func TestCheckRules(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name  string
 		rules int
@@ -35,6 +36,7 @@ func TestCheckRules(t *testing.T) {
 }
 
 func TestCheckRTK(t *testing.T) {
+	t.Parallel()
 	have := func(string) error { return nil }
 	for _, c := range []struct {
 		name          string

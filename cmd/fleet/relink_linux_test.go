@@ -15,6 +15,7 @@ import (
 )
 
 func TestStaleLinkClients(t *testing.T) {
+	t.Parallel()
 	listing := strings.Join([]string{
 		"/dev/pts/1\t101\txterm-256color\tclipboard,sync,title\tfleet\t0",         // stale
 		"/dev/pts/2\t102\txterm-256color\tclipboard,hyperlinks,extkeys\tfleet\t0", // has both

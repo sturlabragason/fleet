@@ -172,6 +172,7 @@ func TestInteractiveSpawn(t *testing.T) {
 
 // A key press from before the agent existed is not the user typing in it.
 func TestNoteUserIgnoresKeysBeforeSpawn(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	a := &board.Agent{Created: now}
 	noteUser(a, []ClientSeen{{Pane: "%1", Active: now.Add(-time.Second)}}, "%1")
@@ -186,6 +187,7 @@ func TestNoteUserIgnoresKeysBeforeSpawn(t *testing.T) {
 
 // ADR-187: typing is one user_pane burst per quiet minute, not one per poll.
 func TestNoteUserBursts(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	a := &board.Agent{Created: now}
 	for _, tc := range []struct {

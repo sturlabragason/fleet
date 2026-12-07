@@ -213,6 +213,7 @@ One line per ADR in file order: number, status, title, gist of the decision. Fin
 - ADR-214 [accepted] the MCP serve loop reads concurrently and serves requests one at a time in arrival order: `Serve` is the reader
 - ADR-215 [accepted] fleet's MCP server is dual-era: 2026-07-28 per request next to the initialize versions: The era is per request (`modern.go`)…
 - ADR-218 [accepted] one account-capacity gate for spawn, queue, wake and routes; a usage limit is a status that resumes itself
+- ADR-219 [accepted] report colours on the web board, the claude theme, and colour values from Claude's grammar: **Report colours on the web…
 - ADR-221 [accepted] `[confirm] close = false` turns off the close confirmation; several closes are one question; a dialog answer survives a hot reload
 - ADR-222 [accepted] `[confirm] prune` and `[confirm] connect` turn off the last housekeeping confirmations: `[confirm]` takes two more keys…
 - ADR-223 [accepted] `fleet merge --dry-run` and `fleet touching` ask `git merge-tree` which overlaps really conflict: the dry run and `fleet…
@@ -293,8 +294,12 @@ One line per ADR in file order: number, status, title, gist of the decision. Fin
 - ADR-301 [accepted] the admiral starts and stops the user's timewarrior timer itself, through a helper fleet resolves as a companion
 - ADR-302 [accepted] the admiral never follows a worker's session, no agent starts in an admiral's dir, and fleet forces the handoff at 75%
 - ADR-303 [accepted] a route's `preflight` command runs before every spawn through it; a non-zero exit refuses the spawn
+- ADR-304 [accepted] the admiral's brief carries the newest standing user rules whole: `fleet_brief` shows the newest standing user rules that fit…
 - ADR-305 [accepted] the deck is a side pane, and a new card opens it: A `deck` side pane view (`fleet sidepane open deck`) shows the cards `fleet…
 - ADR-306 [accepted] build waits are measured from session logs, a hand-off breaks a dead holder's lock, and slow test waits go
 - ADR-307 [accepted] a burn profile's quota refusal holds its model group from the turn it happens; the stopped burn agent is closed and its task requeued, and the hold's end starts a burn tick
 - ADR-308 [accepted] an open item closes on evidence, not on the admiral's memory: asks carry a close condition fleet checks, the user's answers land on the item, and a handoff reconciles before it lists
 - ADR-309 [accepted] a passkey-gated web portal drives the main admiral from any device, reached by the laptop dialling out; the Claude remote link is fixed first
+- ADR-310 [accepted] a repo's Clara board is how people and agents share work in a repo: fleet reads it, sets it up and teaches its claim rules; clara itself is a companion
+- ADR-311 [accepted] an admiral in Copilot autopilot ends a waiting turn with `task_complete`, which its lean tool list now keeps
+- ADR-312 [accepted] a reset queued by `fleet_handoff` is tied to the admiral's session, so repeated handoffs replace it once

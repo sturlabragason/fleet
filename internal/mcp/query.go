@@ -24,7 +24,7 @@ import (
 // names the sources, where filters rows, fields picks the columns.
 
 var queryToolDef = tool{"fleet_query", "Read-only search, one compact table per source: select agents, reports, notes, todos, threads or tricks (proven techniques: where=task words, repo=DIR); where has free words (all must appear) and field=value, field~substring or since=2h/1d terms; fields picks columns, limit caps rows (default 20). Marks nothing read and changes nothing.", obj([]string{"select"}, map[string]any{
-	"select": strList("agents|reports|notes|todos|threads|tricks, or another registered source; several give one table each (a comma list in one string works too)"),
+	"select": strList("agents|reports|notes|todos|threads|tricks|cards (a repo's Clara board, where=\"repo=DIR\"), or another registered source; several give one table each (a comma list in one string works too)"),
 	"where":  str("e.g. \"status=waiting\", \"agent~cm since=1d\", \"kind=risk pinned=yes\", \"state=blocked key\"; fields: agents name team status profile dir owner report; reports agent state text; notes agent admiral kind pinned text; todos id kind state ctx text"),
 	"fields": strList("columns to return, in order (default: each source's main ones)"),
 	"limit":  map[string]any{"type": "integer", "description": "rows per source (default 20, max 500), newest first"}})}

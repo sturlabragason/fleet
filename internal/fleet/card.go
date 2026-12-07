@@ -70,6 +70,9 @@ func NormalizeCard(c *board.Card) *board.Card {
 		Result: strings.TrimSpace(c.Result),
 		Route:  strings.TrimSpace(c.Route),
 		Stage:  c.Stage,
+
+		BurnUntil: c.BurnUntil,
+		Args:      c.Args,
 	}
 	for _, m := range c.May {
 		if m = strings.TrimSpace(m); m != "" {

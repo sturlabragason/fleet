@@ -212,3 +212,18 @@ func TestPreviewHTML(t *testing.T) {
 		t.Error("preview must mark exactly the theme in use")
 	}
 }
+
+// The claude theme keeps Claude Code's exact published success and warning
+// values; everything else is Claude's hue on fleet's contrast floor (ADR-219).
+func TestClaudePalette(t *testing.T) {
+	p, ok := Get("claude")
+	if !ok {
+		t.Fatal("claude not listed")
+	}
+	if p.Working != "#4eba65" || p.Waiting != "#ffc107" {
+		t.Errorf("claude working/waiting %s/%s", p.Working, p.Waiting)
+	}
+	if p.Base != "#131313" || p.Text != "#ffffff" {
+		t.Errorf("claude ground %s text %s", p.Base, p.Text)
+	}
+}

@@ -166,8 +166,17 @@ func NewAdmiral(f *fleet.Fleet, w *wall.Wall, admiral string) *Server {
 		return supervisor.CurrentFillOf(f.Home, f.T, fleet.Session+":main", s.Me())
 	}
 	s.Reset = func() error {
-		// tmux runs the reset, so it survives this MCP server being killed with the admiral.
-		_, err := f.T.Run("run-shell", "-b", supervisor.ResetShell(tools.Quote(f.Exe), admiral, ""))
+		// tmux runs the reset, so it survives this MCP server being killed
+		// with the admiral. It is tied to the session now in the pane: a
+		// second fleet_handoff before the reset ran must not replace the
+		// fresh admiral too. An ACP admiral's id is synced first, as the
+		// reset does under the lock, so both read the same one.
+		if unlock, err := supervisor.TryLockOf(f.Home, s.Me()); err == nil {
+			f.SyncACPAdmiralSession(s.Me())
+			unlock()
+		}
+		id := supervisor.CurrentOf(f.Home, f.T, fleet.Session+":main", s.Me()).SessionID
+		_, err := f.T.Run("run-shell", "-b", supervisor.ResetShell(tools.Quote(f.Exe), admiral, id))
 		return err
 	}
 	s.SwapProfile = func(name string) error {

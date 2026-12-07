@@ -262,11 +262,26 @@ var usage = `usage:
                                             answer. A file both sides have committed that git merge-tree
                                             merges without a conflict is marked "merges clean" and is
                                             no overlap; so is an append-only doc
+  fleet clara [ls] [-C dir] [--all] [--json]
+                                            the repo's Clara board (.clara/, ADR-310), read from the main
+                                            checkout: blocked, in-review, READY and in-progress cards;
+                                            --all adds backlog and done
+  fleet clara init [-C dir] [--key KEY] [--name NAME]
+                                            set a repo up with a Clara board: clara init (the clara-ipm
+                                            companion) when there is none, .clara/docs/conventions.md
+                                            (claim, states, conflicts) and an AGENTS.md section; commits
+                                            nothing
+  fleet clara rules                         print the board's multi-person rules
   fleet graph [-C dir] [--force] [--path] [--json]
                                             build or refresh the repo's code graph (graphify, optional)
                                             under ~/.fleet/graphs; --path prints its directory for
                                             GRAPHIFY_OUT. Agents get it automatically; rebuilt after
                                             fleet merge unless [integrations.graphify] build = "manual"
+  fleet graph find|show [-C dir] <words|file>
+                                            look up the repo's floorplan (query.mjs, run with node):
+                                            find lists the parts, files and symbols matching the words,
+                                            show one of them with what it belongs to. Counts as a
+                                            code-map read for the done gate (ADR-282)
   fleet worktrees [--repo DIR] [--json] [--prune [--min-age DUR]]
                                             the repo's leftover worktrees under <repo>.wt/: size, merged,
                                             dirty, and which agent holds each (merged: in main by ancestry

@@ -13,6 +13,7 @@ import (
 // fails the probe keeps the old code and is not retried; one that passes
 // quits the TUI and asks cmdUI to exec it. An unchanged binary does nothing.
 func TestUIFollowsRebuiltBinary(t *testing.T) {
+	t.Parallel()
 	exe := filepath.Join(t.TempDir(), "fleet")
 	os.WriteFile(exe, []byte("v1"), 0o755)
 	probes, quits := 0, 0

@@ -92,7 +92,7 @@ func TestBootPromptCarriesUnanswered(t *testing.T) {
 		{"sent during the hold, an older message shares its start", draft{Copies: []screenCopy{{Text: "ok"}}, Unanswered: []string{"ok but check first", "later"}},
 			[]string{"> ok\n(copied off the screen"}, ""},
 		{"too long for the launch command: named file", draft{Unanswered: []string{"long"}, UnansweredFile: "/x/main-unanswered.md"},
-			[]string{"## Last user messages", "Read /x/main-unanswered.md"}, ""},
+			[]string{"## Last user messages", "Read it with fleet_brief file=/x/main-unanswered.md"}, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -253,6 +253,7 @@ func TestCarryOverAfterHandoff(t *testing.T) {
 }
 
 func TestUnlogged(t *testing.T) {
+	t.Parallel()
 	steps := []sessions.Step{{User: "yes, but skip the tests"}, {Tool: "fleet-fleet_send"}, {User: "and check  the\nlogs please"}}
 	tests := []struct {
 		name   string
@@ -302,6 +303,7 @@ func TestHoldSendWhileWorking(t *testing.T) {
 
 // The handoff is found by its old name and through fleet_admiral (ADR-242).
 func TestIsHandoff(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		s    sessions.Step
 		want bool

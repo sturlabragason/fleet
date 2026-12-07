@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/board"
+	"github.com/sturlabragason/fleet/internal/burn"
 	"github.com/sturlabragason/fleet/internal/capacity"
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/prefs"
@@ -167,6 +168,10 @@ func (f *Fleet) enqueueWith(profile string, build func(now time.Time, note strin
 		}
 		hold = hold || held
 		a = build(now, note)
+		if burn.IsBurnAgent(a.Name) {
+			a = nil
+			return errBurnNoQueue
+		}
 		if _, taken := b.Agents[a.Name]; taken {
 			name := a.Name
 			a = nil
@@ -216,6 +221,9 @@ func (f *Fleet) claimQueued(b *board.Board, now time.Time, low bool, sl slots, g
 	for _, q := range QueueOrder(b.Sorted()) {
 		if full[sl.lane(q)] {
 			continue
+		}
+		if err := burnWindowRefusal(q.Name, q.Card, now); err != nil {
+			continue // never started late; the watchdog closes it
 		}
 		if why, held := g.Held(q.Profile); held {
 			q.LastLine = why

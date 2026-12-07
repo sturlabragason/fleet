@@ -23,6 +23,7 @@ func init() {
 }
 
 func TestResolveAdmiralProfile(t *testing.T) {
+	t.Parallel()
 	ps := map[string]tools.Profile{"copilot": {}, "claude-personal": {}, "fake": {}}
 	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
 	none := env(nil)
@@ -94,6 +95,7 @@ func TestTopLevelProfile(t *testing.T) {
 }
 
 func TestAdmiralMCPArgs(t *testing.T) {
+	t.Parallel()
 	got := admiralMCPArgsOf(tools.Profile{Patterns: "claude"}, "/opt/fleet", "", supervisor.Main)
 	want := []string{"--mcp-config", `{"mcpServers":{"fleet":{"args":["mcp","--admiral","main"],"command":"/opt/fleet","type":"stdio"}}}`, "--strict-mcp-config", "--tools", "", "--allowedTools=mcp__fleet"}
 	if !reflect.DeepEqual(got, want) {
@@ -151,6 +153,7 @@ func TestProfileList(t *testing.T) {
 }
 
 func TestAdmiralMCPConfigCarriesName(t *testing.T) {
+	t.Parallel()
 	got := admiralMCPArgsOf(tools.Profile{Patterns: "claude"}, "/opt/fleet", "", "print")
 	if len(got) < 2 || !strings.Contains(got[1], `"args":["mcp","--admiral","print"]`) {
 		t.Errorf("claude: %v", got)
@@ -173,6 +176,7 @@ func TestAdmiralMCPConfigCarriesName(t *testing.T) {
 // A profile with its own patterns and family = "claude" gets Claude's
 // admiral wiring (ADR-126).
 func TestAdmiralMCPArgsByFamily(t *testing.T) {
+	t.Parallel()
 	p := tools.Profile{Patterns: "mytool", FamilyKey: tools.FamilyClaude}
 	if got := admiralMCPArgsOf(p, "/opt/fleet", "", "main"); len(got) < 1 || got[0] != "--mcp-config" || !mcpCapable(p) {
 		t.Errorf("family claude: %v", got)

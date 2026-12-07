@@ -7,6 +7,7 @@ import (
 )
 
 func TestLingerOff(t *testing.T) {
+	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "linger")
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Fatal(err)
