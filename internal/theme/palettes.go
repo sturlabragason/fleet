@@ -105,8 +105,7 @@ var phosphor = Palette{
 
 // Graphite: greys only; white = waiting, red = error, amber = ▶. Teams are
 // six steps of one grey ramp plus the team name (ADR-55).
-var graphite = Palette{
-	Name: "graphite", Label: "Graphite",
+var graphite = Palette{Name: "graphite", Label: "Graphite",
 	Base: "#0d0d0f", Mantle: "#0a0a0c", Crust: "#060607",
 	Surface0: "#17171a", Surface1: "#232327", Surface2: "#3b3b41",
 	Text: "#f2f2f4", Subtext0: "#c3c3c8", Overlay2: "#9a9aa2", Overlay1: "#6e6e76", Overlay0: "#54545b",
@@ -123,11 +122,33 @@ var graphite = Palette{
 	},
 }
 
+// Claude is Claude Code's dark theme mapped onto fleet's roles (ADR-219).
+// Success and warning keep their exact published values; everything else
+// takes Claude's hue lifted to its fleet role's contrast floor on the base,
+// since Claude Code only guarantees 3.5:1 where it does not pick a brighter
+// token (its function checks text roles, not status ones). The floor keeps
+// the palette test covering it like every other theme.
+var claudeTheme = Palette{
+	Name: "claude", Label: "Claude",
+	Base: "#131313", Mantle: "#0a0a0a", Crust: "#000000",
+	Surface0: "#2b2b2b", Surface1: "#3d3d3d", Surface2: "#565656",
+	Text: "#ffffff", Subtext0: "#999999", Overlay2: "#c1c1c1", Overlay1: "#999999", Overlay0: "#505050",
+	Working: "#4eba65", WorkingDim: "#336f40",
+	Waiting: "#ffc107", WaitingAlt: "#d97757",
+	Error: "#ff6b80", Stuck: "#ffa6b3",
+	Idle: "#999999", Gone: "#464646",
+	Select: "#b1b9f9", Supervisor: "#ffffff",
+	Team: []Swatch{
+		{"blue", "#6a9bcc"}, {"purple", "#827dbd"}, {"pink", "#c46686"},
+		{"cyan", "#0891b2"}, {"sky", "#82aadc"}, {"violet", "#c882b4"},
+	},
+}
 var palettes = map[string]Palette{
-	lane.Name:       lane,
-	catppuccin.Name: catppuccin,
-	stealth.Name:    stealth,
-	neonDrive.Name:  neonDrive,
-	phosphor.Name:   phosphor,
-	graphite.Name:   graphite,
+	lane.Name:        lane,
+	catppuccin.Name:  catppuccin,
+	stealth.Name:     stealth,
+	neonDrive.Name:   neonDrive,
+	phosphor.Name:    phosphor,
+	graphite.Name:    graphite,
+	claudeTheme.Name: claudeTheme,
 }

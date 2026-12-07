@@ -48,7 +48,7 @@ func TestLoadDir(t *testing.T) {
 		{"bad", `unknown key "colour"`},
 		{"bad", `unknown role "waitng"`},
 		{"bad", `queued is a status, drawn with role "gone"`},
-		{"bad", `error: "red" is not a #rrggbb colour`},
+		{"bad", `error: want #rrggbb, #rgb, rgb(r,g,b), ansi256(n) or ansi:<name>`},
 		{"bad", "working #222222 is 1.1:1"},
 		{"bad", "unknown section [extra]"},
 		{"lane", "name of a built-in theme"},

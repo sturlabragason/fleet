@@ -263,14 +263,15 @@ A palette is a set of *roles*, not of shades (ADR-55). `theme.Working`, `theme.W
 `Text`/`Subtext0`/`Overlay2-0` mean the same thing in every theme; only the hex changes. There is
 no `theme.Yellow` any more, because yellow means nothing on a grey theme.
 
-Fourteen hand-tuned palettes ship, plus 20 taken from the most-installed VS Code themes. `fleet theme`
+Fourteen hand-tuned palettes ship, plus 20 taken from the most-installed VS Code themes and one mapped from
+Claude Code's own dark theme. `fleet theme`
 lists them by number and `fleet theme <name|number>` sets one in `~/.config/fleet/config.toml` (the
 admiral does the same with `fleet_admiral action=theme`); a running fleet redraws within a few
 seconds, agents keep running. `fleet theme preview page.html` draws every theme on a mock wall.
 
 ```toml
 [defaults]
-theme = "stealth"   # lane (default), catppuccin, stealth, neon-drive, phosphor, graphite,
+theme = "stealth"   # lane (default), catppuccin, claude, stealth, neon-drive, phosphor, graphite,
                     # mocha-vivid, aura, eldritch, cyberdream, moonfly, poimandres, horizon, ultraviolet
                     # laserwave, fairy-floss, vaporwave, tokyo-night-storm, rose-pine-moon, moonlight, spaceduck, challenger-deep,
                     # fluoromachine, synthwave-glow, neon-acid, cyberpunk, outrun, hotline, bubblegum
@@ -286,8 +287,14 @@ To change a few colours, write your own theme: a file `~/.config/fleet/themes/<n
 base = "lane"           # the built-in to start from; lane when left out
 label = "Mine"          # optional, shown in the picker
 [overrides]
-waiting = "#ffd75f"     # any role, as #rrggbb
+waiting = "#ffd75f"     # any role, as #rrggbb or one of the forms below
 ```
+
+A colour value is what Claude Code's own theme files take: `#rrggbb`, `#rgb`, `rgb(r,g,b)`,
+`ansi256(n)` and `ansi:<name>` with the sixteen terminal colour names (`green` through
+`whiteBright`). Every form resolves to hex before the palette stores it, so contrast is checked on
+what will draw; `ansi:` values resolve against the standard xterm colours, the same table the web
+board paints captured panes with.
 
 The roles are `base`, `mantle`, `crust`, `surface0`-`surface2`, `text`, `subtext0`,
 `overlay2`-`overlay0`, `working`, `working_dim`, `waiting`, `waiting_alt`, `error`, `stuck`,
@@ -313,6 +320,7 @@ as the floor (ADR-174). Sources, licences and the themes left out are in
 | `neon-drive` | `#0b0f2a` | Cyan `#00e5ff` | `#ffd166` | `#ff3864` | Magenta `#ff2bd1` | A night-drive dashboard; the loudest |
 | `phosphor` | `#06110a` | `#33ff77` | Amber `#ffc044` | `#ff3b2f` | White `#ffffff` | Green CRT: attention is the only thing that is not green |
 | `graphite` | `#0d0d0f` | Grey `#a8a8b0` | White `#ffffff` | `#ff2200` | Amber `#ffa000` | Greys only: white means answer me, red means it died |
+| `claude` | `#131313` | Green `#4eba65` | Yellow `#ffc107` | Red `#ff6b80` | Periwinkle `#b1b9f9` | Claude Code's dark theme, its success and warning kept exact |
 | `mocha-vivid` | `#11111b` | `#7cf29c` | `#ffd97a` | `#ff6b9a` | Lavender `#a8b4ff` | Mocha one step darker, every accent saturated |
 | `aura` | `#15141b` | Mint `#61ffca` | `#ffca85` | `#ff6767` | Purple `#a277ff` | Purple, mint and pink on violet-black |
 | `eldritch` | `#171928` | `#37f499` | `#f1fc79` | `#f16c75` | Cyan `#04d1f9` | Neon cyan and pink on deep indigo |
