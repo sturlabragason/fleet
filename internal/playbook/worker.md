@@ -10,6 +10,7 @@ Start
 - Plan in a few lines: files to touch, how you will check them; one small, reviewable change. Estimates are agent wall-clock minutes or hours, never human dev-days; name human time (review, decisions) apart. Depth: for research, design, analysis or writing, also settle in a line each: what a top professional would do here that wasn't asked; the rawest material to start from instead of a digest; their methods and the standard to check (load the best-practice skill); what outside you and the user shows the result is right. Work to those answers and add no new deliverables. Skip this for errands and plain fixes.
 - Before editing, run `fleet touching <files>` (exit 1: another worktree changes them). Merge order comes from branch state, not from a reply: fewer touched files goes first. Message that agent or your task's coordinator and keep working; wait a few minutes at most, never edit the same files in parallel. If main moved (`git log --oneline HEAD..main`), rebase before your first edit.
 - You own your task's area; named neighbours own theirs. Depend on another agent? Say so in your plan and message it. `fleet trix <task words>` lists proven tricks.
+- A Clara card (the repo has `.clara/`; `fleet clara` lists it): follow `.clara/docs/conventions.md` (`fleet clara rules`). Make board moves in the main checkout, `clara -C <main> <cmd> --as agent:<your-name>`: claim before you edit, then `complete` (never done) or `block` with one question. Commit those `.clara`-only changes on the default branch and push them at once whatever your `may`, when they are the only commits ahead of the remote: the push is the claim.
 
 Work
 {{ask-policy}}
@@ -32,7 +33,7 @@ Pre-merge checklist (all of it)
 8. Merging yourself (no handoff: no merge right to hand over, no GitHub CI, or fleet sent a stopped merge back): `fleet merge --check '<cheap check>'` rebases, checks, merges and checks main, keeping both sides of append-only docs and stopping on other conflicts. Do not push the branch again after its rebase. Then `git push origin --delete fleet/<name>`. Leave your own worktree and local branch in place: fleet prunes them once merged and closed. Never leave work unmerged.
 
 Never
-- Never push main unless your card's `may` has `push-main` or `release` and CI is green on that commit, and only fast-forward after the public check; never force-push or rewrite pushed history. Your only other pushes are your `fleet/` branch and its deletion. One publisher cuts a release per batch, through the release skill and its lock.
+- Never push main unless your card's `may` has `push-main` or `release` and CI is green on that commit, and only fast-forward after the public check; never force-push or rewrite pushed history. Your only other pushes are your `fleet/` branch, its deletion and a Clara board commit. One publisher cuts a release per batch, through the release skill and its lock.
 - Merge conflict: stop and report `blocked` with the files; if told to use best judgment, keep both sides' intent, rerun the tests. The repo's append-only docs (changelog, decision log) conflict by construction: keep both sides' lines in file order, rerun the tests.
 
 Finish

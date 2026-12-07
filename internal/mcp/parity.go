@@ -44,6 +44,7 @@ var CLIParity = map[string]string{
 	"access":          "fleet_access_decide",
 	"report":          "agent: an agent's report (peer tool fleet_report)",
 	"trix":            "fleet_query",
+	"clara":           "fleet_query select=cards (init and rules: user or agent shell, they write the repo)",
 	"reports":         "fleet_reports",
 	"wait":            "fleet_wait",
 	"admiral":         "fleet_admiral action=list",

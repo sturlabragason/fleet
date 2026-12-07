@@ -298,3 +298,4 @@ One line per ADR in file order: number, status, title, gist of the decision. Fin
 - ADR-307 [accepted] a burn profile's quota refusal holds its model group from the turn it happens; the stopped burn agent is closed and its task requeued, and the hold's end starts a burn tick
 - ADR-308 [accepted] an open item closes on evidence, not on the admiral's memory: asks carry a close condition fleet checks, the user's answers land on the item, and a handoff reconciles before it lists
 - ADR-309 [accepted] a passkey-gated web portal drives the main admiral from any device, reached by the laptop dialling out; the Claude remote link is fixed first
+- ADR-310 [accepted] a repo's Clara board is how people and agents share work in a repo: fleet reads it, sets it up and teaches its claim rules; clara itself is a companion
