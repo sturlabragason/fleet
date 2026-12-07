@@ -126,6 +126,12 @@ type Agent struct {
 	// (ADR-218). LimitResumed is the reset of its last episode, ended by a continue or by work.
 	LimitUntil   time.Time `json:"limit_until,omitzero"`
 	LimitResumed time.Time `json:"limit_resumed,omitzero"`
+	// SessionLimit is when its tool's own session limit stopped it (Copilot's
+	// "Session limit reached"): no reset comes, so it shows "limited", fleet
+	// refuses prompts to it and files a blocked report once, at
+	// SessionLimitTold (ADR-314). Work without the notice clears both.
+	SessionLimit     time.Time `json:"session_limit,omitzero"`
+	SessionLimitTold time.Time `json:"session_limit_told,omitzero"`
 	// RecycleTold is when the owner was told to hand this agent's work to a
 	// fresh agent; once per agent (ADR-71).
 	RecycleTold time.Time `json:"recycle_told"`

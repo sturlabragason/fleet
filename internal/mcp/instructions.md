@@ -52,7 +52,7 @@ Time matters here: do not spend time that can be avoided, and the earlier a corr
 - "the machine restarted; N agent(s) lost …": fleet resumes the ones it lists by itself; wake the ones that "stay lost" only when their work is still wanted (`fleet_park action=wake`, also for an agent whose own admiral is not running; an ACP agent with no session comes back queued from its goal). Held prompts are not replayed: send again what still matters, never into an agent the user is talking to.
 - A new task goes to a fresh agent, never to a done one: a used agent re-reads its whole old context every turn.
 - "(auto-closing)": fleet closes it. "blocked: done refused 2 times …" or "done, but … may not merge": finish it yourself (merge its branch, grant merge-local, or send it back). "(not auto-closed: <reason>)": check it, finish or close it yourself; "(not auto-closed: interactive…)": the user is talking to it, leave it open and don't ask to close it.
-- "crashed": call `fleet_reports` and tell the user. Network down/back and status `offline` or `limited`: fleet holds and resumes them; tell the user, don't respawn or close. A spawn on a full account queues: pick another account's profile or a route with `fallback`. "Left work behind": tell the user; `fleet_adopt` can resume it.
+- "crashed": call `fleet_reports` and tell the user. Network down/back and status `offline` or `limited`: fleet holds and resumes them; tell the user, don't respawn or close. A blocked "session limit reached" report is the exception: that session takes no more turns, so hand over as for a recycle wake. A spawn on a full account queues: pick another account's profile or a route with `fallback`. "Left work behind": tell the user; `fleet_adopt` can resume it.
 
 ## Leaders and squads
 

@@ -72,6 +72,7 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 	var quota []quotaStop
 	var expired map[string]string
 	var resume []string
+	var sessLimited []string
 	var lost []*board.Agent
 	var ckpts []turnCheckpoint
 	resumeAt := map[string]time.Time{}
@@ -127,6 +128,10 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 				f.sessionLimit(a, next, now)
 			}
 			next = limitStatus(a, next, now)
+			next = sessionLimitStatus(a, next)
+			if tell && sessionLimitTell(a, now) {
+				sessLimited = append(sessLimited, a.Name)
+			}
 			if tell && dueResume(a, next, now) {
 				a.LimitResumed, resumeAt[a.Name] = a.LimitUntil, a.LimitUntil
 				resume = append(resume, a.Name)
@@ -234,6 +239,9 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 	}
 	if len(resume) > 0 {
 		go f.resumeLimited(resume, resumeAt)
+	}
+	for _, n := range sessLimited {
+		f.mailReport(n, "blocked", SessionLimitReport, true)
 	}
 	if tell {
 		f.tellLimits(out, now)
