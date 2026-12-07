@@ -22,6 +22,10 @@ func TestParseProgress(t *testing.T) {
 		{"detail line", "tests green\n- progress: 90% eta 13:20", 90, at(13, 20), true},
 		{"past midnight", "progress: 80% eta 00:30", 80, at(24, 30), true},
 		{"over 100", "progress: 140%", 100, time.Time{}, true},
+		{"trailing text", "progress: 45% eta 14:15 — KOM-7 pipeline 515 registered", 45, at(14, 15), true},
+		{"doubled prefix", "progress: progress: 45% eta 14:15 — KOM-7 run waits", 45, at(14, 15), true},
+		{"text after percent", "progress: 30%, tests next", 30, time.Time{}, true},
+		{"eta colon", "progress: 30% eta: 13:40 - tests next", 30, at(13, 40), true},
 		{"prose", "made progress: 40% of the tests pass now", 0, time.Time{}, false},
 		{"none", "shipped it", 0, time.Time{}, false},
 	}
@@ -33,7 +37,7 @@ func TestParseProgress(t *testing.T) {
 			}
 		})
 	}
-	if !OnlyProgress(" progress: 40% eta 13:15\n") || OnlyProgress("halfway\nprogress: 40%") {
+	if !OnlyProgress(" progress: 40% eta 13:15\n") || OnlyProgress("halfway\nprogress: 40%") || OnlyProgress("progress: 40% eta 13:15 — tests next") {
 		t.Fatal("OnlyProgress")
 	}
 }
