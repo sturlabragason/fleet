@@ -41,6 +41,9 @@ const psTimeout = 5 * time.Second
 // runPS runs ps with args under LC_ALL=C (lstart's words) and returns its
 // output. ps exits 1 when -p names no live process; its output, empty, is
 // still the answer then.
+//
+// It uses context.Background: proc's API takes no ctx, and psTimeout bounds
+// every call. Threading a ctx through proc would be its own change.
 func runPS(args ...string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), psTimeout)
 	defer cancel()
@@ -204,10 +207,15 @@ func SelfExe() string {
 // false when either can't be read. darwin can't stat another process's
 // running file, so it is the same path, not modified since pid started
 // (with a second's slack: ps gives the start to the second).
+//
+// ps's comm is argv[0], so a process started by bare name (`fleet` from
+// $PATH) shows no path to compare. ok is false then, and callers leave the
+// process alone: resolving the name against our own $PATH could name another
+// binary than the one it runs.
 func RunsExe(pid int, exe string) (runs, ok bool) {
 	r, found := row(pid)
 	want, err := os.Stat(exe)
-	if !found || err != nil {
+	if !found || err != nil || !filepath.IsAbs(r.Path) {
 		return false, false
 	}
 	return samePath(r.Path, exe) && !want.ModTime().After(r.Start.Add(time.Second)), true
