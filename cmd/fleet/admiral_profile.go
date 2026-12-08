@@ -162,7 +162,7 @@ func parseUpArgs(args []string) (noAttach bool, prof string, monitors int, err e
 	na := fs.Bool("no-attach", false, "start without attaching")
 	ap := fs.String("admiral-profile", "", "tool profile for the admiral")
 	sp := fs.String("supervisor-profile", "", "deprecated: use --admiral-profile")
-	mo := fs.Int("monitors", 0, "1: one window; 2: admiral here, overview and wall in a second terminal")
+	mo := fs.Int("monitors", 0, "1: one window; 2: admiral and overview here, the wall in a second terminal")
 	if err := fs.Parse(args); err != nil {
 		return false, "", 0, err
 	}

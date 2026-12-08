@@ -35,6 +35,9 @@ func cmdUp(f *fleet.Fleet, args []string) error {
 		return err
 	}
 	target := fleet.Session + ":main"
+	if t.HasSession(fleet.Session) && !windowExists(f, "main") && twoMonitors(f) {
+		ensureIdle(f) // main closed under two monitors: the idle pane is main again (ADR-316)
+	}
 	if _, err := t.Run("has-session", "-t", "="+fleet.Session); err != nil || !windowExists(f, "main") {
 		sl, old, resumed := rebootLaunch(f, supervisor.Main, explicit)
 		if !resumed {
@@ -79,7 +82,7 @@ func cmdUp(f *fleet.Fleet, args []string) error {
 	startWatcher(f)
 	warnAdmiral(f, warns)
 	switch {
-	case monitors == 2:
+	case monitors == 2 || monitors == 0 && twoMonitors(f):
 		if err := splitMonitors(f); err != nil {
 			log.Error("two monitors", "err", err)
 		}
@@ -91,18 +94,15 @@ func cmdUp(f *fleet.Fleet, args []string) error {
 		if err := wall.New(t, fleet.Session).Apply(); err != nil {
 			log.Error("apply", "err", err)
 		}
-		if twoMonitors(f) {
-			ensureMirror(f)
-		}
 	}
 	attach := term.IsTerminal(int(os.Stdin.Fd())) && !noAttach
 	if twoMonitors(f) {
-		if w := admiralTarget(f); w != "" {
+		if w := overviewWindow(f); w != "" {
 			target = fleet.Session + ":" + w
 		}
 		if monitors == 2 {
 			if !attach {
-				fmt.Println("fleet is up on two monitors.\n  monitor 1 (admiral + overview): tmux -L fleet attach -t fleet:" + admiralWindow + "\n  monitor 2 (overview + wall): fleet wall attach")
+				fmt.Println("fleet is up on two monitors.\n  monitor 1 (admiral + overview): tmux -L fleet attach -t fleet:" + admiralWindow + "\n  monitor 2 (wall): fleet wall attach")
 				return nil
 			}
 			if line, err := openWallTerminal(f); err != nil {
@@ -173,19 +173,20 @@ func dropStatusTags(f *fleet.Fleet) {
 	}
 }
 
+// ensureOverview respawns the overview wherever it is (main, or beside the
+// admirals on two monitors) when it died or shows an old theme, and makes one
+// in target when there is none.
 func ensureOverview(f *fleet.Fleet, target string) {
 	t := f.T
-	panes, _ := t.ListPanes(target)
 	uiCmd := tools.ShellCommand([]string{f.Exe, "ui"})
-	for _, p := range panes {
-		if p.Role == "ov" {
-			if p.Dead || t.PaneOption(p.ID, "@fleet_theme") != theme.Active().Name {
-				t.Run("respawn-pane", "-k", "-t", p.ID, uiCmd)
-				t.SetPaneOption(p.ID, "@fleet_theme", theme.Active().Name)
-			}
-			return
+	if p := overviewPane(f); p.ID != "" {
+		if p.Dead || t.PaneOption(p.ID, "@fleet_theme") != theme.Active().Name {
+			t.Run("respawn-pane", "-k", "-t", p.ID, uiCmd)
+			t.SetPaneOption(p.ID, "@fleet_theme", theme.Active().Name)
 		}
+		return
 	}
+	panes, _ := t.ListPanes(target)
 	for _, p := range panes {
 		if p.Role == "sup" && p.Dead {
 			t.Run("respawn-pane", "-t", p.ID)

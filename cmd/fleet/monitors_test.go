@@ -45,9 +45,11 @@ func TestTerminalArgv(t *testing.T) {
 	}
 }
 
-// Two monitors and back on a real tmux server: the admirals leave the main
-// window for the admiral window and come back, the wall session closes, and
-// no agent pane is touched.
+// Two monitors and back on a real tmux server (ADR-316): the admirals and
+// the overview leave the main window for the admiral window, main holds the
+// wall alone, the idle pane keeps main open when the wall empties, Alt-s
+// toggles the admiral column, and --monitors 1 puts everything back. The
+// mirror layout of ADR-315 converts on the next split.
 func TestSplitAndJoinMonitors(t *testing.T) {
 	c := &tmux.Client{Socket: fmt.Sprintf("fleet-test-%d", rand.Int63()), Config: "/dev/null"}
 	t.Cleanup(func() { c.KillServer() })
@@ -65,6 +67,7 @@ func TestSplitAndJoinMonitors(t *testing.T) {
 	c.SetPaneOption(ag, "@role", "wall")
 	c.SetPaneOption(ag, "@fleet_agent", "a1")
 	f := &fleet.Fleet{T: c, Exe: "true"}
+	w := wall.New(c, fleet.Session)
 
 	roles := func(target string) map[string]string {
 		ps, _ := c.ListPanes(target)
@@ -74,58 +77,144 @@ func TestSplitAndJoinMonitors(t *testing.T) {
 		}
 		return out
 	}
-	if err := splitMonitors(f); err != nil {
-		t.Fatal(err)
+	idles := func() []string {
+		var out []string
+		for id, r := range roles("") {
+			if r == fleet.RoleMirror {
+				out = append(out, id)
+			}
+		}
+		return out
 	}
-	if got := roles(fleet.Session + ":main"); len(got) != 2 || got[ov] != "ov" || got[ag] != "wall" {
-		t.Errorf("main after split: %v", got)
+	width := func(pane string) string {
+		v, _ := c.Run("display-message", "-p", "-t", pane, "#{pane_width}")
+		return strings.TrimSpace(v)
 	}
-	got := roles(fleet.Session + ":" + admiralWindow)
-	if len(got) != 3 || got[sup] != "sup" || got[sup2] != "sup" {
-		t.Errorf("admiral window: %v", got)
-	}
-	var mirror string
-	for id, r := range got {
-		if r == fleet.RoleMirror {
-			mirror = id
+	split := func(when string) {
+		t.Helper()
+		if err := splitMonitors(f); err != nil {
+			t.Fatal(err)
+		}
+		if got := roles(fleet.Session + ":main"); len(got) != 1 || got[ag] != "wall" {
+			t.Errorf("%s: main holds %v, want the wall pane alone", when, got)
+		}
+		if got := width(ag); got != "300" {
+			t.Errorf("%s: wall pane is %s wide, want the whole window (300)", when, got)
+		}
+		got := roles(fleet.Session + ":" + admiralWindow)
+		if len(got) != 3 || got[sup] != "sup" || got[sup2] != "sup" || got[ov] != "ov" {
+			t.Errorf("%s: admiral window holds %v, want both admirals and the overview", when, got)
+		}
+		if got := width(sup); got != "99" {
+			t.Errorf("%s: admiral column is %s wide, want a third of 300 (99)", when, got)
+		}
+		if ids := idles(); len(ids) != 1 || !windowExists(f, wall.IdleWindow) {
+			t.Errorf("%s: idle panes %v, want one parked in %s", when, ids, wall.IdleWindow)
+		}
+		if !twoMonitors(f) || overviewWindow(f) == "" {
+			t.Errorf("%s: two monitors %v, overview window %q", when, twoMonitors(f), overviewWindow(f))
 		}
 	}
-	if mirror == "" {
-		t.Errorf("admiral window has no mirror overview: %v", got)
+	split("split")
+	split("split again")
+
+	// The last wall pane leaving keeps main open with the idle pane in it,
+	// and the first one back parks it again.
+	if err := w.Hide(ag); err != nil {
+		t.Fatal(err)
 	}
-	if w, _ := c.Run("display-message", "-p", "-t", sup, "#{pane_width}"); strings.TrimSpace(w) != "99" {
-		t.Errorf("admiral column is %s wide, want a third of 300 (99)", strings.TrimSpace(w))
+	if got := roles(fleet.Session + ":main"); len(got) != 1 || got[idles()[0]] != fleet.RoleMirror {
+		t.Errorf("empty wall: main holds %v, want the idle pane", got)
 	}
-	if !twoMonitors(f) || admiralTarget(f) == "" {
-		t.Errorf("two monitors %v, admiral target %q", twoMonitors(f), admiralTarget(f))
+	if _, err := w.Show(ag); err != nil {
+		t.Fatal(err)
+	}
+	if got := roles(fleet.Session + ":main"); len(got) != 1 || got[ag] != "wall" {
+		t.Errorf("shown again: main holds %v, want the wall pane alone", got)
+	}
+	// Killing the last wall pane (fleet close) keeps main open too.
+	ag2, _ := c.Run("new-window", "-d", "-t", fleet.Session+":", "-n", "ag-a2", "-P", "-F", "#{pane_id}", "cat")
+	c.SetPaneOption(ag2, "@fleet_agent", "a2")
+	if err := w.Hide(ag); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Show(ag2); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.KillPane(ag2); err != nil {
+		t.Fatal(err)
+	}
+	if got := roles(fleet.Session + ":main"); len(got) != 1 || got[idles()[0]] != fleet.RoleMirror {
+		t.Errorf("last wall pane killed: main holds %v, want the idle pane", got)
+	}
+	if _, err := w.Show(ag); err != nil {
+		t.Fatal(err)
 	}
 
-	// Alt-s takes the admirals back to main: the mirror goes with its window.
-	if err := wall.New(c, fleet.Session).ToggleSup(); err != nil {
+	// Preset 1 swaps the only wall pane for another: the new one lands in
+	// main, never beside the overview on monitor 1.
+	if err := w.SetPreset("1"); err != nil {
 		t.Fatal(err)
 	}
-	layoutMonitors(f)
-	if got := roles(""); got[mirror] != "" || windowExists(f, admiralWindow) {
-		t.Errorf("after Alt-s: mirror %q, admiral window %v", got[mirror], windowExists(f, admiralWindow))
-	}
-	if err := splitMonitors(f); err != nil {
+	ag3, _ := c.Run("new-window", "-d", "-t", fleet.Session+":", "-n", "ag-a3", "-P", "-F", "#{pane_id}", "cat")
+	c.SetPaneOption(ag3, "@fleet_agent", "a3")
+	c.Run("select-window", "-t", fleet.Session+":"+admiralWindow) // monitor 1's window is current
+	if _, err := w.Place(ag3); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.Run("new-session", "-d", "-t", "="+fleet.Session, "-s", wallSession); err != nil {
+	if got := roles(fleet.Session + ":main"); len(got) != 1 || got[ag3] != "wall" {
+		t.Errorf("preset 1 swap: main holds %v, want %s alone", got, ag3)
+	}
+	if err := f.KillPane(ag3); err != nil {
 		t.Fatal(err)
 	}
-	if err := joinMonitors(f); err != nil {
+	if _, err := w.Show(ag); err != nil {
 		t.Fatal(err)
 	}
-	if got := roles(fleet.Session + ":main"); len(got) != 4 {
-		t.Errorf("main after join: %v", got)
+
+	// Alt-s hides the admiral column and brings it back at a third.
+	if err := toggleMonitorAdmirals(f); err != nil {
+		t.Fatal(err)
 	}
-	for id, r := range roles("") {
-		if r == fleet.RoleMirror {
-			t.Errorf("mirror overview %s outlived --monitors 1", id)
+	if got := roles(fleet.Session + ":" + admiralWindow); len(got) != 1 || got[ov] != "ov" {
+		t.Errorf("after Alt-s: admiral window holds %v, want the overview alone", got)
+	}
+	if err := toggleMonitorAdmirals(f); err != nil {
+		t.Fatal(err)
+	}
+	if got := roles(fleet.Session + ":" + admiralWindow); len(got) != 3 || width(sup) != "99" {
+		t.Errorf("after Alt-s twice: admiral window holds %v, column %s wide", got, width(sup))
+	}
+
+	join := func(when string) {
+		t.Helper()
+		if _, err := c.Run("new-session", "-d", "-t", "="+fleet.Session, "-s", wallSession); err != nil {
+			t.Fatal(err)
+		}
+		if err := joinMonitors(f); err != nil {
+			t.Fatal(err)
+		}
+		if got := roles(fleet.Session + ":main"); len(got) != 4 || got[ov] != "ov" || got[sup] != "sup" {
+			t.Errorf("%s: main holds %v, want admirals, overview and wall", when, got)
+		}
+		if ids := idles(); len(ids) != 0 {
+			t.Errorf("%s: idle panes %v outlived --monitors 1", when, ids)
+		}
+		if c.HasSession(wallSession) || twoMonitors(f) || overviewWindow(f) != "" {
+			t.Errorf("%s: wall session %v, two monitors %v", when, c.HasSession(wallSession), twoMonitors(f))
 		}
 	}
-	if c.HasSession(wallSession) || twoMonitors(f) || admiralTarget(f) != "" {
-		t.Errorf("after join: wall session %v, two monitors %v", c.HasSession(wallSession), twoMonitors(f))
+	join("join")
+
+	// The ADR-315 layout: admirals beside a mirror, overview and wall in main.
+	c.Run("set-option", "-g", monitorsOpt, "2")
+	c.Run("break-pane", "-d", "-s", sup, "-t", fleet.Session+":", "-n", admiralWindow)
+	c.Run("join-pane", "-d", "-v", "-s", sup2, "-t", sup)
+	mirror, _ := c.Run("split-window", "-d", "-h", "-f", "-t", sup, "-P", "-F", "#{pane_id}", "cat")
+	c.SetPaneOption(mirror, "@role", fleet.RoleMirror)
+	split("from ADR-315")
+	if got := roles(""); got[mirror] != "" {
+		t.Errorf("the ADR-315 mirror %s outlived the conversion", mirror)
 	}
+	join("join after conversion")
 }

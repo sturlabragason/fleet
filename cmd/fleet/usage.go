@@ -6,10 +6,10 @@ var usage = `usage:
   fleet [--admiral-profile NAME] up [--no-attach]
                                             run the admiral under profile NAME (alone: fleet up); default
                                             $FLEET_ADMIRAL_PROFILE, last choice, [admiral] profile, copilot
-  fleet up --monitors 2                     two screens: here the admiral (1/3) beside an overview (2/3),
-                                            overview + wall in a new terminal window on the other screen
+  fleet up --monitors 2                     two screens: here the admiral (1/3) beside the overview (2/3),
+                                            the wall alone in a new terminal window on the other screen
                                             ($FLEET_TERMINAL picks it); --monitors 1 undoes it
-  fleet wall attach                         show the overview + wall in this terminal (the second screen)
+  fleet wall attach                         show the wall in this terminal (the second screen)
   fleet ui [--mirror]                       run the overview TUI in this terminal (--mirror: a second view)
   fleet spawn [--worktree|--no-worktree] [--leader] [--interactive] [--effort LEVEL] [--admiral NAME] <name> <profile> [dir] ["prompt"]
              [--driver tmux|acp] [--model MODEL] [--goal "one line"] [--check "cmd"] [--check-exit N] [--result FILE]

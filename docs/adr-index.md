@@ -305,4 +305,5 @@ One line per ADR in file order: number, status, title, gist of the decision. Fin
 - ADR-312 [accepted] a reset queued by `fleet_handoff` is tied to the admiral's session, so repeated handoffs replace it once
 - ADR-313 [accepted] on macOS fleet reads the process table with `ps` and memory with `sysctl`, since there is no `/proc`
 - ADR-314 [accepted] a tool's session limit is a limited status with a blocked report, and fleet sends the agent nothing
-- ADR-315 [accepted] two monitors put a mirror overview beside the admiral, a third of the screen for the admiral, and large overview cards fill their pane
+- ADR-315 [replaced by ADR-316] two monitors put a mirror overview beside the admiral, a third of the screen for the admiral, and large overview cards fill their pane
+- ADR-316 [accepted] two monitors put the overview beside the admiral and give the wall a screen of its own: `fleet up --monitors 2` moves the…

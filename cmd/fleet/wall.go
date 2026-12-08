@@ -85,9 +85,10 @@ var wallVerbs = map[string]wallHandler{
 	"refresh": silent((*wall.Wall).ApplyCached),
 	"preset":  wallPreset,
 	"sup": func(f *fleet.Fleet, w *wall.Wall, _ []string) (string, error) {
-		err := w.ToggleSup()
-		layoutMonitors(f)
-		return "", err
+		if twoMonitors(f) {
+			return "", toggleMonitorAdmirals(f)
+		}
+		return "", w.ToggleSup()
 	},
 	"admiral-show": wallAdmiral,
 	"admiral-hide": wallAdmiral,

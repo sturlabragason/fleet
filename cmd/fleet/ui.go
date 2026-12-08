@@ -303,9 +303,9 @@ func insideFleet(f *fleet.Fleet) bool {
 }
 
 // cmdUI runs the overview. With --mirror it is a second view of the same
-// fleet (the admiral window in two-monitor mode, ADR-315): it shows and acts
-// like the overview but leaves the queue, housekeeping, tips, net probe,
-// done-checks, extensions and landing sound to the one in the main window.
+// fleet (the idle pane on an empty wall in two-monitor mode, ADR-316): it
+// shows and acts like the overview but leaves the queue, housekeeping, tips,
+// net probe, done-checks, extensions and landing sound to the overview.
 func cmdUI(f *fleet.Fleet, args []string) error {
 	_, mirror := cutFlag(args, "--mirror")
 	zone.NewGlobal()

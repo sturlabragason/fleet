@@ -76,7 +76,8 @@ type State struct {
 	SupNames  []string // admiral names, parallel to Sups ("main" for the main one)
 	SupRows   []int    // admiral heights now, parallel to Sups
 	Panes     []string // every pane id in the window
-	Ov        string
+	Ov        string // the overview, or in two-monitor mode the idle pane (ADR-316)
+	Idle      bool   // Ov is the idle pane
 	Side      []string        // side pane column, in window order (ADR-261); not wall slots
 	Wall      []tmux.PaneInfo // in window order
 	Preset    string
@@ -156,7 +157,11 @@ func (w *Wall) read(healed bool) (*State, error) {
 				s.SupRows = append(s.SupRows, p.Height)
 			}
 		case "ov":
-			s.Ov = p.ID
+			s.Ov, s.Idle = p.ID, false
+		case IdleRole:
+			if s.Ov == "" {
+				s.Ov, s.Idle = p.ID, true
+			}
 		case SideRole:
 			s.Side = append(s.Side, p.ID)
 		default:
@@ -262,7 +267,7 @@ func (w *Wall) ToggleSup() error {
 	sort.SliceStable(sups, func(i, j int) bool { return sups[i].Admiral == "" && sups[j].Admiral != "" })
 	for i, p := range sups {
 		{
-			target := s.Ov
+			target := s.anchor()
 			if i > 0 {
 				target = sups[i-1].ID
 			}

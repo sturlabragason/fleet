@@ -30,6 +30,11 @@ func (w *Wall) apply(force bool) error {
 	if err != nil {
 		return err
 	}
+	if w.unpark(s) {
+		if s, err = w.Read(); err != nil {
+			return err
+		}
+	}
 	// Only a forced apply looks outside the window for stranded admirals:
 	// the cached path runs on every refresh and must stay one window read.
 	if force && w.gather(s) > 0 {
@@ -61,6 +66,9 @@ func (w *Wall) apply(force bool) error {
 	session, _, _ := strings.Cut(w.Target, ":")
 	for _, id := range p.hide {
 		w.T.Run("break-pane", "-d", "-s", id, "-t", session+":", "-n", "sup-hidden")
+	}
+	if p.park != "" {
+		w.T.Run(w.parkArgs(p.park)...)
 	}
 	lay, leaves, adopted := p.lay, p.leaves, p.adopted
 	remember := func() { w.remember(s, p) }
@@ -99,14 +107,14 @@ func (w *Wall) apply(force bool) error {
 // which reads tmux again before it changes a thing (ADR-98).
 func (w *Wall) snapUnchanged() bool {
 	s, err := w.Read()
-	if err != nil || len(s.Wall) > s.MaxPanes() {
+	if err != nil || len(s.Wall) > s.MaxPanes() || s.Ov == "" && len(s.Wall) == 0 {
 		return false
 	}
 	c := *w
 	wrote := false
 	c.wrote = &wrote
 	p := c.plan(s)
-	return !wrote && len(p.hide) == 0 && p.lay == c.opt("@fleet_layout")
+	return !wrote && len(p.hide) == 0 && p.park == "" && p.lay == c.opt("@fleet_layout")
 }
 
 // lock takes the apply lock, a window option holding the owner's deadline. It

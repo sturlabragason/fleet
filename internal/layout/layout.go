@@ -21,7 +21,7 @@ type Input struct {
 	// SupRows are the admiral heights, parallel to Sups, as the user set
 	// them; nil means equal rows. Config.SupRowsFor fits them to the column.
 	SupRows []int
-	Ov      string   // overview pane id
+	Ov      string   // overview pane id; "" gives the wall the whole area (two monitors, ADR-316)
 	Side    []string // side pane ids, stacked in a column on the edge opposite the admirals (ADR-261)
 	Wall    []string // wall pane ids in slot order
 	Preset  string
@@ -56,6 +56,12 @@ func (c Config) Build(in Input) *Node {
 		}
 	}
 	right = c.sideColumn(right, in.W, in.Side)
+	if in.Ov == "" && len(in.Wall) > 0 { // two monitors: the wall alone (ADR-316)
+		tree := c.wallTree(in.Wall, in.Preset, in.Focus, right.W, right.H)
+		tree.W, tree.H, tree.X, tree.Y = right.W, right.H, right.X, right.Y
+		*right = *tree
+		return root
+	}
 	ov := &Node{Pane: in.Ov}
 	if len(in.Wall) == 0 {
 		*right = Node{W: right.W, H: right.H, X: right.X, Y: right.Y, Pane: in.Ov}

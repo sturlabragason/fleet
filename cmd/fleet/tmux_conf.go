@@ -306,7 +306,7 @@ func mouseSelectBindings() [][]string {
 	// ADR-31), and tmux swallows the release once it takes the drag, so a
 	// click that slips one cell would do nothing. It holds no text worth
 	// copying, so it keeps tmux's old behaviour. ov* is the overview and
-	// its two-monitor mirror (ov-mirror, ADR-315).
+	// the two-monitor idle mirror (ov-mirror, ADR-316).
 	keep := "if-shell -F '#{||:#{pane_in_mode},#{m:ov*,#{@role}}}' 'send-keys -M' "
 	// run-shell -d 0.3 leaves the highlight on screen long enough to see.
 	grab := func(selection string) string {

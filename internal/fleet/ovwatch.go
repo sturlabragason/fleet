@@ -5,11 +5,13 @@ import (
 
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/tmux"
+	"github.com/sturlabragason/fleet/internal/wall"
 )
 
-// RoleMirror is the @role of the mirror overview beside the admirals in
-// two-monitor mode (ADR-315); the main window's overview is "ov".
-const RoleMirror = "ov-mirror"
+// RoleMirror is the @role of the mirror overview that anchors the main
+// window in two-monitor mode while the wall is empty (ADR-316); the one
+// overview is "ov".
+const RoleMirror = wall.IdleRole
 
 // ovRespawnGap keeps an overview that dies at start from respawning on every
 // tick.

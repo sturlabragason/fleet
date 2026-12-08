@@ -26,7 +26,7 @@ func (w *Wall) ShowSide(pane string) error {
 	// reads it as a wall pane and evicts for it.
 	tag := []string{"set-option", "-p", "-t", pane, "@role", SideRole}
 	if index(s.Panes, pane) < 0 {
-		join := []string{"join-pane", "-d", "-h", "-s", pane, "-t", s.Ov}
+		join := []string{"join-pane", "-d", "-h", "-s", pane, "-t", s.anchor()}
 		if len(s.Side) > 0 {
 			join = []string{"join-pane", "-d", "-v", "-s", pane, "-t", s.Side[len(s.Side)-1]}
 		}
@@ -43,7 +43,7 @@ func (w *Wall) ShowSide(pane string) error {
 // HideSide moves a side pane out of the column into window win, where it
 // keeps running, and gives its space back to the wall.
 func (w *Wall) HideSide(pane, win string) error {
-	if _, err := w.T.Run("break-pane", "-d", "-s", pane, "-t", w.session()+":", "-n", win); err != nil {
+	if _, err := w.Leave(pane, "break-pane", "-d", "-s", pane, "-t", w.session()+":", "-n", win); err != nil {
 		return fmt.Errorf("take the side pane out of the column: %w", err)
 	}
 	if err := w.T.SetPaneOption(pane, "@role", "agent"); err != nil {

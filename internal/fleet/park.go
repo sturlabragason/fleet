@@ -18,6 +18,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/proc"
 	"github.com/sturlabragason/fleet/internal/status"
 	"github.com/sturlabragason/fleet/internal/tools"
+	"github.com/sturlabragason/fleet/internal/wall"
 )
 
 // Park stops an idle agent's process and keeps it on the board as parked,
@@ -177,7 +178,8 @@ func (f *Fleet) KillPane(pane string) error {
 			}
 		}
 	}
-	if err := f.T.KillPane(pane); err != nil {
+	// The last wall pane on monitor 2 takes the idle pane in first (ADR-316).
+	if _, err := wall.New(f.T, Session).Leave(pane, "kill-pane", "-t", pane); err != nil {
 		return err
 	}
 	proc.Kill(tree, treeGrace)

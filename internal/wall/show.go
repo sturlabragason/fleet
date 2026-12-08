@@ -80,6 +80,8 @@ func (w *Wall) join(s *State, pane, now string, selectPane bool) (bool, error) {
 	target := s.Ov
 	if len(s.Wall) > 0 {
 		target = s.Wall[len(s.Wall)-1].ID
+	} else if fresh, err := w.Read(); err == nil {
+		target = fresh.anchor() // evictions may have brought the idle pane in (ADR-316)
 	}
 	if _, err := w.T.Run("join-pane", "-d", "-s", pane, "-t", target); err != nil {
 		if _, err2 := w.T.Run("join-pane", "-d", "-s", pane, "-t", s.firstSup()); err2 != nil {
@@ -163,7 +165,7 @@ func (w *Wall) breakOut(pane string) {
 	name, _ := w.T.Run("display-message", "-p", "-t", pane, "#{@fleet_agent}")
 	win := w.agentWindow(pane)
 	session, _, _ := strings.Cut(w.Target, ":")
-	if _, err := w.T.Run("break-pane", "-d", "-s", pane, "-t", session+":", "-n", win); err == nil {
+	if _, err := w.Leave(pane, "break-pane", "-d", "-s", pane, "-t", session+":", "-n", win); err == nil {
 		w.T.SetPaneOption(pane, "@role", "agent")
 		logx.For("wall").Info("off wall", "pane", pane, "agent", name)
 	}
