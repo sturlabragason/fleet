@@ -93,7 +93,7 @@ func reloadTheme(f *fleet.Fleet, r *theme.Reloader) {
 	// not respawn it for a theme it already shows.
 	panes, _ := f.T.ListPanes("")
 	for _, p := range panes {
-		if p.Role == "ov" {
+		if p.Role == "ov" || p.Role == fleet.RoleMirror {
 			f.T.SetPaneOption(p.ID, "@fleet_theme", name)
 		}
 	}

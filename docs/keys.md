@@ -100,11 +100,11 @@ The text is on the system clipboard as soon as you let go, so `Ctrl+Shift+V` pas
 ## Two monitors
 
 ```sh
-fleet up --monitors 2    # this terminal: the admiral, full screen
+fleet up --monitors 2    # this terminal: the admiral (1/3) beside an overview (2/3)
                          # a new terminal window: overview + wall, full screen
 ```
 
-Drag the new window to the second screen. If no window opens (fleet tries `$FLEET_TERMINAL`, then `$TERMINAL`, then Ptyxis, GNOME Terminal, kitty, foot, Alacritty, WezTerm, Ghostty, Konsole, xterm), run `fleet wall attach` in a second terminal yourself. Every wall key (`Alt+1/2/4/6/9/m`, `Alt+X`, `Alt+w`) and the overview work from either screen, and each screen keeps its own size. Closing either window only detaches it: agents keep running; `fleet up` brings back the admiral's screen and `fleet wall attach` the wall's. `fleet up --monitors 1` puts the admiral back in `fleet:main` and closes the wall's window (ADR-108).
+Run it in a full-screen terminal on the first screen and drag the new window to the second, full screen. The admiral column stays a third of the first screen when that terminal is resized. When every agent's card fits at the large size, the cards grow to fill the overview, so a few agents give a few big cards with more of each report (ADR-315). If no window opens (fleet tries `$FLEET_TERMINAL`, then `$TERMINAL`, then Ptyxis, GNOME Terminal, kitty, foot, Alacritty, WezTerm, Ghostty, Konsole, xterm), run `fleet wall attach` in a second terminal yourself. Every wall key (`Alt+1/2/4/6/9/m`, `Alt+X`, `Alt+w`) and the overview work from either screen, and each screen keeps its own size. Closing either window only detaches it: agents keep running; `fleet up` brings back the admiral's screen and `fleet wall attach` the wall's. `fleet up --monitors 1` puts the admiral back in `fleet:main` and closes the wall's window (ADR-108).
 
 ## Desktop hotkey: tell the admiral from anywhere
 

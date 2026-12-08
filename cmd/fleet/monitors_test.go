@@ -6,10 +6,12 @@ import (
 	"math/rand"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/tmux"
+	"github.com/sturlabragason/fleet/internal/wall"
 )
 
 func TestTerminalArgv(t *testing.T) {
@@ -62,7 +64,7 @@ func TestSplitAndJoinMonitors(t *testing.T) {
 	ag, _ := c.Run("split-window", "-d", "-v", "-t", ov, "-P", "-F", "#{pane_id}", "cat")
 	c.SetPaneOption(ag, "@role", "wall")
 	c.SetPaneOption(ag, "@fleet_agent", "a1")
-	f := &fleet.Fleet{T: c}
+	f := &fleet.Fleet{T: c, Exe: "true"}
 
 	roles := func(target string) map[string]string {
 		ps, _ := c.ListPanes(target)
@@ -78,13 +80,37 @@ func TestSplitAndJoinMonitors(t *testing.T) {
 	if got := roles(fleet.Session + ":main"); len(got) != 2 || got[ov] != "ov" || got[ag] != "wall" {
 		t.Errorf("main after split: %v", got)
 	}
-	if got := roles(fleet.Session + ":" + admiralWindow); len(got) != 2 || got[sup] != "sup" || got[sup2] != "sup" {
+	got := roles(fleet.Session + ":" + admiralWindow)
+	if len(got) != 3 || got[sup] != "sup" || got[sup2] != "sup" {
 		t.Errorf("admiral window: %v", got)
+	}
+	var mirror string
+	for id, r := range got {
+		if r == fleet.RoleMirror {
+			mirror = id
+		}
+	}
+	if mirror == "" {
+		t.Errorf("admiral window has no mirror overview: %v", got)
+	}
+	if w, _ := c.Run("display-message", "-p", "-t", sup, "#{pane_width}"); strings.TrimSpace(w) != "99" {
+		t.Errorf("admiral column is %s wide, want a third of 300 (99)", strings.TrimSpace(w))
 	}
 	if !twoMonitors(f) || admiralTarget(f) == "" {
 		t.Errorf("two monitors %v, admiral target %q", twoMonitors(f), admiralTarget(f))
 	}
 
+	// Alt-s takes the admirals back to main: the mirror goes with its window.
+	if err := wall.New(c, fleet.Session).ToggleSup(); err != nil {
+		t.Fatal(err)
+	}
+	layoutMonitors(f)
+	if got := roles(""); got[mirror] != "" || windowExists(f, admiralWindow) {
+		t.Errorf("after Alt-s: mirror %q, admiral window %v", got[mirror], windowExists(f, admiralWindow))
+	}
+	if err := splitMonitors(f); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := c.Run("new-session", "-d", "-t", "="+fleet.Session, "-s", wallSession); err != nil {
 		t.Fatal(err)
 	}
@@ -93,6 +119,11 @@ func TestSplitAndJoinMonitors(t *testing.T) {
 	}
 	if got := roles(fleet.Session + ":main"); len(got) != 4 {
 		t.Errorf("main after join: %v", got)
+	}
+	for id, r := range roles("") {
+		if r == fleet.RoleMirror {
+			t.Errorf("mirror overview %s outlived --monitors 1", id)
+		}
 	}
 	if c.HasSession(wallSession) || twoMonitors(f) || admiralTarget(f) != "" {
 		t.Errorf("after join: wall session %v, two monitors %v", c.HasSession(wallSession), twoMonitors(f))

@@ -47,7 +47,13 @@ func (m *Model) richLines(a *board.Agent, w, n int, col color.Color) []string {
 		now = shorten(nowMark+" "+a.LastLine, w)
 	}
 	out = append(out, lipgloss.NewStyle().Foreground(colText).Render(now))
-	out = append(out, pad(m.reportRows(a, w, span), span)...)
+	// A card stretched past the large size (ADR-315) gives its spare rows
+	// to the report, which then shows its whole summary, not the first line.
+	rs := span
+	if big {
+		rs = max(span, n-span-4) // goal, activity, next, facts and bar take the rest
+	}
+	out = append(out, pad(m.reportRows(a, w, rs), rs)...)
 	out = append(out, nextLine(a, w))
 	if big {
 		out = append(out, dim.Render(ansi.Truncate(m.facts(a), w, "…")))
@@ -100,6 +106,9 @@ func (m *Model) reportRows(a *board.Agent, w, span int) []string {
 		st += " (answered)"
 	}
 	head, _, _ := strings.Cut(strings.TrimSpace(r.Summary), "\n")
+	if span > 2 {
+		head = r.Summary
+	}
 	pre := strings.TrimSpace(g+" "+st+" "+since(r.At, m.now())) + ": "
 	return styled(lipgloss.NewStyle().Foreground(c), wrapN(head, pre, w, span))
 }

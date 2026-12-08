@@ -259,8 +259,8 @@ func threadsApply(m *Model, v any) {
 		x.started = true
 		// A re-exec onto a new binary (ADR-62) keeps the environment, so the
 		// card shows once per pane, not after every install.
-		if os.Getenv(startShownEnv) == "" {
-			_ = os.Setenv(startShownEnv, "1")
+		if os.Getenv(StartShownEnv) == "" {
+			_ = os.Setenv(StartShownEnv, "1")
 			if ts := leftOff(x.view, cardsOf(x.cfg)); len(ts) > 0 {
 				x.show("where you left off", ts)
 			}
@@ -269,8 +269,8 @@ func threadsApply(m *Model, v any) {
 	m.hyperfocus()
 }
 
-// startShownEnv marks a process (and its re-execs) that showed the start card.
-const startShownEnv = "FLEET_THREADS_START_SHOWN"
+// StartShownEnv marks a process (and its re-execs) that showed the start card.
+const StartShownEnv = "FLEET_THREADS_START_SHOWN"
 
 func cardsOf(c threads.Config) int {
 	if c.Cards > 0 {

@@ -91,6 +91,9 @@ func cmdUp(f *fleet.Fleet, args []string) error {
 		if err := wall.New(t, fleet.Session).Apply(); err != nil {
 			log.Error("apply", "err", err)
 		}
+		if twoMonitors(f) {
+			ensureMirror(f)
+		}
 	}
 	attach := term.IsTerminal(int(os.Stdin.Fd())) && !noAttach
 	if twoMonitors(f) {
@@ -99,7 +102,7 @@ func cmdUp(f *fleet.Fleet, args []string) error {
 		}
 		if monitors == 2 {
 			if !attach {
-				fmt.Println("fleet is up on two monitors.\n  monitor 1: tmux -L fleet attach -t fleet:" + admiralWindow + "\n  monitor 2: fleet wall attach")
+				fmt.Println("fleet is up on two monitors.\n  monitor 1 (admiral + overview): tmux -L fleet attach -t fleet:" + admiralWindow + "\n  monitor 2 (overview + wall): fleet wall attach")
 				return nil
 			}
 			if line, err := openWallTerminal(f); err != nil {

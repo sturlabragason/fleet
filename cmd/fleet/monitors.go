@@ -1,8 +1,9 @@
 package main
 
-// Two-monitor mode (DESIGN §5a, ADR-108): the admiral gets a window of its
-// own on monitor 1, and a second tmux session grouped with the fleet
-// session shows the main window (overview + wall) on monitor 2. A grouped
+// Two-monitor mode (DESIGN §5a, ADR-108, ADR-315): the admiral gets a
+// window of its own on monitor 1, a third of it wide beside a mirror
+// overview, and a second tmux session grouped with the fleet session shows
+// the main window (overview + wall) on monitor 2. A grouped
 // session shares every window, so both terminals drive the same agents;
 // each client picks its own current window, and each window is sized by
 // the one client looking at it.
@@ -14,12 +15,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/sturlabragason/fleet/internal/companion"
 	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/sysx"
+	"github.com/sturlabragason/fleet/internal/theme"
 	"github.com/sturlabragason/fleet/internal/tmux"
 	"github.com/sturlabragason/fleet/internal/tools"
 	"github.com/sturlabragason/fleet/internal/wall"
@@ -75,7 +78,110 @@ func splitMonitors(f *fleet.Fleet) error {
 	}
 	f.T.Run("set-option", "-g", monitorsOpt, "2")
 	logx.For("monitors").Info("two monitors", "moved", len(sups))
+	ensureMirror(f)
 	return wall.New(f.T, fleet.Session).Apply()
+}
+
+// ensureMirror puts a mirror overview (`fleet ui --mirror`) right of the
+// admirals in their window, full height, respawns one that died or shows an
+// old theme, and sizes the admiral column (ADR-315).
+func ensureMirror(f *fleet.Fleet) {
+	win := mirrorWindow(f)
+	pruneMirrors(f, win)
+	if win == "" {
+		return
+	}
+	panes, err := f.T.ListPanes(win)
+	if err != nil {
+		logx.For("monitors").Error("list admiral window", "err", err)
+		return
+	}
+	cmd := tools.ShellCommand([]string{f.Exe, "ui", "--mirror"})
+	name := theme.Active().Name
+	for _, p := range panes {
+		if p.Role != fleet.RoleMirror {
+			continue
+		}
+		if p.Dead || f.T.PaneOption(p.ID, "@fleet_theme") != name {
+			f.T.Run("respawn-pane", "-k", "-t", p.ID, cmd)
+			f.T.SetPaneOption(p.ID, "@fleet_theme", name)
+		}
+		sizeAdmiralColumn(f, win)
+		return
+	}
+	id, err := f.T.Run("split-window", "-d", "-h", "-f", "-t", win, "-P", "-F", "#{pane_id}", cmd)
+	if err != nil {
+		logx.For("monitors").Error("mirror overview", "err", err)
+		return
+	}
+	f.T.SetPaneOption(id, "@role", fleet.RoleMirror)
+	f.T.SetPaneOption(id, "remain-on-exit", "on")
+	f.T.SetPaneOption(id, "@fleet_theme", name)
+	sizeAdmiralColumn(f, win)
+}
+
+// sizeAdmiralColumn makes the admiral column of window win a third of its
+// width. The client-resized and client-attached hooks run it through
+// `fleet wall apply`, so the split follows monitor 1's terminal.
+func sizeAdmiralColumn(f *fleet.Fleet, win string) {
+	out, err := f.T.Run("display-message", "-p", "-t", win, "#{window_width}")
+	if err != nil {
+		return
+	}
+	w, err := strconv.Atoi(strings.TrimSpace(out))
+	if err != nil || w <= 0 {
+		return
+	}
+	panes, _ := f.T.ListPanes(win)
+	for _, p := range panes {
+		if p.Role == "sup" {
+			f.T.Run("resize-pane", "-t", p.ID, "-x", strconv.Itoa(admiralCols(w)))
+			return
+		}
+	}
+}
+
+// admiralCols is a third of a w-column window, less the border.
+func admiralCols(w int) int { return max((w-1)/3, 1) }
+
+// layoutMonitors is the two-monitor part of `fleet wall apply` and `fleet
+// wall sup`: it keeps the admiral column at a third of monitor 1, and drops
+// the mirror once Alt-s has taken the admirals out of the admiral window.
+func layoutMonitors(f *fleet.Fleet) {
+	if !twoMonitors(f) {
+		return
+	}
+	win := mirrorWindow(f)
+	pruneMirrors(f, win)
+	if win != "" {
+		sizeAdmiralColumn(f, win)
+	}
+}
+
+// mirrorWindow is the admiral window while the main admiral is in it, ""
+// otherwise (main in `main` or hidden by Alt-s).
+func mirrorWindow(f *fleet.Fleet) string {
+	panes, _ := f.T.ListPanes("")
+	for _, p := range panes {
+		if p.Session == fleet.Session && p.Role == "sup" && (p.Admiral == "" || p.Admiral == "main") && p.Window == admiralWindow {
+			return p.WindowID
+		}
+	}
+	return ""
+}
+
+// pruneMirrors kills every mirror overview outside window keep ("" kills
+// them all), so a window holding only a mirror closes with it.
+func pruneMirrors(f *fleet.Fleet, keep string) {
+	panes, err := f.T.ListPanes("")
+	if err != nil {
+		return
+	}
+	for _, p := range panes {
+		if p.Role == fleet.RoleMirror && p.WindowID != keep {
+			f.T.Run("kill-pane", "-t", p.ID)
+		}
+	}
 }
 
 // joinMonitors undoes splitMonitors: the admirals come back into the main
@@ -83,6 +189,7 @@ func splitMonitors(f *fleet.Fleet) error {
 // session's, so no agent goes with it).
 func joinMonitors(f *fleet.Fleet) error {
 	f.T.Run("set-option", "-gu", monitorsOpt)
+	pruneMirrors(f, "")
 	if f.T.HasSession(wallSession) {
 		f.T.Run("kill-session", "-t", "="+wallSession)
 	}

@@ -146,7 +146,7 @@ func (s *Server) doOverview(ctx context.Context, _ string) (string, error) {
 	}
 	var done []string
 	for _, p := range panes {
-		if p.Session != fleet.Session || p.Role != "ov" {
+		if p.Session != fleet.Session || (p.Role != "ov" && p.Role != fleet.RoleMirror) {
 			continue
 		}
 		// No command: tmux runs the pane's own start command again.

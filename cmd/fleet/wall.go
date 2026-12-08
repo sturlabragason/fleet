@@ -76,11 +76,19 @@ type wallHandler func(f *fleet.Fleet, w *wall.Wall, args []string) (string, erro
 
 // wallVerbs is the `fleet wall` handler table (attach is run by cmdWall).
 var wallVerbs = map[string]wallHandler{
-	"apply": silent((*wall.Wall).Apply),
+	"apply": func(f *fleet.Fleet, w *wall.Wall, _ []string) (string, error) {
+		err := w.Apply()
+		layoutMonitors(f)
+		return "", err
+	},
 	// Cached: used by the pane-focus-in hook, which fires constantly.
-	"refresh":      silent((*wall.Wall).ApplyCached),
-	"preset":       wallPreset,
-	"sup":          silent((*wall.Wall).ToggleSup),
+	"refresh": silent((*wall.Wall).ApplyCached),
+	"preset":  wallPreset,
+	"sup": func(f *fleet.Fleet, w *wall.Wall, _ []string) (string, error) {
+		err := w.ToggleSup()
+		layoutMonitors(f)
+		return "", err
+	},
 	"admiral-show": wallAdmiral,
 	"admiral-hide": wallAdmiral,
 	"side":         silent((*wall.Wall).SwapSide),

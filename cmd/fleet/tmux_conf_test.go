@@ -163,7 +163,7 @@ func TestMouseDragSelectsOverAppMouse(t *testing.T) {
 		}
 		// The overview acts on the left-button release (ADR-31), which tmux
 		// swallows once it takes the drag, so it keeps the old behaviour.
-		if !strings.Contains(v, "#{==:#{@role},ov}") {
+		if !strings.Contains(v, "#{m:ov*,#{@role}}") {
 			t.Errorf("%s must leave the overview's clicks alone: %q", k, v)
 		}
 	}

@@ -302,25 +302,35 @@ func insideFleet(f *fleet.Fleet) bool {
 	return filepath.Base(sock) == fleet.Socket
 }
 
-func cmdUI(f *fleet.Fleet) error {
+// cmdUI runs the overview. With --mirror it is a second view of the same
+// fleet (the admiral window in two-monitor mode, ADR-315): it shows and acts
+// like the overview but leaves the queue, housekeeping, tips, net probe,
+// done-checks, extensions and landing sound to the one in the main window.
+func cmdUI(f *fleet.Fleet, args []string) error {
+	_, mirror := cutFlag(args, "--mirror")
 	zone.NewGlobal()
 	// Off-wall panes are captured every 5 s instead of every poll (DESIGN §7a).
 	f.OffWallEvery = 5 * time.Second
-	// The overview TUI starts queued spawns, runs the memory guard and does
-	// the once-a-poll housekeeping (§7, §7a).
-	f.DrainQueue = true
-	f.Housekeeping = true
-	f.Tips = true
-	if netwatch.Enabled() { // outages are held, then resumed (ADR-110)
-		f.NetProbe = netwatch.Probe
+	if !mirror {
+		// The overview TUI starts queued spawns, runs the memory guard and does
+		// the once-a-poll housekeeping (§7, §7a).
+		f.DrainQueue = true
+		f.Housekeeping = true
+		f.Tips = true
+		if netwatch.Enabled() { // outages are held, then resumed (ADR-110)
+			f.NetProbe = netwatch.Probe
+		}
+		// It also runs done-checks nobody else picked up, off the UI loop (ADR-43).
+		f.Async()
+		runExtOpen(f)
+	} else {
+		// The main overview shows the start card; one screen is enough.
+		_ = os.Setenv(ui.StartShownEnv, "1") // Setenv fails only on a bad name
 	}
-	// It also runs done-checks nobody else picked up, off the UI loop (ADR-43).
-	f.Async()
-	runExtOpen(f)
 	w := wall.New(f.T, fleet.Session)
 	w.KeepFocus = true // keys typed after a click/Enter/Tab/a must still reach the overview
 	be := &backend{f: f, w: w, enabled: insideFleet(f)}
-	logx.For("ui").Info("start", "wall", be.enabled)
+	logx.For("ui").Info("start", "wall", be.enabled, "mirror", mirror)
 	m := ui.New(be, f.Home)
 	still := !f.Prefs.Animation() || logo.Still(os.Getenv)
 	m.SetStill(still)
@@ -335,11 +345,13 @@ func cmdUI(f *fleet.Fleet) error {
 	re := newUIReexec(f.Exe, "", probeBinary, p.Quit)
 	ctx, stop := context.WithCancel(context.Background())
 	go re.run(ctx, watch.StopEvery)
-	go m.WatchLoop(ctx, 2*time.Second)              // a frozen overview logs its stacks
-	if file := f.Prefs.LandingSound(); file != "" { // ADR-247
+	go m.WatchLoop(ctx, 2*time.Second)                         // a frozen overview logs its stacks
+	if file := f.Prefs.LandingSound(); file != "" && !mirror { // ADR-247
 		m.SetLandingSound(func() { ui.PlaySound(ctx, file) })
 	}
-	runExtUI(ctx, f)
+	if !mirror {
+		runExtUI(ctx, f)
+	}
 	_, err := p.Run()
 	stop()
 	handOver := re.halt()

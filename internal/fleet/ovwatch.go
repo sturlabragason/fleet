@@ -7,6 +7,10 @@ import (
 	"github.com/sturlabragason/fleet/internal/tmux"
 )
 
+// RoleMirror is the @role of the mirror overview beside the admirals in
+// two-monitor mode (ADR-315); the main window's overview is "ov".
+const RoleMirror = "ov-mirror"
+
 // ovRespawnGap keeps an overview that dies at start from respawning on every
 // tick.
 const ovRespawnGap = 10 * time.Second
@@ -16,7 +20,7 @@ const ovRespawnGap = 10 * time.Second
 // wall never shows a dead overview (DESIGN.md §5e).
 func (f *Fleet) watchOverview(panes []tmux.PaneInfo, now time.Time) {
 	for _, p := range panes {
-		if p.Role != "ov" || !p.Dead || p.Session != Session {
+		if (p.Role != "ov" && p.Role != RoleMirror) || !p.Dead || p.Session != Session {
 			continue
 		}
 		last := f.ovRespawned.Load()

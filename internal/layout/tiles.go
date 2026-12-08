@@ -10,7 +10,8 @@ type TileGrid struct {
 
 // Tiles fits n agent cards into a w×h area (the overview below its header).
 // When every card fits at one of the taller TileSizes, the largest such
-// size is used (ADR-238). Else, when every card fits, it takes the fewest rows that give cards at least
+// size is used (ADR-238); at the largest the cards grow to fill the whole
+// area (ADR-315). Else, when every card fits, it takes the fewest rows that give cards at least
 // TileComfortW columns, then stretches them to share the width (up to
 // TileMaxW). When they don't, one row is kept for the overflow line and the
 // grid uses the narrowest cards; Cards is 0 when not even one row fits.
@@ -18,8 +19,11 @@ func (c Config) Tiles(w, h, n int) TileGrid {
 	if n <= 0 || w <= 0 {
 		return TileGrid{Cols: 1, TileH: c.TileH}
 	}
-	for _, sz := range c.TileSizes {
+	for i, sz := range c.TileSizes {
 		if g, ok := sz.fit(w, h, n); ok {
+			if i == 0 {
+				return sz.fill(w, h, n, g)
+			}
 			return g
 		}
 	}
@@ -55,4 +59,28 @@ func (s TileSize) fit(w, h, n int) (TileGrid, bool) {
 		return TileGrid{Cols: cols, Rows: rows, TileW: min(w/cols, s.MaxW), TileH: s.H, Cards: n}, true
 	}
 	return TileGrid{}, false
+}
+
+// fill stretches cards that fit at this size over the whole w×h area
+// (ADR-315): of the grids whose cards are at least MinW wide and H tall, the
+// one whose card is largest by min(width, 3×height), so cards stay a little
+// wider than square on screen; the fewer columns win a tie. g is the
+// fallback when no grid qualifies.
+func (s TileSize) fill(w, h, n int, g TileGrid) TileGrid {
+	best := 0
+	for cols := 1; cols <= n; cols++ {
+		rows := (n + cols - 1) / cols
+		if (n+rows-1)/rows != cols { // the same rows with fewer columns
+			continue
+		}
+		cw, ch := w/cols, h/rows
+		if cw < s.MinW || ch < s.H {
+			continue
+		}
+		if score := min(cw, 3*ch); score > best {
+			best = score
+			g = TileGrid{Cols: cols, Rows: rows, TileW: cw, TileH: ch, Cards: n}
+		}
+	}
+	return g
 }

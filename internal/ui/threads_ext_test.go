@@ -88,7 +88,7 @@ func stubDerivation(t *testing.T) {
 func threadsModel(t *testing.T, be *threadsBE) (*Model, *time.Time) {
 	t.Helper()
 	stubDerivation(t)
-	t.Setenv(startShownEnv, "") // a fresh pane; restored after the test
+	t.Setenv(StartShownEnv, "") // a fresh pane; restored after the test
 	return newThreadsModel(t, be)
 }
 
