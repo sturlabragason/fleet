@@ -49,7 +49,7 @@ func runCass(ctx context.Context, timeout time.Duration, args ...string) ([]byte
 	if err != nil {
 		return nil, ErrNoCass
 	}
-	return t.Run(ctx, companion.Opts{Timeout: timeout}, args...)
+	return t.Run(ctx, companion.Opts{Timeout: timeout, Env: cassEnv()}, args...)
 }
 
 type cassHit struct {
@@ -128,13 +128,23 @@ func IndexAge(ctx context.Context) (time.Duration, bool) {
 	return time.Duration(*st.Index.Age) * time.Second, true
 }
 
-// Refresh runs an incremental `cass index` at low CPU and IO priority.
+// Refresh runs an incremental `cass index` at low CPU and IO priority
+// with two workers, one at a time; ErrCassBusy when another runs or the
+// machine is loaded.
 func Refresh(ctx context.Context) error {
 	t, err := companion.Find(cass)
 	if err != nil {
 		return ErrNoCass
 	}
-	_, err = t.Run(ctx, companion.Opts{Timeout: refreshTimeout, Low: true}, "index", "--json", "--no-progress-events")
+	if busy() {
+		return fmt.Errorf("%w: load is high", ErrCassBusy)
+	}
+	unlock, err := lockIndex()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	_, err = t.Run(ctx, companion.Opts{Timeout: refreshTimeout, Low: true, Env: cassEnv()}, "index", "--json", "--no-progress-events")
 	return err
 }
 
