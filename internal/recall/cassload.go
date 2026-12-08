@@ -8,7 +8,8 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
-	"syscall"
+
+	"github.com/sturlabragason/fleet/internal/sysx"
 )
 
 // cassThrottle caps every cass process fleet starts and any
@@ -68,7 +69,7 @@ func lockIndex() (func(), error) {
 	if err != nil {
 		return nil, fmt.Errorf("open cass index lock: %w", err)
 	}
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+	if err := sysx.Flock(f, sysx.LockEx|sysx.LockNB); err != nil {
 		_ = f.Close()
 		return nil, fmt.Errorf("%w: another cass index is running", ErrCassBusy)
 	}
