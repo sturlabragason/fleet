@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -70,7 +71,7 @@ func TestOpenItemsBriefD5(t *testing.T) {
 	now := time.Now()
 	items, agents := d5Case(now)
 	waits := waitsOn(items, agents, now)
-	out := openItemsBrief(items, waits, now)
+	out := openItemsBrief(items, waits, nil, now)
 	need, rest, _ := strings.Cut(out, "## Waiting on an agent")
 	if strings.Contains(need, "fad6a343") || !strings.Contains(need, "[20b75c2d] ask") {
 		t.Errorf("needs the user now:\n%s", need)
@@ -86,7 +87,7 @@ func TestOpenItemsBriefD5(t *testing.T) {
 	t.Log("\n" + out)
 
 	agents["d5-page3"].Status, agents["d5-page3"].Report = "idle", &board.Report{State: "done", At: now}
-	if out := openItemsBrief(items, waitsOn(items, agents, now), now); !strings.Contains(strings.SplitN(out, "## Your other", 2)[0], "fad6a343") {
+	if out := openItemsBrief(items, waitsOn(items, agents, now), nil, now); !strings.Contains(strings.SplitN(out, "## Your other", 2)[0], "fad6a343") {
 		t.Errorf("after d5-page3's done the ask needs the user:\n%s", out)
 	}
 }
@@ -108,5 +109,43 @@ func TestFreshHandoff(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in\n%s", want, got)
 		}
+	}
+}
+
+// ADR-322, from the 9 Dec brief: days-old asks from other work (a Teams
+// restart, two clients' asks) filled "Needs the user now" ahead of the ask an idle
+// agent waits on and cut today's request. Today's items and the live
+// agent's ask come first; the stale asks are what the 2 KB cap cuts.
+func TestOpenItemsBriefTodayFirst(t *testing.T) {
+	now := time.Date(2026, 12, 9, 12, 30, 0, 0, time.Local)
+	ask := func(id, text string, age time.Duration) todo.Item {
+		return todo.Item{UUID: id + "-0000", Kind: todo.Ask, Ctx: "business", Entry: now.Add(-age), Description: text}
+	}
+	items := []todo.Item{
+		ask("18bf4f41", "the user restarts Teams after his call, turns off background blur, sets noise suppression Auto/Low", 28*time.Hour),
+		ask("2c00e0b4", "merge or bypass PR 5689 (workload team) so k-lb3 can rebuild web-lb-01", 19*time.Hour),
+		ask("7f1dd9b6", "the user said 'close it' at 12:11; abandon wiki PR or archive the branch?", 10*time.Minute),
+		{UUID: "12e9eb00-0000", Kind: todo.Request, Ctx: "business", Entry: now.Add(-25 * time.Minute), Description: "network artifact for the 13:00 meeting"},
+	}
+	for i := range 20 {
+		items = append(items, ask(fmt.Sprintf("0ld%05d", i), fmt.Sprintf("[c91de2f1] client-r top 5 and client-c urgent messages, item %d of the old pile, padded to brief width", i), 38*time.Hour+time.Duration(i)*time.Minute))
+	}
+	agents := map[string]*board.Agent{
+		"k-lb3": {Name: "k-lb3", Status: "idle", StatusSince: now.Add(-2 * time.Hour), Report: &board.Report{State: "question", At: now.Add(-2 * time.Hour)}},
+	}
+	waits := waitsOn(items, agents, now)
+	out := openItemsBrief(items, waits, liveOn(items, agents, waits), now)
+	need, other, _ := strings.Cut(out, "## Your other open items")
+	order := []string{"[7f1dd9b6]", "[2c00e0b4]", "[18bf4f41]", "[0ld00000]"}
+	for i := 1; i < len(order); i++ {
+		if a, b := strings.Index(need, order[i-1]), strings.Index(need, order[i]); a < 0 || b < 0 || a > b {
+			t.Errorf("%s not before %s in:\n%s", order[i-1], order[i], out)
+		}
+	}
+	if !strings.Contains(other, "[12e9eb00] request") {
+		t.Errorf("today's request cut by older asks:\n%s", out)
+	}
+	if strings.Contains(out, "[0ld00019]") || !strings.Contains(out, "more not shown") {
+		t.Errorf("oldest asks not cut:\n%s", out)
 	}
 }

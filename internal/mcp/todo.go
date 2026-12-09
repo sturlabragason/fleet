@@ -153,6 +153,26 @@ func itemRef(line string) (string, bool) {
 // older ones in the brief.
 const briefFresh = 72 * time.Hour
 
+// briefNow is how far back an item still counts as filed in the current
+// session when it is from yesterday's calendar day (ADR-322): an
+// evening session's items stay current past midnight.
+const briefNow = 12 * time.Hour
+
+// tier is how current an item is (ADR-322): 0 when it was filed today or
+// in the last briefNow, or is tied to a live agent (live); 1 within
+// briefFresh; 2 older.
+func tier(it todo.Item, live map[string]bool, now time.Time) int {
+	y1, m1, d1 := it.Entry.Local().Date()
+	y2, m2, d2 := now.Local().Date()
+	switch age := now.Sub(it.Entry); {
+	case live[it.UUID], age < briefNow, y1 == y2 && m1 == m2 && d1 == d2:
+		return 0
+	case age <= briefFresh:
+		return 1
+	}
+	return 2
+}
+
 // briefItemRunes cuts an item's text in the brief; file=todo has it whole.
 const briefItemRunes = 120
 
@@ -161,9 +181,10 @@ var kindRank = map[string]int{todo.Ask: 0, todo.Promise: 1, todo.Request: 2, tod
 
 // rankItems is the admiral's items for the brief (ADR-188): one per text
 // (todo.Same; the duplicates' ids are returned for closing), the user's
-// items before followups, the last briefFresh before older ones, then asks,
-// promises and requests, newest first.
-func rankItems(its []todo.Item, now time.Time) (out []todo.Item, dups map[string][]string) {
+// items before followups, then by tier (current or tied to a live agent,
+// the last briefFresh, older), then asks, promises and requests, newest
+// first.
+func rankItems(its []todo.Item, live map[string]bool, now time.Time) (out []todo.Item, dups map[string][]string) {
 	its = slices.Clone(its)
 	slices.SortStableFunc(its, func(a, b todo.Item) int { return b.Entry.Compare(a.Entry) })
 	dups = map[string][]string{}
@@ -175,14 +196,11 @@ func rankItems(its []todo.Item, now time.Time) (out []todo.Item, dups map[string
 		out = append(out, it)
 	}
 	key := func(it todo.Item) (int, int, int) {
-		f, old := 0, 0
+		f := 0
 		if it.Kind == todo.Followup {
 			f = 1
 		}
-		if now.Sub(it.Entry) > briefFresh {
-			old = 1
-		}
-		return f, old, kindRank[it.Kind]
+		return f, tier(it, live, now), kindRank[it.Kind]
 	}
 	slices.SortStableFunc(out, func(a, b todo.Item) int {
 		af, ao, ak := key(a)
@@ -211,12 +229,14 @@ func itemLines(ranked []todo.Item, dups map[string][]string, short bool) []strin
 	return out
 }
 
-// openState is the admiral's open items, its agents' queue lengths and
-// which items wait on an in-flight agent (ADR-290), read once per brief.
+// openState is the admiral's open items, its agents' queue lengths, which
+// items wait on an in-flight agent (ADR-290) and which are tied to a live
+// one (ADR-322), read once per brief.
 type openState struct {
 	mine   []todo.Item
 	queues map[string]int
 	waits  map[string]string
+	live   map[string]bool
 	ok     bool
 	err    error
 }
@@ -225,7 +245,9 @@ func (s *Server) openState(now time.Time) openState {
 	var o openState
 	o.mine, o.queues, o.ok, o.err = s.todos()
 	if o.ok && o.err == nil {
-		o.waits = waitsOn(o.mine, s.F.Store.Load().Agents, now)
+		agents := s.F.Store.Load().Agents
+		o.waits = waitsOn(o.mine, agents, now)
+		o.live = liveOn(o.mine, agents, o.waits)
 	}
 	return o
 }
@@ -240,7 +262,7 @@ func (s *Server) todoBrief(o openState, now time.Time) string {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString(openItemsBrief(o.mine, o.waits, now))
+	b.WriteString(openItemsBrief(o.mine, o.waits, o.live, now))
 	b.WriteString(s.staleAsks(now))
 	var qs []string
 	for name, n := range o.queues {
@@ -283,9 +305,11 @@ func (s *Server) staleAsks(now time.Time) string {
 // three groups (ADR-290): asks no in-flight agent is working on, which are
 // what the user can act on now; items waiting on an agent, with its name;
 // and the admiral's other promises, requests and followups. The groups
-// share briefTodoMax, in that order, and the cut ones are counted by kind.
-func openItemsBrief(mine []todo.Item, waits map[string]string, now time.Time) string {
-	ranked, dups := rankItems(mine, now)
+// share briefTodoMax: current items (tier 0, not followups) of every group
+// get it before older ones (ADR-322), so days-old asks cannot crowd out
+// today's; the cut ones are counted by kind.
+func openItemsBrief(mine []todo.Item, waits map[string]string, live map[string]bool, now time.Time) string {
+	ranked, dups := rankItems(mine, live, now)
 	lines := itemLines(ranked, dups, true)
 	groups := [3]struct {
 		head  string
@@ -306,20 +330,38 @@ func openItemsBrief(mine []todo.Item, waits map[string]string, now time.Time) st
 			groups[2].items = append(groups[2].items, i)
 		}
 	}
+	budget := briefTodoMax - 160
+	for _, grp := range groups {
+		budget -= len(grp.head)
+	}
+	shown := map[int]bool{}
+	full := false
+	for pass := range 2 {
+		for _, grp := range groups {
+			for _, i := range grp.items {
+				current := ranked[i].Kind != todo.Followup && tier(ranked[i], live, now) == 0
+				if full || current != (pass == 0) {
+					continue
+				}
+				if budget -= len(lines[i]) + 1; budget < 0 {
+					full = true
+					continue
+				}
+				shown[i] = true
+			}
+		}
+	}
 	var b strings.Builder
 	var cut []todo.Item
 	for g, grp := range groups {
-		if len(grp.items) == 0 && g > 0 {
-			continue
-		}
-		if len(cut) == 0 {
+		if g == 0 || slices.ContainsFunc(grp.items, func(i int) bool { return shown[i] }) {
 			b.WriteString(grp.head)
 		}
-		if len(grp.items) == 0 {
+		if len(grp.items) == 0 && g == 0 {
 			b.WriteString("none\n")
 		}
 		for _, i := range grp.items {
-			if len(cut) > 0 || b.Len()+len(lines[i])+1 > briefTodoMax-160 {
+			if !shown[i] {
 				cut = append(cut, ranked[i])
 				continue
 			}
@@ -396,9 +438,10 @@ func (s *Server) todoLines() []string {
 		return []string{"no todo store in this build"}
 	}
 	now := time.Now()
-	ranked, dups := rankItems(mine, now)
+	agents := s.F.Store.Load().Agents
+	waits := waitsOn(mine, agents, now)
+	ranked, dups := rankItems(mine, liveOn(mine, agents, waits), now)
 	lines := itemLines(ranked, dups, false)
-	waits := waitsOn(mine, s.F.Store.Load().Agents, now)
 	for i, it := range ranked {
 		if w := waits[it.UUID]; w != "" {
 			lines[i] += " <- " + w

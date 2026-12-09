@@ -116,7 +116,7 @@ func TestRankItems(t *testing.T) {
 		it("a3", todo.Ask, "New  ask", 3*time.Hour),
 		it("p1", todo.Promise, "prom", 5*time.Hour),
 	}
-	got, dups := rankItems(in, now)
+	got, dups := rankItems(in, nil, now)
 	var ids []string
 	for _, i := range got {
 		ids = append(ids, i.ID())

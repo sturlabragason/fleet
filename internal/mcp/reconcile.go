@@ -95,9 +95,6 @@ func waitsOn(items []todo.Item, agents map[string]*board.Agent, now time.Time) m
 		}
 		keys[name] = k
 	}
-	touches := func(it todo.Item, name string) bool {
-		return names(it.Description, name) || slices.ContainsFunc(it.Sessions, func(c todo.Contributor) bool { return c.Name == name })
-	}
 	for _, it := range items {
 		for name, k := range keys {
 			if touches(it, name) {
@@ -129,6 +126,32 @@ func overlaps(a, b map[string]bool) bool {
 		}
 	}
 	return false
+}
+
+// touches is whether an item names the agent or the agent added to it.
+func touches(it todo.Item, name string) bool {
+	return names(it.Description, name) || slices.ContainsFunc(it.Sessions, func(c todo.Contributor) bool { return c.Name == name })
+}
+
+// liveOn is the open items tied to a live agent (ADR-322), keyed by UUID:
+// the ones waiting on an in-flight agent (waits), and the ones that name an
+// agent on the board, or that one added to, unless it is parked. Such an
+// ask is what holds an agent up now, unlike one days old from a closed
+// session.
+func liveOn(items []todo.Item, agents map[string]*board.Agent, waits map[string]string) map[string]bool {
+	out := map[string]bool{}
+	for u := range waits {
+		out[u] = true
+	}
+	for _, it := range items {
+		for name, a := range agents {
+			if a.Status != "parked" && touches(it, name) {
+				out[it.UUID] = true
+				break
+			}
+		}
+	}
+	return out
 }
 
 // handoffItemRe is an open-items line of a handoff, as handoffTasks writes it.
