@@ -745,9 +745,11 @@ func TestClaudeACPProfile(t *testing.T) {
 	if !p.ACPNeedsCommandPath() || ps["copilot"].ACPNeedsCommandPath() {
 		t.Error("{command_path} only in claude's acp_env")
 	}
-	// Copilot's ACP env is its env.
-	if e := ps["copilot"].ACPEnv("x"); len(e) != 0 {
-		t.Errorf("copilot acp env %v", e)
+	// Copilot's ACP env is its env: the skill listing budget (ADR-321).
+	for _, name := range []string{"copilot", "claude-copilot"} {
+		if e := ps[name].ACPEnv("x"); len(e) != 1 || e["SKILL_CHAR_BUDGET"] != "80000" {
+			t.Errorf("%s acp env %v", name, e)
+		}
 	}
 }
 

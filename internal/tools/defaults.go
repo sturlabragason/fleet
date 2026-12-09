@@ -60,6 +60,12 @@ const copilotNoAgents = " task read_agent list_agents write_agent"
 // every prompt (ADR-195). Copilot keeps the choice in its own config.
 const copilotSkills = " --dynamic-retrieval skills=on"
 
+// copilotEnv raises Copilot's skill listing budget. Copilot counts each
+// skill's whole <skill> block against SKILL_CHAR_BUDGET (default 15,000
+// chars) and lists the rest by name only; 80,000 keeps about 170 skills
+// whole (ADR-321).
+const copilotEnv = `env = { SKILL_CHAR_BUDGET = "80000" }`
+
 // copilotContext is the context_args table shared by the Copilot profiles.
 // --disable-builtin-mcps comes after --excluded-tools, which takes every
 // argument up to the next flag. A light errand also thinks less (ADR-195).
@@ -105,6 +111,7 @@ acp_modes = { auto = "#autopilot", autopilot = "#autopilot", interactive = "#age
 driver = "acp"
 prompt_note = "` + copilotNote + `"
 readonly_args = ["--deny-tool=shell", "--deny-tool=write"]
+` + copilotEnv + `
 ` + copilotContext + `
 ` + copilotModels + `
 
@@ -129,6 +136,7 @@ acp_mode_args = { auto = "--allow-all", autopilot = "--allow-all" }
 acp_modes = { auto = "#autopilot", autopilot = "#autopilot", interactive = "#agent" }  # mode config option values by suffix (ADR-228)
 prompt_note = "` + copilotNote + `"
 readonly_args = ["--deny-tool=shell", "--deny-tool=write"]
+` + copilotEnv + `
 ` + copilotContext + `
 ` + copilotModels + `
 
