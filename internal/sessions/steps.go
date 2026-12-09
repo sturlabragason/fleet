@@ -6,11 +6,19 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
-// tailRead is how much of the end of a transcript Steps reads.
+// tailRead is how much of the end of a transcript Steps reads; it skips a
+// line over maxLine, reading back chunkRead at a time and scanCap at most.
 var tailRead int64 = 1 << 20
+
+const (
+	maxLine   = 256 << 10
+	chunkRead = 256 << 10
+	scanCap   = 64 << 20
+)
 
 // Step is one user message or tool call near the end of a session
 // transcript. A restart that kills the session needs them: user messages the
@@ -166,7 +174,11 @@ func (b *builder) claude(l []byte) {
 	}
 }
 
-// tail is the last tailRead bytes of path without the partial first line.
+// tail is the last tailRead bytes of path's lines, without a partial
+// first line. A line over maxLine carries no step (Copilot logs each pasted
+// screenshot as a multi-megabyte session.binary_asset event) and neither
+// counts nor is kept, so one screenshot no longer pushes the user's earlier
+// messages out of reach (ADR-319). It reads at most scanCap bytes back.
 func tail(path string) []byte {
 	fh, err := os.Open(path)
 	if err != nil {
@@ -177,15 +189,40 @@ func tail(path string) []byte {
 	if err != nil {
 		return nil
 	}
-	off := max(st.Size()-tailRead, 0)
-	buf := make([]byte, st.Size()-off)
-	if _, err := fh.ReadAt(buf, off); err != nil && err != io.EOF {
-		return nil
-	}
-	if off > 0 {
-		if i := bytes.IndexByte(buf, '\n'); i >= 0 {
-			buf = buf[i+1:]
+	var lines [][]byte // newest first
+	var kept int64
+	var rest []byte // the start of the oldest line read so far
+	huge := false   // rest is part of a line over maxLine, dropped
+	keep := func(l []byte) {
+		if len(l) > 0 && len(l) <= maxLine {
+			lines = append(lines, l)
+			kept += int64(len(l)) + 1
 		}
 	}
-	return buf
+	pos := st.Size()
+	for pos > 0 && kept < tailRead && st.Size()-pos < scanCap {
+		n := min(int64(chunkRead), pos)
+		pos -= n
+		buf := make([]byte, n, n+int64(len(rest)))
+		if _, err := fh.ReadAt(buf, pos); err != nil && err != io.EOF {
+			return nil
+		}
+		buf = append(buf, rest...)
+		segs := bytes.Split(buf, []byte("\n"))
+		if huge && len(segs) > 1 {
+			segs, huge = segs[:len(segs)-1], false // the huge line's head
+		}
+		rest = segs[0]
+		for k := len(segs) - 1; k >= 1 && kept < tailRead; k-- {
+			keep(segs[k])
+		}
+		if len(rest) > maxLine {
+			rest, huge = nil, true
+		}
+	}
+	if pos == 0 && !huge && kept < tailRead {
+		keep(rest) // the file's first line is whole
+	}
+	slices.Reverse(lines)
+	return bytes.Join(lines, []byte("\n"))
 }

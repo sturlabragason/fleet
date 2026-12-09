@@ -222,6 +222,7 @@ func resetSupervisorOf(f *fleet.Fleet, adm string, handoff bool, only string) (i
 		return old.Generation, errResetDone
 	}
 	d = withUnanswered(f, adm, old.SessionID, d)
+	saveLastWords(f, adm, old.SessionID, d)
 	stale := !hOK || (!old.Started.IsZero() && hTime.Before(old.Started)) || (old.Started.IsZero() && !handoff)
 	if stale {
 		prev := old.SessionID
