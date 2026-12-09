@@ -27,12 +27,12 @@ import (
 // for the agent's own git worktree; the playbook and the baseline are then
 // read from that worktree, not from the spawn dir. card is the task card
 // (ADR-43): it goes on the board and its block is appended to the prompt.
-func (f *Fleet) launch(name, profile, dir, prompt string, claimed, wantWT bool, card *board.Card, role Role, effort, driver, model string) (*board.Agent, error) {
+func (f *Fleet) launch(name, profile, dir, prompt string, claimed, wantWT bool, card *board.Card, role Role, effort, driver, model, mode string) (*board.Agent, error) {
 	p, ok := f.Profiles[profile]
 	if !ok {
 		return nil, fmt.Errorf("unknown profile %q (have %v)", profile, tools.Names(f.Profiles))
 	}
-	ex := startExtra{NoWorktree: !wantWT, Role: role, Effort: effort}
+	ex := startExtra{NoWorktree: !wantWT, Role: role, Effort: effort, Mode: mode}
 	// code is "the agent works on a git repo of its own": a worktree was
 	// asked for and the dir is one. It is what picks the playbook level when
 	// the spawn did not (ADR-57), so a worktree git refused still gets the
@@ -88,7 +88,7 @@ func (f *Fleet) launch(name, profile, dir, prompt string, claimed, wantWT bool, 
 	pr := f.Prefs.For(profile)
 	pr.ExtraArgs = modelExtra(p, ex.Model, pr.ExtraArgs)
 	pr.ExtraArgs = cardArgs(card, pr.ExtraArgs)
-	pr.Mode = f.modeFor(name, profile, p, pr.Mode)
+	pr.Mode = f.modeFor(name, profile, p, startMode(mode, pr.Mode, p))
 	full := f.firstPrompt(name, dir, prompt, p, pr, lvl, role, card, &ex)
 	if acp {
 		ex.Base = Baseline(dir)
@@ -188,6 +188,18 @@ func (f *Fleet) modeFor(name, profile string, p tools.Profile, mode string) stri
 	logx.For("fleet").Warn("unknown mode for profile; ignoring",
 		"agent", name, "profile", profile, "mode", mode)
 	return ""
+}
+
+// startMode is the mode an agent starts in: the spawn's, else config.toml's,
+// else the profile's default_mode.
+func startMode(spawn, prefs string, p tools.Profile) string {
+	switch {
+	case spawn != "":
+		return spawn
+	case prefs != "":
+		return prefs
+	}
+	return p.DefaultMode
 }
 
 // MaxLaunchCmd caps the shell command a spawn hands to tmux new-window with
@@ -326,7 +338,7 @@ func (f *Fleet) start(name, profile string, p tools.Profile, dir, goal, secret, 
 	now := time.Now()
 	a := &board.Agent{Name: name, Profile: profile, Patterns: p.Patterns, Dir: dir, Goal: goal, SessionID: id,
 		PaneID: pane, Status: string(status.Unknown), Created: now, StatusSince: now, LastChange: now,
-		Baseline: ex.Base, Worktree: ex.Worktree, NoWorktree: ex.NoWorktree, Card: ex.Card, Effort: ex.Effort, Model: ex.Model,
+		Baseline: ex.Base, Worktree: ex.Worktree, NoWorktree: ex.NoWorktree, Card: ex.Card, Effort: ex.Effort, Model: ex.Model, Mode: ex.Mode,
 		Leader: ex.Role.Leader, LeadBy: ex.Role.LeadBy, Interactive: ex.Role.Interactive, Errand: ex.Role.Errand, Driver: ex.Driver,
 		FleetVersion: Version, Config: ex.Config, RecycleTold: ex.RecycleTold}
 	if a.ACP() {
@@ -376,6 +388,7 @@ type startExtra struct {
 	Role       Role
 	Effort     string
 	Model      string // board.Agent.Model
+	Mode       string // board.Agent.Mode
 	Driver     string // board.Agent.Driver
 	Resume     bool   // a resume: the name must still be free (ADR-95)
 	PromptFile string // the shell reads the embedded prompt (secret) from here (ADR-251)

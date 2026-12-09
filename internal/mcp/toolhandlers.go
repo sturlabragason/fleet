@@ -72,7 +72,7 @@ func (s *Server) spawnCall(_ string, a args, raw json.RawMessage) (string, error
 	if err != nil {
 		return "", err
 	}
-	ag, err := s.F.SpawnWith(fleet.SpawnOpts{Worktree: a.Worktree, Card: a.card(), Role: fleet.Role{Leader: a.Leader, Interactive: a.Interactive, Admiral: s.Me()}, Effort: a.Effort, Driver: a.Driver, Model: a.Model, Place: a.Position}, a.Name, prof, a.Dir, a.Prompt)
+	ag, err := s.F.SpawnWith(fleet.SpawnOpts{Worktree: a.Worktree, Card: a.card(), Role: fleet.Role{Leader: a.Leader, Interactive: a.Interactive, Admiral: s.Me()}, Effort: a.Effort, Driver: a.Driver, Model: a.Model, Mode: a.Mode, Place: a.Position}, a.Name, prof, a.Dir, a.Prompt)
 	if err != nil {
 		return "", err
 	}

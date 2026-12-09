@@ -27,6 +27,7 @@ func cmdSpawn(f *fleet.Fleet, args []string) error {
 	effort := fs.String("effort", "", "worker playbook level: light, standard or pro (default: pro with a worktree, light without)")
 	driver := fs.String("driver", "", "tmux or acp: how fleet runs the agent (default: driver in config.toml, else tmux)")
 	model := fs.String("model", "", "model the agent runs: any id the profile's tool offers (fleet models <profile>; default: the profile's)")
+	mode := fs.String("mode", "", "starting mode the profile knows, e.g. autopilot or interactive (default: mode in config.toml, else the profile's default_mode)")
 	owner := fs.String("admiral", "", "admiral that owns the agent and gets its reports (default main)")
 	first := fs.Bool("first", false, "if it has to queue, queue it at the top (--position top)")
 	position := fs.String("position", "", "its place if it has to queue: "+fleet.QueuePlaces)
@@ -42,6 +43,7 @@ func cmdSpawn(f *fleet.Fleet, args []string) error {
 	o.Effort = *effort
 	o.Driver = *driver
 	o.Model = *model
+	o.Mode = *mode
 	o.Place = *position
 	if *first && o.Place == "" {
 		o.Place = "top"

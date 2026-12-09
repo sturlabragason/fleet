@@ -40,6 +40,10 @@ type SpawnOpts struct {
 	// Claude profiles). A profile whose tool has no model flag refuses one,
 	// and so does a tool that lists its models without this one.
 	Model string
+	// Mode is the starting mode ("autopilot", "interactive"): one the
+	// profile knows for its driver. "" is config.toml's, else the profile's
+	// default_mode. The board keeps it, so wake starts the same mode.
+	Mode string
 	// Place is where the agent goes in the spawn queue if it queues
 	// (QueuePlaces, ADR-269); "" is the end, first come first served.
 	Place string
@@ -92,7 +96,7 @@ func (f *Fleet) SpawnWith(o SpawnOpts, name, profile, dir, prompt string) (*boar
 	if o.Role.Leader {
 		f.MakeLeader(name)
 	}
-	a, err := f.enqueue(name, profile, dir, prompt, wt, card, o.Role, o.Effort, driver, o.Model)
+	a, err := f.enqueue(name, profile, dir, prompt, wt, card, o.Role, o.Effort, driver, o.Model, o.Mode)
 	if errors.Is(err, errBurnNoQueue) {
 		f.burnRefused(name, profile, err)
 	}
@@ -100,7 +104,7 @@ func (f *Fleet) SpawnWith(o SpawnOpts, name, profile, dir, prompt string) (*boar
 		// The busy count and the launch are not one critical section, so two
 		// concurrent spawns can both see the last free slot: the cap is
 		// best-effort and may be exceeded by one per racing spawn.
-		a, err = f.launch(name, profile, dir, prompt, false, wt, card, o.Role, o.Effort, driver, o.Model)
+		a, err = f.launch(name, profile, dir, prompt, false, wt, card, o.Role, o.Effort, driver, o.Model, o.Mode)
 	}
 	if a != nil && err == nil && o.Place != "" && a.Status == string(status.Queued) {
 		f.placeQueued(a, o.Place)
@@ -185,12 +189,27 @@ func (f *Fleet) checkSpawnTool(o SpawnOpts, name, profile string) (string, error
 			return "", err
 		}
 	}
+	if err := checkMode(f.Profiles[profile], profile, o.Mode, driver == prefs.DriverACP); err != nil {
+		return "", err
+	}
 	if driver == prefs.DriverACP {
 		if err := acpSocketFits(f.Home, name); err != nil {
 			return "", err
 		}
 	}
 	return driver, nil
+}
+
+// checkMode refuses a spawn mode the profile has no args or keys for.
+func checkMode(p tools.Profile, profile, mode string, acp bool) error {
+	ok := p.HasMode(mode)
+	if acp {
+		ok = p.HasACPMode(mode)
+	}
+	if !ok {
+		return fmt.Errorf("profile %q has no mode %q", profile, mode)
+	}
+	return nil
 }
 
 // agentWorktree gives the agent its own worktree and branch for a spawn into

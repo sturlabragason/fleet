@@ -182,6 +182,7 @@ func TestEveryProfileHasAutoMode(t *testing.T) {
 	want := map[string][]string{
 		"copilot":        {"--allow-all", "--autopilot"},
 		"claude-copilot": {"--allow-all", "--autopilot"},
+		"copilot-fusion": {"--allow-all", "--autopilot"},
 		"claude":         {"--permission-mode", "bypassPermissions"},
 		"agy":            {"--dangerously-skip-permissions"},
 		"vibe":           {"--auto-approve"},
@@ -628,6 +629,7 @@ func TestACPArgv(t *testing.T) {
 		{"copilot", "", []string{"copilot", "--acp"}},
 		{"copilot", AutoMode, []string{"copilot", "--acp", "--allow-all"}},
 		{"claude-copilot", AutoMode, []string{"copilot", "--model", CopilotClaudeModel, "--allow-all", "--acp", "--allow-all"}},
+		{"copilot-fusion", "autopilot", []string{"copilot", "--acp", "--allow-all"}},
 		{"agy", "", []string{"agy", "acp"}},
 		{"agy", AutoMode, []string{"agy", "acp", "--dangerously-skip-permissions"}},
 		{"fake", AutoMode, []string{"/bin/fleet", "fakeagent", "a1", "--acp"}},
@@ -637,7 +639,10 @@ func TestACPArgv(t *testing.T) {
 		t.Errorf("vibe auto session mode %q want auto-approve", m)
 	}
 	// Copilot's autopilot is a mode config option value (ADR-228).
-	for _, n := range []string{"copilot", "claude-copilot"} {
+	if p := ps["copilot-fusion"]; p.DefaultModel != "auto" || p.DefaultMode != "autopilot" {
+		t.Errorf("copilot-fusion: default model %q mode %q, want auto (Fusion) and autopilot", p.DefaultModel, p.DefaultMode)
+	}
+	for _, n := range []string{"copilot", "claude-copilot", "copilot-fusion"} {
 		if m := ps[n].ACPSessionMode(AutoMode); m != "#autopilot" {
 			t.Errorf("%s auto session mode %q want #autopilot", n, m)
 		}

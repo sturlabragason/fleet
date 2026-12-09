@@ -199,6 +199,7 @@ func apply(p *Profile, sec map[string]conf.Value) {
 	setRaw(sec, "subagent_log", &p.SubagentLog)
 	setRaw(sec, "prompt_args", &p.PromptArgs)
 	setModes(sec, "mode_args", &p.ModeArgs)
+	setStr(sec, "default_mode", &p.DefaultMode)
 	setModes(sec, "context_args", &p.ContextArgs)
 	setList(sec, "readonly_args", &p.ReadOnlyArgs)
 	setModes(sec, "mode_keys", &p.ModeKeys)

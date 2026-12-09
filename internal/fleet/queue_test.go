@@ -192,7 +192,7 @@ func TestNoDrainWhenPaneListingFails(t *testing.T) {
 func TestClosedWhileStartingKillsPane(t *testing.T) {
 	f := queueFleet(t, 1)
 	// No board entry in "starting": as if fleet close ran mid-launch.
-	if _, err := f.launch("gone1", "cat", t.TempDir(), "", true, false, nil, Role{}, "", "", ""); err == nil {
+	if _, err := f.launch("gone1", "cat", t.TempDir(), "", true, false, nil, Role{}, "", "", "", ""); err == nil {
 		t.Fatal("launch of a closed claim succeeded")
 	}
 	if p := f.paneOf("gone1"); p != "" {
@@ -214,7 +214,7 @@ func TestRefreshDuringQueuedStartKeepsPane(t *testing.T) {
 	}
 	afterTag = func(f *Fleet, pane string) { f.Refresh() }
 	defer func() { afterTag = nil }()
-	if _, err := f.launch("q1", "cat", t.TempDir(), "", true, false, nil, Role{}, "", "", ""); err != nil {
+	if _, err := f.launch("q1", "cat", t.TempDir(), "", true, false, nil, Role{}, "", "", "", ""); err != nil {
 		t.Fatalf("launch after a racing Refresh: %v", err)
 	}
 	if f.paneOf("q1") == "" {
@@ -264,14 +264,14 @@ func TestErrandLane(t *testing.T) {
 		{"w1", "standard", false, true}, // only light is an errand
 		{"l1", "light", true, true},     // a worktree makes it work
 	} {
-		a, err := f.enqueue(c.name, "cat", t.TempDir(), "", c.wt, nil, Role{Errand: c.effort == "light" && !c.wt}, c.effort, "tmux", "")
+		a, err := f.enqueue(c.name, "cat", t.TempDir(), "", c.wt, nil, Role{Errand: c.effort == "light" && !c.wt}, c.effort, "tmux", "", "")
 		if err != nil || (a != nil) != c.queued {
 			t.Errorf("%s: queued %v err %v, want queued %v", c.name, a != nil, err, c.queued)
 		}
 	}
 	put("e1", "working", "light", true, now)
 	put("e2", "working", "light", true, now)
-	if a, _ := f.enqueue("e3", "cat", t.TempDir(), "", false, nil, Role{Errand: true}, "light", "tmux", ""); a == nil {
+	if a, _ := f.enqueue("e3", "cat", t.TempDir(), "", false, nil, Role{Errand: true}, "light", "tmux", "", ""); a == nil {
 		t.Fatal("e3 started with both errand slots busy")
 	}
 	put("e2", "idle", "light", true, now)

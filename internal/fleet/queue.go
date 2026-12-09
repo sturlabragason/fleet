@@ -125,11 +125,11 @@ func QueueOrder(as []*board.Agent) []*board.Agent {
 // worktree choice the spawn asked for, whatever config.toml says by then;
 // card is kept for the same reason (ADR-43), and so is the effort level
 // (ADR-57) and the model the spawn named (ADR-100).
-func (f *Fleet) enqueue(name, profile, dir, prompt string, wantWT bool, card *board.Card, role Role, effort, driver, model string) (*board.Agent, error) {
+func (f *Fleet) enqueue(name, profile, dir, prompt string, wantWT bool, card *board.Card, role Role, effort, driver, model, mode string) (*board.Agent, error) {
 	return f.enqueueWith(profile, func(now time.Time, note string) *board.Agent {
 		a := &board.Agent{Name: name, Profile: profile, Patterns: f.Profiles[profile].Patterns, Dir: dir, Goal: prompt,
 			Status: string(status.Queued), Created: now, StatusSince: now, NoWorktree: !wantWT, LastLine: note, Card: card,
-			Leader: role.Leader, LeadBy: role.LeadBy, Interactive: role.Interactive, Errand: role.Errand, Effort: effort, Driver: boardDriver(driver), Model: model}
+			Leader: role.Leader, LeadBy: role.LeadBy, Interactive: role.Interactive, Errand: role.Errand, Effort: effort, Driver: boardDriver(driver), Model: model, Mode: mode}
 		a.SetOwner(role.Admiral)
 		return a
 	})
@@ -249,7 +249,7 @@ func (f *Fleet) claimQueued(b *board.Board, now time.Time, low bool, sl slots, g
 // poll never waits on tmux or the tool's ready check.
 func (f *Fleet) startQueued(a *board.Agent) {
 	start := func() error {
-		_, err := f.launch(a.Name, a.Profile, a.Dir, a.Goal, true, !a.NoWorktree, a.Card, Role{Leader: a.Leader, LeadBy: a.LeadBy, Interactive: a.Interactive, Admiral: a.Admiral, Errand: a.Errand}, a.Effort, queuedDriver(a), a.Model)
+		_, err := f.launch(a.Name, a.Profile, a.Dir, a.Goal, true, !a.NoWorktree, a.Card, Role{Leader: a.Leader, LeadBy: a.LeadBy, Interactive: a.Interactive, Admiral: a.Admiral, Errand: a.Errand}, a.Effort, queuedDriver(a), a.Model, a.Mode)
 		return err
 	}
 	if a.SessionID != "" { // a queued resume (ADR-95)

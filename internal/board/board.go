@@ -101,6 +101,9 @@ type Agent struct {
 	// fleet launched it with, which wake reuses. "" on a started agent
 	// means the profile's own model.
 	Model string `json:"model,omitempty"`
+	// Mode is the starting mode the spawn named ("autopilot"), which wake
+	// reuses; "" = config.toml's, else the profile's default_mode.
+	Mode string `json:"mode,omitempty"`
 	// Interactive marks an agent the user talks to directly: it is never
 	// auto-closed, and fleet_send refuses to type while the user has its
 	// pane open (ADR-61).

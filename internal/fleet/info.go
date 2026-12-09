@@ -147,6 +147,24 @@ func Mode(text string) string {
 	return ""
 }
 
+// modeInfo is the mode a tmux agent's footer shows, else the mode fleet
+// started it in (an ACP agent has no footer).
+func (f *Fleet) modeInfo(name string, a *board.Agent) string {
+	if p := f.paneOf(name); p != "" && !a.ACP() {
+		if text, err := f.T.Capture(p, 0); err == nil {
+			if m := Mode(text); m != "" {
+				return m
+			}
+		}
+	}
+	p := f.Profiles[a.Profile]
+	m := startMode(a.Mode, f.Prefs.For(a.Profile).Mode, p)
+	if a.ACP() && !p.HasACPMode(m) || !a.ACP() && !p.HasMode(m) {
+		return ""
+	}
+	return m
+}
+
 // Info describes one agent as "key: value" lines: board facts, git state of
 // its dir, session, context fill and the tool's mode.
 func (f *Fleet) Info(name string) (string, error) {
@@ -236,13 +254,7 @@ func (f *Fleet) Info(name string) (string, error) {
 	if s, ok := f.SpendOf(a); ok {
 		kv("spend", s.Long())
 	}
-	mode := ""
-	if p := f.paneOf(name); p != "" && !a.ACP() {
-		if text, err := f.T.Capture(p, 0); err == nil {
-			mode = Mode(text)
-		}
-	}
-	kv("mode", mode)
+	kv("mode", f.modeInfo(name, a))
 	sess, q := queueInfo(name)
 	if sess != "" {
 		kv("session task", sess)

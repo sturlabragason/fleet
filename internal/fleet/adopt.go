@@ -97,7 +97,7 @@ func (f *Fleet) adopt(o AdoptOpts, rec *board.Agent, claimed bool, prompt string
 	if rec != nil {
 		// A resume comes back as a wake does: its card, role, effort and
 		// write fence (ADR-60).
-		ex = startExtra{Base: rec.Baseline, Worktree: rec.Worktree, NoWorktree: rec.NoWorktree, Card: rec.Card, Effort: rec.Effort,
+		ex = startExtra{Base: rec.Baseline, Worktree: rec.Worktree, NoWorktree: rec.NoWorktree, Card: rec.Card, Effort: rec.Effort, Mode: rec.Mode,
 			Role: Role{Leader: rec.Leader, LeadBy: rec.LeadBy, Interactive: rec.Interactive, Admiral: o.Admiral, Errand: rec.Errand}, Resume: !claimed, Config: rec.Config, RecycleTold: rec.RecycleTold}
 		if rec.Effort != "" {
 			ctx = contextKey(p, playbook.Level(rec.Effort), rec.Leader)
@@ -127,7 +127,7 @@ func (f *Fleet) adopt(o AdoptOpts, rec *board.Agent, claimed bool, prompt string
 				return nil, err
 			}
 		}
-		argv, p, err = f.wakeACPArgv(&board.Agent{Name: name, Profile: o.Profile, Dir: dir, SessionID: id, Model: model, Card: ex.Card}, p, ctx)
+		argv, p, err = f.wakeACPArgv(&board.Agent{Name: name, Profile: o.Profile, Dir: dir, SessionID: id, Model: model, Mode: ex.Mode, Card: ex.Card}, p, ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -138,7 +138,7 @@ func (f *Fleet) adopt(o AdoptOpts, rec *board.Agent, claimed bool, prompt string
 			return nil, err
 		}
 		argv, _ = p.Argv(f.launchVars(name, id, p, apr, fence, false),
-			tools.Launch{Resume: true, Mode: f.modeFor(name, o.Profile, p, apr.Mode), Extra: modelExtra(p, model, apr.ExtraArgs), Context: ctx, ReadOnly: ro})
+			tools.Launch{Resume: true, Mode: f.modeFor(name, o.Profile, p, startMode(ex.Mode, apr.Mode, p)), Extra: modelExtra(p, model, apr.ExtraArgs), Context: ctx, ReadOnly: ro})
 	}
 	// Adopt resumes a session that already has a dir, so it never makes a
 	// worktree; when that dir is one, the board records it so close and

@@ -64,6 +64,9 @@ type args struct {
 	// Model is fleet_spawn's and fleet_squad_spawn's model (ADR-100); ""
 	// lets the effort pick.
 	Model string
+	// Mode is fleet_spawn's starting mode ("autopilot"); "" is the
+	// config's, else the profile's default_mode.
+	Mode string
 	// Driver is fleet_spawn's and fleet_squad_spawn's driver, tmux or acp
 	// (ADR-74); "" is the config's.
 	Driver string

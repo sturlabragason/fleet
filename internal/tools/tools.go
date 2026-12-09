@@ -32,6 +32,9 @@ type Profile struct {
 	PromptArgs []string
 	// ModeArgs maps a starting-mode name to the args that select it.
 	ModeArgs map[string][]string
+	// DefaultMode is the starting mode when neither the spawn nor
+	// config.toml names one ("" = the tool's own default).
+	DefaultMode string
 	// ContextArgs maps a context level to the args that size the tool's
 	// own context: built-in tools and servers the agent at that level does
 	// not need (ADR-60). Keys are the effort levels (light, standard, pro)

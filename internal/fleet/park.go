@@ -336,10 +336,10 @@ func (f *Fleet) wake(name string, force bool, prompt string) (*board.Agent, erro
 			return nil, err
 		}
 		argv, _ = p.Argv(f.launchVars(name, old.SessionID, p, wpr, fenceDir(old.Worktree, wpr.FenceWrites), false),
-			tools.Launch{Resume: true, Mode: f.modeFor(name, old.Profile, p, wpr.Mode), Extra: modelExtra(p, model, wpr.ExtraArgs), Context: ctx, ReadOnly: ro})
+			tools.Launch{Resume: true, Mode: f.modeFor(name, old.Profile, p, startMode(old.Mode, wpr.Mode, p)), Extra: modelExtra(p, model, wpr.ExtraArgs), Context: ctx, ReadOnly: ro})
 	}
 	a, err := f.start(name, old.Profile, p, old.Dir, old.Goal, "", old.SessionID, argv, true,
-		startExtra{Base: old.Baseline, Worktree: old.Worktree, NoWorktree: old.NoWorktree, Card: old.Card, Effort: old.Effort, Model: model, Role: role, Driver: old.Driver, Config: old.Config, RecycleTold: old.RecycleTold})
+		startExtra{Base: old.Baseline, Worktree: old.Worktree, NoWorktree: old.NoWorktree, Card: old.Card, Effort: old.Effort, Model: model, Mode: old.Mode, Role: role, Driver: old.Driver, Config: old.Config, RecycleTold: old.RecycleTold})
 	if err != nil {
 		fail()
 		return nil, err

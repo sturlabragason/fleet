@@ -191,6 +191,32 @@ func TestWakeResumesInTheConfiguredMode(t *testing.T) {
 	waitFor(t, f, "m1", "mode=--auto resumed-"+id)
 }
 
+// A spawn's own mode beats config.toml's, shows in fleet info and is the
+// mode wake resumes in; a mode the profile lacks is refused.
+func TestSpawnModeIsKeptForWake(t *testing.T) {
+	f, _ := parkFleet(t, "")
+	if _, err := f.SpawnWith(SpawnOpts{Mode: "nope"}, "m0", "res", f.Home, ""); err == nil {
+		t.Fatal("spawned with a mode the profile has no args for")
+	}
+	a, err := f.SpawnWith(SpawnOpts{Mode: "auto"}, "m1", "res", f.Home, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := a.SessionID
+	waitFor(t, f, "m1", "mode=--auto started-"+id)
+	if info, _ := f.Info("m1"); !strings.Contains(info+"\n", "\nmode: auto\n") {
+		t.Errorf("info lacks the spawn mode: %q", info)
+	}
+	setState(t, f, "m1", "idle", time.Now())
+	if err := f.Park("m1", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Wake("m1", false); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, f, "m1", "mode=--auto resumed-"+id)
+}
+
 // waitFor fails unless the agent's pane shows want within a few seconds.
 func waitFor(t *testing.T, f *Fleet, name, want string) {
 	t.Helper()

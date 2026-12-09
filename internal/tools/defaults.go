@@ -33,6 +33,13 @@ default_model = "` + CopilotClaudeModel + `"
 model_aliases = { fusion = "auto" }
 model_drop_args = { auto = "--reasoning-effort" }`
 
+// copilotFusionModels is copilotModels with Copilot Fusion as the default:
+// the CLI's "fusion" is the id "auto" (ADR-318).
+const copilotFusionModels = `model_args = ["--model", "{model}"]
+default_model = "auto"
+model_aliases = { fusion = "auto" }
+model_drop_args = { auto = "--reasoning-effort" }`
+
 const claudeModels = `model_args = ["--model", "{model}"]
 default_model = "` + ClaudeModel + `"
 acp_model_env = "ANTHROPIC_MODEL"`
@@ -68,7 +75,8 @@ const claudeContext = `context_args = { light = "--effort low --autocompact 2500
 
 // copilotNote is the copilot family's prompt_note (ADR-156).
 const copilotNote = "Copilot: if your MCP tools are deferred, load the fleet tools in your first response with one `tool_search_tool` call, pattern `^fleet-peer-fleet_`, never later. " +
-	"In autopilot, end every done, blocked or question report with `fleet_report` and `task_complete` in the same response (it only ends the turn; a reply resumes you), never one after the other."
+	"In autopilot, end every turn with `task_complete` (it only ends the turn; a reply resumes you): a done, blocked or question `fleet_report` goes in the same response, never one after the other, and so does a turn that waits on a peer, CI or a subagent. " +
+	"Answer the nudge that the task is not marked complete with `task_complete`, not another reply."
 
 // Defaults are the built-in profiles. {fleet} is the fleet executable, {name}
 // the agent name, {peer_mcp}/{peer_mcp_claude} the agent's peer MCP config,
@@ -123,6 +131,31 @@ prompt_note = "` + copilotNote + `"
 readonly_args = ["--deny-tool=shell", "--deny-tool=write"]
 ` + copilotContext + `
 ` + copilotModels + `
+
+[copilot-fusion]
+command = "copilot"
+default_mode = "autopilot"
+prompt_args = ["-i", "{prompt}"]
+mode_args = { auto = "--allow-all --autopilot", autopilot = "--allow-all --autopilot", plan = "--plan", interactive = "--mode interactive" }
+launch_id = ["--session-id", "{id}"]
+resume = ["--resume", "{id}"]
+session_path = "~/.copilot/session-state/{id}"
+subagent_log = "~/.copilot/session-state/{id}/events.jsonl"
+patterns = "copilot"
+family = "copilot"
+peer_args = ["--additional-mcp-config", "{peer_mcp}"]
+plugin_args = ["--plugin-dir", "{plugin}"]
+plugin_mcp = true
+user_mcp_config = "~/.copilot/mcp-config.json"
+user_mcp_off = ["--disable-mcp-server", "{server}"]
+acp = ["--acp"]
+acp_mode_args = { auto = "--allow-all", autopilot = "--allow-all" }
+acp_modes = { auto = "#autopilot", autopilot = "#autopilot", interactive = "#agent" }  # mode config option values by suffix (ADR-228)
+driver = "acp"
+prompt_note = "` + copilotNote + `"
+readonly_args = ["--deny-tool=shell", "--deny-tool=write"]
+` + copilotContext + `
+` + copilotFusionModels + `
 
 [claude]
 command = "claude"

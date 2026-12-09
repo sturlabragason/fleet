@@ -223,7 +223,7 @@ func acpMode(name, profile string, p tools.Profile, mode string) string {
 // sends the prompt over ACP once the session is up.
 func (f *Fleet) launchACP(name, profile string, p tools.Profile, dir, goal, full string, claimed bool, lvl playbook.Level, ex startExtra) (*board.Agent, error) {
 	pr := f.Prefs.For(profile)
-	mode := acpMode(name, profile, p, pr.Mode)
+	mode := acpMode(name, profile, p, startMode(ex.Mode, pr.Mode, p))
 	v := f.launchVars(name, "", p, pr, fenceDir(ex.Worktree, pr.FenceWrites), true)
 	ro, err := readOnlyLaunch(name, p, ex.Card, true)
 	if err != nil {
@@ -260,7 +260,7 @@ func (f *Fleet) wakeACPArgv(old *board.Agent, p tools.Profile, ctx string) ([]st
 		return nil, p, fmt.Errorf("agent %q has no ACP session id recorded; it can't be resumed", old.Name)
 	}
 	pr := f.Prefs.For(old.Profile)
-	mode := acpMode(old.Name, old.Profile, p, pr.Mode)
+	mode := acpMode(old.Name, old.Profile, p, startMode(old.Mode, pr.Mode, p))
 	v := f.launchVars(old.Name, "", p, pr, fenceDir(old.Worktree, pr.FenceWrites), true)
 	ro, err := readOnlyLaunch(old.Name, p, old.Card, true)
 	if err != nil {

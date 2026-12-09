@@ -129,7 +129,7 @@ The mouse works: click a pane to type in it, drag to copy to the system clipboar
 
 ## Tool profiles
 
-A profile says how to start one tool variant. Built-in profiles include `copilot`, `claude`, `claude-copilot`, `agy`, `vibe`, `pi` and `fake`. Add your own in `~/.fleet/tools.toml`:
+A profile says how to start one tool variant. Built-in profiles include `copilot`, `copilot-fusion` (Copilot Fusion in autopilot), `claude`, `claude-copilot`, `agy`, `vibe`, `pi` and `fake`. Add your own in `~/.fleet/tools.toml`:
 
 ```toml
 [claude-work]
