@@ -38,10 +38,26 @@ const (
 	// monitorsOpt (global) is "2" while two-monitor mode is on, so a plain
 	// `fleet up` attaches to the admiral's window, not to the wall's.
 	monitorsOpt = wall.MonitorsOption
+	// monitorsWaitOpt (global) is "1" from `fleet up --monitors 2` until
+	// monitor 2 first attaches, so a wall session that does not exist yet
+	// is not taken for one that closed.
+	monitorsWaitOpt = "@fleet_monitors_wait"
 )
 
 // twoMonitors reports whether two-monitor mode is on.
 func twoMonitors(f *fleet.Fleet) bool { return wall.New(f.T, fleet.Session).TwoMonitors() }
+
+// orphanedMonitors reports whether two-monitor mode is on with monitor 2
+// gone: the wall session died with its terminal (destroy-unattached) and no
+// `fleet up --monitors 2` is waiting for its first attach. Plain `fleet up`
+// and `fleet wall apply` then put everything back in one window.
+func orphanedMonitors(f *fleet.Fleet) bool {
+	if !twoMonitors(f) || f.T.HasSession(wallSession) {
+		return false
+	}
+	v, _ := f.T.Run("show-options", "-gqv", monitorsWaitOpt)
+	return strings.TrimSpace(v) != "1"
+}
 
 // splitMonitors moves every admiral in the main window into the admiral
 // window (main first, the others stacked under it), puts the overview right
@@ -248,6 +264,7 @@ func toggleMonitorAdmirals(f *fleet.Fleet) error {
 // (its windows are the fleet session's, so no agent goes with it).
 func joinMonitors(f *fleet.Fleet) error {
 	f.T.Run("set-option", "-gu", monitorsOpt)
+	f.T.Run("set-option", "-gu", monitorsWaitOpt)
 	if f.T.HasSession(wallSession) {
 		f.T.Run("kill-session", "-t", "="+wallSession)
 	}
@@ -341,6 +358,7 @@ func wallSessionArgs() []string {
 	return []string{
 		"new-session", "-t", "=" + fleet.Session, "-s", wallSession, ";",
 		"set-option", "-t", wallSession, "destroy-unattached", "on", ";",
+		"set-option", "-gu", monitorsWaitOpt, ";",
 		"select-window", "-t", wallSession + ":main",
 	}
 }

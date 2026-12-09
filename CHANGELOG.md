@@ -6,6 +6,9 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
+## 2026-12-09
+- Closing the wall's second-screen terminal now ends two-monitor mode: the next `fleet up` or `fleet wall apply` puts the admiral, the overview and the wall back in one window instead of keeping the admiral in a separate `admiral` window (ADR-316).
+
 ## 2026-12-08
 - `fleet up --monitors 2` now puts the admiral and the overview on the first screen and the wall alone, full screen, on the second; run it again to convert a running two-monitor layout, and `Alt+s` there hides or shows the admiral column (ADR-316).
 - Session search no longer pegs the machine: every cass call fleet makes, and any `cass index --background` catch-up cass starts from it, runs at nice 19 and idle IO with two workers and rescans at most every 30 minutes; the catch-up and `fleet recall --refresh` skip while the load is above half the CPUs, and only one fleet index runs at a time (ADR-119).

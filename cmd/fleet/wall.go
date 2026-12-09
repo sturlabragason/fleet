@@ -77,6 +77,9 @@ type wallHandler func(f *fleet.Fleet, w *wall.Wall, args []string) (string, erro
 // wallVerbs is the `fleet wall` handler table (attach is run by cmdWall).
 var wallVerbs = map[string]wallHandler{
 	"apply": func(f *fleet.Fleet, w *wall.Wall, _ []string) (string, error) {
+		if orphanedMonitors(f) {
+			return "", joinMonitors(f)
+		}
 		err := w.Apply()
 		layoutMonitors(f)
 		return "", err

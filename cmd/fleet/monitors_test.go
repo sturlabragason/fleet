@@ -50,23 +50,30 @@ func TestTerminalArgv(t *testing.T) {
 // wall alone, the idle pane keeps main open when the wall empties, Alt-s
 // toggles the admiral column, and --monitors 1 puts everything back. The
 // mirror layout of ADR-315 converts on the next split.
-func TestSplitAndJoinMonitors(t *testing.T) {
-	c := &tmux.Client{Socket: fmt.Sprintf("fleet-test-%d", rand.Int63()), Config: "/dev/null"}
+// monitorsFixture is a one-window fleet on its own tmux server: two
+// admirals (main and print), the overview and one wall pane in main.
+func monitorsFixture(t *testing.T) (c *tmux.Client, f *fleet.Fleet, sup, sup2, ov, ag string) {
+	t.Helper()
+	c = &tmux.Client{Socket: fmt.Sprintf("fleet-test-%d", rand.Int63()), Config: "/dev/null"}
 	t.Cleanup(func() { c.KillServer() })
 	sup, err := c.Run("new-session", "-d", "-s", fleet.Session, "-n", "main", "-x", "300", "-y", "80", "-P", "-F", "#{pane_id}", "cat")
 	if err != nil {
 		t.Skip("tmux unavailable")
 	}
 	c.SetPaneOption(sup, "@role", "sup")
-	sup2, _ := c.Run("split-window", "-d", "-v", "-t", sup, "-P", "-F", "#{pane_id}", "cat")
+	sup2, _ = c.Run("split-window", "-d", "-v", "-t", sup, "-P", "-F", "#{pane_id}", "cat")
 	c.SetPaneOption(sup2, "@role", "sup")
 	c.SetPaneOption(sup2, "@fleet_admiral", "print")
-	ov, _ := c.Run("split-window", "-d", "-h", "-t", sup, "-P", "-F", "#{pane_id}", "cat")
+	ov, _ = c.Run("split-window", "-d", "-h", "-t", sup, "-P", "-F", "#{pane_id}", "cat")
 	c.SetPaneOption(ov, "@role", "ov")
-	ag, _ := c.Run("split-window", "-d", "-v", "-t", ov, "-P", "-F", "#{pane_id}", "cat")
+	ag, _ = c.Run("split-window", "-d", "-v", "-t", ov, "-P", "-F", "#{pane_id}", "cat")
 	c.SetPaneOption(ag, "@role", "wall")
 	c.SetPaneOption(ag, "@fleet_agent", "a1")
-	f := &fleet.Fleet{T: c, Exe: "true"}
+	return c, &fleet.Fleet{T: c, Exe: "true"}, sup, sup2, ov, ag
+}
+
+func TestSplitAndJoinMonitors(t *testing.T) {
+	c, f, sup, sup2, ov, ag := monitorsFixture(t)
 	w := wall.New(c, fleet.Session)
 
 	roles := func(target string) map[string]string {
@@ -217,4 +224,43 @@ func TestSplitAndJoinMonitors(t *testing.T) {
 		t.Errorf("the ADR-315 mirror %s outlived the conversion", mirror)
 	}
 	join("join after conversion")
+}
+
+// Two-monitor mode outliving monitor 2 (its wall session closed with the
+// terminal) is orphaned: `fleet wall apply` puts admirals, overview and wall
+// back in one window. A fresh --monitors 2 waiting for its first attach, or
+// a live wall session, keeps the split.
+func TestOrphanedMonitorsHeal(t *testing.T) {
+	c, f, sup, sup2, ov, ag := monitorsFixture(t)
+	if err := splitMonitors(f); err != nil {
+		t.Fatal(err)
+	}
+	for _, c0 := range []struct {
+		name string
+		prep func()
+		want bool
+	}{
+		{"waiting for monitor 2", func() { c.Run("set-option", "-g", monitorsWaitOpt, "1") }, false},
+		{"wall session attached", func() {
+			c.Run("set-option", "-gu", monitorsWaitOpt)
+			c.Run("new-session", "-d", "-t", "="+fleet.Session, "-s", wallSession)
+		}, false},
+		{"wall session closed", func() { c.Run("kill-session", "-t", "="+wallSession) }, true},
+	} {
+		c0.prep()
+		if got := orphanedMonitors(f); got != c0.want {
+			t.Errorf("%s: orphaned %v, want %v", c0.name, got, c0.want)
+		}
+	}
+	if _, err := wallVerb(f, wall.New(c, fleet.Session), []string{"apply"}); err != nil {
+		t.Fatal(err)
+	}
+	ps, _ := c.ListPanes(fleet.Session + ":main")
+	got := map[string]bool{}
+	for _, p := range ps {
+		got[p.ID] = true
+	}
+	if !got[sup] || !got[sup2] || !got[ov] || !got[ag] || twoMonitors(f) || windowExists(f, admiralWindow) {
+		t.Errorf("after apply: main holds %v (want %s %s %s %s), two monitors %v", got, sup, sup2, ov, ag, twoMonitors(f))
+	}
 }

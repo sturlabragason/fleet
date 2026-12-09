@@ -81,14 +81,17 @@ func cmdUp(f *fleet.Fleet, args []string) error {
 	// One watcher per fleet keeps status fresh whatever is open (ADR-49).
 	startWatcher(f)
 	warnAdmiral(f, warns)
+	if monitors == 2 && !t.HasSession(wallSession) {
+		t.Run("set-option", "-g", monitorsWaitOpt, "1")
+	}
 	switch {
+	case monitors == 1 && twoMonitors(f), monitors == 0 && orphanedMonitors(f):
+		if err := joinMonitors(f); err != nil {
+			log.Error("one monitor", "err", err)
+		}
 	case monitors == 2 || monitors == 0 && twoMonitors(f):
 		if err := splitMonitors(f); err != nil {
 			log.Error("two monitors", "err", err)
-		}
-	case monitors == 1 && twoMonitors(f):
-		if err := joinMonitors(f); err != nil {
-			log.Error("one monitor", "err", err)
 		}
 	default:
 		if err := wall.New(t, fleet.Session).Apply(); err != nil {
