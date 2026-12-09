@@ -108,3 +108,34 @@ func TestStepsToolCalls(t *testing.T) {
 		})
 	}
 }
+
+// TestStepsSkipScreenshots: a pasted screenshot is one multi-megabyte
+// session.binary_asset line in a Copilot log (2.7 MB on 2026-12-09); the
+// user's messages before it must stay in reach (ADR-319).
+func TestStepsSkipScreenshots(t *testing.T) {
+	asset := `{"type":"session.binary_asset","data":{"data":"` + strings.Repeat("A", 2<<20) + `"}}`
+	tests := []struct {
+		name  string
+		lines []string
+		want  []string
+	}{
+		{"asset between", []string{`{"type":"user.message","data":{"content":"first"}}`, asset, `{"type":"user.message","data":{"content":"second"}}`}, []string{"first", "second"}},
+		{"asset first", []string{asset, `{"type":"user.message","data":{"content":"only"}}`}, []string{"only"}},
+		{"asset last", []string{`{"type":"user.message","data":{"content":"only"}}`, asset}, []string{"only"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, "events.jsonl"), []byte(strings.Join(tt.lines, "\n")+"\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, s := range Steps(dir) {
+				got = append(got, s.User)
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Fatalf("user messages %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

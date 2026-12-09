@@ -51,6 +51,9 @@ type draft struct {
 	Unanswered     []string
 	Steps          []sessions.Step
 	UnansweredFile string
+	// Said is the user's last messages in the transcript at Log (ADR-319).
+	Said []said
+	Log  string
 }
 
 // screenCopy is a message read off the admiral's input box as it emptied.
@@ -85,6 +88,7 @@ func withUnanswered(f *fleet.Fleet, adm, id string, d draft) draft {
 	out := sessions.Unanswered(steps)
 	d.Unanswered = out[max(len(out)-maxUnanswered, 0):]
 	d.Steps = recentSteps(steps)
+	d.Said, d.Log = userSaid(steps), path
 	log := logx.For("admiral")
 	// Quoting for the shell and tmux turns each ' into up to 17 bytes.
 	if m := carryOver(d); len(m)+16*strings.Count(m, "'") > maxInline {

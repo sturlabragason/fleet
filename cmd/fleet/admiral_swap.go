@@ -104,6 +104,7 @@ func swapAdmiralOf(f *fleet.Fleet, adm, name string) (string, error) {
 		return "", err
 	}
 	d = withUnanswered(f, adm, old.SessionID, d)
+	saveLastWords(f, adm, old.SessionID, d)
 	sl, err := admiralLaunchOf(f, adm, name, "", bootPrompt(d))
 	if err != nil {
 		return "", err

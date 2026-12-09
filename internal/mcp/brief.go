@@ -38,6 +38,13 @@ const briefReserve = 2 << 10
 // brief and the admiral should retire stale rules itself.
 const pinnedWarn = briefBudget / 2
 
+// lastSession is the session admiral name's current one replaced ("" =
+// none known).
+func lastSession(home, name string) string {
+	sess, _ := supervisor.LoadOf(home, name)
+	return sess.Previous
+}
+
 // maxBriefNotes is the most recent notes the brief shows when they fit.
 const maxBriefNotes = 30
 
@@ -60,6 +67,9 @@ func (s *Server) brief() (string, error) {
 		fmt.Fprintf(&head, "## Handoff (%s)\n%s\n\n", at.Format("2006-01-02 15:04"), h)
 	} else {
 		head.WriteString("## Handoff\nnone\n\n")
+	}
+	if w, ok := supervisor.ReadLastWordsOf(s.F.Home, s.Me(), lastSession(s.F.Home, s.Me())); ok {
+		head.WriteString(w + "\n\n")
 	}
 	head.WriteString(s.handoverBrief())
 	head.WriteString(s.todoBrief(open, now))

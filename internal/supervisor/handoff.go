@@ -79,6 +79,44 @@ func WriteHandoffOf(home, name, text string) error {
 
 func exists(p string) bool { _, err := os.Stat(p); return err == nil }
 
+func lastWordsPath(home, name string) string { return filepath.Join(DirOf(home, name), "lastwords.md") }
+
+// WriteLastWordsOf saves the user's last messages that fleet copied from
+// replaced admiral session prev's log at a restart (ADR-319); "" removes them.
+func WriteLastWordsOf(home, name, prev, text string) error {
+	if text == "" {
+		if err := os.Remove(lastWordsPath(home, name)); err != nil && !os.IsNotExist(err) {
+			return fmt.Errorf("remove last words: %w", err)
+		}
+		return nil
+	}
+	if _, err := mkdirOf(home, name); err != nil {
+		return err
+	}
+	body := lastWordsStamp + prev + "\n" + strings.TrimRight(text, "\n") + "\n"
+	if err := os.WriteFile(lastWordsPath(home, name), []byte(body), 0o644); err != nil {
+		return fmt.Errorf("write last words: %w", err)
+	}
+	return nil
+}
+
+const lastWordsStamp = "replaced session: "
+
+// ReadLastWordsOf is what WriteLastWordsOf saved when the restart replaced
+// session prev, the current admiral's previous one; nothing for any other
+// session, so a later resume or boot never shows an older restart's words.
+func ReadLastWordsOf(home, name, prev string) (string, bool) {
+	b, err := os.ReadFile(lastWordsPath(home, name))
+	if err != nil || prev == "" {
+		return "", false
+	}
+	stamp, text, _ := strings.Cut(string(b), "\n")
+	if stamp != lastWordsStamp+prev {
+		return "", false
+	}
+	return strings.TrimRight(text, "\n"), true
+}
+
 func prune(dir string) {
 	es, _ := os.ReadDir(dir)
 	var names []string

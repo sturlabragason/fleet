@@ -10,11 +10,13 @@ import (
 
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/fleet"
+	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/sessions"
 	"github.com/sturlabragason/fleet/internal/sidepane"
 	"github.com/sturlabragason/fleet/internal/status"
 	"github.com/sturlabragason/fleet/internal/supervisor"
 	"github.com/sturlabragason/fleet/internal/todo"
+	"github.com/sturlabragason/fleet/internal/todolist"
 	"github.com/sturlabragason/fleet/internal/tools"
 	"github.com/sturlabragason/fleet/internal/wall"
 )
@@ -264,6 +266,10 @@ func (s *Server) handoffCall(a args) (string, error) {
 		return "", err
 	}
 	tasks := s.handoffTasks(a.OpenItems) + s.chatAsks()
+	// The fresh admiral starts from the same todo list (ADR-319).
+	if err := todolist.Add(todolist.AdmiralPath(s.F.Home, s.Me()), "admiral "+s.Me(), a.OpenItems); err != nil {
+		logx.For("mcp").Warn("carry todo list", "err", err)
+	}
 	if err := supervisor.WriteHandoffOf(s.F.Home, s.Me(), a.Summary.Text+tasks); err != nil {
 		return "", err
 	}

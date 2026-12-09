@@ -6,6 +6,24 @@ import (
 	"testing"
 )
 
+func TestAddKeepsListAndSkipsDuplicates(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "admiral", "main.md")
+	if err := Add(path, "admiral main", []string{"ask: pick a date", "", "promise: open the PR"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := Add(path, "admiral main", []string{"ask:  pick a date", "request: page v2"}); err != nil {
+		t.Fatal(err)
+	}
+	l, ok, err := Read(path)
+	var got []string
+	for _, i := range l {
+		got = append(got, i.Text)
+	}
+	if want := []string{"ask: pick a date", "promise: open the PR", "request: page v2"}; !ok || err != nil || !slices.Equal(got, want) {
+		t.Fatalf("got %q (%v, %v), want %q", got, ok, err, want)
+	}
+}
+
 func TestParseNestsAndCounts(t *testing.T) {
 	tests := []struct {
 		name, text, summary string

@@ -77,6 +77,47 @@ func Seed(path, owner, goal string) error {
 	return nil
 }
 
+// Add appends each item as an open top-level box to the list at path,
+// creating the list for owner when there is none, and skips an item the list
+// already has, ticked or not. A handoff carries the old admiral's open items
+// to the fresh one this way (ADR-319).
+func Add(path, owner string, items []string) error {
+	b, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("read todo list: %w", err)
+	}
+	text := string(b)
+	if text == "" {
+		text = "# Todo: " + owner + "\n\n"
+	}
+	have := map[string]bool{}
+	for _, i := range Parse(text) {
+		have[i.Text] = true
+	}
+	var add strings.Builder
+	for _, it := range items {
+		it = strings.Join(strings.Fields(it), " ")
+		if it == "" || have[it] {
+			continue
+		}
+		have[it] = true
+		add.WriteString("- [ ] " + it + "\n")
+	}
+	if add.Len() == 0 {
+		return nil
+	}
+	if !strings.HasSuffix(text, "\n") {
+		text += "\n"
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return fmt.Errorf("todo list dir: %w", err)
+	}
+	if err := os.WriteFile(path, []byte(text+add.String()), 0o600); err != nil {
+		return fmt.Errorf("add to todo list: %w", err)
+	}
+	return nil
+}
+
 // Open is the items not ticked yet, in order.
 func (l List) Open() List {
 	var o List
