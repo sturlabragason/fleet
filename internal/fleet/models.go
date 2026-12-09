@@ -177,6 +177,7 @@ func (f *Fleet) checkModel(profile string, p tools.Profile, model string) error 
 	if !p.HasACP() {
 		return nil
 	}
+	model = p.CanonicalModel(model)
 	ms, err := f.probeModels(profile, p, model)
 	if err != nil {
 		logx.For("fleet").Warn("models: can't ask the tool; passing the model unchecked", "profile", profile, "model", model, "err", err)

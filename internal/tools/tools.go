@@ -127,6 +127,14 @@ type Profile struct {
 	// model in that family the tool lists over ACP, by version number;
 	// default_model is the fallback (ADR-157). Empty = default_model as is.
 	ModelFamily string
+	// ModelAliases maps a model name the tool's CLI takes to the id its
+	// ACP session offers (copilot: fusion = auto), so the board, the argv
+	// and the session's set_model all use one id (ADR-318).
+	ModelAliases map[string]string
+	// ModelDropArgs maps a model to flags it refuses (copilot's auto:
+	// --reasoning-effort); WithModel drops each, with its value, from args
+	// and context_args (ADR-318).
+	ModelDropArgs map[string][]string
 	// ACPModelEnv is the variable an acp_command adapter reads its model
 	// from (ANTHROPIC_MODEL); WithModel sets it.
 	ACPModelEnv string

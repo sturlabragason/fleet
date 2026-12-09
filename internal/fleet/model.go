@@ -21,15 +21,15 @@ func (f *Fleet) pickModel(profile string, p tools.Profile, named string) (string
 		if !p.HasModelFlag() {
 			return "", fmt.Errorf("profile %s can't select a model: its tool has no model flag (model_args), so it runs the tool's own default; can't run model %q", profile, named)
 		}
-		return named, nil
+		return p.CanonicalModel(named), nil
 	}
 	if !p.HasModelFlag() {
 		return "", nil
 	}
 	if own := tools.ModelArg(p.Args, f.Prefs.For(profile).ExtraArgs); own != "" {
-		return own, nil
+		return p.CanonicalModel(own), nil
 	}
-	return f.familyModel(profile, p), nil
+	return p.CanonicalModel(f.familyModel(profile, p)), nil
 }
 
 // AdmiralModel is p set up to run its model as an admiral: the one its args
@@ -40,9 +40,9 @@ func AdmiralModel(profile string, p tools.Profile) (tools.Profile, string, error
 	if !p.HasModelFlag() {
 		return p, "", nil
 	}
-	m := p.DefaultModel
+	m := p.CanonicalModel(p.DefaultModel)
 	if own := tools.ModelArg(p.Args); own != "" {
-		m = own
+		m = p.CanonicalModel(own)
 	}
 	return p.WithModel(m), m, nil
 }

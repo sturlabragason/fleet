@@ -37,8 +37,10 @@ func (p Profile) modelFlag() string {
 
 // StripModel returns args without the profile's model flag and its value
 // (both "--model X" and "--model=X"), so a model fleet picks is the only one.
-func (p Profile) StripModel(args []string) []string {
-	flag := p.modelFlag()
+func (p Profile) StripModel(args []string) []string { return stripFlag(args, p.modelFlag()) }
+
+// stripFlag returns args without flag and its value ("--f X" and "--f=X").
+func stripFlag(args []string, flag string) []string {
 	if flag == "" || !strings.HasPrefix(flag, "-") {
 		return args
 	}
@@ -55,14 +57,25 @@ func (p Profile) StripModel(args []string) []string {
 	return out
 }
 
+// CanonicalModel is m under the id the tool's ACP session offers: its
+// model_aliases entry, else m (ADR-318).
+func (p Profile) CanonicalModel(m string) string {
+	if c, ok := p.ModelAliases[m]; ok {
+		return c
+	}
+	return m
+}
+
 // WithModel returns the profile set to launch model m (ADR-100): its own
 // model flag dropped from args and model_args appended with {model} = m,
-// and under an ACP adapter the acp_model_env variable set to m. "" or a
-// profile with no model flag returns p unchanged.
+// the flags model_drop_args lists for m dropped from args and context_args
+// (ADR-318), and under an ACP adapter the acp_model_env variable set to m.
+// "" or a profile with no model flag returns p unchanged.
 func (p Profile) WithModel(m string) Profile {
 	if m == "" || !p.HasModelFlag() {
 		return p
 	}
+	p = p.dropArgs(p.ModelDropArgs[m])
 	args := p.StripModel(p.Args)
 	for _, a := range p.ModelArgs {
 		args = append(args, strings.ReplaceAll(a, "{model}", m))
@@ -74,5 +87,25 @@ func (p Profile) WithModel(m string) Profile {
 		env[p.ACPModelEnv] = m
 		p.ACPEnvVars = env
 	}
+	return p
+}
+
+// dropArgs returns p without each flag, and its value, in args and every
+// context_args entry. The map is copied: profiles share it.
+func (p Profile) dropArgs(flags []string) Profile {
+	if len(flags) == 0 {
+		return p
+	}
+	ctx := make(map[string][]string, len(p.ContextArgs))
+	for k, as := range p.ContextArgs {
+		for _, f := range flags {
+			as = stripFlag(as, f)
+		}
+		ctx[k] = as
+	}
+	for _, f := range flags {
+		p.Args = stripFlag(p.Args, f)
+	}
+	p.ContextArgs = ctx
 	return p
 }

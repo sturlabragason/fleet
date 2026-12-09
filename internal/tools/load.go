@@ -128,6 +128,12 @@ func inheritTool(p, b Profile) Profile {
 	if p.ModelArgs == nil {
 		p.ModelArgs = b.ModelArgs
 	}
+	if p.ModelAliases == nil {
+		p.ModelAliases = b.ModelAliases
+	}
+	if p.ModelDropArgs == nil {
+		p.ModelDropArgs = b.ModelDropArgs
+	}
 	// model_family comes only with default_model, so an own
 	// default_model is never overridden by the base's family.
 	if p.DefaultModel == "" {
@@ -218,6 +224,8 @@ func apply(p *Profile, sec map[string]conf.Value) {
 	setRaw(sec, "model_args", &p.ModelArgs)
 	setRaw(sec, "default_model", &p.DefaultModel)
 	setRaw(sec, "model_family", &p.ModelFamily)
+	setMap(sec, "model_aliases", &p.ModelAliases)
+	setModes(sec, "model_drop_args", &p.ModelDropArgs)
 	setRaw(sec, "acp_model_env", &p.ACPModelEnv)
 	setRaw(sec, "prompt_note", &p.PromptNote)
 	setRaw(sec, "effort_prefix", &p.EffortPrefix)

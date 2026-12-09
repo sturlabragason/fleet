@@ -19,9 +19,9 @@ func (f *Fleet) Model(profile string) string {
 		return ""
 	}
 	if m := tools.ModelArg(p.Args, f.Prefs.For(profile).ExtraArgs); m != "" || !p.HasModelFlag() {
-		return m
+		return p.CanonicalModel(m)
 	}
-	return p.DefaultModel
+	return p.CanonicalModel(p.DefaultModel)
 }
 
 // QueueSpot is where a queued agent stands in its own lane (ADR-263):

@@ -1051,6 +1051,38 @@ func TestWithModel(t *testing.T) {
 	}
 }
 
+// ADR-318: Copilot's auto (Fusion) model refuses --reasoning-effort, so
+// WithModel("auto") drops it from every context level; any other model
+// keeps it, and the shared profile is not changed.
+func TestWithModelDropsArgs(t *testing.T) {
+	ps, err := Load(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cp := ps["copilot"]
+	if indexOf(cp.ContextArgs["light"], "--reasoning-effort") < 0 {
+		t.Fatalf("built-in light context has no effort: %v", cp.ContextArgs["light"])
+	}
+	auto := cp.WithModel("auto")
+	for lvl, as := range auto.ContextArgs {
+		if indexOf(as, "--reasoning-effort") >= 0 || indexOf(as, "low") >= 0 {
+			t.Errorf("auto %s context keeps effort: %v", lvl, as)
+		}
+	}
+	if !reflect.DeepEqual(auto.ContextArgs["standard"], cp.ContextArgs["standard"]) {
+		t.Errorf("auto standard changed: %v", auto.ContextArgs["standard"])
+	}
+	if indexOf(cp.ContextArgs["light"], "--reasoning-effort") < 0 {
+		t.Errorf("shared profile changed: %v", cp.ContextArgs["light"])
+	}
+	if as := cp.WithModel(CopilotClaudeModel).ContextArgs["light"]; indexOf(as, "--reasoning-effort") < 0 {
+		t.Errorf("opus lost its effort: %v", as)
+	}
+	if got := cp.CanonicalModel("fusion"); got != "auto" {
+		t.Errorf("CanonicalModel(fusion) = %q", got)
+	}
+}
+
 func isOpus(m string) bool { return strings.Contains(strings.ToLower(m), "opus") }
 
 // Every built-in or inherited Copilot and Claude profile pins Opus by

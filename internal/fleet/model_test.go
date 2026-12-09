@@ -55,6 +55,9 @@ func TestPickModel(t *testing.T) {
 		{"profile names sonnet", "[cheap]\ncommand = \"claude\"\nargs = [\"--model\", \"sonnet\"]\n", "", "cheap", "", "sonnet", false},
 		{"extra_args pin opus", "", "[profile.copilot]\nextra_args = [\"--model\", \"claude-opus-4.8\"]\n", "copilot", "", "claude-opus-4.8", false},
 		{"extra_args pin gpt", "", "[profile.copilot]\nextra_args = [\"--model=gpt-x\"]\n", "copilot", "", "gpt-x", false},
+		{"extra_args fusion is auto", "", "[profile.copilot]\nextra_args = [\"--model\", \"fusion\"]\n", "copilot", "", "auto", false},
+		{"named fusion is auto", "", "", "copilot", "fusion", "auto", false},
+		{"default_model fusion is auto", "", "[profile.copilot]\ndefault_model = \"fusion\"\n", "copilot", "", "auto", false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -241,5 +244,35 @@ func TestNewestOfFamily(t *testing.T) {
 	p.ModelFamily = ""
 	if m, _ := f.pickModel("lm", p, ""); m != "claude-opus-5.5" {
 		t.Errorf("no model_family: %q, want the pin", m)
+	}
+}
+
+// ADR-318: a copilot profile set to Fusion in extra_args starts its ACP
+// server as auto without --reasoning-effort, even at light effort, and the
+// host sets "auto", the id the session offers; Opus keeps its effort.
+func TestCopilotFusionACPArgv(t *testing.T) {
+	cases := []struct {
+		name, config, want string
+		effort             bool
+	}{
+		{"fusion", "[profile.copilot]\nextra_args = [\"--model\", \"fusion\"]\n", "auto", false},
+		{"auto", "[profile.copilot]\nextra_args = [\"--model=auto\"]\n", "auto", false},
+		{"opus", "", tools.CopilotClaudeModel, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := modelFleet(t, "", c.config)
+			p, m, err := f.withModel("copilot", f.Profiles["copilot"], "")
+			if err != nil || m != c.want {
+				t.Fatalf("withModel = %q, %v; want %q", m, err, c.want)
+			}
+			argv := p.ACPArgv(tools.Vars{}, tools.Launch{Context: "light", Extra: modelExtra(p, m, f.Prefs.For("copilot").ExtraArgs)})
+			if got := tools.ModelArg(argv); got != c.want {
+				t.Errorf("argv model %q: %v", got, argv)
+			}
+			if has := strings.Contains(strings.Join(argv, " "), "--reasoning-effort low"); has != c.effort {
+				t.Errorf("effort in argv = %v, want %v: %v", has, c.effort, argv)
+			}
+		})
 	}
 }

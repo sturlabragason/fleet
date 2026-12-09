@@ -26,9 +26,12 @@ const (
 // copilotModels and claudeModels are the model keys of the built-in
 // profiles of each tool. Their default is Opus (ADR-100), so a Copilot
 // profile that names no model is pinned to CopilotClaudeModel; a spawn may
-// name any other model the tool offers (ADR-112).
+// name any other model the tool offers (ADR-112). Copilot's ACP session offers Fusion only as "auto" and refuses
+// --reasoning-effort with it (ADR-318).
 const copilotModels = `model_args = ["--model", "{model}"]
-default_model = "` + CopilotClaudeModel + `"`
+default_model = "` + CopilotClaudeModel + `"
+model_aliases = { fusion = "auto" }
+model_drop_args = { auto = "--reasoning-effort" }`
 
 const claudeModels = `model_args = ["--model", "{model}"]
 default_model = "` + ClaudeModel + `"
