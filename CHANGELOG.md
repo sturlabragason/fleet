@@ -7,6 +7,7 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
 ## 2026-12-09
+- Overview cards stay compact on wide and tall screens: at most 12 rows and 72 columns each, laid out in the fewest rows, instead of stretching over the whole pane; on a 3440×1440 screen 13 agents fit in 3 rows of 5 cards (ADR-317).
 - Closing the wall's second-screen terminal now ends two-monitor mode: the next `fleet up` or `fleet wall apply` puts the admiral, the overview and the wall back in one window instead of keeping the admiral in a separate `admiral` window (ADR-316).
 
 ## 2026-12-08

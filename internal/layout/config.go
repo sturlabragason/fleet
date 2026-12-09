@@ -56,7 +56,7 @@ var Default = Config{
 	TileH:         6,
 	TileComfortW:  34,
 	TileMaxW:      48,
-	TileSizes:     []TileSize{{H: 12, MinW: 56, MaxW: 96}, {H: 9, MinW: 34, MaxW: 72}},
+	TileSizes:     []TileSize{{H: 12, MinW: 56, MaxW: 72}, {H: 9, MinW: 40, MaxW: 56}},
 }
 
 // SupCols returns the admiral width for a window width.
