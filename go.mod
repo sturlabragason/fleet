@@ -2,7 +2,7 @@ module github.com/sturlabragason/fleet
 
 go 1.26.10
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
 	charm.land/bubbletea/v2 v2.2.0

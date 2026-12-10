@@ -41,7 +41,7 @@ Both live outside the repo in `~/.fleet/graphs/<repo-slug>/` (`fleet graph --pat
 
 # Go rules (ADR-134)
 CI runs golangci-lint v2 (`.golangci.yml`) on the lines a change adds or edits; old findings don't block, new ones do.
-1. Before committing Go code, run `make lint` (golangci-lint v2.15, `GOTOOLCHAIN=go1.27.4 go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0`; a copy built with an older Go refuses go.mod's toolchain line) and fix what it reports. A `//nolint:<linter> // reason` needs a specific linter and a reason.
+1. Before committing Go code, run `make lint` (golangci-lint v2.15, `GOTOOLCHAIN=go1.27.5 go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0`; a copy built with an older Go refuses go.mod's toolchain line) and fix what it reports. A `//nolint:<linter> // reason` needs a specific linter and a reason.
 2. Add context and wrap errors: `fmt.Errorf("open inbox: %w", err)`. Compare errors with `errors.Is` or `errors.As`. Never `return nil` on an error without a comment saying why.
 3. Keep functions under about 80 lines and switches under about 10 cases. A new command or MCP tool is an entry in its handler table, not another `case`. A new CLI command also needs its `mcp.CLIParity` entry (`cmd/fleet/parity_test.go` fails without it).
 4. Code that does I/O or runs a process takes `ctx context.Context` first and uses `exec.CommandContext`. `context.Background()` belongs only in `main` and tests (use `t.Context()` there). The `noctx` linter enforces this on new lines.
