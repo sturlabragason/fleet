@@ -6,6 +6,9 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
+## 2026-12-10
+- Agents now search past work with `fleet recall '<failed step> <error class: message>'` before they retry a failed step, so a fix another agent already found for the same error gets reused.
+
 ## 2026-12-09
 - The admiral's brief lists today's open items, and asks that a running agent waits on, before asks days old: "Needs the user now" no longer fills with old asks from other work while today's requests and waiting items are cut (ADR-322).
 - A fresh admiral now sees the user's last messages word for word, copied from the old session log at the restart, with any sent after the handoff note marked; it starts from a todo list holding the handoff's open items and those messages; and messages sent before a pasted screenshot are no longer lost from the carry-over (ADR-319).

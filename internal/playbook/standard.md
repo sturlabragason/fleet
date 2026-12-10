@@ -12,7 +12,7 @@ Start
 Work
 {{ask-policy}}
 - Progress bar: at each milestone, call `fleet_report` with state `progress` and only `progress: NN% eta HH:MM` as the summary. It moves your bar in the overview and wakes nobody.
-- Escalate early: the same failure twice, or no progress after two different approaches, is a `blocked` report with what you need.
+- Escalate early: before retrying a failed step, run `fleet recall '<failed operation> <error class and message>'` (no ids, paths or timestamps) and reuse a fix found there. The same failure twice, or no progress after two different approaches, is a `blocked` report with what you need.
 - Control scope: work you find outside the task goes into your report as a follow-up, not into this change.
 - Scrub fixtures, logs and commits of secrets and private data: tokens, emails, names, hostnames, customer data, home paths.
 
