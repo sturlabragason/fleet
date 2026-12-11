@@ -165,6 +165,9 @@ func (f *Fleet) firstPrompt(name, dir, prompt string, p tools.Profile, pr prefs.
 	if gb := f.graphBrief(dir, prompt, lvl); gb != "" {
 		full = strings.TrimRight(full, "\n") + "\n\n" + gb
 	}
+	if body := strings.TrimRight(full, "\n"); body != "" {
+		full = body + "\n\n" + startedLine(time.Now()) + full[len(body):]
+	}
 	// The task card goes last, so it is the final thing the agent reads
 	// (ADR-43). A card with no prompt is still worth telling the agent.
 	if cp := CardPrompt(card); cp != "" {
@@ -174,6 +177,12 @@ func (f *Fleet) firstPrompt(name, dir, prompt string, p tools.Profile, pr prefs.
 		full += cp
 	}
 	return full
+}
+
+// startedLine tells an agent when it started, so it can reason about
+// wall-clock time against `date`.
+func startedLine(t time.Time) string {
+	return "Started: " + t.Format("Mon 2006-01-02 15:04 -07:00") + " (your start time; `date` gives the time now)."
 }
 
 // modeFor returns the starting mode to launch an agent with: the configured

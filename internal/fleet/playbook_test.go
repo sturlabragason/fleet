@@ -5,6 +5,7 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -45,7 +46,16 @@ patterns = "fake"
 	return f, out
 }
 
+// startedRe matches the start-time line every first prompt carries;
+// readArg drops it so prompts compare exactly.
+var startedRe = regexp.MustCompile(`\n\nStarted: [^\n]*`)
+
 func readArg(t *testing.T, path string) string {
+	t.Helper()
+	return startedRe.ReplaceAllString(readRawArg(t, path), "")
+}
+
+func readRawArg(t *testing.T, path string) string {
 	t.Helper()
 	for range 50 {
 		if b, err := os.ReadFile(path); err == nil && len(b) > 0 {
@@ -75,6 +85,26 @@ func TestSpawnPrependsPlaybook(t *testing.T) {
 	}
 	if g := f.Store.Load().Agents["pb1"].Goal; g != "fix the bug" {
 		t.Errorf("board goal %q, want the user's prompt", g)
+	}
+}
+
+// Every first prompt ends with the agent's start time, playbook on or off,
+// so it can reason about wall-clock time.
+func TestFirstPromptCarriesStartTime(t *testing.T) {
+	for _, config := range []string{"", "[defaults]\nplaybook = false\n"} {
+		f, out := argvFleet(t, config)
+		before := time.Now().Truncate(time.Minute)
+		if _, err := f.Spawn("st1", "pa", t.TempDir(), "fix the bug"); err != nil {
+			t.Fatal(err)
+		}
+		m := regexp.MustCompile(`\n\nStarted: \w{3} (\S+ \S+ \S+) `).FindStringSubmatch(readRawArg(t, out))
+		if m == nil {
+			t.Fatalf("config %q: no start time in the prompt", config)
+		}
+		at, err := time.Parse("2006-01-02 15:04 -07:00", m[1])
+		if err != nil || at.Before(before) || at.After(time.Now()) {
+			t.Errorf("config %q: start time %q (%v), want now", config, m[1], err)
+		}
 	}
 }
 
@@ -153,7 +183,7 @@ func TestSpawnPlaybookLogRedacted(t *testing.T) {
 	if _, err := f.Spawn("pb3", "pa", t.TempDir(), "fix the bug"); err != nil {
 		t.Fatal(err)
 	}
-	full := readArg(t, out)
+	full := readRawArg(t, out)
 	b, _ := os.ReadFile(logFile)
 	var line string
 	for l := range strings.SplitSeq(string(b), "\n") {

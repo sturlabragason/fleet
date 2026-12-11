@@ -500,7 +500,7 @@ patterns = "fake"
 	if got := hostArgs(t, home); len(got) != 1 || !reflect.DeepEqual(got[0], []string{"acp-host", "a1", "--dir", dir, "--prompt-file", pf, "--profile", "stub", "--", "stubtool", "--x", "--acp"}) {
 		t.Errorf("host argv %q", got)
 	}
-	if b, _ := os.ReadFile(pf); string(b) != "do it" {
+	if b, _ := os.ReadFile(pf); startedRe.ReplaceAllString(string(b), "") != "do it" {
 		t.Errorf("prompt file %q", b)
 	}
 	if fi, err := os.Stat(pf); err != nil || fi.Mode().Perm() != 0o600 {
