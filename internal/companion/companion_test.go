@@ -195,3 +195,15 @@ func TestErrorMessageSeesWrappedCause(t *testing.T) {
 		}
 	}
 }
+
+func TestErrLine(t *testing.T) {
+	for _, c := range []struct{ stderr, want string }{
+		{"\nboom\nmore\n", "boom"},
+		{"usage: h.py start [-h] [--at AT]\n            engagement\nh.py start: error: the following arguments are required: args\n", "h.py start: error: the following arguments are required: args"},
+		{"", ""},
+	} {
+		if got := errLine(c.stderr); got != c.want {
+			t.Errorf("errLine(%q) = %q, want %q", c.stderr, got, c.want)
+		}
+	}
+}

@@ -111,3 +111,21 @@ func TestStatusLine(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+// The reported forms reach a script helper as `start <tag>... --at <time>`
+// and `stop --at <time>`.
+func TestTimerWordsToScriptArgs(t *testing.T) {
+	now := time.Date(2026, 12, 11, 14, 44, 0, 0, time.Local)
+	for _, c := range []struct{ words, want string }{
+		{"start acme 20 min ago", "start acme --at 2026-12-11T14:24:00"},
+		{"start acme 14:23", "start acme --at 2026-12-11T14:23:00"},
+		{"start acme 4.4 ABC-12 at 14:23", "start acme 4.4 ABC-12 --at 2026-12-11T14:23:00"},
+		{"stop 5m ago", "stop --at 2026-12-11T14:39:00"},
+		{"stop 14:40", "stop --at 2026-12-11T14:40:00"},
+	} {
+		op, err := ParseTimer(strings.Fields(c.words), now)
+		if got := strings.Join(op.HelperArgs(false), " "); err != nil || got != c.want {
+			t.Errorf("%q: %q %v, want %q", c.words, got, err, c.want)
+		}
+	}
+}

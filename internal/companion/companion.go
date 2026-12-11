@@ -252,7 +252,7 @@ func execRun(ctx context.Context, path string, args []string, o Opts) ([]byte, e
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if err != nil {
-		if l := FirstLine(stderr.String()); l != "" {
+		if l := errLine(stderr.String()); l != "" {
 			return out, fmt.Errorf("%w: %s", err, l)
 		}
 		return out, err
@@ -279,6 +279,18 @@ func FirstLine(s string) string {
 		}
 	}
 	return ""
+}
+
+// errLine is the line of a failed tool's stderr that says why: the first,
+// or the last when the first is a usage line (argparse prints the usage,
+// then "prog: error: ...").
+func errLine(s string) string {
+	l := FirstLine(s)
+	if !strings.HasPrefix(strings.ToLower(l), "usage:") {
+		return l
+	}
+	lines := strings.Split(strings.TrimSpace(s), "\n")
+	return strings.TrimSpace(lines[len(lines)-1])
 }
 
 type probeKey struct {

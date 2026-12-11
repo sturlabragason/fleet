@@ -7,6 +7,7 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
 ## 2026-12-11
+- `fleet timer` (and `fleet_wall action=timer`) shows the helper's actual error when it rejects its arguments, not just the first line of the helper's usage text. (ADR-301)
 - A spawned agent's first prompt now carries its start time, just before the task card, so it can tell how long it has been working.
 - The worker playbook tells an agent to write `result.md` and report once the cost meter passes about 80%, so hitting a spend cap no longer loses the report.
 
