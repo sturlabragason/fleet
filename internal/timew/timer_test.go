@@ -3,6 +3,8 @@ package timew
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -71,6 +73,10 @@ func TestRunTimerHelperArgs(t *testing.T) {
 	}
 	t.Cleanup(func() { companion.Runner, companion.LookPath = orig, origLook })
 	at := time.Date(2026, 12, 6, 18, 55, 0, 0, time.Local)
+	script := filepath.Join(t.TempDir(), "helper.py")
+	if err := os.WriteFile(script, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	start := TimerOp{Verb: "start", Tags: []string{"acme", "ABC-12"}, At: at}
 	for _, c := range []struct {
 		helper string
@@ -78,8 +84,10 @@ func TestRunTimerHelperArgs(t *testing.T) {
 		want   []string
 	}{
 		{"/usr/bin/timew", start, []string{"/usr/bin/timew", "start", "2026-12-06T18:55:00", "acme", "ABC-12"}},
-		{"/bin/sh /x/helper.py", start, []string{"/bin/sh", "/x/helper.py", "start", "acme", "ABC-12", "--at", "2026-12-06T18:55:00"}},
-		{"/bin/sh /x/helper.py", TimerOp{Verb: "stop", At: at}, []string{"/bin/sh", "/x/helper.py", "stop", "--at", "2026-12-06T18:55:00"}},
+		{"/bin/sh " + script, start, []string{"/bin/sh", script, "start", "acme", "ABC-12", "--at", "2026-12-06T18:55:00"}},
+		{"/bin/sh " + script, TimerOp{Verb: "stop", At: at}, []string{"/bin/sh", script, "stop", "--at", "2026-12-06T18:55:00"}},
+		// a helper whose script is gone falls back to timew's own form
+		{"/bin/sh /gone/helper.py", start, []string{"timew", "start", "2026-12-06T18:55:00", "acme", "ABC-12"}},
 	} {
 		t.Setenv("FLEET_TIMER", c.helper)
 		msg, err := RunTimer(t.Context(), c.op)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -151,7 +152,7 @@ func RunTimer(ctx context.Context, op TimerOp) (string, error) {
 	if op.Verb == "status" {
 		return timerStatus(ctx, &Client{data: p.Integration("timew").Value("data")}, op.At)
 	}
-	t, err := companion.Find(HelperSpec)
+	t, note, err := timerTool()
 	if err != nil {
 		return "", err
 	}
@@ -163,10 +164,32 @@ func RunTimer(ctx context.Context, op TimerOp) (string, error) {
 	if len(op.Tags) > 0 {
 		msg += ": " + strings.Join(op.Tags, " ")
 	}
+	msg += note
 	if s := strings.TrimSpace(string(out)); s != "" {
 		msg += "\n" + s
 	}
 	return msg, nil
+}
+
+// timerTool is the configured helper, or timew on PATH when the helper,
+// or the script file it names, is missing; note then says so. A helper
+// turned off stays off.
+func timerTool() (companion.Tool, string, error) {
+	t, err := companion.Find(HelperSpec)
+	missing := errors.Is(err, companion.ErrMissing)
+	for _, a := range t.Args {
+		if _, serr := os.Stat(a); err == nil && filepath.IsAbs(a) && serr != nil {
+			missing, err = true, fmt.Errorf("timer helper script %s: %w", a, serr)
+		}
+	}
+	if !missing {
+		return t, "", err
+	}
+	p, lerr := companion.LookPath("timew")
+	if lerr != nil {
+		return t, "", err
+	}
+	return companion.Tool{Spec: HelperSpec, Path: p, Source: "PATH"}, fmt.Sprintf(" (helper missing, used timew: %v)", err), nil
 }
 
 // timerStatus is the open interval, if any, and today's total.
