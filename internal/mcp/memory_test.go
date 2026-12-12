@@ -146,20 +146,44 @@ func TestNoteBriefHandoff(t *testing.T) {
 // the next spawn's playbook carries it at every level (ADR-131).
 func TestNoteRuleReachesPlaybook(t *testing.T) {
 	s, _, _ := memServer(t)
-	out, isErr := callText(t, s, "fleet_note", map[string]any{"text": "never send into a session I am typing in", "rule": true, "pin": true})
+	out, isErr := callText(t, s, "fleet_note", map[string]any{"text": `user 12 Dec: "never send into a session I am typing in"`, "rule": true, "pin": true})
 	if isErr || !strings.Contains(out, "now in every new spawn") {
 		t.Fatalf("note rule: %q", out)
 	}
 	for _, l := range playbook.Levels {
-		if text, _ := playbook.Resolve(l, s.F.Home, t.TempDir()); !strings.Contains(text, "- never send into a session I am typing in") {
+		if text, _ := playbook.Resolve(l, s.F.Home, t.TempDir()); !strings.Contains(text, "\"never send into a session I am typing in") {
 			t.Errorf("%s: playbook lacks the rule", l)
 		}
 	}
 	if p := supervisor.Pinned(s.F.Home); len(p) != 1 {
 		t.Errorf("pinned %q", p)
 	}
-	if out, _ := callText(t, s, "fleet_note", map[string]any{"text": "Never send into a session I am typing in", "rule": true}); !strings.Contains(out, "already") {
+	if out, _ := callText(t, s, "fleet_note", map[string]any{"text": `User 12 Dec: "Never send into a session I am typing in"`, "rule": true}); !strings.Contains(out, "already") {
 		t.Errorf("duplicate rule: %q", out)
+	}
+}
+
+// A rule=true note without the user's words in quotes is refused before it
+// is logged, so a misread cannot become every worker's rule (ADR-331).
+func TestNoteRuleNeedsUserWords(t *testing.T) {
+	s, _, _ := memServer(t)
+	for _, tc := range []struct {
+		text string
+		ok   bool
+	}{
+		{"never read his chat transcripts", false},
+		{`user said "" about it`, false},
+		{`user said "" about ""`, false},
+		{`user 2 Dec 11:20: "don't read the transcripts aloud"; reading: summarise only`, true},
+		{"user 2 Dec: “keep the stripes”", true},
+	} {
+		_, isErr := callText(t, s, "fleet_note", map[string]any{"text": tc.text, "rule": true})
+		if isErr == tc.ok {
+			t.Errorf("%q: refused=%v, want %v", tc.text, isErr, !tc.ok)
+		}
+	}
+	if n := supervisor.TailNotes(s.F.Home, 50); strings.Contains(strings.Join(n, "\n"), "chat transcripts") {
+		t.Errorf("refused rule was logged: %q", n)
 	}
 }
 
@@ -189,7 +213,7 @@ func TestBriefShowsPinnedNotes(t *testing.T) {
 // newest rules stay and the older ones are counted (ADR-304, issue 58).
 func TestBriefShowsStandingRules(t *testing.T) {
 	s, _, _ := memServer(t)
-	const rule = "Present yes/no decisions as one numbered list and restate each in full"
+	const rule = `user 12 Dec: "Present yes/no decisions as one numbered list and restate each in full"`
 	if out, isErr := callText(t, s, "fleet_note", map[string]any{"text": rule, "rule": true}); isErr || !strings.Contains(out, "standing rule") {
 		t.Fatalf("note rule: %q", out)
 	}

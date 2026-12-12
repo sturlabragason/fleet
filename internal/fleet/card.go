@@ -164,7 +164,7 @@ func CardPrompt(c *board.Card) string {
 		b.WriteString("\nRead-only: your tool refuses shell commands and file writes. Read, then put your answer in your report; write no result file.\n")
 		return strings.TrimRight(b.String(), "\n")
 	}
-	fmt.Fprintf(&b, "\nResult file: write `%s` in your dir before you report done: what you changed, the branch and commit, what is left and any open questions.\n", c.Result)
+	fmt.Fprintf(&b, "\nResult file: write `%s` in your dir before you report done: what you changed, the branch and commit, what is left and any open questions. End it with `## Claims provenance`: each key claim on one line with its source, `[user: \"quote\", when]`, `[file: path:line]`, `[url: link]`, `[ran: command]`, `[relayed: agent]` or `[own inference]`; re-check a relayed or inferred claim before you build on it (ADR-331).\n", c.Result)
 	return strings.TrimRight(b.String(), "\n")
 }
 
