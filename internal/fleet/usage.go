@@ -90,6 +90,7 @@ func (f *Fleet) ObserveUsage(now time.Time, c usage.Config) *usage.Ledger {
 	if err := l.Save(path); err != nil {
 		logx.For("usage").Warn("save ledger", "err", err)
 	}
+	f.copilotMeter(now, l, c)
 	return l
 }
 

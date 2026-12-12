@@ -17,7 +17,8 @@ import (
 
 // The usage view (ADR-330): one ribbon row per account or model group. The
 // 5-hour window fills the row in the main colour, the weekly one in the
-// secondary colour, the shorter drawn on top so both ends show; a window
+// secondary colour (Copilot's month, marked m, takes the weekly place),
+// the shorter drawn on top so both ends show; a window
 // at 80 % turns amber, at 95 % red. It reads capacity.json, which the
 // resident poll writes; it never asks a vendor itself.
 func init() {
@@ -34,6 +35,7 @@ const usageStale = time.Hour
 type meterRow struct {
 	label      string
 	hour, week float64
+	month      bool // week holds a monthly allowance (Copilot)
 	stale      bool
 }
 
@@ -69,6 +71,8 @@ func usageRows(meters map[string]capacity.Meter, now time.Time) []meterRow {
 				row.hour = max(row.hour, w.Used)
 			case "weekly":
 				row.week = max(row.week, w.Used)
+			case "month":
+				row.week, row.month = w.Used, true
 			}
 		}
 		slices.Sort(groups)
@@ -104,6 +108,9 @@ func pctText(p float64) string {
 func ribbon(m meterRow, width int) string {
 	width = max(width, 1)
 	nums := pctText(m.hour) + "·" + pctText(m.week)
+	if m.month {
+		nums += "m"
+	}
 	text := ""
 	if width >= 8 {
 		lw := max(width-lipgloss.Width(nums)-3, 1)

@@ -7,6 +7,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/burn"
 	"github.com/sturlabragason/fleet/internal/capacity"
 	"github.com/sturlabragason/fleet/internal/logx"
+	"github.com/sturlabragason/fleet/internal/usage"
 )
 
 // Usage meters for the usage side pane (ADR-330): every window of every
@@ -71,4 +72,17 @@ func meterOf(q burn.Quota, now time.Time) (capacity.Meter, bool) {
 		m.Windows = append(m.Windows, capacity.Window{Group: w.Group, Kind: w.Kind, Used: 100 - w.RemainingPct, Reset: w.ResetAt})
 	}
 	return m, len(m.Windows) > 0
+}
+
+// copilotMeter saves fleet's share of the Copilot month allowance (ADR-97)
+// as the "copilot" meter: Copilot has no 5-hour or weekly window.
+func (f *Fleet) copilotMeter(now time.Time, l *usage.Ledger, c usage.Config) {
+	pct, _, ok := c.CopilotPct(l.MonthAIC(now))
+	if !ok {
+		return
+	}
+	u := now.UTC()
+	reset := time.Date(u.Year(), u.Month()+1, 1, 0, 0, 0, 0, time.UTC)
+	f.saveUsage(nil, map[string]capacity.Meter{"copilot": {At: now,
+		Windows: []capacity.Window{{Kind: "month", Used: float64(pct), Reset: reset}}}})
 }

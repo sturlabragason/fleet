@@ -19,25 +19,28 @@ func TestUsageRows(t *testing.T) {
 			{Group: "Claude and GPT models", Kind: "weekly", Used: 17},
 			{Group: "Claude and GPT models", Kind: "5h", Used: 0},
 		}},
-		"pi": {At: now, Windows: []capacity.Window{{Kind: "weekly", Used: 3}}},
+		"pi":      {At: now, Windows: []capacity.Window{{Kind: "weekly", Used: 3}}},
+		"copilot": {At: now, Windows: []capacity.Window{{Kind: "month", Used: 34}}},
 	}
 	rows := usageRows(meters, now)
 	want := []struct {
 		label      string
 		hour, week float64
+		month      bool
 		stale      bool
 	}{
-		{"agy claude+gpt", 0, 17, true},
-		{"agy gemini", -1, 2, true},
-		{"claude-personal", 25, 61, false},
-		{"pi", -1, 3, false},
+		{"agy claude+gpt", 0, 17, false, true},
+		{"agy gemini", -1, 2, false, true},
+		{"claude-personal", 25, 61, false, false},
+		{"copilot", -1, 34, true, false},
+		{"pi", -1, 3, false, false},
 	}
 	if len(rows) != len(want) {
 		t.Fatalf("rows = %+v", rows)
 	}
 	for i, w := range want {
 		r := rows[i]
-		if r.label != w.label || r.hour != w.hour || r.week != w.week || r.stale != w.stale {
+		if r.label != w.label || r.hour != w.hour || r.week != w.week || r.month != w.month || r.stale != w.stale {
 			t.Errorf("row %d = %+v, want %+v", i, r, w)
 		}
 	}
@@ -53,6 +56,7 @@ func TestRibbon(t *testing.T) {
 		{"wide", meterRow{label: "claude-personal", hour: 25, week: 61}, 30, " claude-personal        25·61 "},
 		{"no 5h", meterRow{label: "pi", hour: -1, week: 3}, 20, " pi             —·3 "},
 		{"clipped", meterRow{label: "claude-sturlabragason", hour: 100, week: 72}, 20, " claude-stu… 100·72 "},
+		{"month", meterRow{label: "copilot", hour: -1, week: 34, month: true}, 20, " copilot      —·34m "},
 		{"folded", meterRow{label: "claude-personal", hour: 90, week: 10}, 3, "   "},
 	}
 	for _, tt := range tests {
