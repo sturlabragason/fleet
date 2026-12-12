@@ -68,6 +68,23 @@ func (s *Server) isLeader() bool {
 // sees and may call: no messages, access changes or squad tools.
 var readOnlyTools = map[string]bool{"fleet_report": true, "fleet_inbox": true, "fleet_instructions": true, "fleet_wait": true, "fleet_help": true}
 
+// workerHidden are left out of a plain worker's tools/list: almost no
+// worker calls them and their schemas go out on every model call
+// (harness-slim finding 21). A leader and an agent the user talks to keep
+// them. The board decides it when the session lists its tools, so the list
+// stays the same for the session; a hidden tool still answers a call.
+var workerHidden = map[string]bool{"fleet_sidepane": true, "fleet_access_revoke": true}
+
+// interactive reports whether the user talks to this agent directly (ADR-61).
+func (s *Server) interactive() bool {
+	me, err := s.F.Me(s.Agent)
+	if err != nil {
+		return false
+	}
+	a, ok := s.F.Store.Load().Agents[me]
+	return ok && a.Interactive
+}
+
 // readOnly reports whether the agent this server acts for has a read-only card.
 func (s *Server) readOnly() bool {
 	me, err := s.F.Me(s.Agent)
@@ -75,7 +92,8 @@ func (s *Server) readOnly() bool {
 }
 
 // agentTools are the tools an agent sees: the peer tools, plus the squad
-// tools when it is a leader; a read-only agent only readOnlyTools.
+// tools when it is a leader; a plain worker without workerHidden; a
+// read-only agent only readOnlyTools.
 func (s *Server) agentTools() []tool {
 	if s.readOnly() {
 		var out []tool
@@ -87,7 +105,16 @@ func (s *Server) agentTools() []tool {
 		return out
 	}
 	if !s.isLeader() {
-		return agentToolDefs
+		if s.interactive() {
+			return agentToolDefs
+		}
+		var out []tool
+		for _, t := range agentToolDefs {
+			if !workerHidden[t.Name] {
+				out = append(out, t)
+			}
+		}
+		return out
 	}
 	return append(append([]tool(nil), agentToolDefs...), squadToolDefs...)
 }

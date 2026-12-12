@@ -31,7 +31,7 @@ var panelProps = map[string]any{
 	"target":  str("put: the same for the panel's heading, any kind"),
 }
 
-var sidepaneToolDef = tool{"fleet_sidepane", "Publish a small panel in the user's side column (ADR-281), labelled with your name: put adds or replaces your panel name (text, list, kv or progress; put again to refresh it, at most every 2 s), remove deletes it, list shows every panel. At most 4 panels of yours and 16 in all; escape sequences and control characters are stripped. Your panels go when you close unless pin=true. A first put opens the panels side pane if it is not open. Rows can be clickable: targets (per item) and target (the heading) take agent:<name>, session:<id>, url:<URL> or page:<name>, and the user clicks the row or selects it with j/k and Enter. Use it for a live status card the user glances at, not for reports (fleet_report) or long text.",
+var sidepaneToolDef = tool{"fleet_sidepane", "Publish a panel in the user's side column, labelled with your name (ADR-281): put adds or replaces it (at most every 2 s), remove deletes it, list shows all. At most 4 panels of yours and 16 in all; escape sequences and control characters are stripped. Your panels go when you close unless pin=true. A first put opens the panels side pane if it is not open. Rows can be clickable: targets (per item) and target (the heading) take agent:<name>, session:<id>, url:<URL> or page:<name>, and the user clicks the row or selects it with j/k and Enter. Use it for a live status card the user glances at, not for reports (fleet_report) or long text.",
 	obj([]string{"action"}, panelPropsWith(map[string]any{"action": map[string]any{"type": "string", "enum": []string{"put", "remove", "list"}}}))}
 
 func panelPropsWith(extra map[string]any) map[string]any {

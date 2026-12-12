@@ -85,9 +85,18 @@ func TestAgentMode(t *testing.T) {
 		names = append(names, tl.(map[string]any)["name"].(string))
 	}
 	sort.Strings(names)
-	if got := strings.Join(names, " "); got != "fleet_access_request fleet_access_respond fleet_access_revoke fleet_agents fleet_help fleet_inbox fleet_instructions fleet_msg_send fleet_report fleet_sidepane fleet_wait" {
+	if got := strings.Join(names, " "); got != "fleet_access_request fleet_access_respond fleet_agents fleet_help fleet_inbox fleet_instructions fleet_msg_send fleet_report fleet_wait" {
 		t.Fatalf("agent tools: %s", got)
 	}
+	f.Store.Update(func(b *board.Board) error { b.Agents["b"].Interactive = true; return nil })
+	names = nil
+	for _, tl := range rb.call("tools/list", nil)["result"].(map[string]any)["tools"].([]any) {
+		names = append(names, tl.(map[string]any)["name"].(string))
+	}
+	if got := strings.Join(names, " "); !strings.Contains(got, "fleet_sidepane") || !strings.Contains(got, "fleet_access_revoke") {
+		t.Fatalf("interactive agent tools: %s", got)
+	}
+	f.Store.Update(func(b *board.Board) error { b.Agents["b"].Interactive = false; return nil })
 	if e, _ := ra.call("tools/call", map[string]any{"name": "fleet_status"})["error"].(map[string]any); e["code"] != float64(-32602) || e["message"] != "Unknown tool: fleet_status" {
 		t.Fatalf("admiral tool in agent mode: %v", e)
 	}
