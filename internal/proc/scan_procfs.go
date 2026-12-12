@@ -85,17 +85,24 @@ func envValue(pid int, key string) string {
 	if key == "" {
 		return ""
 	}
+	v, _ := Env(pid, key)
+	return v
+}
+
+// Env reads one variable from pid's environment; readable is false when the
+// environment can't be read (gone, another user's process).
+func Env(pid int, key string) (v string, readable bool) {
 	b, err := os.ReadFile(filepath.Join(root, strconv.Itoa(pid), "environ"))
 	if err != nil {
-		return ""
+		return "", false
 	}
 	pre := []byte(key + "=")
 	for kv := range bytes.SplitSeq(b, []byte{0}) {
 		if v, ok := bytes.CutPrefix(kv, pre); ok {
-			return string(v)
+			return string(v), true
 		}
 	}
-	return ""
+	return "", true
 }
 
 // Swap is how much of pid is swapped out, in bytes (VmSwap); 0 when unknown.

@@ -123,6 +123,10 @@ func Scan(string) []Info {
 	return out
 }
 
+// Env is unreadable: darwin does not let fleet read another process's
+// environment.
+func Env(int, string) (string, bool) { return "", false }
+
 // Swap is 0: darwin does not report swap per process.
 func Swap(int) uint64 { return 0 }
 

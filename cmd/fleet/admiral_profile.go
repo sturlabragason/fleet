@@ -253,6 +253,12 @@ func cmdAdmiralRestart(f *fleet.Fleet, args []string) error {
 	if err != nil || len(args) > 0 {
 		return fmt.Errorf("usage: fleet admiral restart [--name ADMIRAL]")
 	}
+	return restartAdmiralOf(f, adm)
+}
+
+// restartAdmiralOf restarts admiral adm on its own profile, resuming its
+// session where the profile can.
+func restartAdmiralOf(f *fleet.Fleet, adm string) error {
 	return runSwapOf(f, adm, runningAdmiralOf(f, adm, supervisor.CurrentOf(f.Home, f.T, mainTarget(), adm)))
 }
 

@@ -75,6 +75,7 @@ func cmdUp(f *fleet.Fleet, args []string) error {
 		upSwap(f, explicit)
 	}
 	ensureAdmirals(f)
+	reattachDisplay(f, os.Getenv)
 	retheme(f)
 	ensureOverview(f, target)
 	configure(f)
