@@ -84,6 +84,13 @@ const copilotContext = `context_args = { light = "` + copilotLean + copilotNoAge
 // light errand at low effort (ADR-195).
 const claudeContext = `context_args = { light = "--effort low --autocompact 250000", standard = "--autocompact 250000", pro = "--autocompact 250000", leader = "--autocompact 250000" }`
 
+// claudeWorkerEnv keeps a worker from fetching the user's claude.ai
+// connectors (Gmail, Google Drive and the like): 0 calls in 139 worker
+// sessions (harness-slim finding 19). Leaders and interactive agents keep
+// them. ENABLE_CLAUDEAI_MCP_SERVERS=false is Claude Code's documented switch
+// (code.claude.com/docs/en/mcp, "Disable claude.ai connectors").
+const claudeWorkerEnv = `worker_env = { ENABLE_CLAUDEAI_MCP_SERVERS = "false" }`
+
 // copilotNote is the copilot family's prompt_note (ADR-156). Its first
 // sentence names a check the model can make itself: workers whose fleet
 // tools were already callable spent a call on tool_search_tool (harness-slim
@@ -197,6 +204,7 @@ acp_meta = "claude"
 acp_unset_env = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"]
 readonly_args = ["--disallowedTools=Bash,Edit,Write,NotebookEdit"]
 ` + claudeContext + `
+` + claudeWorkerEnv + `
 ` + claudeModels + `
 
 [agy]

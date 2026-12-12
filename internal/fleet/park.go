@@ -305,6 +305,7 @@ func (f *Fleet) wake(name string, force bool, prompt string) (*board.Agent, erro
 		f.unclaimWake(name, old)
 		return nil, err
 	}
+	p = withWorkerEnv(p, role)
 	var argv []string
 	// A failed wake takes back the prompt it wrote for the ACP host, so a
 	// later wake neither sends it nor holds it as the user's (ADR-297).

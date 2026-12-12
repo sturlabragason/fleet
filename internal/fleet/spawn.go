@@ -3,6 +3,7 @@ package fleet
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"strings"
 	"time"
@@ -246,6 +247,20 @@ func effortLevel(effort string, code bool) playbook.Level {
 		logx.For("fleet").Warn("unknown effort; using the default", "effort", effort)
 	}
 	return playbook.DefaultLevel(code)
+}
+
+// withWorkerEnv adds the profile's worker_env to its env for an agent that
+// neither leads a squad nor talks to the user directly. p.Env is copied,
+// not changed: it is shared with every agent of the profile.
+func withWorkerEnv(p tools.Profile, r Role) tools.Profile {
+	if r.Leader || r.Interactive || len(p.WorkerEnv) == 0 {
+		return p
+	}
+	env := make(map[string]string, len(p.Env)+len(p.WorkerEnv))
+	maps.Copy(env, p.Env)
+	maps.Copy(env, p.WorkerEnv)
+	p.Env = env
+	return p
 }
 
 // contextKey picks the profile's ContextArgs entry for an agent (ADR-60): a
