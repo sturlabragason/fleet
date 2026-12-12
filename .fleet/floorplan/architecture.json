@@ -36,7 +36,7 @@
     { "id": "screens.ui", "parent": "screens", "label": "Overview TUI", "kind": "ui", "summary": "Bubble Tea grid of agent tiles sorted by attention.", "paths": ["internal/ui"] },
     { "id": "screens.wall", "parent": "screens", "label": "Wall and layout", "kind": "ui", "summary": "The main window: admiral, overview strip and live agent panes; all pane geometry lives in layout.", "paths": ["internal/wall", "internal/layout", "internal/sidepane", "internal/panels", "internal/feed", "internal/pomodoro"] },
     { "id": "screens.look", "parent": "screens", "label": "Keys, theme, logo", "kind": "library", "summary": "The one hotkey registry, colour palettes and state glyphs, and the fleet mark.", "paths": ["internal/keys", "internal/theme", "internal/logo"] },
-    { "id": "screens.web", "parent": "screens", "label": "Web front end", "kind": "ui", "summary": "fleet web: a browser view of the board beside the TUI.", "paths": ["internal/web"] },
+    { "id": "screens.web", "parent": "screens", "label": "Web front end", "kind": "ui", "summary": "fleet web: a browser view of the board beside the TUI, and the live canvas of agents' visuals.", "paths": ["internal/web", "internal/canvas"] },
 
     { "id": "cost", "label": "Spend and quota", "kind": "feature", "summary": "What agents cost and how much quota is left: per-session spend from the tools' own files, the day ledger, and quota-aware spawning before resets.", "paths": ["internal/spend", "internal/usage", "internal/burn"], "exclude": ["**/*_test.go"] },
 

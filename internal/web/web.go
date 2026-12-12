@@ -134,9 +134,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	// The token URL works on / and /phone, so `fleet web` can print a
-	// phone link; the redirect keeps the path, never one from the request.
-	if (r.URL.Path == "/" || r.URL.Path == "/phone") && r.URL.Query().Has("token") {
+	// The token URL works on /, /phone and the canvas, so `fleet web` can
+	// print a phone link and `fleet canvas open` a canvas one; the redirect
+	// keeps one of these paths, never one from the request.
+	if (r.URL.Path == "/" || r.URL.Path == "/phone" || r.URL.Path == CanvasPath) && r.URL.Query().Has("token") {
 		if !s.tokenOK(r.URL.Query().Get("token")) {
 			http.Error(w, "fleet web: wrong token", http.StatusUnauthorized)
 			return

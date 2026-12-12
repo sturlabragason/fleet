@@ -10,6 +10,7 @@ import (
 
 	"github.com/charmbracelet/colorprofile"
 	"github.com/sturlabragason/fleet/internal/acp"
+	"github.com/sturlabragason/fleet/internal/canvas"
 	"github.com/sturlabragason/fleet/internal/status"
 )
 
@@ -173,5 +174,21 @@ func TestViewPlanNoticeCompaction(t *testing.T) {
 	rows := screen(v, 70, 20)
 	if countIn(rows, "plan 1/3") != 0 || countIn(rows, "✓ plan done · 3/3") != 1 {
 		t.Fatalf("finished plan not one line:\n%s", strings.Join(rows, "\n"))
+	}
+}
+
+// An image an agent sends lands on the canvas and the pane shows a
+// placeholder (ADR-332); a replayed one is not saved again.
+func TestHostImageToCanvas(t *testing.T) {
+	for _, replay := range []bool{false, true} {
+		var out strings.Builder
+		h := planHost(t, &out)
+		h.replaying = replay
+		h.SessionUpdate(acp.SessionNotification{Update: acp.SessionUpdate{Kind: acp.UpdateAgentMessage,
+			Content: json.RawMessage(`{"type":"image","mimeType":"image/png","data":"cG5n","uri":"file:///tmp/shot.png"}`)}})
+		items, _ := canvas.List(h.home)
+		if got := len(items) == 1 && items[0].Name == "shot.png"; got == replay {
+			t.Errorf("replay=%v: canvas = %+v", replay, items)
+		}
 	}
 }

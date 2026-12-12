@@ -109,33 +109,13 @@ func (u SessionUpdate) Subagent() (string, bool) {
 	return "subagent", true
 }
 
-// Text returns the text of the update's content: one text block, or every
-// text block of a tool call's content list, joined by newlines.
+// Text returns the text of the update's content: one block, or every
+// block of a tool call's content list, joined by newlines. A block fleet
+// can't draw becomes a placeholder line (Placeholder), as ACP asks.
 func (u SessionUpdate) Text() string {
-	if len(u.Content) == 0 {
-		return ""
-	}
-	var one ContentBlock
-	if err := json.Unmarshal(u.Content, &one); err == nil && one.Type != "" {
-		if one.Type == "image" {
-			return "[image]" // a replayed prompt's attachment
-		}
-		return one.Text
-	}
-	var many []struct {
-		Type    string       `json:"type"`
-		Content ContentBlock `json:"content"`
-		Text    string       `json:"text"`
-	}
-	if err := json.Unmarshal(u.Content, &many); err != nil {
-		return ""
-	}
 	out := ""
-	for _, m := range many {
-		t := m.Text
-		if t == "" {
-			t = m.Content.Text
-		}
+	for _, b := range u.blocks() {
+		t := Placeholder(b)
 		if t == "" {
 			continue
 		}

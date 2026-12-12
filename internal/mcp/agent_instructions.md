@@ -23,3 +23,4 @@ Rules:
 - Ask for access only when you need it, and say why.
 - Keep messages short and useful. Don't broadcast chatter or status updates nobody asked for.
 - A result ending in "(N unread)" means messages are waiting: read them with `fleet_inbox` when convenient.
+- To show the user a live visual (chart, diagram, mockup), write one self-contained HTML file that uses no network and run `fleet canvas put <file>`; it appears at once in the canvas beside the wall (ADR-332).

@@ -27,7 +27,7 @@ func TestCallArgumentErrors(t *testing.T) {
 		{"fleet_adopt", `{}`, "pass exactly one of session_id or query"},
 		{"fleet_adopt", `{"session_id":"a","query":"b"}`, "pass exactly one of session_id or query"},
 		{"fleet_park", `{}`, "name is required"},
-		{"fleet_wall", `{"action":"spin"}`, "action must be show, hide, preset, hide_all, restore, admiral_show, admiral_hide, present, present_on, present_off, sidepane_open, sidepane_close, sidepane_fold, sidepane_unfold, panel_put, panel_remove, panel_list, deck, layout, open, ops, overview, pomodoro, refresh, run, timer, up"},
+		{"fleet_wall", `{"action":"spin"}`, "action must be show, hide, preset, hide_all, restore, admiral_show, admiral_hide, present, present_on, present_off, sidepane_open, sidepane_close, sidepane_fold, sidepane_unfold, panel_put, panel_remove, panel_list, canvas, deck, layout, open, ops, overview, pomodoro, refresh, run, timer, up"},
 		{"fleet_note", `{"text":"  "}`, "text is required"},
 		{"fleet_access_decide", `{"action":"maybe","a":"x","b":"y","confirmed":true}`, "action must be grant, deny or revoke"},
 		{"fleet_access_decide", `{"action":"grant","a":"x","b":"y"}`, "not confirmed: ask the user, then call again with confirmed=true"},

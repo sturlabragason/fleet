@@ -259,15 +259,26 @@ type SessionIDParams struct {
 	SessionID string `json:"sessionId"`
 }
 
-// ContentBlock is one piece of content. Fleet draws text only and sends
-// text, image and resource_link blocks; other kinds are kept by type name.
+// ContentBlock is one piece of content. Fleet draws text, sends text,
+// image and resource_link blocks and forwards images and embedded files to
+// the canvas (ADR-332); other kinds are kept by type name.
 type ContentBlock struct {
-	Type     string `json:"type"`
+	Type     string            `json:"type"`
+	Text     string            `json:"text,omitempty"`
+	MimeType string            `json:"mimeType,omitempty"` // image, audio
+	Data     string            `json:"data,omitempty"`     // image, audio: base64
+	URI      string            `json:"uri,omitempty"`      // image (optional), resource_link
+	Name     string            `json:"name,omitempty"`     // resource_link
+	Resource *EmbeddedResource `json:"resource,omitempty"` // resource
+}
+
+// EmbeddedResource is a resource block's file: Text for a text file, Blob
+// (base64) for any other.
+type EmbeddedResource struct {
+	URI      string `json:"uri"`
+	MimeType string `json:"mimeType,omitempty"`
 	Text     string `json:"text,omitempty"`
-	MimeType string `json:"mimeType,omitempty"` // image
-	Data     string `json:"data,omitempty"`     // image: base64
-	URI      string `json:"uri,omitempty"`      // image (optional), resource_link
-	Name     string `json:"name,omitempty"`     // resource_link
+	Blob     string `json:"blob,omitempty"`
 }
 
 // TextBlock is a text content block.

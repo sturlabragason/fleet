@@ -97,6 +97,7 @@ var CLIParity = map[string]string{
 	"update":          "user: the auto-upgrade state and a manual upgrade; the admiral is told of upgrades on its next tool result (ADR-114)",
 	"watch":           "infra: the status watcher fleet up starts",
 	"web":             "user: a browser view the user starts",
+	"canvas":          "agent: an agent publishes a visual from its shell (ADR-332); the admiral opens the canvas with fleet_wall action=canvas",
 	"hook":            "infra: tool hooks call it",
 	"kagent":          "infra: the kagent profile's ACP adapter, run by acp-host; spawn it with fleet_spawn profile=kagent (ADR-145)",
 }

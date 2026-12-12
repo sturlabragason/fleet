@@ -179,6 +179,7 @@ var fleetCmds = map[string]func(f *fleet.Fleet, args []string) error{
 	"update":     cmdUpdate,
 	"hook":       cmdHook,
 	"web":        cmdWeb,
+	"canvas":     cmdCanvas,
 	"help":       cmdHelp,
 	"-h":         cmdHelp,
 	"--help":     cmdHelp,

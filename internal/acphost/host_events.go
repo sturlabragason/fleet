@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/sturlabragason/fleet/internal/acp"
+	"github.com/sturlabragason/fleet/internal/canvas"
 	"github.com/sturlabragason/fleet/internal/logx"
 )
 
@@ -71,6 +73,9 @@ func (h *host) SessionUpdate(n acp.SessionNotification) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	u := n.Update
+	if !h.replaying {
+		h.toCanvas(u)
+	}
 	switch u.Kind {
 	case acp.UpdateAgentMessage:
 		h.collect(KindAgent, u.Text())
@@ -233,4 +238,17 @@ func (h *host) answer(n int, id, by string) error {
 	}
 	h.resolveBy(q, acp.Selected(pick.OptionID), pick.Name, by)
 	return nil
+}
+
+// toCanvas saves the images and embedded files an agent sends in a message
+// or tool call to the live canvas (ADR-332); the pane shows a placeholder.
+func (h *host) toCanvas(u acp.SessionUpdate) {
+	if u.Kind != acp.UpdateAgentMessage && u.Kind != acp.UpdateToolCall && u.Kind != acp.UpdateToolCallUpdate {
+		return
+	}
+	for _, b := range u.Visuals() {
+		if _, err := canvas.PutBlock(h.home, h.cfg.Name, b, time.Now()); err != nil {
+			logx.For("acphost").Warn("canvas put failed", "agent", h.cfg.Name, "err", err)
+		}
+	}
 }

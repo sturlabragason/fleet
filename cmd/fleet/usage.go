@@ -447,6 +447,11 @@ var usage = `usage:
                                             ~/.fleet/web.json ($FLEET_WEB_TOKEN overrides). A proxy sends
                                             "Authorization: Bearer <token>"; --allow-host ($FLEET_WEB_HOSTS)
                                             names the host the browser uses through it
+  fleet canvas put FILE [--as NAME]        publish a visual (one self-contained HTML page, an image) to the
+                                            live canvas under your agent name; a newer file replaces the shown
+                                            one without a reload (ADR-332). ACP agents' images land there too
+  fleet canvas ls [--json] | open [--url]   list published visuals / open the canvas beside the wall through
+                                            the browser guard, starting fleet web if it isn't running
   fleet hook <event> [--agent NAME] [--waiting-for TEXT]
                                             record what a tool's own hook just said (stop, notification,
                                             pretooluse, …) in ~/.fleet/status/<name>.json; fleet wires this

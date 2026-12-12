@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>fleet canvas</title>
+<style>
+:root{color-scheme:light dark;font-family:system-ui,sans-serif}
+body{margin:0;padding:12px;background:Canvas;color:CanvasText}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px}
+.card{border:1px solid color-mix(in srgb,CanvasText 20%,transparent);border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
+.card h2{font-size:13px;font-weight:600;margin:0;padding:6px 10px;display:flex;gap:8px;background:color-mix(in srgb,CanvasText 6%,transparent)}
+.card h2 span{font-weight:400;opacity:.7}
+.card iframe{border:0;width:100%;height:70vh;background:#fff}
+.card img{max-width:100%;display:block;margin:auto}
+.card a{padding:10px}
+#empty{opacity:.7}
+</style></head>
+<body>
+<p id="empty">No visuals yet. An agent publishes one with <code>fleet canvas put page.html</code>; images agents send over ACP land here too.</p>
+<div id="cards"></div>
+<script>
+"use strict";
+const cards = document.getElementById("cards"), empty = document.getElementById("empty");
+const shown = new Map(); // agent -> {el, key}
+function src(c) {
+  return "file?a=" + encodeURIComponent(c.agent) + "&n=" + encodeURIComponent(c.name) + "&v=" + encodeURIComponent(c.mod);
+}
+function body(c) {
+  if (c.kind === "html") {
+    const f = document.createElement("iframe");
+    f.setAttribute("sandbox", "allow-scripts");
+    f.title = c.agent + ": " + c.name;
+    f.src = src(c);
+    return f;
+  }
+  if (c.kind === "image") {
+    const i = document.createElement("img");
+    i.alt = c.name;
+    i.src = src(c);
+    return i;
+  }
+  const a = document.createElement("a");
+  a.href = src(c);
+  a.textContent = c.name;
+  return a;
+}
+function draw(list) {
+  empty.hidden = list.length > 0;
+  const keep = new Set();
+  list.forEach((c, i) => {
+    keep.add(c.agent);
+    let s = shown.get(c.agent);
+    const key = c.name + "|" + c.mod;
+    if (!s) {
+      const el = document.createElement("section");
+      el.className = "card";
+      el.append(document.createElement("h2"));
+      s = {el, key: ""};
+      shown.set(c.agent, s);
+    }
+    if (s.key !== key) {
+      const h = s.el.firstChild;
+      h.textContent = c.agent;
+      const n = document.createElement("span");
+      n.textContent = c.name + " · " + new Date(c.mod).toLocaleTimeString();
+      h.append(n);
+      if (s.el.children[1]) s.el.children[1].remove();
+      s.el.append(body(c));
+      s.key = key;
+    }
+    if (cards.children[i] !== s.el) cards.insertBefore(s.el, cards.children[i] || null);
+  });
+  for (const [a, s] of shown) if (!keep.has(a)) { s.el.remove(); shown.delete(a); }
+}
+new EventSource("events").onmessage = e => draw(JSON.parse(e.data) || []);
+</script>
+</body></html>
