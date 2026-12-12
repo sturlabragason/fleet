@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -39,7 +40,7 @@ func bindDeck(f *fleet.Fleet, v sidepane.View) (sidepane.View, sidepane.Activate
 		d.mu.Lock()
 		old := d.old
 		d.mu.Unlock()
-		rows := sidepane.DeckRows(cards, r.Sel, loading, old, r.Now, r.Width)
+		rows := sidepane.DeckRows(sidepane.DeckIn{Cards: cards, Sel: r.Sel, Pressed: r.Pressed, Loading: loading, Old: old, Now: r.Now, Width: r.Width})
 		d.drawn(cards, r.Sel, old, r.Now, rows)
 		return rows, err
 	}
@@ -53,21 +54,34 @@ func bindDeck(f *fleet.Fleet, v sidepane.View) (sidepane.View, sidepane.Activate
 }
 
 // pageEvery is how often the pane asks the artifact host for the saved
-// pages' cards; the questions are local and read on every draw.
+// pages' cards.
 const pageEvery = time.Minute
 
-// deckPane is the deck pane's cards: the questions read on each draw, the
-// page cards from the last background read, so a slow host never holds
-// up a draw or a key.
+// questionEvery is how often the pane reads the questions again. Reading
+// them runs the todo store (a task process per query, about a second in
+// all), so a draw uses the last read and a key never waits on it.
+const questionEvery = 4 * time.Second
+
+// sentFor is how long an answered card stays out of the pane, so it goes
+// at once even before its agent or page drops it.
+const sentFor = 2 * pageEvery
+
+// deckPane is the deck pane's cards: the questions and the page cards from
+// the last background read, so neither the todo store nor a slow host
+// holds up a draw or a key.
 type deckPane struct {
 	f       *fleet.Fleet
 	mu      sync.Mutex
 	pages   []deck.Card
 	at      time.Time
 	loading bool
-	open    string // the card drawn open, which a key with no card selected answers
-	old     bool   // the cards older than sidepane.OldAfter are drawn
-	skipped string // a card just skipped while selected, until a draw drops the selection
+	qs      []deck.Card
+	qAt     time.Time
+	qBusy   bool
+	sent    map[string]time.Time // cards answered here, hidden until sentFor passes
+	open    string               // the card drawn open, which a key with no card selected answers
+	old     bool                 // the cards older than sidepane.OldAfter are drawn
+	skipped string               // a card just skipped while selected, until a draw drops the selection
 }
 
 // drawn records the card drawn open, and renames a just-skipped selected
@@ -98,14 +112,36 @@ func (d *deckPane) cards(ctx context.Context, now time.Time) ([]deck.Card, bool,
 		return nil, false, err
 	}
 	d.mu.Lock()
+	if d.qAt.IsZero() { // the first draw waits for the questions once
+		d.mu.Unlock()
+		d.readQuestions(now)
+		d.mu.Lock()
+	} else if !d.qBusy && now.Sub(d.qAt) >= questionEvery {
+		d.qBusy = true
+		go d.readQuestions(now)
+	}
 	pages, first := d.pages, d.at.IsZero()
 	if !d.loading && now.Sub(d.at) >= pageEvery {
 		d.loading = true
 		go d.readPages(ctx)
 	}
 	loading := d.loading && first
+	var cards []deck.Card
+	for _, c := range append(slices.Clone(d.qs), pages...) {
+		if at, ok := d.sent[c.ID]; !ok || now.Sub(at) > sentFor {
+			cards = append(cards, c)
+		}
+	}
 	d.mu.Unlock()
-	return deck.Order(append(deck.Questions(d.f.Waits(now)), pages...), st), loading, nil
+	return deck.Order(cards, st), loading, nil
+}
+
+// readQuestions reads the open questions and asks into the pane's cache.
+func (d *deckPane) readQuestions(now time.Time) {
+	qs := deck.Questions(d.f.Waits(now))
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.qs, d.qAt, d.qBusy = qs, time.Now(), false
 }
 
 func (d *deckPane) readPages(ctx context.Context) {
@@ -176,7 +212,14 @@ func (d *deckPane) act(ctx context.Context, target string) (string, error) {
 		return "", fmt.Errorf("%s: %w", c.Who(), err)
 	}
 	logx.For("sidepane").Info("deck answer", "card", c.ID, "to", to)
-	return "✓ sent to " + to, nil
+	d.mu.Lock()
+	if d.sent == nil {
+		d.sent = map[string]time.Time{}
+	}
+	d.sent[c.ID] = now
+	d.mu.Unlock()
+	d.readQuestions(now)
+	return "✓ sent to " + to + ": " + sidepane.DeckAnswerText(c, key), nil
 }
 
 // findDeckCard is the open card id; "" is none drawn.

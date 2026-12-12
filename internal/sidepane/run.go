@@ -22,12 +22,13 @@ type style = lipgloss.Style
 
 // st is the views' palette; plain until loadStyles reads the active theme
 // (main sets the theme after package init).
-var st struct{ ok, err, warn, dim, head, title, link, button style }
+var st struct{ ok, err, warn, dim, head, title, link, button, pressed style }
 
 func loadStyles() {
 	st.ok, st.err, st.warn = fg(theme.Working), fg(theme.Error).Bold(true), fg(theme.Waiting)
 	st.dim, st.head, st.title = fg(theme.Muted), fg(theme.Text).Bold(true), fg(theme.Supervisor).Bold(true)
 	st.link, st.button = fg(theme.Select), fg(theme.Select).Bold(true)
+	st.pressed = st.button.Reverse(true)
 }
 
 func fg(c string) style { return lipgloss.NewStyle().Foreground(lipgloss.Color(c)) }
@@ -79,7 +80,7 @@ func Run(ctx context.Context, out io.Writer, in io.Reader, act Activate, v View,
 				s.handle(ctx, e)
 			}
 		case msg := <-s.done:
-			s.busy = false
+			s.busy, s.ui.Pressed = false, ""
 			s.note(msg)
 		}
 	}
@@ -97,7 +98,7 @@ func Frame(ctx context.Context, v View, cfg Config, home string, now time.Time, 
 	if why := browser.Presenting(ctx, home, detect); why != "" {
 		return Screen{Text: title + "\n\n" + st.dim.Render("hidden while presenting ("+why+")")}
 	}
-	rows, err := v.rows(ctx, Req{Config: cfg, Home: home, Now: now, Width: w, Sel: ui.SelID})
+	rows, err := v.rows(ctx, Req{Config: cfg, Home: home, Now: now, Width: w, Sel: ui.SelID, Pressed: ui.Pressed})
 	if err != nil {
 		logx.For("sidepane").Warn("render", "view", v.Name, "err", err)
 		rows = []Row{{Text: st.err.Render(err.Error())}}

@@ -22,6 +22,8 @@ type UI struct {
 	Sel   int    // the selected target, an index into Screen.Targets; -1 for none
 	SelID string // the selected row's ID; when set, it places Sel on each draw
 	Hint  string // a one-line note on the last line: what the last activation did
+	// Pressed is the target being activated, drawn pressed until it returns.
+	Pressed string
 }
 
 // Screen is one drawn frame. Line[y] is the index into Targets of screen
@@ -39,8 +41,8 @@ type Screen struct {
 
 // Hit is a button drawn in columns [X0, X1) of its line.
 type Hit struct {
-	X0, X1 int
-	Target string
+	X0, X1        int
+	Target, Label string
 }
 
 // Button is the target of the button at 0-based column x of line y, if any.
@@ -86,8 +88,8 @@ const hintFor = 8 * time.Second
 // link is the mark after a row with a target.
 const link = " ↗"
 
-func linkWidth(target string) int {
-	if target == "" || target == NoLink {
+func linkWidth(r Row) int {
+	if r.Target == "" || r.Target == NoLink || r.Plain {
 		return 0
 	}
 	return ansi.StringWidth(link)
@@ -118,19 +120,17 @@ func drawRows(rows []Row, ui UI, w int) frameRows {
 	f.sel = selIndex(f.ids, ui)
 	for i, r := range rows {
 		f.idx[i] = -1
-		f.lines[i], f.hits[i] = drawButtons(r.Text, r.Buttons)
+		f.lines[i], f.hits[i] = drawButtons(r.Text, r.Buttons, ui.Pressed)
+		f.lines[i] += r.Tail
 		if r.Target == "" {
 			continue
 		}
 		f.idx[i] = len(f.targets)
 		f.targets, f.keys = append(f.targets, r.Target), append(f.keys, r.Keys)
-		bw := 0
-		if len(r.Buttons) > 0 { // a target row keeps its buttons; the text gives way
-			b, _ := drawButtons("", r.Buttons)
-			bw = ansi.StringWidth(b)
-		}
-		f.lines[i], f.hits[i] = drawButtons(clip(r.Text, max(w-linkWidth(r.Target)-bw, 1)), r.Buttons)
-		if r.Target != NoLink {
+		bw := buttonsWidth(r.Buttons) + ansi.StringWidth(r.Tail) // a target row keeps its buttons; the text gives way
+		f.lines[i], f.hits[i] = drawButtons(clip(r.Text, max(w-linkWidth(r)-bw, 1)), r.Buttons, ui.Pressed)
+		f.lines[i] += r.Tail
+		if linkWidth(r) > 0 {
 			f.lines[i] += st.link.Render(link)
 		}
 		if f.idx[i] == f.sel {
@@ -159,14 +159,19 @@ func selIndex(ids []string, ui UI) int {
 func abs(n int) int { return max(n, -n) }
 
 // drawButtons puts buttons after text, a space apart, and says where each
-// one landed.
-func drawButtons(text string, bs []Button) (string, []Hit) {
+// one landed. A button that is On, or whose target is pressed, is drawn
+// pressed.
+func drawButtons(text string, bs []Button, pressed string) (string, []Hit) {
 	var hits []Hit
 	for _, b := range bs {
 		text += " "
 		x := ansi.StringWidth(text)
-		text += st.button.Render("[" + b.Label + "]")
-		hits = append(hits, Hit{X0: x, X1: ansi.StringWidth(text), Target: b.Target})
+		s := st.button
+		if b.On || (pressed != "" && b.Target == pressed) {
+			s = st.pressed
+		}
+		text += s.Render("[" + b.Label + "]")
+		hits = append(hits, Hit{X0: x, X1: ansi.StringWidth(text), Target: b.Target, Label: b.Label})
 	}
 	return text, hits
 }
@@ -367,7 +372,7 @@ func (s *session) activate(ctx context.Context, target string) {
 		s.note("still busy with the last one")
 		return
 	}
-	s.busy, s.ui.Hint = true, "→ "+target+" …"
+	s.busy, s.ui.Pressed, s.ui.Hint = true, target, "… "+s.screen.label(target)
 	go func() {
 		msg, err := s.act(ctx, target)
 		if err != nil {
@@ -375,6 +380,19 @@ func (s *session) activate(ctx context.Context, target string) {
 		}
 		s.done <- msg
 	}()
+}
+
+// label is what the user pressed to activate target: its button's label,
+// else the target itself.
+func (s Screen) label(target string) string {
+	for _, line := range s.Hits {
+		for _, h := range line {
+			if h.Target == target {
+				return h.Label
+			}
+		}
+	}
+	return target
 }
 
 // note shows msg on the hint line for a while.

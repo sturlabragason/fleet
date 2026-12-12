@@ -80,7 +80,7 @@ func panelRows(ps []panels.Panel, now time.Time, width int) []Row {
 		if i > 0 {
 			rows = append(rows, Row{})
 		}
-		rows = append(rows, Row{Text: panelHead(p, now, width-linkWidth(p.Target)), Target: p.Target})
+		rows = append(rows, Row{Text: panelHead(p, now, width-linkWidth(Row{Target: p.Target})), Target: p.Target})
 		itemRows := p.Kind == panels.KindList || p.Kind == panels.KindKV
 		for j, l := range panelLines(p, width-2) {
 			r := Row{Text: "  " + l}

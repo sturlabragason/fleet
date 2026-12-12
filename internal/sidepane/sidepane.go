@@ -27,6 +27,9 @@ type Req struct {
 	Now   time.Time
 	Width int    // pane columns
 	Sel   string // the selected row's ID, "" for none, so a view can open that row up
+	// Pressed is the target being activated, until its activation returns,
+	// so a view can show at once what the key or click is doing.
+	Pressed string
 }
 
 // Row is one line of a view's body. Target, when set, is what activating
@@ -34,16 +37,22 @@ type Req struct {
 // same line, each clicked on its own. Keys are the row's own shortcuts
 // while it is selected; they win over the view's Keys (ADR-295). ID names
 // the row so the selection follows it when rows above it come and go;
-// Target when empty.
+// Target when empty. Tail follows the buttons (a label after its key, a
+// box's right edge); Plain drops the ↗ after a row with a target.
 type Row struct {
 	Text, Target, ID string
 	Buttons          []Button
+	Tail             string
 	Keys             map[byte]string
+	Plain            bool
 }
 
 // Button is a clickable label drawn as [Label]; a click on it activates
-// Target.
-type Button struct{ Label, Target string }
+// Target. On draws it pressed, as does a Target being activated.
+type Button struct {
+	Label, Target string
+	On            bool
+}
 
 // View is a compiled-in renderer.
 type View struct {

@@ -84,7 +84,7 @@ func TestSessionHandle(t *testing.T) {
 func TestButtonsAndKeys(t *testing.T) {
 	detect = nil
 	v := View{Name: "t", Title: "T", Keys: map[byte]string{'s': "pomodoro:skip"}, Rows: func(context.Context, Req) ([]Row, error) {
-		return []Row{{Text: " ", Buttons: []Button{{"‖ pause", "pomodoro:pause"}, {"» skip", "pomodoro:skip"}}}}, nil
+		return []Row{{Text: " ", Buttons: []Button{{Label: "‖ pause", Target: "pomodoro:pause"}, {Label: "» skip", Target: "pomodoro:skip"}}}}, nil
 	}}
 	var got []string
 	s := session{ui: UI{Sel: -1}, keys: v.Keys, done: make(chan string, 1), act: func(_ context.Context, target string) (string, error) {

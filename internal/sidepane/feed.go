@@ -134,12 +134,16 @@ func feedCard(c feed.Card, open bool, now time.Time, width int) []Row {
 		text = st.dim.Render(title)
 	}
 	meta := stamp(c.T, now) + " · " + feedWho(c) + " · "
-	head := Row{Text: mark + st.dim.Render(meta) + clip(text, max(width-8-len([]rune(meta)), 10)), ID: FeedTarget + c.ID,
-		Target: t("go"), Keys: keys, Buttons: []Button{{Label: "✕", Target: swipe}}}
+	head := Row{ID: FeedTarget + c.ID, Target: t("go"), Keys: keys, Buttons: []Button{{Label: "✕", Target: swipe}}}
+	bs := feedButtons(c)
+	if open {
+		return feedOpen(c, head, meta, bs, width)
+	}
+	head.Text = mark + st.dim.Render(meta) + clip(text, max(width-8-len([]rune(meta)), 10))
 	rows := []Row{head}
 	wrap := lipgloss.NewStyle().Width(max(width-4, 10))
 	for i, a := range c.Actions {
-		if i == feedAsks && !open {
+		if i == feedAsks {
 			rows = append(rows, Row{Text: "  " + st.dim.Render(fmt.Sprintf("+%d more; select the card", len(c.Actions)-i))})
 			break
 		}
@@ -147,19 +151,49 @@ func feedCard(c feed.Card, open bool, now time.Time, width int) []Row {
 			rows = append(rows, Row{Text: "  " + st.warn.Render(strings.TrimRight(l, "\n"))})
 		}
 	}
-	if open {
-		n := 0
-		for _, l := range markdown(c.Body) {
-			for w := range strings.Lines(wrap.Render(oneLine(l))) {
-				if n++; n <= feedBody {
-					rows = append(rows, Row{Text: "  " + st.dim.Render(strings.TrimRight(w, "\n"))})
-				}
-			}
-		}
-		if n > feedBody {
-			rows = append(rows, Row{Text: "  " + st.dim.Render(fmt.Sprintf("… %d more lines in the admiral pane", n-feedBody))})
+	if len(bs) > 0 {
+		rows = append(rows, Row{Text: " ", Buttons: bs})
+	}
+	return rows
+}
+
+// feedOpen is the selected card in a box, as the deck draws its open card:
+// the title on the border, every ask, the reply's first feedBody lines, and
+// its links and files as buttons.
+func feedOpen(c feed.Card, head Row, meta string, bs []Button, width int) []Row {
+	b := newBox(width, st.link)
+	b.top(st.dim.Render(meta)+st.head.Render(oneLine(c.Title)), head)
+	if len(c.Actions) > 0 {
+		b.blank()
+	}
+	for _, a := range c.Actions {
+		b.wrap(feed.ActionMark+" "+a, st.warn)
+	}
+	var body []string
+	for _, l := range markdown(c.Body) {
+		for w := range strings.Lines(lipgloss.NewStyle().Width(b.inner).Render(oneLine(l))) {
+			body = append(body, strings.TrimRight(w, "\n"))
 		}
 	}
+	if len(body) > 0 {
+		b.blank()
+	}
+	for i, l := range body {
+		if i == feedBody {
+			b.line(st.dim.Render(fmt.Sprintf("… %d more lines in the admiral pane", len(body)-i)), nil, "")
+			break
+		}
+		b.line(st.dim.Render(l), nil, "")
+	}
+	if len(bs) > 0 {
+		b.blank()
+		b.line("", bs, "")
+	}
+	return append(b.end(), Row{})
+}
+
+// feedButtons are a card's links and result files as buttons.
+func feedButtons(c feed.Card) []Button {
 	var bs []Button
 	for _, l := range c.Links {
 		bs = append(bs, Button{Label: clip(oneLine(l.Label), 24), Target: "url:" + l.URL})
@@ -167,8 +201,5 @@ func feedCard(c feed.Card, open bool, now time.Time, width int) []Row {
 	for i, p := range c.Files {
 		bs = append(bs, Button{Label: clip(filepath.Base(p), 24), Target: fmt.Sprintf("%sf%d:%s", FeedTarget, i, c.ID)})
 	}
-	if len(bs) > 0 {
-		rows = append(rows, Row{Text: " ", Buttons: bs})
-	}
-	return rows
+	return bs
 }
