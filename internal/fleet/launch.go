@@ -71,6 +71,7 @@ func (f *Fleet) launch(name, profile, dir, prompt string, claimed, wantWT bool, 
 		return nil, err
 	}
 	ex.Model = m
+	p = withWorkerEnv(p, role)
 	acp := driver == prefs.DriverACP
 	ro, err := readOnlyLaunch(name, p, card, acp)
 	if err != nil {

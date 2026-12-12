@@ -41,6 +41,9 @@ type Profile struct {
 	// not need (ADR-60). Keys are the effort levels (light, standard, pro)
 	// plus "leader", which a squad leader uses at any effort when set.
 	ContextArgs map[string][]string
+	// WorkerEnv is added to Env for an agent that neither leads a squad
+	// nor talks to the user directly, at spawn and wake. {} opts out.
+	WorkerEnv map[string]string
 	// ReadOnlyArgs make the tool itself refuse shell commands and file
 	// writes, whatever its mode (ADR-209): a read-only agent gets them
 	// after its context args. Empty = the profile can't run one, and a

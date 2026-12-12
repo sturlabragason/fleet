@@ -113,6 +113,7 @@ func (f *Fleet) adopt(o AdoptOpts, rec *board.Agent, claimed bool, prompt string
 		return nil, err
 	}
 	ex.Model = model
+	p = withWorkerEnv(p, ex.Role)
 	var argv []string
 	if acp {
 		// A new host on the session, as a wake does; nothing an earlier

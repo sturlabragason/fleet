@@ -119,6 +119,9 @@ func inheritTool(p, b Profile) Profile {
 	if p.ReadOnlyArgs == nil {
 		p.ReadOnlyArgs = b.ReadOnlyArgs
 	}
+	if p.WorkerEnv == nil {
+		p.WorkerEnv = b.WorkerEnv
+	}
 	if p.UserMCPConfig == "" {
 		p.UserMCPConfig = b.UserMCPConfig
 	}
@@ -191,6 +194,7 @@ func apply(p *Profile, sec map[string]conf.Value) {
 	setStr(sec, "command", &p.Command)
 	setRaw(sec, "args", &p.Args)
 	setMap(sec, "env", &p.Env)
+	setMap(sec, "worker_env", &p.WorkerEnv)
 	setRaw(sec, "launch_id", &p.LaunchID)
 	setRaw(sec, "resume", &p.Resume)
 	setStr(sec, "patterns", &p.Patterns)
