@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/companion"
+	"github.com/sturlabragason/fleet/internal/logx"
 )
 
 // Ask is one question typed into a private page's Ask box (ADR-209).
@@ -38,7 +39,17 @@ func askCmd(ctx context.Context, args ...string) ([]byte, error) {
 }
 
 // PageHTML is the published index.html of page: `artifact cat <page>`.
-func PageHTML(ctx context.Context, page string) ([]byte, error) {
+// contentOnly asks for the page without its inlined assets, `artifact cat
+// <page> --content` (ADR-328), and falls back to the whole page when that
+// fails, as it does on an artifact CLI without the flag.
+func PageHTML(ctx context.Context, page string, contentOnly bool) ([]byte, error) {
+	if contentOnly {
+		out, err := artifactCmd(ctx, "cat", page, "--content")
+		if err == nil {
+			return out, nil
+		}
+		logx.For("asks").Info("artifact cat --content failed, reading the whole page", "page", page, "err", err)
+	}
 	return artifactCmd(ctx, "cat", page)
 }
 

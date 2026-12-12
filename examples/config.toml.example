@@ -319,6 +319,7 @@ mode_args = { autopilot = "--allow-all --autopilot", plan = "--plan" }
 # [integrations.artifact.ask]  # who answers a private page's Ask box (ADR-209), by the page's
 # work = "copilot"             # <meta name="artifact-ctx">; the agent starts in that context's
 # default = "claude"           # first context dir. Unset: the spawn default
+# content_only = true         # save the page for the agent without inlined assets (ADR-328; default off)
 #
 # graphify's MCP server is not passed by fleet. To give agents its tools, add
 # it to your own MCP config (it reads $GRAPHIFY_OUT/graph.json, which fleet

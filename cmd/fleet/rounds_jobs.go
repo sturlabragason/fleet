@@ -275,7 +275,7 @@ func expiredDir(home string) string { return filepath.Join(home, "deck", "expire
 // the delete, so the deck never drops them as gone) and deletes it. onDeck
 // is whether its cards stay on the deck.
 func expirePage(ctx context.Context, home, name string, now time.Time) (onDeck bool, err error) {
-	html, err := pages.PageHTML(ctx, name)
+	html, err := pages.PageHTML(ctx, name, false)
 	if err != nil {
 		return false, fmt.Errorf("copy %s before deleting: %w", name, err)
 	}

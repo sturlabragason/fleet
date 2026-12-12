@@ -72,7 +72,7 @@ func (f *Fleet) answerAsk(ctx context.Context, a pages.Ask) {
 	dir := askDir(p, c, f.Home)
 	profile := askProfile(p, c, f.DefaultProfile(), f.Profiles)
 	name := askName(a)
-	page, err := f.saveAsk(ctx, name, a)
+	page, err := f.saveAsk(ctx, name, a, askContentOnly(p))
 	if err == nil {
 		wt := false
 		card := &board.Card{Goal: "Answer a question on the page " + a.Page, Check: NoCheck, May: []string{ReadOnly}}
@@ -97,7 +97,7 @@ func askFiles(home, name string) string { return filepath.Join(home, "asks", ".a
 // saveAsk writes a's record and the page's HTML for agent name, and
 // returns the page file. A page that can't be read is left out of the
 // prompt rather than stopping the answer.
-func (f *Fleet) saveAsk(ctx context.Context, name string, a pages.Ask) (string, error) {
+func (f *Fleet) saveAsk(ctx context.Context, name string, a pages.Ask, contentOnly bool) (string, error) {
 	d := askFiles(f.Home, name)
 	if err := os.MkdirAll(d, 0o700); err != nil {
 		return "", fmt.Errorf("ask dir: %w", err)
@@ -109,7 +109,7 @@ func (f *Fleet) saveAsk(ctx context.Context, name string, a pages.Ask) (string, 
 	if err := os.WriteFile(filepath.Join(d, "ask.json"), rec, 0o600); err != nil {
 		return "", fmt.Errorf("ask record: %w", err)
 	}
-	html, err := pages.PageHTML(ctx, a.Page)
+	html, err := pages.PageHTML(ctx, a.Page, contentOnly)
 	if err != nil {
 		logx.For("asks").Warn("Ask page not read", "page", a.Page, "err", err)
 		return "", nil
@@ -202,6 +202,13 @@ func askProfile(p *prefs.Prefs, ctx, def string, have map[string]tools.Profile) 
 		}
 	}
 	return def
+}
+
+// askContentOnly is [integrations.artifact.ask] content_only (ADR-328):
+// true saves the page an ask agent reads without its inlined assets.
+// Missing or anything but "true" is off.
+func askContentOnly(p *prefs.Prefs) bool {
+	return strings.TrimSpace(p.Integration("artifact.ask").Values["content_only"]) == "true"
 }
 
 // askName is ask-<page>-<id>, cut to fit an agent name.

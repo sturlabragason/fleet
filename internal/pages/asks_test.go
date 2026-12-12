@@ -54,3 +54,29 @@ func TestAsks(t *testing.T) {
 		t.Errorf("reply = %q", b)
 	}
 }
+
+func TestPageHTMLContentOnly(t *testing.T) {
+	for _, tc := range []struct {
+		name, script string
+		content      bool
+		want         string
+	}{
+		{"off", `[ "$3" = --content ] && exit 9; echo whole`, false, "whole"},
+		{"flag", `[ "$3" = --content ] && { echo content; exit 0; }; echo whole`, true, "content"},
+		{"old CLI", `[ "$3" = --content ] && { echo 'artifact: HTTP 404' >&2; exit 1; }; echo whole`, true, "whole"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			bin := filepath.Join(dir, "artifact")
+			if err := os.WriteFile(bin, []byte("#!/bin/sh\n[ \"$1\" = cat ] || exit 1\n"+tc.script+"\n"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("FLEET_ARTIFACT", bin)
+			t.Setenv("FLEET_CONFIG", filepath.Join(dir, "none.toml"))
+			got, err := PageHTML(t.Context(), "floor-a", tc.content)
+			if err != nil || strings.TrimSpace(string(got)) != tc.want {
+				t.Errorf("PageHTML = %q, %v; want %q", got, err, tc.want)
+			}
+		})
+	}
+}

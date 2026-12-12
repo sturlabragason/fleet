@@ -4310,3 +4310,10 @@ Decision: `[handoff] tiers = true` in config.toml. The recycle handoff and the a
 Why: the footer is written by fleet from counts, not by a model, so the fresh session can trust it and knows where the rest is.
 Rejected: a model-written summary section (fleet writes the handoff without a model call); a separate decisions file (the handoff is already the one file a fresh session reads).
 Trade-offs: the match is on words, so a turn that decides without saying so stays in the normal tier; decision turns shown are clipped like every turn line.
+
+**ADR-328: the Ask box can save a page without its inlined assets** (§6.7; amends ADR-209) — accepted 2026-12-12.
+Context: an ask agent reads the page it answers about from `page.html`, which fleet saves with `artifact cat`. A published page carries its CSS, fonts and images inlined, so most of the file is assets the agent reads as tokens and does not need. Portable Markdown keeps a document's content apart from its assets; the artifact CLI's `cat --content` returns the page without the inlined assets.
+Decision: `[integrations.artifact.ask] content_only = true` in config.toml. fleet then saves the page with `artifact cat <page> --content` and, when that fails (an artifact CLI without the flag), with plain `artifact cat`. Any other value or no line is off, the default: the whole page as today. `askContentOnly` is the one reader; `pages.PageHTML` takes the choice. The expired-page copy (`expirePage`) keeps the whole page.
+Why: the answer needs the page's words, not its styling; on 12 Dec the ingest page was 20 KB with `--content` against 187 KB whole.
+Rejected: stripping assets in fleet (the artifact CLI owns the page format); checking the CLI version first (one failed call costs less than a version probe on every ask).
+Trade-offs: an agent asked about how a page looks gets no CSS to read; turn the key off for that.
