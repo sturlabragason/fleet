@@ -114,7 +114,7 @@ var baseToolDefs = []tool{
 		"pin":    map[string]any{"type": "boolean", "description": "a standing rule, always shown in fleet_brief"},
 		"topic":  str("with pin: the route the pin is about; shown by fleet_route show, counted in fleet_brief"),
 		"until":  str("with pin: last day the pin applies (YYYY-MM-DD); then it moves to pinned.archive.log"),
-		"rule":   map[string]any{"type": "boolean", "description": "a rule every agent follows: added to the user's worker playbook layer (fleet rule)"}})},
+		"rule":   map[string]any{"type": "boolean", "description": "a rule every agent follows: added to the user's worker playbook layer (fleet rule); the text must quote the user's own words"}})},
 	{"fleet_brief", "Start-of-session brief, kept under 12 KB: the last handoff, the pinned notes, unread report headlines, the agents, the request routes and the recent notes that fit. Each cut section names the tool with the rest. Call first in a fresh session, then fleet_status. file= reads instead of briefing: a tool reply your client saved to a file (\"saved to /…copilot-tool-output…\"; you have no other tool to read it) file=pinned for every pinned note, file=todo for every open item ranked, file=archived for the stale and superseded ones, or file=rules for the standing user rules every worker gets, in 8 KB pages from offset (each page names the next offset), or only the lines matching query.", obj(nil, map[string]any{
 		"file":   str("the saved tool reply's full path, or pinned, todo, archived or rules"),
 		"offset": map[string]any{"type": "integer", "description": "byte offset of the page to read (default 0)"},
