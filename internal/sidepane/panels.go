@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"maps"
 	"math"
 	"strings"
 	"time"
@@ -17,12 +18,21 @@ import (
 )
 
 // PanelsView is the view that draws the panels agents publish with
-// fleet_sidepane (ADR-281), under the pomodoro (ADR-286) and the live
-// task todos (ADR-289); a put or a pomodoro start opens it.
+// fleet_sidepane (ADR-281), under the pomodoro (ADR-286), the admiral's
+// notification cards (ADR-324) and the live task todos (ADR-289); a put
+// or a pomodoro start opens it.
 const PanelsView = "panels"
 
 var panelsView = View{Name: PanelsView, Title: "Agent panels", Line: "the panels agents publish with fleet_sidepane",
-	Defaults: Config{Every: time.Second}, Rows: panelsRows, Keys: pomodoroKeys}
+	Defaults: Config{Every: time.Second}, Rows: panelsRows, Keys: panelsKeys}
+
+// panelsKeys are the pomodoro's keys and u, which brings back the last
+// swiped card with none selected.
+var panelsKeys = func() map[byte]string {
+	keys := map[byte]string{'u': FeedUndo}
+	maps.Copy(keys, pomodoroKeys)
+	return keys
+}()
 
 // Ensure opens view name with Show when no pane of it runs, and leaves a
 // running one where it is (off the wall if the user hid it). opened says
@@ -42,7 +52,8 @@ func panelsRows(ctx context.Context, r Req) ([]Row, error) {
 	}
 	agents := board.NewStore(r.Home).Load().Agents
 	live := func(name string) bool { _, ok := agents[name]; return ok }
-	rows := append(pomodoroBlock(r.Home, r.Now, r.Width), todosBlock(ctx, r.Now, r.Width, live)...)
+	rows := append(pomodoroBlock(r.Home, r.Now, r.Width), feedBlock(r.Home, r.Sel, r.Now, r.Width)...)
+	rows = append(rows, todosBlock(ctx, r.Now, r.Width, live)...)
 	return append(rows, panelRows(Live(ps, agents), r.Now, r.Width)...), nil
 }
 

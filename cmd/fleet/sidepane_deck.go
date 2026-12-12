@@ -28,7 +28,8 @@ func init() {
 // paneBinds give a view registered here its rows and its activation from
 // the fleet; a view not in it uses the panels' activation.
 var paneBinds = map[string]func(*fleet.Fleet, sidepane.View) (sidepane.View, sidepane.Activate){
-	sidepane.DeckView: bindDeck,
+	sidepane.DeckView:   bindDeck,
+	sidepane.PanelsView: bindPanels,
 }
 
 func bindDeck(f *fleet.Fleet, v sidepane.View) (sidepane.View, sidepane.Activate) {

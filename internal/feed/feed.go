@@ -1,0 +1,182 @@
+// Package feed is the admiral's notification cards in the panels side pane
+// (ADR-324): one card per admiral turn that a fleet wake started or that
+// asks something of the user, newest first, kept until the user swipes it
+// away. A swipe only hides the card; it never closes an open item.
+package feed
+
+import (
+	"fmt"
+	"hash/fnv"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/sturlabragason/fleet/internal/status"
+)
+
+// ActionMark starts a line the admiral writes for something the user must
+// do (internal/mcp/instructions.md).
+const ActionMark = "▶"
+
+// Link is a URL a card's reply named, with its markdown label.
+type Link struct{ Label, URL string }
+
+// Card is one admiral turn as a notification.
+type Card struct {
+	ID        string    `json:"id"`
+	T         time.Time `json:"t"`              // the turn's last reply
+	Wake      bool      `json:"wake,omitempty"` // a fleet wake started the turn
+	Title     string    `json:"title"`
+	Actions   []string  `json:"actions,omitempty"` // what the user must do, one line each
+	Body      string    `json:"body"`
+	Links     []Link    `json:"links,omitempty"`
+	Seen      time.Time `json:"seen,omitzero"`
+	Dismissed time.Time `json:"dismissed,omitzero"`
+}
+
+// WakePrefix starts every prompt fleet types into the admiral.
+const WakePrefix = "[fleet]"
+
+// FromReplies makes a card of each turn in rs (replies sharing PromptT)
+// that a fleet wake started or that holds an action for the user; other
+// turns answered the user while they watched. Turns before since are left
+// out.
+func FromReplies(rs []status.Reply, since time.Time) []Card {
+	var out []Card
+	for i := 0; i < len(rs); {
+		j := i + 1
+		for j < len(rs) && rs[j].PromptT.Equal(rs[i].PromptT) && rs[j].Prompt == rs[i].Prompt {
+			j++
+		}
+		if c, ok := fromTurn(rs[i:j]); ok && !c.T.Before(since) {
+			out = append(out, c)
+		}
+		i = j
+	}
+	return out
+}
+
+func fromTurn(rs []status.Reply) (Card, bool) {
+	texts := make([]string, 0, len(rs))
+	for _, r := range rs {
+		texts = append(texts, strings.TrimSpace(r.Text))
+	}
+	body := strings.TrimSpace(strings.Join(texts, "\n\n"))
+	key := rs[0].PromptT
+	if key.IsZero() {
+		key = rs[0].T
+	}
+	c := Card{
+		ID:   turnID(key, rs[0].Prompt),
+		T:    rs[len(rs)-1].T,
+		Wake: strings.HasPrefix(rs[0].Prompt, WakePrefix),
+		Body: body, Actions: Actions(body), Links: Links(body),
+	}
+	c.Title = title(body)
+	return c, body != "" && (c.Wake || len(c.Actions) > 0)
+}
+
+func turnID(t time.Time, prompt string) string {
+	h := fnv.New64a()
+	fmt.Fprintf(h, "%d\x00%s", t.UnixNano(), prompt)
+	return fmt.Sprintf("%012x", h.Sum64())[:12]
+}
+
+// asks are the phrasings of an ask in replies written before the ▶ rule,
+// and in replies that forget it.
+var asks = regexp.MustCompile(`(?i)\bwait(s|ing)? (on|for) (you|your)\b|\bneeds? (you|your)\b|\byour (yes|ok|okay|go|call|answer|click|fingerprint|sign-in|login)\b|(^|[,:;] )(run|touch|sign in|log in|approve|click|press|pick|answer) `)
+
+// Actions are the lines of body that ask the user to do something: those
+// marked ▶, else the sentences that read as an ask.
+func Actions(body string) []string {
+	var marked, asked []string
+	for l := range strings.Lines(body) {
+		t := strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(l), "-*• "))
+		if rest, ok := strings.CutPrefix(t, ActionMark); ok {
+			marked = append(marked, plain(rest))
+			continue
+		}
+		for _, s := range sentences(t) {
+			if heading(plain(s)) {
+				continue
+			}
+			if asks.MatchString(plain(s)) {
+				asked = append(asked, plain(s))
+			}
+		}
+	}
+	if len(marked) > 0 {
+		return marked
+	}
+	return asked
+}
+
+// heading is a short line that opens a list ("What needs you:"), not an
+// ask itself.
+func heading(s string) bool { return strings.HasSuffix(s, ":") && len(s) < 30 }
+
+func sentences(l string) []string {
+	var out []string
+	for l != "" {
+		i := strings.Index(l, ". ")
+		if i < 0 {
+			return append(out, l)
+		}
+		out, l = append(out, l[:i+1]), strings.TrimSpace(l[i+2:])
+	}
+	return out
+}
+
+var (
+	mdLink   = regexp.MustCompile(`\[([^\]]+)\]\((https?://[^)\s]+)\)`)
+	rawURL   = regexp.MustCompile(`https?://[^\s)>\]` + "`" + `"']+`)
+	emphasis = strings.NewReplacer("**", "", "__", "", "`", "")
+)
+
+// plain is s with markdown links reduced to their labels and emphasis gone.
+func plain(s string) string {
+	return strings.TrimSpace(emphasis.Replace(mdLink.ReplaceAllString(s, "$1")))
+}
+
+// Links are the URLs in body, in order, each once: a markdown link keeps
+// its label, a bare URL is labelled by its last path part.
+func Links(body string) []Link {
+	var out []Link
+	seen := map[string]bool{}
+	add := func(label, u string) {
+		u = strings.TrimRight(u, ".,;:")
+		if !seen[u] {
+			seen[u] = true
+			out = append(out, Link{Label: plain(label), URL: u})
+		}
+	}
+	for _, m := range mdLink.FindAllStringSubmatch(body, -1) {
+		label := m[1]
+		if generic[strings.ToLower(plain(label))] {
+			label = lastPart(m[2])
+		}
+		add(label, m[2])
+	}
+	for _, u := range rawURL.FindAllString(mdLink.ReplaceAllString(body, ""), -1) {
+		add(lastPart(strings.TrimRight(u, ".,;:")), u)
+	}
+	return out
+}
+
+// generic are link labels that say nothing once out of their sentence.
+var generic = map[string]bool{"page": true, "here": true, "link": true, "this": true, "report": true, "artifact": true}
+
+func lastPart(u string) string {
+	p := strings.TrimRight(strings.SplitN(strings.SplitN(u, "?", 2)[0], "://", 2)[1], "/")
+	return p[strings.LastIndex(p, "/")+1:]
+}
+
+// title is the body's first line of text, without markdown.
+func title(body string) string {
+	for l := range strings.Lines(body) {
+		if t := plain(strings.TrimLeft(strings.TrimSpace(l), "#-*• ")); t != "" {
+			return strings.TrimSpace(strings.TrimPrefix(t, ActionMark))
+		}
+	}
+	return ""
+}

@@ -185,6 +185,15 @@ func TestReplies(t *testing.T) {
 	if _, err := Replies(p + ".missing"); err == nil {
 		t.Error("missing file: want error")
 	}
+	os.WriteFile(p, []byte(`{"type":"user.message","timestamp":"2026-12-12T09:04:00Z","data":{"content":"[fleet] report from a1: done"}}
+{"type":"assistant.message","data":{"content":"a1 is done"}}
+{"type":"user.message","timestamp":"2026-12-12T09:05:00Z","data":{"content":"thanks"}}
+{"type":"assistant.message","data":{"content":"ok"}}
+`), 0o644)
+	LastMessageTail = old
+	if rs, _ := Replies(p); len(rs) != 2 || rs[0].Prompt != "[fleet] report from a1: done" || rs[1].Prompt != "thanks" || rs[1].PromptT.Minute() != 5 {
+		t.Errorf("each reply carries its turn's prompt: %+v", rs)
+	}
 }
 
 // The fixture is a scrubbed real Claude Code session: thinking and tool_use
@@ -204,6 +213,14 @@ func TestClaudeReplies(t *testing.T) {
 `), 0o644)
 	if rs, _ := ClaudeReplies(q); !slices.Equal(texts(rs), []string{"old", "part one\n\npart two"}) {
 		t.Errorf("joined: got %q", texts(rs))
+	}
+	os.WriteFile(q, []byte(`{"type":"user","timestamp":"2026-12-12T09:04:00Z","message":{"role":"user","content":"[fleet] wake"}}
+{"type":"assistant","message":{"id":"m1","role":"assistant","content":[{"type":"text","text":"read it"}]}}
+{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"x"}]}}
+{"type":"assistant","message":{"id":"m2","role":"assistant","content":[{"type":"text","text":"done"}]}}
+`), 0o644)
+	if rs, _ := ClaudeReplies(q); len(rs) != 2 || rs[1].Prompt != "[fleet] wake" || !rs[1].PromptT.Equal(rs[0].PromptT) {
+		t.Errorf("a tool result is no prompt: %+v", rs)
 	}
 	os.WriteFile(q, []byte(`{"type":"user","message":{"role":"user","content":"hi"}}`+"\n"), 0o644)
 	if rs, err := ClaudeReplies(q); len(rs) != 0 || err != nil {

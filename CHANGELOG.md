@@ -6,6 +6,9 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
+## 2026-12-12
+- The panels side pane has a "For you" feed: each admiral reply to a fleet report, and each reply that asks something of you, arrives as a card with its asks and links, marked ● until read. Swipe a card away with x, d or Delete on it (j/k to move) or a click on its ✕; `u` brings it back. Swiping only hides the card. (ADR-324)
+
 ## 2026-12-11
 - Release binaries carry their provenance attestation again: v1.139.1 was published without one after a transient signing-service error, so `install.sh` and `fleet update` refused it where `gh` is installed. The release now retries the attestation once. (ADR-103)
 - `fleet timer start` and `stop` fall back to plain `timew` when the configured time-log helper is missing, and the reply says so. (ADR-301)

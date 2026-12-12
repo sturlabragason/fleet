@@ -16,6 +16,7 @@ func TestParseEvents(t *testing.T) {
 	}{
 		{"jk\r\x03", []event{{kind: evDown}, {kind: evUp}, {kind: evEnter}, {kind: evQuit}}},
 		{"\x1b[A\x1b[B\x1bOB", []event{{kind: evUp}, {kind: evDown}, {kind: evDown}}},
+		{"\x1b[3~\x7fx", []event{{kind: evKey, key: DelKey}, {kind: evKey, key: DelKey}, {kind: evKey, key: 'x'}}},
 		{"\x1b[<0;12;5M\x1b[<0;12;5m", []event{{kind: evClick, x: 11, y: 4}}},
 		{"\x1b[<2;1;3M\x1b[<64;1;3M", nil},                                                 // right button, wheel
 		{"\x1b[<0;1;", nil},                                                                // cut short
