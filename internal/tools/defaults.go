@@ -84,8 +84,11 @@ const copilotContext = `context_args = { light = "` + copilotLean + copilotNoAge
 // light errand at low effort (ADR-195).
 const claudeContext = `context_args = { light = "--effort low --autocompact 250000", standard = "--autocompact 250000", pro = "--autocompact 250000", leader = "--autocompact 250000" }`
 
-// copilotNote is the copilot family's prompt_note (ADR-156).
-const copilotNote = "Copilot: if your MCP tools are deferred, load the fleet tools in your first response with one `tool_search_tool` call, pattern `^fleet-peer-fleet_`, never later. " +
+// copilotNote is the copilot family's prompt_note (ADR-156). Its first
+// sentence names a check the model can make itself: workers whose fleet
+// tools were already callable spent a call on tool_search_tool (harness-slim
+// finding 20), but some sessions do defer them.
+const copilotNote = "Copilot: only if `fleet-peer-fleet_report` is not a callable tool yet (deferred), load the fleet tools in your first response with one `tool_search_tool` call, pattern `^fleet-peer-fleet_`; else skip it. " +
 	"In autopilot, end every turn with `task_complete` (it only ends the turn; a reply resumes you): a done, blocked or question `fleet_report` goes in the same response, never one after the other, and so does a turn that waits on a peer, CI or a subagent. " +
 	"Answer the nudge that the task is not marked complete with `task_complete`, not another reply."
 
