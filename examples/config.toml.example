@@ -232,6 +232,9 @@ mode_args = { autopilot = "--allow-all --autopilot", plan = "--plan" }
 # admiral, and queues new spawns until memory comes back. Reversible:
 # `fleet wake <name>` resumes a parked agent where it stopped.
 # These keys are re-read on every use, so a running fleet retunes at once.
+[rules]
+# pin_word_ceiling = 6500  # fleet rule add refuses a rule that takes worker.md + global pins past this many words (ADR-325; default 0 = off)
+
 [memory]
 # guard = false          # switch the guard off entirely (default: on)
 # min_free = "4GB"       # park below this much free memory (B/KB/MB/GB/TB)

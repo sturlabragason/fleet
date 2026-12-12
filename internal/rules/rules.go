@@ -59,10 +59,29 @@ func Normalize(text string) (string, error) {
 	return r, nil
 }
 
+// Ceiling caps the words every spawn loads from the playbook layers and the
+// global pins (ADR-325). The zero value is off.
+type Ceiling struct {
+	Max   int // the most words; 0 = no ceiling
+	Other int // words loaded besides path's file: global pins, the user's layer for a repo rule
+}
+
+// check refuses content when it and Other together pass Max.
+func (c Ceiling) check(content string) error {
+	if c.Max <= 0 {
+		return nil
+	}
+	if n := c.Other + len(strings.Fields(content)); n > c.Max {
+		return fmt.Errorf("refused: this rule takes the rules every spawn loads to %d words, past the ceiling of %d ([rules] pin_word_ceiling): prune or move behind a skill trigger", n, c.Max)
+	}
+	return nil
+}
+
 // Add appends a rule to the section in path, creating the file and the
 // heading when missing. A rule already there (same text, any case) is not
-// added again: added is false. rule is the normalised text.
-func Add(path, text string) (rule string, added bool, err error) {
+// added again: added is false. rule is the normalised text. A rule that
+// takes the file past c is refused.
+func Add(path, text string, c Ceiling) (rule string, added bool, err error) {
 	rule, err = Normalize(text)
 	if err != nil {
 		return "", false, err
@@ -88,6 +107,9 @@ func Add(path, text string) (rule string, added bool, err error) {
 		content = strings.Join(insert(lines, h+1, "", "- "+rule), "\n")
 	default:
 		content = strings.Join(insert(lines, bullets[len(bullets)-1]+1, "- "+rule), "\n")
+	}
+	if err := c.check(content); err != nil {
+		return "", false, err
 	}
 	if err := write(path, content); err != nil {
 		return "", false, err

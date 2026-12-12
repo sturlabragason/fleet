@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/rules"
 	"github.com/sturlabragason/fleet/internal/supervisor"
@@ -39,7 +40,11 @@ func cmdRule(args []string) error {
 	rest := strings.Join(fs.Args(), " ")
 	switch args[0] {
 	case "add":
-		r, added, err := rules.Add(path, rest)
+		c, err := fleet.RuleCeiling(home, path)
+		if err != nil {
+			return err
+		}
+		r, added, err := rules.Add(path, rest, c)
 		if err != nil {
 			return err
 		}

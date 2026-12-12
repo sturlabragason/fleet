@@ -198,7 +198,7 @@ func TestBriefShowsStandingRules(t *testing.T) {
 		t.Fatalf("brief lacks the rule:\n%s", out)
 	}
 	for i := range 15 {
-		if _, _, err := rules.Add(rules.UserFile(s.F.Home), fmt.Sprintf("RULE-%02d %s", i, strings.Repeat("z", 280))); err != nil {
+		if _, _, err := rules.Add(rules.UserFile(s.F.Home), fmt.Sprintf("RULE-%02d %s", i, strings.Repeat("z", 280)), rules.Ceiling{}); err != nil {
 			t.Fatal(err)
 		}
 	}
