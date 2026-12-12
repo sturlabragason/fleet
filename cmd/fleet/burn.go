@@ -175,7 +175,7 @@ func burnQuotas(ctx context.Context, f *fleet.Fleet, cfg prefs.Burn, profiles []
 			})
 			continue
 		}
-		quotas = append(quotas, r.Read(ctx, p, pcfg, expandProfileEnv(prof.Env)))
+		quotas = append(quotas, r.Read(ctx, p, pcfg, burn.ProfileEnv(prof.Env)))
 	}
 	return quotas
 }
@@ -349,17 +349,6 @@ func runBurnReview(ctx context.Context, f *fleet.Fleet, now time.Time, outPath s
 	f.TellAdmiral(note)
 	fmt.Fprintln(stdout, note)
 	return nil
-}
-
-func expandProfileEnv(env map[string]string) map[string]string {
-	if len(env) == 0 {
-		return nil
-	}
-	out := make(map[string]string, len(env))
-	for k, v := range env {
-		out[k] = os.ExpandEnv(v)
-	}
-	return out
 }
 
 func writeBurnJSON(w io.Writer, res burn.TickResult) error {

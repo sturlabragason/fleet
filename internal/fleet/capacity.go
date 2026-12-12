@@ -218,9 +218,11 @@ func (f *Fleet) tellLimits(as []*board.Agent, now time.Time) {
 }
 
 // readUsage refreshes the usage readings of the accounts that name an
-// ai-usagebar entry, once per usageEvery across every fleet process. It
-// runs the companion, so the poll starts it in a goroutine.
+// ai-usagebar entry, once per usageEvery across every fleet process, then
+// the other [burn] profiles' meters (usage_meters.go). It runs companions,
+// so the poll starts it in a goroutine.
 func (f *Fleet) readUsage(now time.Time) {
+	defer f.readMeters(now)
 	accts := map[string]prefs.Account{}
 	for n, c := range f.livePrefs().Accounts() {
 		if c.UsageBar != "" {
@@ -234,10 +236,14 @@ func (f *Fleet) readUsage(now time.Time) {
 		return
 	}
 	got := map[string]capacity.Reading{}
+	meters := map[string]capacity.Meter{}
 	for n, c := range accts {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		q := burn.UsageBarReader{}.Read(ctx, n, prefs.BurnProfile{Account: c.UsageBar}, nil)
 		cancel()
+		if m, ok := meterOf(q, now); ok {
+			meters[n] = m
+		}
 		w, ok := q.PrimaryWindow("5h")
 		if !q.Available || !ok || w.Kind != "5h" {
 			logx.For("capacity").Debug("no 5h reading", "account", n, "err", q.Error)
@@ -245,14 +251,23 @@ func (f *Fleet) readUsage(now time.Time) {
 		}
 		got[n] = capacity.Reading{Used: 100 - w.RemainingPct, Reset: w.ResetAt, At: now}
 	}
-	if len(got) == 0 {
+	f.saveUsage(got, meters)
+}
+
+// saveUsage merges 5-hour readings and meters into the capacity state.
+func (f *Fleet) saveUsage(got map[string]capacity.Reading, meters map[string]capacity.Meter) {
+	if len(got) == 0 && len(meters) == 0 {
 		return
 	}
 	if err := capacity.Update(f.Home, func(st *capacity.State) bool {
 		if st.Usage == nil {
 			st.Usage = map[string]capacity.Reading{}
 		}
+		if st.Meters == nil {
+			st.Meters = map[string]capacity.Meter{}
+		}
 		maps.Copy(st.Usage, got)
+		maps.Copy(st.Meters, meters)
 		return true
 	}); err != nil {
 		logx.For("capacity").Warn("usage reading not saved", "err", err)
