@@ -4303,3 +4303,10 @@ Decision: a tools.toml profile may set `reported_tokens = ["input", "output", "c
 Why: the tool's capability is data about the tool, so it sits in the profile like the other tool facts (DESIGN §15), not in Go.
 Rejected: hiding the TOKENS figure for such a profile (the reported part is still right as a floor); a column per token type (the table is for totals; `--json` has the types).
 Trade-offs: the list is kept by hand; fleet does not check it against the session files.
+
+**ADR-327: a tiered handoff keeps decisions until last and ends with fleet's own footer** (§6.5 handoff; amends ADR-256) — accepted 2026-12-12.
+Context: the budgeted handoff (ADR-256) keeps the newest turns and drops older ones, so a turn that decided or ruled something out early in a long session is the first to go, and the fresh session repeats the work. crush (charmbracelet/crush, its summary prompt) keeps decisions and rejected approaches as a section of its compaction summary.
+Decision: `[handoff] tiers = true` in config.toml. The recycle handoff and the admiral's transcript handoff then fill the turn budget with decision turns first (a user or tool line matching "decided", "decision(s):", "ruled out" or "rejected"), newest first, then the other turns newest first; the left-out note says "(N turns left out: see the full log)", and a fleet-written footer that is never cut ends the text: "fleet: K of N turns kept (D decided or ruled out), N-K replaced by this handoff; transcript: <path>". false or no line is off, the default, and keeps today's text. `prefs.LoadHandoffTiers` is the one reader; `sessions.Handoff.Tiers` carries it.
+Why: the footer is written by fleet from counts, not by a model, so the fresh session can trust it and knows where the rest is.
+Rejected: a model-written summary section (fleet writes the handoff without a model call); a separate decisions file (the handoff is already the one file a fresh session reads).
+Trade-offs: the match is on words, so a turn that decides without saying so stays in the normal tier; decision turns shown are clipped like every turn line.

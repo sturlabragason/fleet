@@ -235,6 +235,9 @@ mode_args = { autopilot = "--allow-all --autopilot", plan = "--plan" }
 [rules]
 # pin_word_ceiling = 6500  # fleet rule add refuses a rule that takes worker.md + global pins past this many words (ADR-325; default 0 = off)
 
+[handoff]
+# tiers = true  # keep decided / ruled-out turns until last in a handoff, plus a footer with kept counts and the transcript path (ADR-327; default false)
+
 [memory]
 # guard = false          # switch the guard off entirely (default: on)
 # min_free = "4GB"       # park below this much free memory (B/KB/MB/GB/TB)

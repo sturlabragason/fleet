@@ -27,3 +27,15 @@ func LoadPinWordCeiling() (int, error) {
 	}
 	return n, nil
 }
+
+// LoadHandoffTiers reads [handoff] tiers (ADR-327): true keeps decided and
+// ruled-out turns until last in a handoff and adds fleet's footer. A
+// missing file or line is false, today's handoff.
+func LoadHandoffTiers() bool {
+	d, err := conf.ParseFile(Path())
+	if err != nil {
+		return false // no or broken config: the default handoff
+	}
+	v, _ := conf.Bool(d["handoff"], "tiers")
+	return v
+}

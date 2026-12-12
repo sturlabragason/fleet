@@ -11,6 +11,7 @@ import (
 
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/logx"
+	"github.com/sturlabragason/fleet/internal/prefs"
 	"github.com/sturlabragason/fleet/internal/sessions"
 	"github.com/sturlabragason/fleet/internal/spend"
 	"github.com/sturlabragason/fleet/internal/status"
@@ -89,6 +90,7 @@ func (f *Fleet) recycleHandoff(name string, now time.Time) string {
 		Instruction: "Carry on with this task where " + name + " left off. Read its result.md first.",
 		Steps:       steps,
 		Log:         path,
+		Tiers:       prefs.LoadHandoffTiers(),
 	}.Text(sessions.HandoffBudget())
 	dir := filepath.Join(f.Home, "handoffs")
 	file := filepath.Join(dir, name+"-"+now.Format("20060102T150405")+".md")

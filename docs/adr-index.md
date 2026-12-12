@@ -317,3 +317,4 @@ One line per ADR in file order: number, status, title, gist of the decision. Fin
 - ADR-324 [accepted] the admiral's replies to fleet wakes, and its asks, arrive as cards in the panels side pane that stay until the user swipes them
 - ADR-325 [accepted] `fleet rule add` refuses a rule past a word ceiling: `[rules] pin_word_ceiling = N` in config.toml
 - ADR-326 [accepted] a profile lists the token types its tool reports: a tools.toml profile may set `reported_tokens = ["input", "output"…
+- ADR-327 [accepted] a tiered handoff keeps decisions until last and ends with fleet's own footer: `[handoff] tiers = true` in config.toml

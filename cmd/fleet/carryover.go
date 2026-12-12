@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/sturlabragason/fleet/internal/fleet"
+	"github.com/sturlabragason/fleet/internal/prefs"
 	"github.com/sturlabragason/fleet/internal/sessions"
 )
 
@@ -199,6 +200,7 @@ func transcriptHandoff(f *fleet.Fleet, id, head string) string {
 		Instruction: "You are the fresh admiral. Carry on where the previous one left off: answer any user message it left unanswered first.",
 		Steps:       steps,
 		Log:         path,
+		Tiers:       prefs.LoadHandoffTiers(),
 	}
 	return head + "\n\n" + h.Text(handoffCap()-len(head)-3)
 }

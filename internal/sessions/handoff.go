@@ -3,6 +3,7 @@ package sessions
 import (
 	"fmt"
 	"os"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -29,6 +30,11 @@ type Handoff struct {
 	State       string // open todos, branch, commit: the top of Recent turns, kept whole
 	Steps       []Step // the old session's turns, oldest first, as Steps returns them
 	Log         string // where the full transcript or log can be read
+	// Tiers keeps decided and ruled-out lines until last when the budget
+	// runs out, and ends the text with fleet's own footer: how many turns
+	// were kept and replaced, and the transcript path ([handoff] tiers,
+	// ADR-327).
+	Tiers bool
 }
 
 // Text is the handoff in at most budget bytes, in this order: the original
@@ -59,7 +65,16 @@ func (h Handoff) Text(budget int) string {
 	steps := slices.DeleteFunc(slices.Clone(h.Steps), func(s Step) bool {
 		return s.User != "" && strings.TrimSpace(s.User) == strings.TrimSpace(h.Request)
 	})
-	turns := recentTurns(steps, room)
+	var turns, footer string
+	if h.Tiers {
+		// the footer is never cut: room for it at the widest counts
+		room -= len(sep) + len(h.footer(len(steps), len(steps), len(steps)))
+		var kept, decided int
+		turns, kept, decided = tieredTurns(steps, room)
+		footer = h.footer(len(steps), kept, decided)
+	} else {
+		turns = recentTurns(steps, room)
+	}
 	if state != "" {
 		turns = strings.TrimRight(state+"\n"+turns, "\n")
 	}
@@ -70,7 +85,84 @@ func (h Handoff) Text(budget int) string {
 		}
 		parts = slices.Insert(parts, at, head+turns)
 	}
+	if footer != "" {
+		parts = append(parts, footer)
+	}
 	return strings.Join(parts, sep)
+}
+
+// footer is fleet's own last line of a tiered handoff (ADR-327), never the
+// model's: of n turns, kept are in the text, decided of them decided or
+// ruled something out, and the rest were replaced by this handoff.
+func (h Handoff) footer(n, kept, decided int) string {
+	f := fmt.Sprintf("---\nfleet: %d of %d turns kept (%d decided or ruled out), %d replaced by this handoff", kept, n, decided, n-kept)
+	if l := strings.TrimSpace(h.Log); l != "" {
+		f += "; transcript: " + l
+	}
+	return f
+}
+
+// decisionRe marks a turn that decided or ruled something out: the tier a
+// tiered handoff drops last (ADR-327).
+var decisionRe = regexp.MustCompile(`(?i)\b(decided|decisions?:|ruled[ -]out|rejected)`)
+
+func isDecision(s Step) bool { return decisionRe.MatchString(s.User) || decisionRe.MatchString(s.Text) }
+
+// tieredTurns is recentTurns with two tiers: decided and ruled-out turns
+// fill room first, newest first, then the other turns newest first until
+// one does not fit. Lines keep their newest-first order. kept counts the
+// turns shown, decided the decision turns among them.
+func tieredTurns(steps []Step, room int) (text string, kept, decided int) {
+	keep := make([]bool, len(steps))
+	used := -1 // the joined length: one "\n" fewer than lines
+	take := func(i int) bool {
+		l := turnLine(steps[i])
+		if used+1+len(l) > room {
+			return false
+		}
+		keep[i], used, kept = true, used+1+len(l), kept+1
+		return true
+	}
+	for i, st := range slices.Backward(steps) {
+		if isDecision(st) {
+			take(i)
+		}
+	}
+	for i, st := range slices.Backward(steps) {
+		if !isDecision(st) && !take(i) {
+			break
+		}
+	}
+	// room for the note: drop the oldest other turn, else the oldest decision
+	for kept > 0 && kept < len(steps) && used+1+len(leftOut(len(steps)-kept)) > room {
+		drop := -1
+		for i, st := range steps {
+			if keep[i] && !isDecision(st) {
+				drop = i
+				break
+			}
+		}
+		if drop < 0 {
+			drop = slices.Index(keep, true)
+		}
+		keep[drop], used, kept = false, used-1-len(turnLine(steps[drop])), kept-1
+	}
+	if kept == 0 {
+		return "", 0, 0
+	}
+	lines := make([]string, 0, kept+1)
+	for i, st := range slices.Backward(steps) {
+		if keep[i] {
+			lines = append(lines, turnLine(st))
+			if isDecision(st) {
+				decided++
+			}
+		}
+	}
+	if kept < len(steps) {
+		lines = append(lines, leftOut(len(steps)-kept))
+	}
+	return strings.Join(lines, "\n"), kept, decided
 }
 
 // recentTurns is the newest steps whose lines fit in room bytes, newest
@@ -100,6 +192,10 @@ func recentTurns(steps []Step, room int) string {
 	}
 	return strings.Join(lines, "\n")
 }
+
+// leftOut is omitted for tiered turns, where a left-out turn may be newer
+// than a kept decision.
+func leftOut(n int) string { return fmt.Sprintf("(%d turns left out: see the full log)", n) }
 
 func omitted(n int) string { return fmt.Sprintf("(%d older turns left out: see the full log)", n) }
 

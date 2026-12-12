@@ -1,6 +1,7 @@
 package sessions
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -74,5 +75,36 @@ func TestHandoffBudget(t *testing.T) {
 		if got := HandoffBudget(); got != c.want {
 			t.Errorf("%q: %d, want %d", c.env, got, c.want)
 		}
+	}
+}
+
+func TestHandoffTiers(t *testing.T) {
+	decided := Step{Tool: "fleet-fleet_report", Text: "decided: keep the tmux driver; ruled out a rewrite", Done: true}
+	steps := []Step{decided}
+	for i := range 40 {
+		steps = append(steps, Step{Tool: "bash", Text: fmt.Sprintf("go test ./internal/pkg%02d/ -run TestSomethingLong", i), Done: true})
+	}
+	h := Handoff{Request: "r", Steps: steps, Log: "/x/events.jsonl"}
+	budget := 1200
+	off := h.Text(budget)
+	if strings.Contains(off, "keep the tmux driver") || strings.Contains(off, "fleet: ") {
+		t.Fatalf("tiers off kept the old decision or wrote a footer:\n%s", off)
+	}
+	h.Tiers = true
+	on := h.Text(budget)
+	if len(on) > budget {
+		t.Errorf("%d bytes over a budget of %d", len(on), budget)
+	}
+	for _, w := range []string{turnLine(decided), turnLine(steps[40]), "turns left out", "(1 decided or ruled out)", "replaced by this handoff; transcript: /x/events.jsonl"} {
+		if !strings.Contains(on, w) {
+			t.Errorf("missing %q in:\n%s", w, on)
+		}
+	}
+	if !strings.HasSuffix(on, "transcript: /x/events.jsonl") {
+		t.Errorf("footer is not last:\n%s", on)
+	}
+	tiny := h.Text(10)
+	if !strings.Contains(tiny, "fleet: 0 of 41 turns kept (0 decided or ruled out), 41 replaced") {
+		t.Errorf("footer missing under a tiny budget:\n%s", tiny)
 	}
 }
