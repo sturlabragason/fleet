@@ -26,7 +26,7 @@ func Brief(cards []Card, round int) (page.Brief, map[string]string) {
 		Page:  PageName,
 		Kind:  "decision",
 		Round: round,
-		Title: fmt.Sprintf("%d open questions from your agents, oldest first", len(cards)),
+		Title: fmt.Sprintf("%d open questions from your agents, newest first", len(cards)),
 		Summary: page.Summary{
 			Answer: "Answer what you can. Decide later sends a card to the back of the deck; the agent keeps working on its default.",
 		},

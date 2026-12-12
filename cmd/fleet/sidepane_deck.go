@@ -36,11 +36,20 @@ func bindDeck(f *fleet.Fleet, v sidepane.View) (sidepane.View, sidepane.Activate
 	d := &deckPane{f: f}
 	v.Rows = func(ctx context.Context, r sidepane.Req) ([]sidepane.Row, error) {
 		cards, loading, err := d.cards(ctx, r.Now)
-		rows := sidepane.DeckRows(cards, r.Sel, loading, r.Now, r.Width)
-		d.drawn(cards, r.Sel, rows)
+		d.mu.Lock()
+		old := d.old
+		d.mu.Unlock()
+		rows := sidepane.DeckRows(cards, r.Sel, loading, old, r.Now, r.Width)
+		d.drawn(cards, r.Sel, old, r.Now, rows)
 		return rows, err
 	}
-	return v, d.act
+	panel := panelAct(f)
+	return v, func(ctx context.Context, target string) (string, error) {
+		if _, _, ok := sidepane.ParseDeckTarget(target); ok {
+			return d.act(ctx, target)
+		}
+		return panel(ctx, target) // a card's agent, page or link button (ADR-324)
+	}
 }
 
 // pageEvery is how often the pane asks the artifact host for the saved
@@ -57,18 +66,16 @@ type deckPane struct {
 	at      time.Time
 	loading bool
 	open    string // the card drawn open, which a key with no card selected answers
+	old     bool   // the cards older than sidepane.OldAfter are drawn
 	skipped string // a card just skipped while selected, until a draw drops the selection
 }
 
 // drawn records the card drawn open, and renames a just-skipped selected
 // card's row so the session drops the selection and the next card opens.
-func (d *deckPane) drawn(cards []deck.Card, sel string, rows []sidepane.Row) {
+func (d *deckPane) drawn(cards []deck.Card, sel string, old bool, now time.Time, rows []sidepane.Row) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.open = ""
-	if len(cards) > 0 {
-		d.open = cards[sidepane.OpenCard(cards, sel)].ID
-	}
+	d.open = sidepane.OpenCard(cards, sel, old, now)
 	if d.skipped == "" {
 		return
 	}
@@ -126,6 +133,16 @@ func (d *deckPane) act(ctx context.Context, target string) (string, error) {
 	key, id, ok := sidepane.ParseDeckTarget(target)
 	if !ok {
 		return "", fmt.Errorf("not a deck target: %s", target)
+	}
+	if target == sidepane.DeckOld {
+		d.mu.Lock()
+		d.old = !d.old
+		shown := d.old
+		d.mu.Unlock()
+		if shown {
+			return "showing the older cards", nil
+		}
+		return "older cards folded", nil
 	}
 	now := time.Now()
 	cards, _, err := d.cards(ctx, now)

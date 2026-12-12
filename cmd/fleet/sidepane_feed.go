@@ -4,9 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"os"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/feed"
 	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/logx"
@@ -55,17 +60,80 @@ func ingestFeed(f *fleet.Fleet, now time.Time) error {
 	if !ok {
 		return nil // a tool with no log fleet reads gives no cards
 	}
-	return feed.Ingest(f.Home, feed.FromReplies(rs, now.Add(-feedSince)), now)
+	cards := feed.FromReplies(rs, now.Add(-feedSince))
+	b := f.Store.Load()
+	for i := range cards {
+		cards[i].Session = s.SessionID
+		cards[i].Agents, cards[i].Files = sources(b, &cards[i])
+	}
+	return feed.Ingest(f.Home, cards, now)
 }
 
-// feedAct runs a card's key, button or click: show marks it read, x swipes
-// it away, o opens its first link, u brings back the last swiped one.
+// resultMax is how much of a result file a card reads for its links.
+const resultMax = 64 << 10
+
+// sources keeps the agents of a card that are on the board or closed
+// recently, with the result files they wrote; the links in those files join
+// the card's. A name that is no agent (the deck, a page) is dropped.
+func sources(b *board.Board, c *feed.Card) (agents, files []string) {
+	for _, n := range c.Agents {
+		a, ok := b.Agents[n]
+		if !ok {
+			cl, closed := b.AnyClosed(n)
+			if !closed {
+				continue
+			}
+			a = &cl.Agent
+		}
+		agents = append(agents, n)
+		path, written, ok := fleet.ResultPath(a)
+		if !ok || !written {
+			continue
+		}
+		files = append(files, path)
+		if data, err := readHead(path, resultMax); err == nil {
+			c.AddLinks(feed.Links(string(data)))
+		}
+	}
+	return agents, files
+}
+
+func readHead(path string, n int64) ([]byte, error) {
+	fh, err := os.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("open result file: %w", err)
+	}
+	defer fh.Close()
+	return io.ReadAll(io.LimitReader(fh, n))
+}
+
+// feedAct runs a card's key, button or click: go marks it read and shows
+// the session behind it, x swipes it away, o opens its first link, f<n> its
+// n-th result file, u brings back the last swiped one.
 func feedAct(ctx context.Context, f *fleet.Fleet, target string) (string, error) {
 	op, id, _ := sidepane.ParseFeedTarget(target)
 	now := time.Now()
+	if n, ok := strings.CutPrefix(op, "f"); ok && n != "" {
+		c, err := feedCard(f.Home, id)
+		if err != nil {
+			return "", err
+		}
+		i, err := strconv.Atoi(n)
+		if err != nil || i < 0 || i >= len(c.Files) {
+			return "", fmt.Errorf("no result file %s on that card", n)
+		}
+		return actURL(ctx, f, c.Files[i])
+	}
 	switch op {
-	case "show":
-		return "x read · o open link · u undo", feed.Seen(f.Home, id, now)
+	case "go":
+		if err := feed.Seen(f.Home, id, now); err != nil {
+			return "", err
+		}
+		c, err := feedCard(f.Home, id)
+		if err != nil {
+			return "", err
+		}
+		return feedGo(ctx, f, c)
 	case "x":
 		c, err := feed.Dismiss(f.Home, id, now)
 		if err != nil {
@@ -82,18 +150,77 @@ func feedAct(ctx context.Context, f *fleet.Fleet, target string) (string, error)
 		}
 		return "back: " + clipHint(c.Title), nil
 	case "o":
-		cards, _, err := feed.List(f.Home)
+		c, err := feedCard(f.Home, id)
 		if err != nil {
 			return "", err
 		}
-		for _, c := range cards {
-			if c.ID == id && len(c.Links) > 0 {
-				return actURL(ctx, f, c.Links[0].URL)
-			}
+		if len(c.Links) == 0 {
+			return "", errors.New("no link on that card")
 		}
-		return "", errors.New("no link on that card")
+		return actURL(ctx, f, c.Links[0].URL)
 	}
 	return "", fmt.Errorf("not a feed target: %s", target)
+}
+
+func feedCard(home, id string) (feed.Card, error) {
+	cards, _, err := feed.List(home)
+	if err != nil {
+		return feed.Card{}, err
+	}
+	for _, c := range cards {
+		if c.ID == id {
+			return c, nil
+		}
+	}
+	return feed.Card{}, feed.ErrGone
+}
+
+// feedGo shows the session behind a card: the one agent its wake reported
+// on (focused, resumed when closed, else its session adopted), or else the
+// admiral that wrote it.
+func feedGo(ctx context.Context, f *fleet.Fleet, c feed.Card) (string, error) {
+	if len(c.Agents) != 1 {
+		return focusAdmiral(f, c.Session)
+	}
+	name := c.Agents[0]
+	b := f.Store.Load()
+	if _, ok := b.Agents[name]; ok {
+		return actAgent(ctx, f, name)
+	}
+	if _, ok := b.ClosedRecord(name, time.Now()); ok {
+		_, held, err := f.Resume(name, "")
+		if err != nil {
+			return "", fmt.Errorf("resume %s: %w", name, err)
+		}
+		if held {
+			return "queued " + name + " to resume (over max_working or low memory)", nil
+		}
+		return focusAgent(f, name, "resumed and ")
+	}
+	if cl, ok := b.AnyClosed(name); ok && cl.Agent.SessionID != "" {
+		return actSession(ctx, f, cl.Agent.SessionID)
+	}
+	return "", fmt.Errorf("agent %s is gone and fleet kept no session for it", name)
+}
+
+// focusAdmiral moves focus to the main admiral's pane; session is the
+// admiral session that wrote the card, named when it is no longer the one
+// running.
+func focusAdmiral(f *fleet.Fleet, session string) (string, error) {
+	pane, err := supervisor.FindPaneOf(f.T, mainTarget(), supervisor.Main)
+	if err != nil {
+		return "", fmt.Errorf("admiral pane: %w", err)
+	}
+	if _, err := f.T.Run("select-window", "-t", pane); err != nil {
+		return "", fmt.Errorf("show admiral: %w", err)
+	}
+	if _, err := f.T.Run("select-pane", "-t", pane); err != nil {
+		return "", fmt.Errorf("show admiral: %w", err)
+	}
+	if cur := supervisor.CurrentOf(f.Home, f.T, mainTarget(), supervisor.Main).SessionID; session != "" && cur != session {
+		return "showed the admiral; that reply came from its earlier session " + session, nil
+	}
+	return "showed the admiral", nil
 }
 
 func clipHint(s string) string {

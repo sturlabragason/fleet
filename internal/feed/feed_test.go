@@ -3,6 +3,7 @@ package feed
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -91,5 +92,43 @@ func TestSwipeUndo(t *testing.T) {
 	}
 	if _, err := Dismiss(home, "nope", t0); !errors.Is(err, ErrGone) {
 		t.Errorf("unknown id = %v, want ErrGone", err)
+	}
+}
+
+func TestWakeAgents(t *testing.T) {
+	tests := []struct{ prompt, want string }{
+		{"[fleet] report from sig-2: done: merged it. Full text: call fleet_reports.", "sig-2"},
+		{"[fleet] 3 new reports: a1 (done), b.2 (blocked), a1 (progress). Full text: call fleet_reports.", "a1,b.2"},
+		{"[fleet] 2 new items: a1 (done), admiral-x (message). Read them with fleet_reports and fleet_inbox.", "a1,admiral-x"},
+		{"[fleet] lead handed you w3. Read the handover with fleet_mail action=inbox, reports with fleet_reports.", "w3"},
+		{"[fleet] Open items: x; y. Continue, or report blocked.", ""},
+	}
+	for _, tc := range tests {
+		if got := strings.Join(WakeAgents(tc.prompt), ","); got != tc.want {
+			t.Errorf("WakeAgents(%q) = %q, want %q", tc.prompt, got, tc.want)
+		}
+	}
+	cs := FromReplies(turn("[fleet] report from a1: done: x. Full text: call fleet_reports.", t0, "a1 merged."), t0.Add(-time.Hour))
+	if len(cs) != 1 || !slices.Equal(cs[0].Agents, []string{"a1"}) {
+		t.Errorf("a report wake's card names its agent: %+v", cs)
+	}
+}
+
+func TestIngestRefreshesSources(t *testing.T) {
+	home := t.TempDir()
+	c := Card{ID: "c1", T: t0, Wake: true, Title: "x", Body: "x"}
+	if err := Ingest(home, []Card{c}, t0); err != nil {
+		t.Fatal(err)
+	}
+	if err := Seen(home, "c1", t0); err != nil {
+		t.Fatal(err)
+	}
+	c.Files, c.Links = []string{"/w/result.md"}, []Link{{"r", "https://x.test/r"}}
+	if err := Ingest(home, []Card{c}, t0); err != nil {
+		t.Fatal(err)
+	}
+	cs, _, err := List(home)
+	if err != nil || len(cs) != 1 || len(cs[0].Files) != 1 || len(cs[0].Links) != 1 || cs[0].Seen.IsZero() {
+		t.Errorf("a result file written later reaches the card, read mark kept: %+v %v", cs, err)
 	}
 }

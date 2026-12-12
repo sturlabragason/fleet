@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -30,6 +31,9 @@ type Card struct {
 	Actions   []string  `json:"actions,omitempty"` // what the user must do, one line each
 	Body      string    `json:"body"`
 	Links     []Link    `json:"links,omitempty"`
+	Agents    []string  `json:"agents,omitempty"`  // the agents a wake reported on, each resolvable at ingest
+	Session   string    `json:"session,omitempty"` // the admiral session that wrote the reply
+	Files     []string  `json:"files,omitempty"`   // the result files of Agents
 	Seen      time.Time `json:"seen,omitzero"`
 	Dismissed time.Time `json:"dismissed,omitzero"`
 }
@@ -71,6 +75,9 @@ func fromTurn(rs []status.Reply) (Card, bool) {
 		T:    rs[len(rs)-1].T,
 		Wake: strings.HasPrefix(rs[0].Prompt, WakePrefix),
 		Body: body, Actions: Actions(body), Links: Links(body),
+	}
+	if c.Wake {
+		c.Agents = WakeAgents(rs[0].Prompt)
 	}
 	c.Title = title(body)
 	return c, body != "" && (c.Wake || len(c.Actions) > 0)
@@ -159,6 +166,46 @@ func Links(body string) []Link {
 	}
 	for _, u := range rawURL.FindAllString(mdLink.ReplaceAllString(body, ""), -1) {
 		add(lastPart(strings.TrimRight(u, ".,;:")), u)
+	}
+	return out
+}
+
+// AddLinks appends the links in ls that c does not have yet.
+func (c *Card) AddLinks(ls []Link) {
+	for _, l := range ls {
+		if !slices.ContainsFunc(c.Links, func(h Link) bool { return h.URL == l.URL }) {
+			c.Links = append(c.Links, l)
+		}
+	}
+}
+
+var (
+	reportFrom = regexp.MustCompile(`report from ([A-Za-z0-9][A-Za-z0-9._-]*): `)
+	batchFrom  = regexp.MustCompile(`\d+ new (?:reports|items): (.+?)\. `)
+	batchName  = regexp.MustCompile(`([A-Za-z0-9][A-Za-z0-9._-]*) \([a-z]+\)`)
+	handedYou  = regexp.MustCompile(`handed you ([A-Za-z0-9][A-Za-z0-9._-]*)\.`)
+)
+
+// WakeAgents are the agents a fleet wake prompt reports on, in order, each
+// once: "report from a: …", "2 new reports: a (done), b (blocked). …" and
+// "x handed you a." (internal/fleet ReportLineTo, wakeLineTo, handover).
+func WakeAgents(prompt string) []string {
+	var out []string
+	add := func(n string) {
+		if !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	if m := reportFrom.FindStringSubmatch(prompt); m != nil {
+		add(m[1])
+	}
+	if m := batchFrom.FindStringSubmatch(prompt); m != nil {
+		for _, n := range batchName.FindAllStringSubmatch(m[1], -1) {
+			add(n[1])
+		}
+	}
+	if m := handedYou.FindStringSubmatch(prompt); m != nil {
+		add(m[1])
 	}
 	return out
 }
