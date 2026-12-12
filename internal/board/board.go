@@ -112,6 +112,10 @@ type Agent struct {
 	// client_activity while the pane was the client's active one). For
 	// UserHold after it the agent counts as the user's (ADR-61).
 	UserAt time.Time `json:"user_at"`
+	// Milestones is how many top-level items of its todo list were ticked
+	// when a turn of the user's last ended, so a newly ticked one makes one
+	// "For you" card (ADR-324 amendment).
+	Milestones int `json:"milestones,omitempty"`
 	// PromptAt is when fleet last handed the agent work: its spawn task or a
 	// text fleet_send. A turn that ends after it with no final report is
 	// "no report" (ADR-68).

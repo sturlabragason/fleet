@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/fsx"
+	"github.com/sturlabragason/fleet/internal/sysx"
 )
 
 // Keep is how many cards the store keeps that the user has not swiped.
@@ -23,9 +24,29 @@ const DismissedFor = 7 * 24 * time.Hour
 // Path is the store: one JSON file beside the panels.
 func Path(home string) string { return filepath.Join(home, "sidepanes", "feed.json") }
 
-// mu serialises this process's read-modify-writes; the panels pane is the
-// one writer.
+// mu serialises this process's read-modify-writes; lock serialises them
+// with other processes: the panels pane ingests the admiral's turns and the
+// overview adds agent cards.
 var mu sync.Mutex
+
+// lock takes the store's file lock; the returned func releases it.
+func lock(home string) (func(), error) {
+	if err := os.MkdirAll(filepath.Dir(Path(home)), 0o700); err != nil {
+		return nil, fmt.Errorf("feed dir: %w", err)
+	}
+	lf, err := os.OpenFile(Path(home)+".lock", os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, fmt.Errorf("feed lock: %w", err)
+	}
+	if err := sysx.Flock(lf, sysx.LockEx); err != nil {
+		lf.Close()
+		return nil, fmt.Errorf("feed lock: %w", err)
+	}
+	return func() {
+		_ = sysx.Flock(lf, sysx.LockUn)
+		lf.Close()
+	}, nil
+}
 
 func load(home string) ([]Card, error) {
 	b, err := os.ReadFile(Path(home))
@@ -56,6 +77,11 @@ func save(home string, cs []Card) error {
 func update(home string, fn func([]Card) ([]Card, bool)) error {
 	mu.Lock()
 	defer mu.Unlock()
+	unlock, err := lock(home)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	cs, err := load(home)
 	if err != nil {
 		return err

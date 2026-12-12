@@ -75,6 +75,7 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 	var sessLimited []string
 	var lost []*board.Agent
 	var ckpts []turnCheckpoint
+	var delivers []deliverNote
 	resumeAt := map[string]time.Time{}
 	// Only the overview claims and reports stuck episodes, so a one-shot
 	// `fleet ls` or the admiral's MCP server -- which now drain the queue
@@ -148,6 +149,9 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 				if f.Housekeeping && turnEnded(a, prev, next) {
 					ckpts = append(ckpts, turnCheckpoint{a.Name, a.Worktree.Path})
 				}
+				if n, ok := userTurnEnded(a, prev, next, cs, ids[a.Name], now); ok && tell {
+					delivers = append(delivers, n)
+				}
 				a.Status, a.StatusSince = next, now
 				logx.For("status").Info("transition", "agent", a.Name, "from", prev, "to", next, "line", a.LastLine)
 				f.Store.AppendEvent(board.Event{Time: now, Agent: a.Name, From: prev, To: next})
@@ -215,6 +219,9 @@ func (f *Fleet) Refresh() ([]*board.Agent, error) {
 	}
 	for _, c := range ckpts {
 		f.goOrRun(func() { f.checkpoint(c.name, c.dir) })
+	}
+	for _, n := range delivers {
+		f.goOrRun(func() { f.surfaceDelivered(n) })
 	}
 	for _, n := range stuck {
 		go f.reportStuck(n)

@@ -227,3 +227,19 @@ func title(body string) string {
 	}
 	return ""
 }
+
+// AgentCard is the card for a turn of an agent the user talks to that left
+// something for the user (ADR-324 amendment): body is the turn's last
+// reply, links the new URLs in it, files its result file, act what to do.
+// The id is the agent and the start of the turn, unique per turn end.
+func AgentCard(name string, turnAt, t time.Time, body string, links []Link, files []string, act string) Card {
+	c := Card{
+		ID: turnID(turnAt, "agent "+name), T: t, Body: strings.TrimSpace(body), Links: links,
+		Agents: []string{name}, Files: files, Actions: []string{act},
+	}
+	c.Title = name + ": " + title(c.Body)
+	if c.Body == "" {
+		c.Title = name + ": " + act
+	}
+	return c
+}
