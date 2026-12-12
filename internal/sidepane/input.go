@@ -105,8 +105,8 @@ type frameRows struct {
 	sel     int
 }
 
-// drawRows draws rows w columns wide: a row with a target ends in ↗ (none
-// for NoLink) and the selected one starts with ›. The selection is ui.SelID's
+// drawRows draws rows w columns wide: a row with a target ends in its
+// buttons and ↗ (none for NoLink) and the selected one starts with ›. The selection is ui.SelID's
 // row when set (none when it is gone), else ui.Sel.
 func drawRows(rows []Row, ui UI, w int) frameRows {
 	f := frameRows{lines: make([]string, len(rows)), idx: make([]int, len(rows)), hits: make([][]Hit, len(rows))}
@@ -124,7 +124,12 @@ func drawRows(rows []Row, ui UI, w int) frameRows {
 		}
 		f.idx[i] = len(f.targets)
 		f.targets, f.keys = append(f.targets, r.Target), append(f.keys, r.Keys)
-		f.lines[i] = clip(r.Text, max(w-linkWidth(r.Target), 1))
+		bw := 0
+		if len(r.Buttons) > 0 { // a target row keeps its buttons; the text gives way
+			b, _ := drawButtons("", r.Buttons)
+			bw = ansi.StringWidth(b)
+		}
+		f.lines[i], f.hits[i] = drawButtons(clip(r.Text, max(w-linkWidth(r.Target)-bw, 1)), r.Buttons)
 		if r.Target != NoLink {
 			f.lines[i] += st.link.Render(link)
 		}
@@ -178,6 +183,9 @@ const (
 	evQuit  // Ctrl-C: raw mode turns it into a byte, not SIGINT
 )
 
+// DelKey is the key Delete and Backspace send to Row.Keys and View.Keys.
+const DelKey = 0x7f
+
 // event is a key or a left click at 0-based screen column x, line y.
 type event struct {
 	kind eventKind
@@ -199,6 +207,10 @@ func parseEvents(b []byte) []event {
 			evs = append(evs, event{kind: evEnter})
 		case b[0] == 0x03:
 			evs = append(evs, event{kind: evQuit})
+		case b[0] == DelKey || b[0] == '\b':
+			evs = append(evs, event{kind: evKey, key: DelKey})
+		case bytes.HasPrefix(b, []byte("\x1b[3~")):
+			evs, b = append(evs, event{kind: evKey, key: DelKey}), b[3:]
 		case b[0] > ' ' && b[0] < 0x7f:
 			evs = append(evs, event{kind: evKey, key: b[0]})
 		case bytes.HasPrefix(b, []byte("\x1b[A")), bytes.HasPrefix(b, []byte("\x1bOA")):
