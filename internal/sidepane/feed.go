@@ -2,6 +2,7 @@ package sidepane
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -12,8 +13,9 @@ import (
 )
 
 // FeedTarget starts a feed card's target (ADR-324): feed:<op>:<card id>,
-// op show (select and read), x (swipe away), o (open its first link) or u
-// (bring back the card swiped last; no id).
+// op go (mark read and show the session behind it), x (swipe away), o (open
+// its first link), f<n> (open its n-th result file) or u (bring back the
+// card swiped last; no id).
 const FeedTarget = "feed:"
 
 // FeedUndo is the view key that brings back the last swiped card.
@@ -62,6 +64,7 @@ func feedBlock(home string, sel string, now time.Time, width int) []Row {
 		head += " · u undo"
 	}
 	rows := []Row{{Text: st.head.Render("▸ For you") + st.dim.Render(head)}}
+	cards, old := splitOld(cards, func(c feed.Card) time.Time { return c.T }, now)
 	for i, c := range cards {
 		if i == feedCards {
 			rows = append(rows, Row{Text: st.dim.Render(fmt.Sprintf("  … %d older; swipe newer ones to see them", len(cards)-i))})
@@ -75,7 +78,44 @@ func feedBlock(home string, sel string, now time.Time, width int) []Row {
 		}
 		rows = append(rows, feedCard(c, sel == id, now, width)...)
 	}
+	if old > 0 {
+		rows = append(rows, Row{Text: st.dim.Render(fmt.Sprintf("  … %d older than %d days", old, int(OldAfter.Hours()/24)))})
+	}
 	return append(rows, Row{})
+}
+
+// OldAfter is the age past which the feed and the deck pane fold a card
+// into one "N older" line (ADR-324).
+const OldAfter = 3 * 24 * time.Hour
+
+// splitOld is xs without the items older than OldAfter, in their order,
+// and how many it left out.
+func splitOld[T any](xs []T, at func(T) time.Time, now time.Time) ([]T, int) {
+	var out []T
+	for _, x := range xs {
+		if now.Sub(at(x)) <= OldAfter {
+			out = append(out, x)
+		}
+	}
+	return out, len(xs) - len(out)
+}
+
+// stamp is a card's time: "15:04" today, "Jan 2 15:04" before.
+func stamp(t, now time.Time) string {
+	t, now = t.Local(), now.Local()
+	if y, m, d := t.Date(); y == now.Year() && m == now.Month() && d == now.Day() {
+		return t.Format("15:04")
+	}
+	return t.Format("Jan 2 15:04")
+}
+
+// feedWho is who a card comes from: the admiral, and the agents its wake
+// reported on.
+func feedWho(c feed.Card) string {
+	if len(c.Agents) == 0 {
+		return "admiral"
+	}
+	return "admiral ← " + strings.Join(c.Agents, ", ")
 }
 
 // feedCard is one card: its head (marker, time, title, the ✕ that swipes
@@ -88,17 +128,14 @@ func feedCard(c feed.Card, open bool, now time.Time, width int) []Row {
 	if c.Seen.IsZero() {
 		mark = st.title.Render("● ")
 	}
-	when := c.T.Local().Format("15:04")
-	if now.Sub(c.T) > 20*time.Hour {
-		when = c.T.Local().Format("Mon 15:04")
-	}
 	title := oneLine(c.Title)
 	text := st.head.Render(title)
 	if len(c.Actions) == 0 {
 		text = st.dim.Render(title)
 	}
-	head := Row{Text: mark + st.dim.Render(when+" ") + clip(text, max(width-14, 10)), ID: FeedTarget + c.ID,
-		Target: t("show"), Keys: keys, Buttons: []Button{{Label: "✕", Target: swipe}}}
+	meta := stamp(c.T, now) + " · " + feedWho(c) + " · "
+	head := Row{Text: mark + st.dim.Render(meta) + clip(text, max(width-8-len([]rune(meta)), 10)), ID: FeedTarget + c.ID,
+		Target: t("go"), Keys: keys, Buttons: []Button{{Label: "✕", Target: swipe}}}
 	rows := []Row{head}
 	wrap := lipgloss.NewStyle().Width(max(width-4, 10))
 	for i, a := range c.Actions {
@@ -123,11 +160,14 @@ func feedCard(c feed.Card, open bool, now time.Time, width int) []Row {
 			rows = append(rows, Row{Text: "  " + st.dim.Render(fmt.Sprintf("… %d more lines in the admiral pane", n-feedBody))})
 		}
 	}
-	if len(c.Links) > 0 && (open || len(c.Actions) > 0) {
-		var bs []Button
-		for _, l := range c.Links {
-			bs = append(bs, Button{Label: clip(oneLine(l.Label), 24), Target: "url:" + l.URL})
-		}
+	var bs []Button
+	for _, l := range c.Links {
+		bs = append(bs, Button{Label: clip(oneLine(l.Label), 24), Target: "url:" + l.URL})
+	}
+	for i, p := range c.Files {
+		bs = append(bs, Button{Label: clip(filepath.Base(p), 24), Target: fmt.Sprintf("%sf%d:%s", FeedTarget, i, c.ID)})
+	}
+	if len(bs) > 0 {
 		rows = append(rows, Row{Text: " ", Buttons: bs})
 	}
 	return rows

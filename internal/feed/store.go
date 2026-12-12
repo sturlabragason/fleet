@@ -95,7 +95,7 @@ func Ingest(home string, in []Card, now time.Time) error {
 				cs, changed = append(cs, n), true
 				continue
 			}
-			if cs[i].Body != n.Body || !cs[i].T.Equal(n.T) {
+			if !same(cs[i], n) {
 				n.Seen, n.Dismissed = cs[i].Seen, cs[i].Dismissed
 				cs[i], changed = n, true
 			}
@@ -117,6 +117,13 @@ func Ingest(home string, in []Card, now time.Time) error {
 		}
 		return kept, changed
 	})
+}
+
+// same reports whether a fresh read of a card changes nothing the store
+// keeps; the user's marks are not part of it.
+func same(a, b Card) bool {
+	return a.Body == b.Body && a.T.Equal(b.T) && a.Session == b.Session &&
+		slices.Equal(a.Agents, b.Agents) && slices.Equal(a.Files, b.Files) && slices.Equal(a.Links, b.Links)
 }
 
 // ErrGone is a card id the store no longer has.

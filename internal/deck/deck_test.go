@@ -57,6 +57,7 @@ func TestOrderSkipsGoToTheBackAnsweredDrop(t *testing.T) {
 		{Kind: waits.Blocked, Agent: "b", Ask: "b?", Since: t0},
 		{Kind: waits.Question, Agent: "c", Ask: "c?", Since: t0.Add(time.Minute)},
 		{Kind: waits.Question, Agent: "d", Ask: "d?", Since: t0.Add(3 * time.Minute)},
+		{Kind: waits.Question, Agent: "f", Ask: "f?", Since: t0.Add(4 * time.Minute)},
 		{Kind: waits.Report, Agent: "e", Ask: "done", Since: t0},
 		{Kind: Ask, Ask: "old admiral ask", Ref: "r1", Since: t0.Add(-time.Hour)},
 	}
@@ -78,8 +79,8 @@ func TestOrderSkipsGoToTheBackAnsweredDrop(t *testing.T) {
 	for _, c := range Order(cards, st) {
 		got = append(got, cmp.Or(c.Agent, c.Ref))
 	}
-	if strings.Join(got, ",") != "a,r1,c,b" {
-		t.Fatalf("order = %v, want a,r1,c,b (unskipped agents, then admiral asks, then skipped in skip order; answered and reports out)", got)
+	if strings.Join(got, ",") != "f,a,r1,c,b" {
+		t.Fatalf("order = %v, want f,a,r1,c,b (unskipped agents newest first, then admiral asks, then skipped in skip order; answered and reports out)", got)
 	}
 }
 
