@@ -65,7 +65,8 @@ func dragCopy(t *testing.T, bind bool, role string) string {
 	c.Run("set-option", "-s", "copy-command", "cat > "+clip)
 	if bind {
 		for _, a := range tmuxCommands(&fleet.Fleet{Exe: "/bin/true"}) {
-			if len(a) == 4 && a[0] == "bind-key" && isMouseSelectKey(a[2]) {
+			// The copy-mode drag end (ADR-329) runs the copy too, so it must not break it.
+			if a[0] == "bind-key" && (len(a) == 4 && isMouseSelectKey(a[2]) || len(a) == 5 && a[3] == "MouseDragEnd1Pane") {
 				if _, err := c.Run(a...); err != nil {
 					t.Fatalf("tmux rejected %v: %v", a, err)
 				}
