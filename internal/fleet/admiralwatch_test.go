@@ -9,11 +9,15 @@ import (
 
 func TestAdmiralPaneExitReportedOnce(t *testing.T) {
 	f, r := deadFleet(t, "sleep 60", "", "")
+	// Set before the window exists: under -race the pane can exit before a
+	// per-pane remain-on-exit lands, and tmux then keeps no exit status.
+	if _, err := f.T.Run("set-option", "-gw", "remain-on-exit", "on"); err != nil {
+		t.Fatal(err)
+	}
 	pane, err := f.T.Run("new-window", "-d", "-t", Session, "-P", "-F", "#{pane_id}", "sleep 0.3; exit 3")
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.T.SetPaneOption(pane, "remain-on-exit", "on")
 	f.T.SetPaneOption(pane, "@role", "sup")
 	f.T.SetPaneOption(pane, "@fleet_admiral", "ops")
 	poll(t, f, func() bool { return len(reports(t, f)) > 0 })
