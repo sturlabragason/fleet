@@ -457,6 +457,9 @@ var usage = `usage:
                                             pretooluse, …) in ~/.fleet/status/<name>.json; fleet wires this
                                             into Claude per agent at spawn, never into your own settings
 
+$FLEET_SOCKET=fleet-<name> runs fleet on a tmux server of its own (default "fleet"); pair it
+  with its own $FLEET_HOME. scripts/fleet-demo uses it for a live demo beside your real fleet.
+
 local preferences (never committed): ~/.config/fleet/config.toml ($FLEET_CONFIG overrides)
   sets the starting mode (mode = "auto": no permission prompts, any tool),
   extra args, prompt auto-submit,

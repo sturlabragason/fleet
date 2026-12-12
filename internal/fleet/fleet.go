@@ -28,9 +28,19 @@ import (
 	"github.com/sturlabragason/fleet/internal/tools"
 )
 
+// Socket is the dedicated tmux server for agents: "fleet", or a
+// "fleet-*" name from $FLEET_SOCKET so a demo or second install runs on a
+// server of its own (pair it with its own FLEET_HOME).
+var Socket = socketName(os.Getenv("FLEET_SOCKET"))
+
+func socketName(env string) string {
+	if strings.HasPrefix(env, "fleet-") && !strings.ContainsAny(env, "/ \t") {
+		return env
+	}
+	return "fleet"
+}
+
 const (
-	// Socket is the dedicated tmux server for agents.
-	Socket = "fleet"
 	// Session holds every agent window and the main window.
 	Session = "fleet"
 	// WindowPrefix names hidden per-agent windows.

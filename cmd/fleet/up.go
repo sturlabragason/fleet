@@ -106,7 +106,7 @@ func cmdUp(f *fleet.Fleet, args []string) error {
 		}
 		if monitors == 2 {
 			if !attach {
-				fmt.Println("fleet is up on two monitors.\n  monitor 1 (admiral + overview): tmux -L fleet attach -t fleet:" + admiralWindow + "\n  monitor 2 (wall): fleet wall attach")
+				fmt.Println("fleet is up on two monitors.\n  monitor 1 (admiral + overview): tmux -L " + fleet.Socket + " attach -t fleet:" + admiralWindow + "\n  monitor 2 (wall): fleet wall attach")
 				return nil
 			}
 			if line, err := openWallTerminal(f); err != nil {
@@ -117,7 +117,7 @@ func cmdUp(f *fleet.Fleet, args []string) error {
 		}
 	}
 	if !attach {
-		fmt.Println("fleet is up. attach with: tmux -L fleet attach -t fleet:main")
+		fmt.Println("fleet is up. attach with: tmux -L " + fleet.Socket + " attach -t fleet:main")
 		return nil
 	}
 	t.Run("select-window", "-t", target)

@@ -1,0 +1,517 @@
+#!/usr/bin/env bash
+# fleet-demo: a live product demo of fleet for an audience that has never seen
+# it. Every step runs real fleet commands against fake agents in a throwaway
+# fleet: its own state dir (FLEET_HOME), its own tmux server (FLEET_SOCKET),
+# its own config, Taskwarrior and timewarrior data, and a scratch git repo.
+# Nothing touches your real fleet, and quitting tears all of it down.
+#
+#   scripts/fleet-demo            run it, one step at a time
+#   scripts/fleet-demo --list     the steps
+#   scripts/fleet-demo --step N   start at step N (earlier setup still runs)
+#   scripts/fleet-demo --auto     run every step without pausing (rehearsal, CI)
+#   scripts/fleet-demo --keep     leave the scratch dir behind for a look
+#   scripts/fleet-demo attach     watch the demo fleet live (second terminal)
+#
+# Keys at each step: Enter run it · s skip · b back · l list · q quit.
+set -u
+
+SOCK=fleet-test-demo
+WEB_PORT=${FLEET_DEMO_PORT:-7791}
+FLEET=${FLEET_BIN:-fleet}
+AUTO=0 KEEP=0 START=1
+
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+	B=$'\e[1m' DIM=$'\e[2m' CY=$'\e[36m' GR=$'\e[32m' YE=$'\e[33m' MA=$'\e[35m' R=$'\e[0m'
+else
+	B='' DIM='' CY='' GR='' YE='' MA='' R=''
+fi
+
+# ---------- plumbing ----------
+
+say() { printf '%s\n' "$*"; }
+pause() { [ "$AUTO" = 1 ] || sleep "${1:-0.4}"; }
+
+# run shows a command the way a presenter types it, then runs it.
+run() {
+	printf '%s$ %s%s\n' "$CY$B" "$*" "$R"
+	pause 0.3
+	timeout 60 "$@" 2>&1 | sed 's/^/  /' | head -n "${LINES_MAX:-14}"
+	pause
+}
+
+# shown prints a command the demo explains but does not run.
+shown() { printf '%s$ %s%s   %s(not run in the demo: %s)%s\n' "$CY" "$1" "$R" "$DIM" "$2" "$R"; }
+
+benefit() {
+	local kind=$1
+	shift
+	printf '\n  %s▸ %s:%s %s\n' "$GR$B" "$kind" "$R" "$*"
+}
+
+# fresh closes an agent left by an earlier pass, so a step can run again.
+fresh() { for n in "$@"; do fleet close "$n" >/dev/null 2>&1 || true; done; }
+
+# agent_json is the agent's own fields from fleet ls --json, on one line.
+agent_json() { fleet ls --json 2>/dev/null | tr -d '\n' | grep -o "\"name\": *\"$1\",[^{}]*"; }
+status_of() { agent_json "$1" | grep -o '"status": *"[a-z-]*"' | head -1 | sed 's/.*"\([a-z-]*\)"$/\1/'; }
+pane_of() { agent_json "$1" | grep -o '"pane_id": *"%[0-9]*"' | grep -o '%[0-9]*'; }
+
+# force puts a fake agent into a state and holds it there (!work, !wait,
+# !done): the demo composes a turn instead of waiting for a random one.
+force() { fleet send --force "$1" "!$2" >/dev/null 2>&1; }
+
+# until_status waits up to 30s for an agent's status.
+until_status() {
+	for _ in $(seq 1 30); do
+		[ "$(status_of "$1")" = "$2" ] && return 0
+		sleep 1
+	done
+	return 1
+}
+
+# turn makes the agent work, then end its turn (idle), as a real turn does,
+# and waits for fleet's watcher to save the turn's checkpoint. It polls
+# fleet checkpoints, not fleet ls: a status read here would see the turn end
+# before the watcher does, and only the watcher saves checkpoints.
+turn() {
+	local n
+	n=$(fleet checkpoints "$1" 2>/dev/null | grep -c '^ *[0-9]')
+	force "$1" work
+	sleep 3
+	force "$1" done
+	for _ in $(seq 1 20); do
+		sleep 1
+		[ "$(fleet checkpoints "$1" 2>/dev/null | grep -c '^ *[0-9]')" -gt "$n" ] && return 0
+	done
+}
+
+as_pane() { # run a command the way the agent's own pane would (its tool call)
+	local name=$1
+	shift
+	local pane sockpath
+	pane=$(pane_of "$name")
+	sockpath=$(tmux -L "$SOCK" display -p '#{socket_path}')
+	TMUX="$sockpath,0,0" TMUX_PANE=$pane "$@"
+}
+
+preflight() {
+	command -v tmux >/dev/null || { say "fleet-demo needs tmux"; exit 1; }
+	command -v "$FLEET" >/dev/null || { say "fleet-demo needs fleet on PATH (or FLEET_BIN)"; exit 1; }
+	FLEET=$(command -v "$FLEET")
+	PATH=$(dirname "$FLEET"):$PATH
+	# An older fleet ignores FLEET_SOCKET and would start the demo on your
+	# real tmux server, so refuse it.
+	if ! grep -qa FLEET_SOCKET "$(command -v "$FLEET")"; then
+		say "this fleet is too old for the demo (no FLEET_SOCKET); run fleet update first"
+		exit 1
+	fi
+	if tmux -L "$SOCK" has-session 2>/dev/null; then
+		say "a demo fleet is already running on tmux -L $SOCK; quit it first (tmux -L $SOCK kill-server)"
+		exit 1
+	fi
+}
+
+setup() {
+	D=$(mktemp -d /tmp/fleet-demo.XXXXXX)
+	export FLEET_HOME=$D/home FLEET_SOCKET=$SOCK FLEET_CONFIG=$D/config.toml FLEET_NO_ANIM=1
+	export TASKRC=$D/taskrc TASKDATA=$D/task TIMEWARRIORDB=$D/timew FLEET_CASS=$D/no-cass
+	unset TMUX TMUX_PANE FLEET_AGENT FLEET_ADMIRAL_NAME
+	mkdir -p "$FLEET_HOME" "$TASKDATA" "$TIMEWARRIORDB/data"
+	: >"$TASKRC"
+	: >"$TIMEWARRIORDB/timewarrior.cfg"
+	cat >"$FLEET_CONFIG" <<-'EOF'
+		[admiral]
+		profile = "fake"
+
+		[defaults]
+		max_working = 20
+
+		[rounds]
+		times = "09:00,15:00"
+		weekly = "Mon 08:00"
+		page_days = 7
+	EOF
+	REPO=$D/shop
+	mkdir -p "$REPO"
+	git -C "$REPO" init -q -b main
+	git -C "$REPO" config user.email demo@example.com
+	git -C "$REPO" config user.name "fleet demo"
+	printf '# shop\n\nA tiny web shop the demo agents work on.\n' >"$REPO/README.md"
+	printf 'package shop\n' >"$REPO/shop.go"
+	git -C "$REPO" add -A && git -C "$REPO" commit -qm "init shop"
+	trap teardown EXIT
+	trap 'exit 130' INT TERM
+}
+
+teardown() {
+	trap - EXIT
+	tmux -L "$SOCK" kill-server 2>/dev/null
+	# fleet's background helpers (watch, web, acp hosts) of this demo only:
+	# found by the demo's FLEET_HOME in their environment, killed by PID.
+	local p
+	for p in /proc/[0-9]*; do
+		[ "${p#/proc/}" = "$$" ] && continue
+		if grep -qsa "FLEET_HOME=$FLEET_HOME" "$p/environ" 2>/dev/null; then
+			kill "${p#/proc/}" 2>/dev/null
+		fi
+	done
+	if [ "$KEEP" = 1 ]; then
+		say "${DIM}demo fleet stopped; scratch dir kept: $D$R"
+	else
+		case "$D" in /tmp/fleet-demo.?*) rm -rf -- "$D" ;; esac
+		say "${DIM}demo fleet stopped and its scratch dir removed; your own fleet was never touched.$R"
+	fi
+}
+
+# ---------- the story ----------
+
+TITLES=() BLURBS=()
+step() { TITLES+=("$1"); BLURBS+=("$2"); }
+
+step "The problem" "Five coding agents, five terminals, and you as the router."
+s_problem() {
+	cat <<-EOF
+		  You give one agent a task. Then another. By the third you are tabbing between
+		  terminals asking: which one is waiting for my approval? Which one finished?
+		  Did two of them edit the same file? What did the one from this morning decide?
+
+		  ${B}fleet runs your coding agents for you.$R One admiral agent you talk to, any number
+		  of worker agents (Claude Code, Copilot, Gemini through agy, Pi, Mistral Vibe, or your
+		  own tool profile),
+		  each in its own git worktree, all on one screen, all reporting back in one place.
+
+		  Everything you are about to see runs for real: ${B}fleet${R} itself, with fake agents
+		  that cost no tokens, in a throwaway fleet that is torn down when we finish.
+	EOF
+	benefit "less context juggling" "you talk to one admiral; fleet keeps track of the rest."
+}
+
+step "One command: fleet up" "Admiral, overview and the wall of live agents on one screen."
+s_up() {
+	if ! tmux -L "$SOCK" has-session 2>/dev/null; then
+		run fleet up --no-attach
+	fi
+	say ""
+	say "  ${YE}Watch it live:$R open a second terminal and run ${B}scripts/fleet-demo attach$R"
+	say "  ${DIM}(left: the admiral you talk to · right: the overview of every agent · below: the wall)$R"
+	benefit "time saved" "one command replaces a terminal per agent and a notepad of who is doing what."
+}
+
+step "Spawn a crew, each in its own worktree" "Effort levels size the instructions; worktrees keep agents apart."
+s_spawn() {
+	fresh scout builder designer
+	run fleet spawn --fake --effort light scout "$REPO"
+	run fleet spawn --fake --effort pro builder "$REPO"
+	run fleet spawn --fake --no-worktree designer "$D"
+	run fleet ls
+	run fleet worktrees --repo "$REPO"
+	benefit "safety" "parallel agents never edit the same checkout; light tasks don't pay for a pro playbook."
+}
+
+step "The wall" "Real agent screens, tiled; the one that needs you moves to the big pane."
+s_wall() {
+	force scout wait
+	run fleet wall preset 2
+	LINES_MAX=8 run fleet peek scout -n 6
+	run fleet wall next
+	LINES_MAX=6 run fleet keys
+	benefit "less context juggling" "one glance shows every agent; Alt-n jumps to the next one waiting on you."
+}
+
+step "Task cards and done-checks" "A goal and a check command travel with the agent; fleet runs the check."
+s_card() {
+	fresh carder
+	run fleet spawn --fake --goal "add a search endpoint" --check "test -f search.go" carder "$REPO"
+	local wt
+	wt=$(fleet info carder 2>/dev/null | sed -n 's/^agent worktree: \([^ ]*\) .*/\1/p')
+	say "  ${DIM}(the agent writes search.go and commits it on its own branch)$R"
+	printf 'package shop\n\n// Search finds products by name.\nfunc Search(q string) []string { return nil }\n' >"$wt/search.go"
+	git -C "$wt" add search.go && git -C "$wt" commit -qm "feat: search endpoint"
+	CARD_WT=$wt
+	LINES_MAX=6 run fleet info carder
+	benefit "safety" "\"done\" is checked by a command, not taken on the agent's word."
+}
+
+step "Reports and fleet wait" "Agents report; the admiral sleeps until one does. No polling, no tabbing."
+s_reports() {
+	fleet reports >/dev/null 2>&1
+	say "  ${DIM}(in 2 seconds the agent reports done)$R"
+	(sleep 2 && fleet report --as carder done "search endpoint added in search.go" >/dev/null 2>&1) &
+	run fleet wait --agents carder --timeout 20s
+	wait
+	sleep 1
+	run fleet reports
+	say "  ${DIM}fleet caught it: the work is still on a branch, so it is not done yet.$R"
+	benefit "safety" "an agent can't call it done while its work sits unmerged in a worktree."
+}
+
+step "Merge, CI and release" "fleet rebases, checks and merges each branch; on GitHub it waits for green CI."
+s_merge() {
+	[ -n "${CARD_WT:-}" ] || s_card
+	run fleet touching -C "$CARD_WT" search.go
+	(cd "$CARD_WT" && run fleet merge --dry-run)
+	(cd "$CARD_WT" && run fleet merge --check "test -f search.go")
+	run git -C "$REPO" log --oneline -3
+	echo "search endpoint merged" >"$CARD_WT/result.md"
+	fleet report --as carder done "search endpoint merged" >/dev/null 2>&1
+	sleep 1
+	LINES_MAX=2 run sh -c "fleet info carder | grep done-check"
+	shown "git push -u origin fleet/carder" "the scratch repo has no remote"
+	say "  ${DIM}With a GitHub remote, a pushed fleet/* branch goes to fleet's CI handoff: green CI merges it,"
+	say "  red CI goes back to the agent, and the last merge of a batch cuts the release itself.$R"
+	benefit "time saved" "no agent sits on a slot waiting for CI, and nobody hand-merges ten branches."
+}
+
+step "The decision deck and decision pages" "Every open question from every agent, one card at a time."
+s_deck() {
+	fleet report --as designer question "Ship the search page with filters? (y/n)" >/dev/null 2>&1
+	sleep 1
+	run fleet deck ls
+	run fleet sidepane open deck
+	local id
+	id=$(fleet deck ls 2>/dev/null | awk -F'\t' '/designer/{print $1; exit}')
+	[ -n "$id" ] && run fleet deck answer "$id" y "keep it to three filters"
+	run fleet page render "$PAGE_BRIEF" "$D/page"
+	say "  ${YE}Open the rendered decision page:$R $D/page/index.html"
+	benefit "less context juggling" "you answer in one queue or on one page, not in five chats."
+}
+
+step "Side panes, panels and the live canvas" "Board, deck, usage, tasks and agent panels beside the admiral; visuals in the browser."
+s_panes() {
+	run fleet sidepane ls
+	run fleet sidepane open board
+	printf '<!doctype html><title>Search latency</title><body style="font:16px sans-serif;padding:2em"><h1>Search latency</h1><p>p95 <b>42 ms</b> after the index change.</p></body>\n' >"$D/latency.html"
+	run fleet canvas put "$D/latency.html" --as scout
+	run fleet canvas ls
+	if ! [ -s "$D/web.log" ]; then
+		(fleet web --listen "127.0.0.1:$WEB_PORT" >"$D/web.log" 2>&1 &)
+		sleep 2
+	fi
+	local tok
+	tok=$(grep -o 'token=[0-9a-f]*' "$D/web.log" | head -1)
+	[ -n "$tok" ] && say "  ${YE}Canvas:$R http://127.0.0.1:$WEB_PORT/x/canvas/?$tok   ${YE}Web board:$R http://127.0.0.1:$WEB_PORT/?$tok"
+	benefit "less context juggling" "status, questions and what agents made are on screen without asking anyone."
+}
+
+step "Routes and schedules" "A route is a saved kind of task: dir, tool, effort, check. Schedules run it on a calendar."
+s_routes() {
+	cat >"$FLEET_HOME/routes.toml" <<-EOF
+		[route.docs]
+		description = "docs fixes in the demo shop"
+		triggers = ["fix the docs", "tidy the readme"]
+		dir = "$REPO"
+		profile = "fake"
+		effort = "light"
+		worktree = true
+		check = "test -f README.md"
+	EOF
+	run cat "$FLEET_HOME/routes.toml"
+	fresh docsbot
+	run fleet spawn --route docs docsbot "tidy the README"
+	run fleet schedule ls
+	shown 'fleet schedule add docs "Mon 08:00"' "it installs a systemd user timer"
+	benefit "time saved" "a recurring job is one word to the admiral, or no words at all on a schedule."
+}
+
+step "Threads and ideas" "fleet keeps your open threads of work and catches ideas mid-flow."
+s_threads() {
+	run fleet idea "let agents attach screenshots to reports"
+	LINES_MAX=10 run fleet threads
+	benefit "less context juggling" "an idea is one keystroke (Alt-I) and the threads say where you left off."
+}
+
+step "Leaders and squads" "An agent can lead its own squad; its members report to it, not to you."
+s_squads() {
+	fresh lead squad1
+	run fleet spawn --fake --leader lead "$D"
+	say "  ${DIM}(the leader spawns a member with its squad tool)$R"
+	as_pane lead fleet spawn --fake squad1 "$D" 2>&1 | sed 's/^/  /'
+	run fleet team ls
+	benefit "less context juggling" "a big job is one conversation with its leader, not ten with its workers."
+}
+
+step "Park and wake" "Stop an idle agent's process to free RAM; wake it later with the same session and card."
+s_park() {
+	fresh napper
+	run fleet spawn --fake --driver acp --no-worktree napper "$D"
+	say "  ${DIM}(napper finishes its turn and goes idle)$R"
+	until_status napper idle
+	run fleet park napper
+	run fleet ls
+	run fleet wake napper
+	benefit "time saved" "a dozen agents fit on a laptop; the RAM guard parks the longest-idle one for you."
+}
+
+step "More than one admiral" "A second admiral for a second line of work, each with its own agents."
+s_admirals() {
+	fleet admiral close ops >/dev/null 2>&1 || true
+	run fleet admiral add ops --profile fake
+	run fleet admiral give napper --to ops
+	run fleet admiral ls
+	run fleet admiral close ops
+	benefit "less context juggling" "release work and feature work don't share one conversation."
+}
+
+step "Teams, mail and access" "Agents message each other on an on-disk mailbox; access is granted, logged and fenced."
+s_mail() {
+	run fleet team create search teal
+	run fleet team add search scout builder
+	run fleet mail --as scout send builder "search.go is in main; wire the page to Search()"
+	LINES_MAX=8 run fleet mail --as builder inbox
+	run fleet access grant scout designer
+	run fleet access ls
+	benefit "safety" "agents coordinate without you relaying, and only along pairs you allowed."
+}
+
+step "Peers" "Talk to another person's fleet through a relay, after a one-time pairing."
+s_peers() {
+	run fleet peer whoami
+	shown "fleet peer invite" "pairing needs a second person and the relay"
+	benefit "safety" "files from a peer wait for your approval, and their text arrives fenced."
+}
+
+step "Checkpoints and rollback" "Every turn end is saved on a hidden git ref; one command puts it back."
+s_rollback() {
+	fresh undoer
+	run fleet spawn --fake undoer "$REPO"
+	local wt
+	wt=$(fleet info undoer 2>/dev/null | sed -n 's/^agent worktree: \([^ ]*\) .*/\1/p')
+	say "  ${DIM}(a clean turn ends and is saved; then a turn adds something it should not)$R"
+	turn undoer
+	printf 'package shop\n\nfunc DropTables() {}\n' >"$wt/oops.go"
+	turn undoer
+	run fleet checkpoints undoer
+	run git -C "$wt" status --short
+	run fleet rollback --force undoer
+	run git -C "$wt" status --short
+	benefit "safety" "a bad turn is undone in one command, and the rollback itself can be undone."
+}
+
+step "Recall" "Search everything agents reported, noted and committed before starting again."
+s_recall() {
+	run fleet recall search endpoint
+	shown "fleet sessions" "it lists your real Copilot and Claude sessions"
+	shown "fleet adopt <session id>" "it resumes one of your real sessions as an agent"
+	benefit "time saved" "an agent starts from what earlier agents found, not from zero."
+}
+
+step "Pomodoro and timer" "A focus timer on the side pane and a timewarrior timer that backdates."
+s_timers() {
+	run fleet pomodoro start
+	run fleet pomodoro status
+	run fleet pomodoro stop
+	run fleet timer start fleet-demo
+	sleep 1.2
+	run fleet timer stop
+	benefit "time saved" "time tracking happens where you work, not in another app."
+}
+
+step "Burn and rounds reports" "Use quota before it resets; batch decisions at set times."
+s_burn() {
+	run fleet burn --dry-run
+	run fleet burn --review --out "$D/burn-review.html"
+	say "  ${YE}The morning review page:$R $D/burn-review.html"
+	shown "fleet burn --report" "it publishes the page for a closed burn window"
+	run fleet rounds status
+	run fleet rounds run weekly --dry-run
+	LINES_MAX=10 run fleet stats
+	benefit "time saved" "quota you already paid for gets used, and questions come in rounds, not all day."
+}
+
+step "Themes" "50 palettes, the house one and the most-installed VS Code themes."
+s_themes() {
+	LINES_MAX=6 run fleet theme
+	run fleet theme dracula
+	run fleet theme preview "$D/themes.html"
+	say "  ${YE}Every theme on one page:$R $D/themes.html"
+	fleet theme lane >/dev/null 2>&1
+	benefit "less context juggling" "status colours mean the same thing in every theme."
+}
+
+step "Presenting mode" "While you share your screen, agents can't pop browser tabs on it."
+s_present() {
+	run fleet present on
+	run fleet present off
+	benefit "safety" "no private page opens in front of an audience; fleet also turns this on when it sees a call."
+}
+
+step "What you get" "The benefits, and how to start."
+s_close() {
+	cat <<-EOF
+		  ${B}Time saved$R
+		    one screen for every agent · reports instead of tabbing · routes and schedules for
+		    repeat work · CI merges and releases without you · recall instead of re-research
+		  ${B}Safety$R
+		    a worktree per agent · done means checked and merged · checkpoints and rollback ·
+		    granted mail between agents · presenting mode · nothing pushed without green CI
+		  ${B}Less context juggling$R
+		    one admiral to talk to · one deck of questions · leaders for big jobs · threads,
+		    ideas and side panes that remember for you
+
+		  ${B}Get started$R
+		    curl -fsSL https://raw.githubusercontent.com/sturlabragason/fleet/main/install.sh | sh
+		    fleet up                          # admiral + overview + wall
+		    fleet spawn --fake a1             # a free fake agent to try it
+		    fleet doctor                      # what is installed and what is missing
+	EOF
+}
+
+STEPS=(s_problem s_up s_spawn s_wall s_card s_reports s_merge s_deck s_panes s_routes s_threads
+	s_squads s_park s_admirals s_mail s_peers s_rollback s_recall s_timers s_burn s_themes s_present s_close)
+
+list() {
+	local i
+	for i in "${!TITLES[@]}"; do printf '%3d  %-42s %s\n' $((i + 1)) "${TITLES[$i]}" "$DIM${BLURBS[$i]}$R"; done
+}
+
+header() {
+	local i=$1 n=${#STEPS[@]}
+	printf '\n%s━━ %d/%d  %s %s\n' "$MA$B" $((i + 1)) "$n" "${TITLES[$i]}" "$R"
+	printf '   %s\n\n' "${BLURBS[$i]}"
+}
+
+# ask returns the key the presenter pressed: r (run), s, b, l, q.
+ask() {
+	[ "$AUTO" = 1 ] && { echo r; return; }
+	local k
+	printf '%s[⏎ run · s skip · b back · l list · q quit]%s ' "$DIM" "$R" >/dev/tty
+	IFS= read -r -s -n1 k </dev/tty
+	printf '\r\e[K' >/dev/tty
+	case "$k" in s | S) echo s ;; b | B) echo b ;; l | L) echo l ;; q | Q) echo q ;; *) echo r ;; esac
+}
+
+main() {
+	while [ $# -gt 0 ]; do
+		case "$1" in
+		--auto) AUTO=1 ;;
+		--keep) KEEP=1 ;;
+		--step) START=$2 && shift ;;
+		--list) list && exit 0 ;;
+		attach) exec tmux -L "$SOCK" attach -t fleet:main ;;
+		-h | --help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' && exit 0 ;;
+		*) say "unknown argument: $1" && exit 2 ;;
+		esac
+		shift
+	done
+	PAGE_BRIEF=$(cd "$(dirname "$0")/.." && pwd)/examples/page-brief.json
+	preflight
+	setup
+	local i=$((START - 1)) failed=0
+	# Steps past the first need the fleet up.
+	[ "$i" -gt 1 ] && { s_up >/dev/null; s_spawn >/dev/null; }
+	while [ "$i" -lt "${#STEPS[@]}" ]; do
+		header "$i"
+		case "$(ask)" in
+		q) break ;;
+		l) list && continue ;;
+		b) [ "$i" -gt 0 ] && i=$((i - 1)); continue ;;
+		s) i=$((i + 1)); continue ;;
+		esac
+		"${STEPS[$i]}" || failed=$((failed + 1))
+		i=$((i + 1))
+	done
+	[ "$AUTO" = 1 ] && say "fleet-demo: ${#STEPS[@]} steps run, $failed failed"
+	return "$failed"
+}
+
+main "$@"
