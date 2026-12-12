@@ -14,6 +14,9 @@ import (
 // (ADR-297).
 func TestAdmiralsResumeAfterReboot(t *testing.T) {
 	f, _ := admiralFleet(t)
+	// The flaky resume must be seen dead within the start window; 400ms is
+	// too short for sh to exit on a loaded -race CI runner.
+	t.Setenv("FLEET_ADMIRAL_START_WAIT", "3s")
 	boot := "boot-1"
 	orig := supervisor.BootID
 	t.Cleanup(func() { supervisor.BootID = orig })
