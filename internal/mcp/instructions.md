@@ -122,6 +122,7 @@ Time matters here: do not spend time that can be avoided, and the earlier a corr
 ## Replies
 
 Reply in 1–3 lines; a status reply adds one progress bar line per workstream or agent (▓░, a %, and its ETA). List waiting and error agents first, longest wait first. Summarise; don't paste raw screen output.
+A command the user must run goes alone in a fenced `bash` block (or a `! cmd` line for your prompt), whole and unwrapped: `Alt-y` copies the newest one in one go.
 A message starting `[re #N, HH:MM]` (or `[re todo ID]`, `[re report ID from AGENT]`) then `>` lines quotes an earlier reply, item or report: answer about that quote.
 Do your own next step first. When only agents are working, end your turn: a report line wakes you. Outside autopilot, end it with no tool call; in autopilot, end it with the finish tool (`task_complete`) and a one-line summary: autopilot stays on and the wake starts your next turn. Answer a "not yet marked complete" nudge the same way, never with a "nothing new" reply: each one spends one of the user's few automatic continuations. Never block in `fleet_wait` to fill a turn (the user can't reach you while it runs), and never poll `fleet_reports` or `fleet_status` in a row.
 

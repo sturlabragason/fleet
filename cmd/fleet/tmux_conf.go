@@ -266,10 +266,15 @@ func tmuxCommands(f *fleet.Fleet) [][]string {
 		set = append(set, []string{"unbind-key", "-n", k})
 	}
 	set = append(set, []string{"bind-key", "-n", "M-w", "switch-client", "-T", "fleetwall", "\\;", "display-message", "wall layout: press 1 2 4 6 9 or m (release Alt first)"})
-	set = append(set, mouseSelectBindings()...)
-	if cc := hostCopyCommand(f.Exe); cc != "" {
+	cc := hostCopyCommand(f.Exe)
+	set = append(set, mouseSelectBindings(cc != "")...)
+	if cc != "" {
 		set = append(set, []string{"set-option", "-s", "copy-command", cc})
 	}
+	// Alt-y: the focused agent's or admiral's last command to the clipboard (ADR-329).
+	copyLast := "run-shell -b " + tools.Quote(tools.Silent(tools.Quote(f.Exe)+` copy --pane "#{pane_id}"`))
+	set = append(set, []string{"bind-key", "-n", "M-y", copyLast},
+		[]string{"bind-key", "-T", "copy-mode", "M-y", "send-keys -X cancel ; " + copyLast})
 	return set
 }
 
@@ -297,8 +302,11 @@ func popupChrome() chrome {
 // native selection either, so a drag-select produced nothing to copy and
 // ADR-28's copy-command never ran. Dropping the mouse_any_flag test gives the
 // drag to tmux; clicks, the wheel and the right-click menu still reach the
-// program, which is what the TUIs use.
-func mouseSelectBindings() [][]string {
+// program, which is what the TUIs use. With copied (a copy-command is set),
+// each copy says so in a tmux message: the highlight goes on release, and
+// with no sign of the copy users fell back to Shift-drag, which crosses into
+// the next pane (ADR-329).
+func mouseSelectBindings(copied bool) [][]string {
 	// Selecting in copy-mode already works, so there the drag keeps going to
 	// the mode (send-keys -M); the copy-mode table's MouseDragEnd1Pane runs
 	// copy-pipe-and-cancel, which pipes through copy-command. The overview is
@@ -309,18 +317,28 @@ func mouseSelectBindings() [][]string {
 	// the two-monitor idle mirror (ov-mirror, ADR-316).
 	keep := "if-shell -F '#{||:#{pane_in_mode},#{m:ov*,#{@role}}}' 'send-keys -M' "
 	// run-shell -d 0.3 leaves the highlight on screen long enough to see.
-	grab := func(selection string) string {
-		return keep + "'copy-mode -H ; send-keys -X " + selection +
-			" ; run-shell -d 0.3 ; send-keys -X copy-pipe-and-cancel'"
+	pipe := "send-keys -X copy-pipe-and-cancel"
+	if copied {
+		pipe += ` ; display-message -d 2500 "` + copiedMessage + `"`
 	}
-	return [][]string{
+	grab := func(selection string) string {
+		return keep + "'copy-mode -H ; send-keys -X " + selection + " ; run-shell -d 0.3 ; " + pipe + "'"
+	}
+	set := [][]string{
 		{"bind-key", "-n", "MouseDrag1Pane", keep + "'copy-mode -M'"},
 		{"bind-key", "-n", "DoubleClick1Pane", "select-pane -t = ; " + grab("select-word")},
 		{"bind-key", "-n", "TripleClick1Pane", "select-pane -t = ; " + grab("select-line")},
 	}
+	for _, table := range []string{"copy-mode", "copy-mode-vi"} {
+		set = append(set, []string{"bind-key", "-T", table, "MouseDragEnd1Pane", pipe})
+	}
+	return set
 }
 
-// mouseSelectKeys are the keys mouseSelectBindings rebinds.
+// copiedMessage confirms a mouse copy and names Alt-y.
+const copiedMessage = "copied to the clipboard · Alt-y copies the last command an agent gave you"
+
+// mouseSelectKeys are the root-table keys mouseSelectBindings rebinds.
 var mouseSelectKeys = []string{"MouseDrag1Pane", "DoubleClick1Pane", "TripleClick1Pane"}
 
 const statusRightLen = 120 // fits the full tmux hint (keys.Hint ScopeTmux) plus a space

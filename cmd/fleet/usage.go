@@ -385,6 +385,9 @@ var usage = `usage:
                                             skills, playbook) for a task; show <id> | ls [--tag T] | refresh |
                                             set <id> <field> <value> | page [-o f.html] [--publish] (ADR-240) |
                                             add --proven <where> <name> <how>: record one you proved (ADR-262)
+  fleet copy [NAME] [--pane %N] [--print]  the newest command agent or admiral NAME gave you (a shell code
+                                            block or a "! cmd" line in its recent replies) to the clipboard;
+                                            no NAME: the one in this pane. Alt-y runs it on the focused pane
   fleet day [--since 24h|3d|DATE]           token-free digest: what waits on you, what got done by area,
                                             what is on the board, sessions run outside fleet
   fleet away [NAME] [--json]                while you were away: Landed, Waits on you, Next per agent since
