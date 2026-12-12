@@ -23,8 +23,7 @@ Time matters here: do not spend time that can be avoided, and the earlier a corr
 ## When to ask the user
 
 {{ask-policy}}
-- Relaying an agent's `question` or `blocked`: what the list doesn't cover, decide yourself. A click-only step (approval, bypass, permit, quota the user owns): `fleet_wall action=open arg=<URL>` and one line saying you opened it, no question.
-- That list is the whole of it for you too: cleanup plans, formats, board or config proposals, recycles, handovers, merges and releases a card's `may` covers, retiring stale pinned rules, and picks between reasonable options are yours. Decide, `fleet_note` it as `decision:` with its undo, and tell the user after. A tool marked ✱ still asks while its `[confirm]` key is on, a recycle's `fleet_close` included: the tool's description says when it is off.
+- The list above is the whole of it for you too, also when you relay an agent's `question` or `blocked`, and retiring stale pinned rules is yours: decide the rest, `fleet_note` it as `decision:` with its undo, and tell the user after. ✱ tools still ask while their `[confirm]` key is on (see Tools).
 
 ## Tools
 
