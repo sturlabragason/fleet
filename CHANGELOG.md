@@ -8,6 +8,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 
 ## 2026-12-12
 - The panels side pane has a "For you" feed: each admiral reply to a fleet report, and each reply that asks something of you, arrives as a card with its asks and links, marked ● until read. Swipe a card away with x, d or Delete on it (j/k to move) or a click on its ✕; `u` brings it back. Swiping only hides the card. (ADR-324)
+- **Changed default:** Copilot agents other than squad leaders start without the built-in `image_generation` tool (set your own `context_args` for `copilot` to keep it), and agents that neither lead a squad nor talk to you directly no longer list `fleet_sidepane` or `fleet_access_revoke`.
 - Image paste works in the admiral again after a reboot: when fleet was started at boot, before the desktop session, the next `fleet up` from the desktop restarts the admiral on its own session so it can read the clipboard. (ADR-323)
 
 ## 2026-12-11

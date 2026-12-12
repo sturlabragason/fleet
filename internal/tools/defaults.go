@@ -56,6 +56,11 @@ const copilotLean = "--excluded-tools run_dynamic_workflow dynamic_workflows_man
 // review with a subagent or delegate.
 const copilotNoAgents = " task read_agent list_agents write_agent"
 
+// copilotWorker drops the built-in image_generation tool from every level but
+// leader: no worker called it in 30 days and its schema costs about 1.5 KB a
+// call (harness-slim finding 21). A worker that needs an image asks the user.
+const copilotWorker = " image_generation"
+
 // copilotSkills lists skills by embedding lookup instead of all of them in
 // every prompt (ADR-195). Copilot keeps the choice in its own config.
 const copilotSkills = " --dynamic-retrieval skills=on"
@@ -69,9 +74,9 @@ const copilotEnv = `env = { SKILL_CHAR_BUDGET = "80000" }`
 // copilotContext is the context_args table shared by the Copilot profiles.
 // --disable-builtin-mcps comes after --excluded-tools, which takes every
 // argument up to the next flag. A light errand also thinks less (ADR-195).
-const copilotContext = `context_args = { light = "` + copilotLean + copilotNoAgents + ` --disable-builtin-mcps --reasoning-effort low` + copilotSkills + `", ` +
-	`standard = "` + copilotLean + copilotNoAgents + ` --disable-builtin-mcps` + copilotSkills + `", ` +
-	`pro = "` + copilotLean + ` --disable-builtin-mcps` + copilotSkills + `", ` +
+const copilotContext = `context_args = { light = "` + copilotLean + copilotNoAgents + copilotWorker + ` --disable-builtin-mcps --reasoning-effort low` + copilotSkills + `", ` +
+	`standard = "` + copilotLean + copilotNoAgents + copilotWorker + ` --disable-builtin-mcps` + copilotSkills + `", ` +
+	`pro = "` + copilotLean + copilotWorker + ` --disable-builtin-mcps` + copilotSkills + `", ` +
 	`leader = "` + copilotLean + ` --disable-builtin-mcps` + copilotSkills + `" }`
 
 // claudeContext caps Claude's 1M window at 250k before it compacts, so a
