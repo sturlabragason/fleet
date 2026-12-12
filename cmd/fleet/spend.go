@@ -71,8 +71,26 @@ func writeSpend(out io.Writer, rows []fleet.AgentSpend, total spend.Spend, asJSO
 	if err := w.Flush(); err != nil {
 		return err
 	}
+	for _, l := range notReported(rows) {
+		fmt.Fprintln(out, l)
+	}
 	_, err := fmt.Fprintf(out, "\n%s\n", fleet.SpendNote)
 	return err
+}
+
+// notReported is one line per profile whose tool leaves token types out
+// (reported_tokens, ADR-326), so TOKENS reads as a floor, not a 0 for them.
+func notReported(rows []fleet.AgentSpend) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, r := range rows {
+		if len(r.NotReported) == 0 || seen[r.Profile] {
+			continue
+		}
+		seen[r.Profile] = true
+		out = append(out, fmt.Sprintf("%s: %s tokens not reported by the tool", r.Profile, strings.Join(r.NotReported, ", ")))
+	}
+	return out
 }
 
 // writeUsage is the `--today` and `--since` view (ADR-97, ADR-179,

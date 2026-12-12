@@ -74,3 +74,23 @@ func TestWriteSpendEmptyAndJSON(t *testing.T) {
 		t.Fatalf("total %+v note %q", got.Total, got.Note)
 	}
 }
+
+func TestWriteSpendNotReported(t *testing.T) {
+	rows, total := spendRows()
+	var b bytes.Buffer
+	if err := writeSpend(&b, rows, total, false); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(b.String(), "not reported") {
+		t.Fatalf("no reported_tokens key, yet:\n%s", b.String())
+	}
+	rows[0].NotReported = []string{"cache_write"}
+	rows = append(rows, fleet.AgentSpend{Name: "three", Profile: "copilot", NotReported: []string{"cache_write"}})
+	b.Reset()
+	if err := writeSpend(&b, rows, total, false); err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(b.String(), "copilot: cache_write tokens not reported by the tool"); n != 1 {
+		t.Fatalf("want the line once per profile, got %d:\n%s", n, b.String())
+	}
+}

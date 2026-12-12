@@ -5,6 +5,7 @@ package tools
 import (
 	"maps"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -157,6 +158,31 @@ type Profile struct {
 	// Install says how to get the profile's command when it is not on
 	// PATH; fleet doctor shows it, and fleet never installs it (ADR-255).
 	Install string
+
+	// ReportedTokens lists the token types the tool reports (input,
+	// output, cache_read, cache_write); fleet spend shows the others as
+	// not reported instead of 0 (ADR-326). nil = the key is absent, and
+	// every type counts as reported.
+	ReportedTokens []string
+}
+
+// TokenTypes are the token types a session file can carry, as spend's JSON
+// names them without the _tokens suffix.
+var TokenTypes = []string{"input", "output", "cache_read", "cache_write"}
+
+// NotReported is the token types the profile's reported_tokens leaves out,
+// in TokenTypes order; nil when the key is absent (ADR-326).
+func (p Profile) NotReported() []string {
+	if p.ReportedTokens == nil {
+		return nil
+	}
+	var out []string
+	for _, t := range TokenTypes {
+		if !slices.Contains(p.ReportedTokens, t) {
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 // HasACP reports whether the profile can run under the acp driver.

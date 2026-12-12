@@ -1271,3 +1271,21 @@ func TestKagentClusterProfile(t *testing.T) {
 		}
 	}
 }
+
+func TestNotReported(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		rep  []string
+		want []string
+	}{
+		{"key absent: all reported", nil, nil},
+		{"two reported", []string{"input", "output"}, []string{"cache_read", "cache_write"}},
+		{"empty list: none reported", []string{}, TokenTypes},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := (Profile{ReportedTokens: c.rep}).NotReported(); !slices.Equal(got, c.want) {
+				t.Errorf("got %v, want %v", got, c.want)
+			}
+		})
+	}
+}

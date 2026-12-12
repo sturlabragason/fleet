@@ -14,6 +14,9 @@ type AgentSpend struct {
 	Profile string `json:"profile"`
 	Session string `json:"session,omitempty"`
 	Known   bool   `json:"known"` // the tool records usage and the file was read
+	// NotReported is the token types the profile's tool does not report
+	// (tools.toml reported_tokens, ADR-326): their 0 means unknown.
+	NotReported []string `json:"not_reported,omitempty"`
 	spend.Spend
 }
 
@@ -43,7 +46,7 @@ func (f *Fleet) SpendOf(a *board.Agent) (spend.Spend, bool) {
 // where it grew since the last call.
 func (f *Fleet) SpendAll() (rows []AgentSpend, total spend.Spend) {
 	for _, a := range f.Store.Load().Agents {
-		r := AgentSpend{Name: a.Name, Profile: a.Profile, Session: a.SessionID}
+		r := AgentSpend{Name: a.Name, Profile: a.Profile, Session: a.SessionID, NotReported: f.Profiles[a.Profile].NotReported()}
 		if s, ok := f.SpendOf(a); ok {
 			r.Spend, r.Known = s, true
 			total.Add(s)

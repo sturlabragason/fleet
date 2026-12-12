@@ -232,6 +232,7 @@ func apply(p *Profile, sec map[string]conf.Value) {
 	setRaw(sec, "effort_prefix", &p.EffortPrefix)
 	setList(sec, "capabilities", &p.Capabilities) // [] = none, not the family's
 	setStr(sec, "install", &p.Install)
+	setList(sec, "reported_tokens", &p.ReportedTokens)
 }
 
 // setStr sets dst to a key's string when it is not empty.
