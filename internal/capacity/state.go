@@ -19,6 +19,24 @@ const FileName = "capacity.json"
 type State struct {
 	Limited map[string]Episode `json:"limited,omitempty"`
 	Usage   map[string]Reading `json:"usage,omitempty"`
+	// Meters is every limit window each account or tool reported, by
+	// account or profile name, for the usage side pane.
+	Meters map[string]Meter `json:"meters,omitempty"`
+}
+
+// Meter is one account's or tool's limit windows as last read.
+type Meter struct {
+	Windows []Window  `json:"windows"`
+	At      time.Time `json:"at"`
+}
+
+// Window is one limit window in percent used: Kind "5h", "weekly" or
+// "month"; Group names a tool's model group (agy has two).
+type Window struct {
+	Group string    `json:"group,omitempty"`
+	Kind  string    `json:"kind"`
+	Used  float64   `json:"used_pct"`
+	Reset time.Time `json:"reset,omitzero"`
 }
 
 // Episode is one hit usage limit: the account takes nothing until Until.

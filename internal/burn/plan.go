@@ -65,6 +65,18 @@ func InferReader(profile, command string) string {
 	}
 }
 
+// ProfileEnv is a profile's env with $VARS expanded, for a reader.
+func ProfileEnv(env map[string]string) map[string]string {
+	if len(env) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(env))
+	for k, v := range env {
+		out[k] = os.ExpandEnv(v)
+	}
+	return out
+}
+
 // NewReader returns the concrete Reader for name ("agy", "nanogpt", "ai-usagebar").
 func NewReader(name string) Reader {
 	switch strings.ToLower(strings.TrimSpace(name)) {
