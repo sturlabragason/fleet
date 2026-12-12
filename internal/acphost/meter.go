@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/acp"
+	"github.com/sturlabragason/fleet/internal/capacity"
 	"github.com/sturlabragason/fleet/internal/spend"
 )
 
@@ -168,7 +169,7 @@ func (m *meter) items(pl palette, now time.Time) [][]seg {
 		it := []seg{{w.label + " ", sty{fg: pl.dim}}}
 		it = append(it, meterBar(pl, w.used)...)
 		it = append(it, seg{" " + strconv.Itoa(max(100-w.used, 0)) + "% left", sty{fg: pl.sub}})
-		if left := untilReset(w.resets, now); left != "" {
+		if left := capacity.Left(w.resets, now); left != "" {
 			it = append(it, seg{" (" + left + ")", sty{fg: pl.dim}})
 		}
 		out = append(out, it)
@@ -204,29 +205,8 @@ const meterWidth = 4
 func meterBar(pl palette, used int) []seg {
 	used = min(max(used, 0), 100)
 	fill := (used*meterWidth + 50) / 100
-	c := pl.ok
-	switch {
-	case used >= 95:
-		c = pl.err
-	case used >= 80:
-		c = pl.waiting
-	}
+	c := []string{pl.ok, pl.waiting, pl.err}[capacity.Level(float64(used))]
 	return []seg{{strings.Repeat("▰", fill), sty{fg: c}}, {strings.Repeat("▱", meterWidth-fill), sty{fg: pl.rule}}}
-}
-
-// untilReset is the time left to t: "3d", "4h56m", "12m"; "" when unknown.
-func untilReset(t, now time.Time) string {
-	if t.IsZero() {
-		return ""
-	}
-	d := max(t.Sub(now), 0)
-	switch {
-	case d >= 48*time.Hour:
-		return strconv.Itoa(int(d/(24*time.Hour))) + "d"
-	case d >= time.Hour:
-		return fmt.Sprintf("%dh%02dm", int(d/time.Hour), int(d%time.Hour/time.Minute))
-	}
-	return strconv.Itoa(int(d/time.Minute)) + "m"
 }
 
 // footer is the usage row, "" when nothing is known. Caller holds mu.
