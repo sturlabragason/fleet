@@ -23,9 +23,12 @@ type Input struct {
 	SupRows []int
 	Ov      string   // overview pane id; "" gives the wall the whole area (two monitors, ADR-316)
 	Side    []string // side pane ids, stacked in a column on the edge opposite the admirals (ADR-261)
-	Wall    []string // wall pane ids in slot order
-	Preset  string
-	Focus   string // emphasis pane id (must be on the wall), "" for an even grid
+	// SideRows are fixed side pane heights, parallel to Side; 0 (or nil)
+	// shares the column's rest equally (ADR-336).
+	SideRows []int
+	Wall     []string // wall pane ids in slot order
+	Preset   string
+	Focus    string // emphasis pane id (must be on the wall), "" for an even grid
 }
 
 // Build returns the full layout tree.
@@ -55,7 +58,7 @@ func (c Config) Build(in Input) *Node {
 			}
 		}
 	}
-	right = c.sideColumn(right, in.W, in.Side)
+	right = c.sideColumn(right, in.W, in.Side, in.SideRows)
 	if in.Ov == "" && len(in.Wall) > 0 { // two monitors: the wall alone (ADR-316)
 		tree := c.wallTree(in.Wall, in.Preset, in.Focus, right.W, right.H)
 		tree.W, tree.H, tree.X, tree.Y = right.W, right.H, right.X, right.Y
@@ -82,8 +85,9 @@ func (c Config) Build(in Input) *Node {
 
 // sideColumn splits n into the overview-and-wall area and a full-height
 // column of side panes on the edge opposite the admirals, and returns the
-// area. Several side panes stack in equal rows, as admirals do.
-func (c Config) sideColumn(n *Node, winW int, side []string) *Node {
+// area. Several side panes stack in equal rows, as admirals do, but for
+// those with a fixed height in rows.
+func (c Config) sideColumn(n *Node, winW int, side []string, rows []int) *Node {
 	if len(side) == 0 {
 		return n
 	}
@@ -104,7 +108,43 @@ func (c Config) sideColumn(n *Node, winW int, side []string) *Node {
 		n.Kids = []*Node{rest, col}
 		sizes(n, []int{n.W - sw - 1, sw}, false)
 	}
+	if len(side) > 1 {
+		if hs := sideHeights(rows, len(side), col.H); hs != nil {
+			sizes(col, hs, false)
+		}
+	}
 	return rest
+}
+
+// sideRowsMin is the least a shared side pane keeps next to fixed ones.
+const sideRowsMin = 3
+
+// sideHeights are n stacked side panes' heights in a column h rows high:
+// each fixed one its rows, the others the rest in equal parts, the last
+// pane the rest when all are fixed. nil means equal rows: none fixed, or
+// the fixed ones would squeeze the rest below sideRowsMin.
+func sideHeights(rows []int, n, h int) []int {
+	out, fixed, used := make([]int, n), 0, n-1 // n-1 borders
+	for i := range n {
+		if i < len(rows) && rows[i] > 0 {
+			out[i], fixed, used = rows[i], fixed+1, used+rows[i]
+		}
+	}
+	free := n - fixed
+	if fixed == 0 || h-used < max(free, 1)*sideRowsMin {
+		return nil
+	}
+	if free == 0 {
+		out[n-1] += h - used
+		return out
+	}
+	share := split(h-used+free-1, free) // split takes borders out again
+	for i := range out {
+		if out[i] == 0 {
+			out[i], share = share[0], share[1:]
+		}
+	}
+	return out
 }
 
 func (c Config) wallTree(panes []string, preset, focus string, w, h int) *Node {

@@ -16,6 +16,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/sidepane"
+	"github.com/sturlabragason/fleet/internal/tools"
 	"github.com/sturlabragason/fleet/internal/wall"
 )
 
@@ -86,7 +87,8 @@ func sidepaneRun(f *fleet.Fleet, name string) error {
 	if bind := paneBinds[v.Name]; bind != nil {
 		v, act = bind(f, v)
 	}
-	in := sidepaneInput(f, v)
+	act = closable(f, name, act)
+	in := sidepaneInput(f)
 	if in != nil {
 		if old, err := term.MakeRaw(int(os.Stdin.Fd())); err == nil {
 			defer func() { _ = term.Restore(int(os.Stdin.Fd()), old) }() // the pane is going away
@@ -95,11 +97,27 @@ func sidepaneRun(f *fleet.Fleet, name string) error {
 	return sidepane.Run(ctx, os.Stdout, in, act, v, cfg, f.Home, size)
 }
 
-// sidepaneInput is the keyboard and mouse of a view with rows (ADR-287),
-// nil when the pane has no terminal. A click reaches the view only with
-// tmux's mouse on, so it turns it on for the session if the user had it off.
-func sidepaneInput(f *fleet.Fleet, v sidepane.View) io.Reader {
-	if v.Rows == nil || !term.IsTerminal(int(os.Stdin.Fd())) {
+// closable runs the close key in the pane (ADR-336). The close goes
+// through tmux's run-shell, so it finishes after this pane, which it kills,
+// has gone.
+func closable(f *fleet.Fleet, name string, act sidepane.Activate) sidepane.Activate {
+	return func(ctx context.Context, target string) (string, error) {
+		if target != sidepane.CloseTarget {
+			return act(ctx, target)
+		}
+		if _, err := f.T.Run("run-shell", "-b", tools.ShellCommand([]string{f.Exe, "sidepane", "close", name})); err != nil {
+			return "", fmt.Errorf("close side pane %s: %w", name, err)
+		}
+		return "closing", nil
+	}
+}
+
+// sidepaneInput is the keyboard and mouse of a side pane: q and the
+// title's [x] close it, and a view with rows takes its own (ADR-287); nil
+// when the pane has no terminal. A click reaches the view only with tmux's
+// mouse on, so it turns it on for the session if the user had it off.
+func sidepaneInput(f *fleet.Fleet) io.Reader {
+	if !term.IsTerminal(int(os.Stdin.Fd())) {
 		return nil
 	}
 	if on, err := f.T.Run("show-options", "-Av", "-t", fleet.Session, "mouse"); err == nil && strings.TrimSpace(on) != "on" {

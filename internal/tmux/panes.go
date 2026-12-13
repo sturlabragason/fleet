@@ -191,6 +191,7 @@ type PaneInfo struct {
 	NoReport               string // @fleet_noreport: "1" idle mid-task with no report, "user" the same for the user's agent (ADR-68)
 	Progress               string // @fleet_progress: the agent's progress bar as its border draws it (ADR-237)
 	Profile                string // @fleet_profile: the agent's tool profile as its border and the window title show it (ADR-296)
+	SideRows               int    // @fleet_side_rows: a side pane's fixed height, 0 to share the column (ADR-336)
 	// OutputGen is #{pane_output_generation}, which moves on
 	// every write to the pane; "" on an older tmux without it (ADR-138).
 	OutputGen string
@@ -268,6 +269,9 @@ func parsePane(f []string) (PaneInfo, bool) {
 	}
 	if len(f) > 23 {
 		p.Profile = f[23]
+	}
+	if len(f) > 24 {
+		p.SideRows, _ = strconv.Atoi(f[24])
 	}
 	return p, true
 }

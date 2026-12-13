@@ -400,12 +400,13 @@ var usage = `usage:
                                             your activity by itself (ADR-271)
   fleet pomodoro [start|pause|resume|skip|stop|status]
                                             a fixed-length focus timer (ADR-286): focus, short break, for
-                                            [pomodoro] rounds, then a long break; shown live at the top of
-                                            the panels side pane, with buttons and keys there (p start/
-                                            pause/resume, s skip, x stop). A phase that ends rings a bell,
-                                            notifies the desktop and the admiral and flashes the next phase,
-                                            which waits for start (p or Enter in the pane). Durations,
-                                            auto_start and sound in config.toml [pomodoro]
+                                            [pomodoro] rounds, then a long break; shown live in the pomodoro
+                                            side pane tile, which start opens, with buttons and keys there
+                                            (p start/pause/resume, s skip, x stop, q close). A phase that
+                                            ends rings a bell, notifies the desktop and the admiral and
+                                            flashes the next phase, which waits for start (p or Enter in
+                                            the pane). Durations, auto_start and sound in config.toml
+                                            [pomodoro]
   fleet timer [start <tag>... [N min ago|HH:MM] | stop [N min ago|HH:MM] | status]
                                             start or stop your timewarrior timer, backdated by "5 min ago"
                                             or a time today (ADR-301); status shows what runs and today's

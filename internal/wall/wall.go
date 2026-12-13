@@ -72,13 +72,14 @@ func New(t *tmux.Client, session string) *Wall {
 // State is the parsed main window.
 type State struct {
 	W, H      int
-	Sups      []string // admiral panes, main first
-	SupNames  []string // admiral names, parallel to Sups ("main" for the main one)
-	SupRows   []int    // admiral heights now, parallel to Sups
-	Panes     []string // every pane id in the window
-	Ov        string // the overview, or in two-monitor mode the idle pane (ADR-316)
-	Idle      bool   // Ov is the idle pane
+	Sups      []string        // admiral panes, main first
+	SupNames  []string        // admiral names, parallel to Sups ("main" for the main one)
+	SupRows   []int           // admiral heights now, parallel to Sups
+	Panes     []string        // every pane id in the window
+	Ov        string          // the overview, or in two-monitor mode the idle pane (ADR-316)
+	Idle      bool            // Ov is the idle pane
 	Side      []string        // side pane column, in window order (ADR-261); not wall slots
+	SideRows  []int           // each side pane's fixed height, 0 to share, parallel to Side (ADR-336)
 	Wall      []tmux.PaneInfo // in window order
 	Preset    string
 	Cfg       layout.Config
@@ -163,7 +164,7 @@ func (w *Wall) read(healed bool) (*State, error) {
 				s.Ov, s.Idle = p.ID, true
 			}
 		case SideRole:
-			s.Side = append(s.Side, p.ID)
+			s.Side, s.SideRows = append(s.Side, p.ID), append(s.SideRows, p.SideRows)
 		default:
 			s.Wall = append(s.Wall, p)
 		}

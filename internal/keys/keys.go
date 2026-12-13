@@ -20,7 +20,7 @@ const (
 	Supervisor Group = "Admiral"
 	Overview   Group = "Overview"
 	Waits      Group = "Waits list (w)"
-	SidePane   Group = "Panels side pane"
+	SidePane   Group = "Side panes"
 	Info       Group = "Help"
 )
 
@@ -190,8 +190,10 @@ var Bindings = []Binding{
 		Desc: "clear the filter, then close"},
 	{Group: Waits, Key: "q / w",
 		Desc: "close"},
-	// The panels side pane reads its own keys (ADR-287, ADR-295); a selected
-	// todo's keys win over the pomodoro's.
+	// Side panes read their own keys (ADR-287, ADR-295, ADR-336): q closes
+	// any of them; the rest are the panels' and the pomodoro tile's.
+	{Group: SidePane, Key: "q / click [x]",
+		Desc: "close this side pane"},
 	{Group: SidePane, Key: "↑↓ / jk / click",
 		Desc: "select a row; click opens it"},
 	{Group: SidePane, Key: "⏎",
@@ -199,7 +201,7 @@ var Bindings = []Binding{
 	{Group: SidePane, Key: "d",
 		Desc: "todo: mark done"},
 	{Group: SidePane, Key: "s",
-		Desc: "todo: start / stop; else: skip pomodoro phase"},
+		Desc: "todo: start / stop; pomodoro: skip the phase"},
 	{Group: SidePane, Key: "o",
 		Desc: "todo: open its page or URL"},
 	{Group: SidePane, Key: "a",

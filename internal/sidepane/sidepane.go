@@ -69,9 +69,12 @@ type View struct {
 	// CheckFilter vets [sidepanes.<name>] filter; nil means the view takes
 	// none and a filter is an error.
 	CheckFilter func(words []string) error
+	// Height is the tile's fixed height in rows, title included, when it
+	// shares the column; 0 takes an equal share (ADR-336).
+	Height int
 }
 
-var views = []View{boardView, panelsView}
+var views = []View{boardView, panelsView, pomodoroView}
 
 // Register adds a view (DESIGN §15 Extensions): an extension calls it from
 // init. A second view with a taken name panics, at start-up.

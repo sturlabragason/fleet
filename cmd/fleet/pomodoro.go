@@ -16,8 +16,8 @@ import (
 	"github.com/sturlabragason/fleet/internal/wall"
 )
 
-// The pomodoro (ADR-286) is a fixed-length focus timer in the panels side
-// pane; `fleet pomodoro <op>` drives it and the watcher announces each
+// The pomodoro (ADR-286) is a fixed-length focus timer in its own side
+// pane tile (ADR-336); `fleet pomodoro <op>` drives it and the watcher announces each
 // phase change with a notice and a bell. Its state lives in home/pomodoro.json.
 
 const (
@@ -78,23 +78,26 @@ func pomodoroOp(ctx context.Context, f *fleet.Fleet, op string) (string, error) 
 	if line != "" {
 		announcePhase(ctx, f, c, line)
 	}
-	if op == "start" && phase == pomodoro.Focus { // a break gets no burst
-		msg += pomodoroStarted(f, now)
+	if op == "start" {
+		msg += pomodoroStarted(f, now, phase == pomodoro.Focus) // a break gets no burst
 	}
 	return msg, nil
 }
 
-// pomodoroStarted opens the panels side pane that shows the timer and,
-// when no burst runs, starts one the watcher ends from activity as usual
-// (ADR-271), so a pomodoro's focus also gets a burst summary. Failures
-// only log: the timer runs either way.
-func pomodoroStarted(f *fleet.Fleet, now time.Time) string {
+// pomodoroStarted opens the pomodoro's side pane tile (ADR-336) and, for
+// a focus when no burst runs, starts one the watcher ends from activity as
+// usual (ADR-271), so a pomodoro's focus also gets a burst summary.
+// Failures only log: the timer runs either way.
+func pomodoroStarted(f *fleet.Fleet, now time.Time, focus bool) string {
 	log := logx.For("pomodoro")
 	note := ""
-	if msg, opened, err := sidepane.Ensure(f.T, wall.New(f.T, fleet.Session), fleet.Session, f.Exe, sidepane.PanelsView); err != nil {
-		log.Warn("open panels side pane", "err", err)
+	if msg, opened, err := sidepane.Ensure(f.T, wall.New(f.T, fleet.Session), fleet.Session, f.Exe, sidepane.PomodoroView); err != nil {
+		log.Warn("open pomodoro side pane", "err", err)
 	} else if opened {
 		note = " (" + msg + ")"
+	}
+	if !focus {
+		return note
 	}
 	err := withBurstLock(f.Home, func() error {
 		st := loadBurst(f.Home)

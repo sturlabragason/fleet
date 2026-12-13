@@ -1,6 +1,7 @@
 package sidepane
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -15,17 +16,26 @@ import (
 // else.
 const PomodoroTarget = "pomodoro:"
 
-// pomodoroKeys are the panels view's shortcuts for the timer; j, k and
-// Enter on a selected row stay with the rows, Enter with none selected
-// starts a due phase.
+// PomodoroView is the pomodoro's own side pane tile (ADR-336): the phase, a
+// countdown and its keys in a few rows; `fleet pomodoro start` opens it.
+const PomodoroView = "pomodoro"
+
+// pomodoroHeight is the tile's rows: title, status, buttons, keys and the
+// hint line an activation shows.
+const pomodoroHeight = 5
+
+var pomodoroView = View{Name: PomodoroView, Title: "pomodoro", Line: "the pomodoro timer: phase, countdown and its keys",
+	Defaults: Config{Every: time.Second}, Keys: pomodoroKeys, Height: pomodoroHeight,
+	Rows: func(_ context.Context, r Req) ([]Row, error) { return pomodoroBlock(r.Home, r.Now, r.Width), nil }}
+
+// pomodoroKeys are the tile's shortcuts; Enter starts a due phase.
 var pomodoroKeys = map[byte]string{'p': PomodoroTarget + "toggle", 's': PomodoroTarget + "skip", 'x': PomodoroTarget + "stop", '\r': PomodoroTarget + "ready"}
 
 func pomodoroButton(label, op string) Button {
 	return Button{Label: label, Target: PomodoroTarget + op}
 }
 
-// pomodoroBlock is the pomodoro (ADR-286) at the top of the panels view:
-// phase, time left, a bar of the phase gone by and the round, then its
+// pomodoroBlock is the pomodoro (ADR-286) in its tile: phase, time left, a bar of the phase gone by and the round, then its
 // buttons; a start button when no timer runs. It only reads: the watcher
 // moves the saved state on, this draws where it is now.
 func pomodoroBlock(home string, now time.Time, width int) []Row {
@@ -40,7 +50,8 @@ func pomodoroBlock(home string, now time.Time, width int) []Row {
 
 func pomodoroRows(c pomodoro.Config, s pomodoro.State, now time.Time, width int) []Row {
 	if !s.Running() {
-		return []Row{{Text: st.dim.Render("◌ pomodoro · p"), Buttons: []Button{pomodoroButton("▶ start", "start")}}, {}}
+		return []Row{{Text: st.dim.Render("◌ stopped"), Buttons: []Button{pomodoroButton("▶ start", "start")}},
+			{Text: st.dim.Render("keys: p start · q close")}}
 	}
 	if s.Waiting() {
 		return dueRows(c, s, now)
@@ -67,8 +78,7 @@ func pomodoroRows(c pomodoro.Config, s pomodoro.State, now time.Time, width int)
 	return []Row{
 		{Text: status},
 		{Text: " ", Buttons: []Button{toggle, pomodoroButton("» skip", "skip"), pomodoroButton("■ stop", "stop")}},
-		{Text: st.dim.Render("  keys: p pause/resume · s skip · x stop")},
-		{},
+		{Text: st.dim.Render("keys: p pause/resume · s skip · x stop · q close")},
 	}
 }
 
@@ -89,7 +99,6 @@ func dueRows(c pomodoro.Config, s pomodoro.State, now time.Time) []Row {
 	return []Row{
 		{Text: style.Render(head), Target: PomodoroTarget + "start"},
 		{Text: " ", Buttons: []Button{pomodoroButton("▶ start "+string(s.Phase), "start"), pomodoroButton("» skip", "skip"), pomodoroButton("■ stop", "stop")}},
-		{Text: st.dim.Render("  keys: Enter or p start · s skip · x stop")},
-		{},
+		{Text: st.dim.Render("keys: Enter or p start · s skip · x stop · q close")},
 	}
 }

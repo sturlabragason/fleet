@@ -38,7 +38,7 @@ var doOps = map[string]doOp{
 	"deck":     {"show fleet deck in the side column (the deck side pane)", "", (*Server).doDeck},
 	"canvas":   {"open the live canvas of agents' visuals in the user's browser through the browser guard (ADR-332)", "", fleetOp("canvas", "open")},
 	"open":     {"open a URL in the user's browser through the browser guard (refused while presenting, ADR-200)", "URL", (*Server).doOpen},
-	"pomodoro": {"the user's pomodoro timer in the panels side pane (ADR-286): fleet pomodoro arg", "start|pause|resume|skip|stop|status", (*Server).doPomodoro},
+	"pomodoro": {"the user's pomodoro timer in its own side pane tile (ADR-286, ADR-336): fleet pomodoro arg", "start|pause|resume|skip|stop|status", (*Server).doPomodoro},
 	"timer":    {"the user's timewarrior timer (ADR-301): fleet timer arg", timew.TimerUsage, (*Server).doTimer},
 }
 

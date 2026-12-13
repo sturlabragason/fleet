@@ -20,7 +20,7 @@ func TestPomodoroRows(t *testing.T) {
 		want    []string
 		buttons []string
 	}{
-		{"stopped offers start", pomodoro.State{}, []string{"◌ pomodoro"}, []string{"pomodoro:start"}},
+		{"stopped offers start", pomodoro.State{}, []string{"◌ stopped", "p start · q close"}, []string{"pomodoro:start"}},
 		{"focus half gone", pomodoro.State{Phase: pomodoro.Focus, Round: 2, Start: t0.Add(-10 * time.Minute)},
 			[]string{"● focus 10:00 ▓▓▓▓▓▓▓▓▓▓░░░░░░░░░░ 2/4", "p pause/resume · s skip · x stop"},
 			[]string{"pomodoro:pause", "pomodoro:skip", "pomodoro:stop"}},

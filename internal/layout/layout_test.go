@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -223,6 +224,35 @@ func TestSideColumn(t *testing.T) {
 				t.Errorf("overview width %d, want the wall rect's %d", wall.W, ww)
 			}
 		})
+	}
+}
+
+// A side pane with a fixed height keeps it and the others share the rest;
+// one that would squeeze them below sideRowsMin gives equal rows (ADR-336).
+func TestSideHeights(t *testing.T) {
+	tests := []struct {
+		name string
+		rows []int
+		n, h int
+		want []int
+	}{
+		{"none fixed", nil, 2, 60, nil},
+		{"one fixed", []int{5, 0}, 2, 60, []int{5, 54}},
+		{"fixed in the middle", []int{0, 5, 0}, 3, 60, []int{27, 5, 26}},
+		{"all fixed, the last takes the rest", []int{5, 5}, 2, 60, []int{5, 54}},
+		{"too tall", []int{58, 0}, 2, 60, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := sideHeights(tt.rows, tt.n, tt.h); !slices.Equal(got, tt.want) {
+				t.Errorf("sideHeights(%v, %d, %d) = %v, want %v", tt.rows, tt.n, tt.h, got, tt.want)
+			}
+		})
+	}
+	root := Default.Build(Input{W: 300, H: 60, Ov: "%2", Side: []string{"%7", "%8"}, SideRows: []int{0, 5}, Wall: []string{"%3"}, Preset: "1"})
+	place(root)
+	if a, b := leafNode(root, "%7"), leafNode(root, "%8"); a.H != 54 || b.H != 5 || b.Y != 55 {
+		t.Errorf("side panes %d rows and %d rows at y=%d, want 54 and 5 at y=55", a.H, b.H, b.Y)
 	}
 }
 

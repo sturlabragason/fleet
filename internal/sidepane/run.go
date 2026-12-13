@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/signal"
 	"slices"
@@ -38,11 +39,25 @@ func clip(s string, n int) string { return ansi.Truncate(s, n, "…") }
 // Size reports the pane's width and height.
 type Size func() (w, h int)
 
+// CloseTarget closes the side pane it is activated in: q, or a click on
+// the [x] at the end of the title (ADR-336). The pane's activator runs it.
+const CloseTarget = "sidepane:close"
+
+// closeKey closes a side pane unless its view takes q itself.
+const closeKey = 'q'
+
+func withClose(keys map[byte]string) map[byte]string {
+	out := map[byte]string{closeKey: CloseTarget}
+	maps.Copy(out, keys)
+	return out
+}
+
 // Run draws v every cfg.Every and on resize until ctx ends. home is the
-// fleet home, for the present-mode check (ADR-200). With in and act set and
-// a view with rows, the user can activate a row's target (ADR-287): a click,
-// or j/k (or the arrows) to select and Enter; a click on a button or one
-// of the view's Keys activates its target.
+// fleet home, for the present-mode check (ADR-200). With in and act set,
+// q or a click on the title's [x] closes the pane, and in a view with rows
+// the user can activate a row's target (ADR-287): a click, or j/k (or the
+// arrows) to select and Enter; a click on a button or one of the view's
+// Keys activates its target.
 func Run(ctx context.Context, out io.Writer, in io.Reader, act Activate, v View, cfg Config, home string, size Size) error {
 	tick := time.NewTicker(cfg.Every)
 	defer tick.Stop()
@@ -55,12 +70,12 @@ func Run(ctx context.Context, out io.Writer, in io.Reader, act Activate, v View,
 	fmt.Fprint(out, "\x1b[?25l") // no cursor in a view
 	defer fmt.Fprint(out, "\x1b[?25h")
 	var keys <-chan []event
-	if in != nil && act != nil && v.Rows != nil {
+	if in != nil && act != nil {
 		fmt.Fprint(out, mouseOn)
 		defer fmt.Fprint(out, mouseOff)
 		keys = readEvents(in)
 	}
-	s := session{ui: UI{Sel: -1}, act: act, keys: v.Keys, done: make(chan string, 1)}
+	s := session{ui: UI{Sel: -1}, act: act, keys: withClose(v.Keys), done: make(chan string, 1)}
 	for {
 		w, h := size()
 		s.draw(ctx, out, v, cfg, home, w, h)
@@ -93,10 +108,9 @@ func Frame(ctx context.Context, v View, cfg Config, home string, now time.Time, 
 	if w < stripBelow {
 		return Screen{Text: strip(v.Name, h)}
 	}
-	title := st.title.Render("▤ "+v.Title) + st.dim.Render(" · "+now.Format("Mon 2 Jan 15:04")+" · every "+every(cfg.Every))
-	title = clip(title, w)
+	title, closeHit := titleLine(v, cfg, now, w)
 	if why := browser.Presenting(ctx, home, detect); why != "" {
-		return Screen{Text: title + "\n\n" + st.dim.Render("hidden while presenting ("+why+")")}
+		return Screen{Text: title + "\n\n" + st.dim.Render("hidden while presenting ("+why+")"), Hits: [][]Hit{closeHit}}
 	}
 	rows, err := v.rows(ctx, Req{Config: cfg, Home: home, Now: now, Width: w, Sel: ui.SelID, Pressed: ui.Pressed})
 	if err != nil {
@@ -115,12 +129,26 @@ func Frame(ctx context.Context, v View, cfg Config, home string, now time.Time, 
 		hits[len(hits)-1] = nil // the "… more lines" line
 	}
 	sc := Screen{Text: strings.Join(append([]string{title}, lines...), "\n"), Line: append([]int{-1}, idx...),
-		Hits: append([][]Hit{nil}, hits...), Targets: fr.targets, Keys: fr.keys, IDs: fr.ids, Sel: fr.sel}
+		Hits: append([][]Hit{closeHit}, hits...), Targets: fr.targets, Keys: fr.keys, IDs: fr.ids, Sel: fr.sel}
 	if ui.Hint != "" {
 		sc.Text += "\n" + clip(st.warn.Render(strings.ReplaceAll(ui.Hint, "\n", " ")), w)
 		sc.Line = append(sc.Line, -1)
 	}
 	return sc
+}
+
+// closeMark is the title's close button, at its right end.
+const closeMark = "[x]"
+
+// titleLine is the view's title, its refresh and, at the right end, the
+// [x] that closes the pane.
+func titleLine(v View, cfg Config, now time.Time, w int) (string, []Hit) {
+	title := st.title.Render("▤ "+v.Title) + st.dim.Render(" · "+now.Format("Mon 2 Jan 15:04")+" · every "+every(cfg.Every))
+	cw := ansi.StringWidth(closeMark)
+	title = clip(title, w-cw-1)
+	x := w - cw
+	title += strings.Repeat(" ", max(x-ansi.StringWidth(title), 1)) + st.dim.Render(closeMark)
+	return title, []Hit{{X0: x, X1: w, Target: CloseTarget, Label: "close"}}
 }
 
 // detect finds a screen share; tests stub it.

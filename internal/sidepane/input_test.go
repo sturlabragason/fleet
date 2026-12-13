@@ -108,6 +108,43 @@ func TestButtonsAndKeys(t *testing.T) {
 	}
 }
 
+// q and a click on the title's [x] close any side pane, one with no rows
+// too; a view that binds q keeps it (ADR-336).
+func TestCloseKeyAndButton(t *testing.T) {
+	detect = nil
+	v := View{Name: "t", Title: "T", Render: func(context.Context, Req) (string, error) { return "body\n", nil }}
+	tests := []struct {
+		name string
+		keys map[byte]string
+		ev   event
+		want string
+	}{
+		{"q closes", nil, event{kind: evKey, key: 'q'}, CloseTarget},
+		{"click on [x] closes", nil, event{kind: evClick, x: 38, y: 0}, CloseTarget},
+		{"a view's own q wins", map[byte]string{'q': "view:q"}, event{kind: evKey, key: 'q'}, "view:q"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got []string
+			s := session{ui: UI{Sel: -1}, keys: withClose(tt.keys), done: make(chan string, 1), act: func(_ context.Context, target string) (string, error) {
+				got = append(got, target)
+				return "ok", nil
+			}}
+			s.screen = Frame(t.Context(), v, Config{Every: 2e9}, t.TempDir(), now, 40, 10, s.ui)
+			if title := ansi.Strip(strings.Split(s.screen.Text, "\n")[0]); !strings.HasSuffix(title, "[x]") || ansi.StringWidth(title) != 40 {
+				t.Fatalf("title %q, want [x] at the right end of 40 cells", title)
+			}
+			s.handle(t.Context(), tt.ev)
+			if s.busy {
+				<-s.done
+			}
+			if !slices.Equal(got, []string{tt.want}) {
+				t.Errorf("activated %v, want %s", got, tt.want)
+			}
+		})
+	}
+}
+
 // A selected row's own keys win over the view's; with no row selected, or
 // on a row without the key, the view's key runs; Esc drops the selection.
 func TestRowKeys(t *testing.T) {

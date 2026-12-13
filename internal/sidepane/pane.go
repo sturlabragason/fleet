@@ -3,6 +3,7 @@ package sidepane
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/sturlabragason/fleet/internal/tmux"
@@ -12,6 +13,9 @@ import (
 
 // Option marks a side pane's tmux pane with its view name.
 const Option = "@fleet_sidepane"
+
+// RowsOption is a side pane's fixed height, which the wall keeps (ADR-336).
+const RowsOption = "@fleet_side_rows"
 
 // Pane is an open side pane; Shown is true while it is in the side pane
 // column of the main window.
@@ -87,7 +91,11 @@ func Show(t *tmux.Client, w *wall.Wall, session, exe, name string) (string, erro
 			return "", fmt.Errorf("start side pane %s: %w", name, err)
 		}
 		p.ID = strings.TrimSpace(id)
-		for k, v := range map[string]string{Option: name, "@fleet_glyph": "▤ " + name} {
+		opts := map[string]string{Option: name, "@fleet_glyph": "▤ " + name}
+		if v.Height > 0 {
+			opts[RowsOption] = strconv.Itoa(v.Height)
+		}
+		for k, v := range opts {
 			if err := t.SetPaneOption(p.ID, k, v); err != nil {
 				return "", fmt.Errorf("tag side pane %s: %w", name, err)
 			}

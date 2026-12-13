@@ -492,14 +492,15 @@ The bottom tmux status line and the overview header show a short hint in plain w
 | Waits list (w) | `G` | group by context |
 | Waits list (w) | `Esc` | clear the filter, then close |
 | Waits list (w) | `q / w` | close |
-| Panels side pane | `↑↓ / jk / click` | select a row; click opens it |
-| Panels side pane | `⏎` | open the row; a todo: its agent, session or page |
-| Panels side pane | `d` | todo: mark done |
-| Panels side pane | `s` | todo: start / stop; else: skip pomodoro phase |
-| Panels side pane | `o` | todo: open its page or URL |
-| Panels side pane | `a` | todo: spawn an agent on it (prompt prefilled) |
-| Panels side pane | `p / x` | pomodoro: start, pause or resume / stop |
-| Panels side pane | `Esc` | unselect |
+| Side panes | `q / click [x]` | close this side pane |
+| Side panes | `↑↓ / jk / click` | select a row; click opens it |
+| Side panes | `⏎` | open the row; a todo: its agent, session or page |
+| Side panes | `d` | todo: mark done |
+| Side panes | `s` | todo: start / stop; pomodoro: skip the phase |
+| Side panes | `o` | todo: open its page or URL |
+| Side panes | `a` | todo: spawn an agent on it (prompt prefilled) |
+| Side panes | `p / x` | pomodoro: start, pause or resume / stop |
+| Side panes | `Esc` | unselect |
 | Help | `Alt-g / g` | what's new in fleet, unseen items marked |
 | Help | **`Alt-? / ?`** | this list: / filters, q closes |
 
@@ -4387,3 +4388,9 @@ Decision: (a) every spawn gets an `rm` shim in `~/.fleet/guard/bin`, the dir the
 Why: PATH is the one seam every profile, subagent and script an agent runs shares, whatever the tool's hook support; the shim sees the paths after the shell expanded them, so a glob, `$HOME`, `~` and xargs batches look the same. The hook gives the agent a reason before anything runs; the shim holds when the hook is missing or misses.
 Rejected: relying on the tools' hooks alone (two of five tools have none for this); a seccomp or LD_PRELOAD unlink filter (outside Go plus Charm, misses static binaries); trash instead of delete (shared scratch grows, and a delete that should fail still succeeds).
 Trade-offs: `/bin/rm`, a cleared PATH, `find -delete` and a program's own unlink calls bypass the shim (the hook catches the first and third where the tool has it). Three or more of an agent's own mktemp dirs in one rm are refused, and a shell loop over a glob deletes one dir per call: the hook catches both forms of that loop. Agents spawned before the upgrade have no `$FLEET_AGENT_DIR`, so only the temp-root rules hold for them until respawn.
+
+**ADR-336: the pomodoro is its own compact side pane tile, and q closes any side pane** (§5h, §6.9; amends ADR-286 (c), (d) and its Rejected, ADR-289, ADR-261) — accepted 2026-12-13.
+Context: the user asked for the pomodoro as its own tile ("pomodoro should be its own tile?") and how to close a tile ("how do i close tiles? close usage tile?"). The timer sat at the top of the `panels` view, and a side pane had no close key: only `fleet sidepane close <name>` or `fleet_wall action=sidepane_close`; a view without rows (`usage`, `board`) read no keys at all.
+Decision: (a) a built-in `pomodoro` view (`fleet sidepane open pomodoro`) draws the timer in three rows under its title: the phase, countdown, bar and round; the buttons; the keys (`p` start, pause or resume, `s` skip, `x` stop, Enter starts a due phase, `q` close). The `panels` view no longer draws it or takes those keys. (b) `fleet pomodoro start` (and so `fleet_wall action=pomodoro arg=start`) opens the pomodoro tile when no pane of it runs, for a break as well as a focus; only a focus starts a burst. (c) A view may set `Height`, its tile's fixed rows; `Show` writes it to the pane option `@fleet_side_rows`, the wall reads it with the other pane fields, and `layout` gives a fixed pane its rows when the column holds several side panes, the others sharing the rest equally. A fixed height that would leave a shared pane under 3 rows falls back to equal rows. The pomodoro's is 5: title, three rows and the hint line. (d) Every side pane reads keys when it has a terminal: `q` (unless the view binds it) and a click on the `[x]` at the right end of the title close it through `fleet sidepane close <name>`, run by tmux's `run-shell -b` since the close kills the pane that asked for it. The help's "Side panes" group (was "Panels side pane") lists it.
+Rejected: keeping the pomodoro in `panels` with a toggle (the user asked for a tile); an equal-share pomodoro tile (ADR-286 rejected a second pane for splitting the column for two lines; a fixed height avoids that); `x` or Esc to close (`x` stops the pomodoro, Esc drops a selection).
+Trade-offs: a pane started before this change has no `@fleet_side_rows` and keeps an equal share until it is reopened. `q` closes at once, with no confirmation; `fleet sidepane open <name>` brings the view back.

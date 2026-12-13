@@ -256,8 +256,8 @@ mode_args = { autopilot = "--allow-all --autopilot", plan = "--plan" }
 # every = "30m"          # least time between two tips
 # show = "10m"           # how long one tip stays up
 
-# Pomodoro (ADR-286): `fleet pomodoro start`
-# runs focus, short break, for rounds rounds, then the long break.
+# Pomodoro (ADR-286): `fleet pomodoro start` opens the pomodoro side pane
+# tile (ADR-336) and runs focus, short break, for rounds rounds, then the long break.
 # A phase that ends rings a bell and the next one waits for you to start it.
 # [pomodoro]
 # focus = "20m"
