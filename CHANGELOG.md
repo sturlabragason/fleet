@@ -6,6 +6,9 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
+## 2026-12-13
+- An agent on any profile can no longer delete other agents' temp dirs or anything outside its own worktree: a recursive `rm` goes through fleet's rm guard on the agent's PATH, which refuses a glob over `/tmp` or `~/.cache/tmp`, a temp root, the home dir and paths outside the agent's dir. `fleet doctor` lists the profiles whose tool has no bash-guard hook (ADR-334).
+
 ## 2026-12-12
 - `scripts/fleet-demo` walks a newcomer through fleet live, one feature per step with its benefit, on fake agents in a throwaway dir and a tmux server of its own, so your real fleet is never touched; Enter runs a step, `s` skips, `b` goes back, `q` stops. `FLEET_SOCKET=fleet-<name>` runs any fleet on its own tmux server (ADR-333).
 - A live canvas beside the wall shows what agents make: an agent runs `fleet canvas put chart.html` and the page appears in the browser at once, clickable, without a reload; images ACP agents send land there too, and the agent pane shows `[image]` or `[file: name]` where it used to drop them. `fleet canvas open` (or asking the admiral) opens it (ADR-332).

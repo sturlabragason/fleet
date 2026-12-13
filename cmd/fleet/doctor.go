@@ -143,6 +143,9 @@ func doctor(env doctorEnv) []doctorCheck {
 		if c, ok := checkRemote(env, pr, profiles); ok {
 			cs = append(cs, c)
 		}
+		if c, ok := checkGuard(env.home, env.userHome, profiles); ok {
+			cs = append(cs, c)
+		}
 	}
 	if env.companions != nil {
 		cs = append(cs, checkCompanions(env.companions())...)

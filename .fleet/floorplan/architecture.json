@@ -40,7 +40,7 @@
 
     { "id": "cost", "label": "Spend and quota", "kind": "feature", "summary": "What agents cost and how much quota is left: per-session spend from the tools' own files, the day ledger, and quota-aware spawning before resets.", "paths": ["internal/spend", "internal/usage", "internal/burn"], "exclude": ["**/*_test.go"] },
 
-    { "id": "platform", "label": "Shared plumbing", "kind": "library", "summary": "Logging, config, the small TOML parser, OS calls, atomic file writes, the companion contract for external CLIs, self-update, the changelog, feature tips, the browser guard, fleet's own stable binary path and the test leak checker.", "paths": ["internal/logx", "internal/conf", "internal/prefs", "internal/sysx", "internal/selfexe", "internal/fsx", "internal/companion", "internal/update", "internal/whatsnew", "internal/tips", "internal/browser", "internal/testenv"], "exclude": ["**/*_test.go"] },
+    { "id": "platform", "label": "Shared plumbing", "kind": "library", "summary": "Logging, config, the small TOML parser, OS calls, atomic file writes, the companion contract for external CLIs, self-update, the changelog, feature tips, the browser guard, the rm guard, fleet's own stable binary path and the test leak checker.", "paths": ["internal/logx", "internal/conf", "internal/prefs", "internal/sysx", "internal/selfexe", "internal/fsx", "internal/companion", "internal/update", "internal/whatsnew", "internal/tips", "internal/browser", "internal/rmguard", "internal/testenv"], "exclude": ["**/*_test.go"] },
 
     { "id": "ops", "label": "Build, release and site", "kind": "infra", "summary": "Makefile-driven checks, the public check and release lock, install scripts, examples and image builders.", "paths": ["scripts", "examples", "install.sh", "install.ps1"] },
 
@@ -69,7 +69,7 @@
       { "node": "admiral.mcp", "note": "The admiral calls fleet_spawn (or the user runs fleet spawn)." },
       { "node": "core.fleet", "note": "Makes the worktree, composes playbook + prompt + graph brief + task card." },
       { "node": "core.tools", "note": "Builds the tool's launch command from its profile." },
-      { "node": "core.tmux", "note": "Starts it in a hidden tmux window with GRAPHIFY_OUT and the browser guard in its env." },
+      { "node": "core.tmux", "note": "Starts it in a hidden tmux window with GRAPHIFY_OUT, the browser and rm guards and FLEET_AGENT_DIR in its env." },
       { "node": "core.board", "note": "Writes the board entry; the watcher takes it from there." }
     ]},
     { "id": "merge", "title": "Merging a finished branch", "steps": [

@@ -15,6 +15,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/playbook"
 	"github.com/sturlabragason/fleet/internal/prefs"
+	"github.com/sturlabragason/fleet/internal/rmguard"
 	"github.com/sturlabragason/fleet/internal/runs"
 	"github.com/sturlabragason/fleet/internal/status"
 	"github.com/sturlabragason/fleet/internal/sysx"
@@ -332,6 +333,11 @@ func (f *Fleet) start(name, profile string, p tools.Profile, dir, goal, secret, 
 		log.Warn("browser guard not installed", "agent", name, "err", err)
 	}
 	env = browser.Env(env, f.Home)
+	// Recursive deletes go through the rm guard beside it (ADR-334).
+	if err := rmguard.Install(browser.Dir(f.Home), f.Exe, rmguard.Real(os.Getenv("PATH"), browser.Dir(f.Home))); err != nil {
+		log.Warn("rm guard not installed", "agent", name, "err", err)
+	}
+	env = append(env, rmguard.DirEnv+"="+dir)
 	cmd := tools.ShellCommand(argv)
 	if ex.PromptFile != "" {
 		cmd = tools.ShellCommandFile(argv, secret, ex.PromptFile)

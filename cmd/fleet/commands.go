@@ -124,6 +124,8 @@ var statelessCmds = map[string]func(args []string) error{
 	"clip-clean": cmdClipClean,
 	// browser-guard is run by the browser shims on an agent's PATH (ADR-200).
 	"browser-guard": cmdBrowserGuard,
+	// rm-guard is run by the rm shim on an agent's PATH for a recursive rm (ADR-334).
+	"rm-guard": cmdRmGuard,
 }
 
 // fleetCmds run on an open fleet, keyed by commandName.
