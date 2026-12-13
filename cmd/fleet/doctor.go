@@ -166,6 +166,9 @@ func doctor(env doctorEnv) []doctorCheck {
 	if c, ok := checkRules(env.home); ok {
 		cs = append(cs, c)
 	}
+	if c, ok := checkFeatures(env.home); ok {
+		cs = append(cs, c)
+	}
 	if env.schedules {
 		if c, ok := checkSchedules(context.Background(), env.home); ok {
 			cs = append(cs, c)

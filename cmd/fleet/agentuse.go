@@ -25,20 +25,11 @@ func noteAgentUse(home string, args []string, now time.Time) {
 		return
 	}
 	cmd := commandName(args[0])
-	if !playbookCmds[cmd] && !tipFeature(cmd) {
+	if !playbookCmds[cmd] && !tips.IsCLIFeature(cmd) {
 		return
 	}
 	name, _, _ := strings.Cut(owner, "@")
 	if err := tooluse.Record(home, tooluse.Call{Time: now, Tool: "cli", Action: cmd, Agent: name}); err != nil {
 		logx.For("tooluse").Warn("record cli use", "cmd", cmd, "err", err)
 	}
-}
-
-func tipFeature(cmd string) bool {
-	for _, t := range tips.Catalogue {
-		if t.Feature == cmd {
-			return true
-		}
-	}
-	return false
 }

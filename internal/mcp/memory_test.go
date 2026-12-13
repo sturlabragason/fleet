@@ -15,6 +15,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/playbook"
 	"github.com/sturlabragason/fleet/internal/rules"
 	"github.com/sturlabragason/fleet/internal/supervisor"
+	"github.com/sturlabragason/fleet/internal/tips"
 	"github.com/sturlabragason/fleet/internal/tmux"
 	"github.com/sturlabragason/fleet/internal/wall"
 )
@@ -359,5 +360,52 @@ func TestBriefPinsOpenAnswers(t *testing.T) {
 	}
 	if out, _ := callText(t, s, "fleet_brief", nil); strings.Contains(out, "Page answers still open") {
 		t.Fatalf("closed answer still in the brief:\n%s", out)
+	}
+}
+
+// The main admiral's brief lists registry features nobody has used yet,
+// and a declined feature drops out of it (ADR-335).
+func TestBriefShowsFeaturesToUse(t *testing.T) {
+	s, _, _ := memServer(t)
+	out, _ := callText(t, s, "fleet_brief", nil)
+	_, sec, ok := strings.Cut(out, "## Features you should be using")
+	if !ok {
+		t.Fatalf("no features section:\n%s", out)
+	}
+	first := tips.Features[0]
+	for _, f := range tips.Features {
+		if strings.Contains(sec, "\n- "+f.Name+" (") {
+			first = f
+			break
+		}
+	}
+	if !strings.Contains(sec, "\n- "+first.Name+" (") {
+		t.Fatalf("no registry feature listed:\n%s", sec)
+	}
+	if _, err := tips.Hide(s.F.Home, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	out, _ = callText(t, s, "fleet_brief", nil)
+	if strings.Contains(out, "\n- "+first.Name+" (") {
+		t.Fatalf("declined feature %s is still listed:\n%s", first.ID, out)
+	}
+}
+
+// Every MCP tool a registry feature counts as a use is a real tool, so
+// the feature can turn "used" (ADR-335).
+func TestFeatureUsesNameRealTools(t *testing.T) {
+	names := map[string]bool{}
+	for _, n := range ToolNames() {
+		names[n] = true
+	}
+	for _, f := range tips.Features {
+		for _, u := range f.Uses {
+			if !strings.HasPrefix(u, "fleet_") {
+				continue
+			}
+			if tool, _, _ := strings.Cut(strings.SplitN(u, "+", 2)[0], "."); !names[tool] {
+				t.Errorf("feature %s: %s is not an MCP tool", f.ID, u)
+			}
+		}
 	}
 }

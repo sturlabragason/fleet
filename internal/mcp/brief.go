@@ -92,6 +92,8 @@ func (s *Server) brief() (string, error) {
 	reports := take(s.unreadReports(), s.unreadCount())
 	ext := extBrief(s)
 	left -= len(ext)
+	feats := s.featuresBrief()
+	left -= len(feats)
 	agents, err := s.agentsBrief()
 	if err != nil {
 		return "", err
@@ -105,7 +107,7 @@ func (s *Server) brief() (string, error) {
 	}
 	notes := s.notesBrief(all, max(left, 0)+briefNotesFloor)
 
-	return head.String() + rs + notes + reports + ext + agents + s.tipBrief(), nil
+	return head.String() + rs + notes + reports + ext + feats + agents + s.tipBrief(), nil
 }
 
 // briefAnswersMax bounds the open page answers section.

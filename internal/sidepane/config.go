@@ -30,3 +30,22 @@ func LoadConfig(v View) (Config, error) {
 	}
 	return c, nil
 }
+
+// DefaultOpen is the views `fleet up` puts in the side column when it
+// starts the main window (ADR-335): [sidepanes] open, a space-separated
+// list, by default the panels view with the For-you feed; "off" or ""
+// opens none. An unreadable config opens the default.
+func DefaultOpen() []string {
+	d, err := conf.ParseFile(prefs.Path())
+	if err != nil {
+		return []string{PanelsView}
+	}
+	if _, ok := d["sidepanes"]["open"]; !ok {
+		return []string{PanelsView}
+	}
+	s := conf.Str(d["sidepanes"], "open")
+	if strings.TrimSpace(s) == "off" {
+		return nil
+	}
+	return strings.Fields(s)
+}

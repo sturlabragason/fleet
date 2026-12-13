@@ -10,6 +10,8 @@ import (
 	"github.com/sturlabragason/fleet/internal/sysx"
 	"github.com/sturlabragason/fleet/internal/tips"
 	"github.com/sturlabragason/fleet/internal/tmux"
+	"github.com/sturlabragason/fleet/internal/tooluse"
+	"github.com/sturlabragason/fleet/internal/wall"
 )
 
 // TipOption is the tmux user option the status line shows a tip from
@@ -60,11 +62,38 @@ func (f *Fleet) syncTip(snap *tmux.Snapshot, now time.Time) bool {
 	if err != nil {
 		logx.For("tips").Warn("config", "err", err)
 	}
+	sig := f.TipSignals(now)
+	sig.PanelsClosed = f.panelsClosed(now)
 	want := ""
-	if t, ok := tips.Next(f.Home, f.TipSignals(now), cfg, now); ok {
+	if t, ok := tips.Next(f.Home, sig, cfg, now); ok {
 		want = StatusTip(t)
 	}
 	return f.setOptIn(snap, TipOption, want)
+}
+
+// panelsClosed reports whether the main window is up without the panels
+// side pane in its side column (ADR-335). Seeing it shown counts as the
+// user using the feature, so its tip is dropped for good.
+func (f *Fleet) panelsClosed(now time.Time) bool {
+	out, err := f.T.Run("list-panes", "-s", "-t", "="+Session, "-F", "#{window_name}\t#{@role}\t#{@fleet_sidepane}")
+	if err != nil {
+		return false // no fleet session: nothing to suggest on
+	}
+	main := false
+	for l := range strings.Lines(out) {
+		w := strings.Split(strings.TrimRight(l, "\n"), "\t")
+		if len(w) != 3 || w[0] != "main" {
+			continue
+		}
+		main = true
+		if w[1] == wall.SideRole && w[2] == "panels" {
+			if err := tips.MarkUsed(f.Home, "panels", now); err != nil {
+				logx.For("tips").Warn("mark used", "feature", "panels", "err", err)
+			}
+			return false
+		}
+	}
+	return main
 }
 
 // StatusTip is a tip as the status line shows it. It is shown through
@@ -108,6 +137,13 @@ func HideTip(t *tmux.Client, home, id string) (string, error) {
 func NoteUse(home, feature string) {
 	if os.Getenv(sysx.OwnerEnv) != "" {
 		return
+	}
+	if tips.IsCLIFeature(feature) {
+		// The user's own CLI use, beside the agents' (cmd/fleet/agentuse.go),
+		// for feature adoption (ADR-335).
+		if err := tooluse.Record(home, tooluse.Call{Time: time.Now(), Tool: "cli", Action: feature, Agent: "user"}); err != nil {
+			logx.For("tips").Warn("record use", "feature", feature, "err", err)
+		}
 	}
 	if err := tips.MarkUsed(home, feature, time.Now()); err != nil {
 		logx.For("tips").Warn("mark used", "feature", feature, "err", err)

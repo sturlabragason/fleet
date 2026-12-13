@@ -23,15 +23,19 @@ type Signals struct {
 	Live      int           // agents on the board
 	Agent     string        // an agent on the board, to fill {agent} with a real name
 	Phone     bool          // the user reads fleet web on a phone
+	// PanelsClosed: the panels side pane, on by default (ADR-335), is not
+	// in the side column.
+	PanelsClosed bool
 }
 
 // triggers are the conditions a tip's Trigger names.
 var triggers = map[string]func(Signals) bool{
-	"asks":   func(s Signals) bool { return s.OpenAsks >= 3 },
-	"oldask": func(s Signals) bool { return s.OpenAsks > 0 && s.OldestAsk >= 2*time.Hour },
-	"broken": func(s Signals) bool { return s.Broken != "" },
-	"busy":   func(s Signals) bool { return s.Live >= 8 },
-	"phone":  func(s Signals) bool { return s.Phone },
+	"asks":     func(s Signals) bool { return s.OpenAsks >= 3 },
+	"oldask":   func(s Signals) bool { return s.OpenAsks > 0 && s.OldestAsk >= 2*time.Hour },
+	"broken":   func(s Signals) bool { return s.Broken != "" },
+	"busy":     func(s Signals) bool { return s.Live >= 8 },
+	"phone":    func(s Signals) bool { return s.Phone },
+	"nopanels": func(s Signals) bool { return s.PanelsClosed },
 }
 
 // Repeat gaps: a timely tip comes back after a day while it still applies,

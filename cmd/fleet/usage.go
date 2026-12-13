@@ -414,7 +414,7 @@ var usage = `usage:
   fleet capture [--admiral NAME] ["text"]   tell the admiral from anywhere (ADR-250): no text opens a one-line
                                             prompt (fuzzel, rofi, wofi, zenity or kdialog); bind it to a desktop
                                             hotkey (docs/keys.md). Logged to ~/.fleet/capture.log first
-  fleet tips [--json] | hide <id|current> | unhide <id>
+  fleet tips [--json] | features [--unused] [--json] | hide <id|current|feature> | unhide <id>
                                             every feature tip, grouped (ADR-259); one shows on the status line
                                             when it helps, a click on it or hide stops it; [tips] enabled = false
   fleet sidepane [ls] | open|close|toggle <name>

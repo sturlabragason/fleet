@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"slices"
 	"strings"
 
 	"github.com/sturlabragason/fleet/internal/fake"
@@ -57,8 +56,8 @@ func run(args []string) error {
 		return fmt.Errorf("%s", usage)
 	}
 	cmd, rest := args[0], args[1:]
-	if cmd != "away" || !slices.Contains(rest, "--seen") { // the pane-focus hook, not the user
-		noteUse(commandName(cmd))
+	if !autoRun(cmd, rest) {
+		noteUse(useName(cmd, rest))
 	}
 	if cmd == "fakeagent" {
 		if code := fake.Main(rest, os.Stdin, os.Stdout, os.Stderr); code != 0 {

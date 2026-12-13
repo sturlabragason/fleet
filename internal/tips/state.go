@@ -24,6 +24,9 @@ type State struct {
 	Shown   map[string]time.Time `json:"shown,omitempty"`
 	Hidden  map[string]bool      `json:"hidden,omitempty"`
 	Used    map[string]time.Time `json:"used,omitempty"` // feature -> last use seen
+	// Surfaced is when a registry feature was last listed in the admiral's
+	// brief (ADR-335).
+	Surfaced map[string]time.Time `json:"surfaced,omitempty"`
 }
 
 // Current is the tip on show.
@@ -57,6 +60,9 @@ func Load(home string) *State {
 	}
 	if st.Used == nil {
 		st.Used = map[string]time.Time{}
+	}
+	if st.Surfaced == nil {
+		st.Surfaced = map[string]time.Time{}
 	}
 	return st
 }
@@ -104,7 +110,15 @@ func MarkUsed(home, feature string, now time.Time) error {
 	return update(home, func(st *State) { st.Used[feature] = now })
 }
 
-// Hide is "don't show again" for one tip; "current" hides the one on show.
+// known is a tip or registry feature id, which Hide and Unhide take.
+func known(id string) bool {
+	_, tip := ByID(id)
+	_, feat := FeatureByID(id)
+	return tip || feat
+}
+
+// Hide is "don't show again" for one tip or feature (declined, ADR-335);
+// "current" hides the tip on show.
 func Hide(home, id string) (string, error) {
 	st := Load(home)
 	if id == "current" {
@@ -113,8 +127,8 @@ func Hide(home, id string) (string, error) {
 		}
 		id = st.Current.ID
 	}
-	if _, ok := ByID(id); !ok {
-		return "", fmt.Errorf("no tip %q: fleet tips lists them", id)
+	if !known(id) {
+		return "", fmt.Errorf("no tip or feature %q: fleet tips and fleet tips features list them", id)
 	}
 	st.Hidden[id] = true
 	if st.Current != nil && st.Current.ID == id {
@@ -125,8 +139,8 @@ func Hide(home, id string) (string, error) {
 
 // Unhide shows a hidden tip again.
 func Unhide(home, id string) error {
-	if _, ok := ByID(id); !ok {
-		return fmt.Errorf("no tip %q: fleet tips lists them", id)
+	if !known(id) {
+		return fmt.Errorf("no tip or feature %q: fleet tips and fleet tips features list them", id)
 	}
 	return update(home, func(st *State) { delete(st.Hidden, id) })
 }

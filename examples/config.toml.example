@@ -277,6 +277,8 @@ mode_args = { autopilot = "--allow-all --autopilot", plan = "--plan" }
 
 # Side panes (ADR-261): live read-only views beside the admiral,
 # `fleet sidepane open <view>`; `fleet sidepane ls` lists the views.
+# [sidepanes]
+# open = "panels"       # views a new main window opens with (ADR-335); "off" opens none
 # Each view has its own section.
 # [sidepanes.board]
 # every = "10s"          # refresh interval

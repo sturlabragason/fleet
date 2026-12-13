@@ -12,6 +12,7 @@ import (
 
 	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/logx"
+	"github.com/sturlabragason/fleet/internal/sidepane"
 	"github.com/sturlabragason/fleet/internal/supervisor"
 	"github.com/sturlabragason/fleet/internal/sysx"
 	"github.com/sturlabragason/fleet/internal/theme"
@@ -35,6 +36,7 @@ func cmdUp(f *fleet.Fleet, args []string) error {
 		return err
 	}
 	target := fleet.Session + ":main"
+	created := false
 	if t.HasSession(fleet.Session) && !windowExists(f, "main") && twoMonitors(f) {
 		ensureIdle(f) // main closed under two monitors: the idle pane is main again (ADR-316)
 	}
@@ -70,6 +72,7 @@ func cmdUp(f *fleet.Fleet, args []string) error {
 		} else if err := supervisor.Save(f.Home, supervisor.Session{SessionID: sl.ID, Profile: sl.Profile, PaneID: sup, Started: time.Now(), Dir: sl.Dir, Generation: 1, Driver: sl.Driver}); err != nil {
 			log.Error("save admiral session", "err", err)
 		}
+		created = true
 		log.Info("created main window", "sup", sup)
 	} else if explicit != "" {
 		upSwap(f, explicit)
@@ -98,6 +101,9 @@ func cmdUp(f *fleet.Fleet, args []string) error {
 		if err := wall.New(t, fleet.Session).Apply(); err != nil {
 			log.Error("apply", "err", err)
 		}
+	}
+	if created {
+		openDefaultSidepanes(f)
 	}
 	attach := term.IsTerminal(int(os.Stdin.Fd())) && !noAttach
 	if twoMonitors(f) {
@@ -204,4 +210,16 @@ func ensureOverview(f *fleet.Fleet, target string) {
 	t.SetPaneOption(ov, "@role", "ov")
 	t.SetPaneOption(ov, "remain-on-exit", "on")
 	t.SetPaneOption(ov, "@fleet_theme", theme.Active().Name)
+}
+
+// openDefaultSidepanes puts the [sidepanes] open views (default: panels,
+// with the For-you feed) in the side column of a new main window (ADR-335).
+// Closing one keeps it closed until the next new main window.
+func openDefaultSidepanes(f *fleet.Fleet) {
+	w := wall.New(f.T, fleet.Session)
+	for _, name := range sidepane.DefaultOpen() {
+		if _, err := sidepane.Show(f.T, w, fleet.Session, f.Exe, name); err != nil {
+			logx.For("up").Warn("open side pane", "view", name, "err", err)
+		}
+	}
 }

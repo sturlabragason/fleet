@@ -26,6 +26,8 @@ func TestChoose(t *testing.T) {
 		{name: "nothing fired: rotation starts at the top", want: "deck"},
 		{name: "open asks fire deck", sig: Signals{OpenAsks: 3}, want: "deck"},
 		{name: "deck used: rotation instead", sig: Signals{OpenAsks: 3}, used: map[string]bool{"deck": true}, want: "checkpoints"},
+		{name: "panels closed fires panels", sig: Signals{PanelsClosed: true}, want: "panels", wantIn: `say "open the panels beside you"`},
+		{name: "panels in use: not suggested", sig: Signals{PanelsClosed: true}, used: map[string]bool{"panels": true}, want: "deck"},
 		{name: "broken agent names itself", sig: Signals{Broken: "api", Agent: "web"}, want: "rollback", wantIn: `say "roll api back`},
 		{name: "rotation names an agent off the board", sig: Signals{Agent: "docs-site2"}, st: State{Shown: map[string]time.Time{"deck": t0}}, want: "checkpoints", wantIn: `say "show docs-site2's checkpoints"`},
 		{name: "hidden is skipped", sig: Signals{Broken: "api"}, st: State{Hidden: map[string]bool{"rollback": true}}, want: "deck"},
