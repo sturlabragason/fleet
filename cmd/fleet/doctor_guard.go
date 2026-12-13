@@ -34,7 +34,7 @@ func checkGuard(home, userHome string, profiles map[string]tools.Profile) (docto
 		c.Fix = "wire contrib/hooks/bash-guard.sh into the tool's pre-command hook where the tool has one"
 	}
 	if err != nil {
-		c.Level = levelWarn
+		c.Level = levelInfo
 		c.Detail = "rm shim missing at " + shim + " (written at the next spawn); " + c.Detail
 		c.Fix = "spawn any agent: fleet spawn --fake g && fleet close g"
 	}

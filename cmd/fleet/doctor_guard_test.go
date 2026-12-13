@@ -33,7 +33,7 @@ func TestCheckGuard(t *testing.T) {
 		"fake":           {Patterns: "fake"},
 	}
 	c, _ := checkGuard(home, user, profiles)
-	if c.Level != levelWarn || !strings.Contains(c.Detail, "rm shim missing") {
+	if c.Level != levelInfo || !strings.Contains(c.Detail, "rm shim missing") {
 		t.Fatalf("no shim: %+v", c)
 	}
 	write(filepath.Join(browser.Dir(home), rmguard.Shim), "#!/bin/sh\n")

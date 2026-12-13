@@ -59,7 +59,7 @@ func write(t *testing.T, path, s string) {
 func TestDoctorCleanMachine(t *testing.T) {
 	env := doctorTestEnv(t, "copilot")
 	cs := doctor(env)
-	want := map[string]string{"tmux": "ok", "locale": "ok", "PATH": "ok", "board": "ok", "watcher": "ok", "config.toml": "ok", "tools.toml": "ok", "profile copilot": "ok"}
+	want := map[string]string{"tmux": "ok", "locale": "ok", "PATH": "ok", "board": "ok", "watcher": "ok", "config.toml": "ok", "tools.toml": "ok", "profile copilot": "ok", "delete guard": "info"}
 	if got := levels(cs); len(got) != len(want) {
 		t.Fatalf("checks = %v, want %v", got, want)
 	} else {
