@@ -291,3 +291,33 @@ func TestNextAndKeepFocusShowLeaveTheOverviewFocused(t *testing.T) {
 		t.Errorf("join: target %q", got)
 	}
 }
+
+// A pane on the wall in view-mode (a run-shell's output over it) looks gone;
+// showing it again leaves that mode so the agent is back in view.
+func TestShowLeavesViewMode(t *testing.T) {
+	c := &tmux.Client{Socket: fmt.Sprintf("fleet-test-%d", rand.Int63()), Config: "/dev/null"}
+	t.Cleanup(func() { c.KillServer() })
+	ov, err := c.Run("new-session", "-d", "-s", "f", "-n", "main", "-x", "200", "-y", "50", "-P", "-F", "#{pane_id}", "cat")
+	if err != nil {
+		t.Skip("tmux unavailable")
+	}
+	c.SetPaneOption(strings.TrimSpace(ov), "@role", "ov")
+	p, _ := c.Spawn("f", "ag-a", "", nil, "cat")
+	c.SetPaneOption(p, "@fleet_agent", "a")
+	w := New(c, "f")
+	if ok, err := w.Show(p); !ok || err != nil {
+		t.Fatalf("show: %v %v", ok, err)
+	}
+	if _, err := c.Run("run-shell", "-t", p, "echo side pane pomodoro closed"); err != nil {
+		t.Fatal(err)
+	}
+	if m, _ := c.Run("display-message", "-p", "-t", p, "#{pane_mode}"); strings.TrimSpace(m) != "view-mode" {
+		t.Skipf("run-shell output did not open view-mode (mode %q)", m)
+	}
+	if ok, err := w.Show(p); !ok || err != nil {
+		t.Fatalf("show again: %v %v", ok, err)
+	}
+	if m, _ := c.Run("display-message", "-p", "-t", p, "#{pane_mode}"); strings.TrimSpace(m) != "" {
+		t.Errorf("pane mode after show = %q, want none", m)
+	}
+}

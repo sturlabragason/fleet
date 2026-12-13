@@ -105,11 +105,18 @@ func closable(f *fleet.Fleet, name string, act sidepane.Activate) sidepane.Activ
 		if target != sidepane.CloseTarget {
 			return act(ctx, target)
 		}
-		if _, err := f.T.Run("run-shell", "-b", tools.ShellCommand([]string{f.Exe, "sidepane", "close", name})); err != nil {
+		if _, err := f.T.Run("run-shell", "-b", closeShell(f.Exe, name)); err != nil {
 			return "", fmt.Errorf("close side pane %s: %w", name, err)
 		}
 		return "closing", nil
 	}
+}
+
+// closeShell is the run-shell command that closes side pane name. It is
+// silent: run-shell -b puts any output in view-mode over the current pane,
+// which hid an agent's wall tile behind "side pane pomodoro closed".
+func closeShell(exe, name string) string {
+	return tools.Silent(tools.ShellCommand([]string{exe, "sidepane", "close", name}))
 }
 
 // sidepaneInput is the keyboard and mouse of a side pane: q and the

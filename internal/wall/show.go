@@ -63,8 +63,13 @@ func (w *Wall) show(pane string, useTarget, selectPane bool) (bool, error) {
 }
 
 // focus makes a pane already on the wall the target and, with selectPane,
-// selects it.
+// selects it. A pane in view-mode shows a tmux command's output over the
+// agent, so its tile looks gone; focus leaves that mode. Copy mode is the
+// user's own scrolling and stays.
 func (w *Wall) focus(pane, now string, selectPane bool) (bool, error) {
+	if mode, err := w.T.Run("display-message", "-p", "-t", pane, "#{pane_mode}"); err == nil && strings.TrimSpace(mode) == "view-mode" {
+		w.T.Run("send-keys", "-t", pane, "-X", "cancel")
+	}
 	w.T.SetPaneOption(pane, "@fleet_used", now)
 	w.setOpt("@fleet_target", pane)
 	if !selectPane {
