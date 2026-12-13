@@ -30,6 +30,9 @@ func TestSpawnPasteCapture(t *testing.T) {
 	if err := c.SetPaneOption(p, "@fleet_agent", "a1"); err != nil {
 		t.Fatal(err)
 	}
+	if err := c.SetPaneOption(p, "@fleet_side_rows", "5"); err != nil {
+		t.Fatal(err)
+	}
 	if err := c.Paste(p, "hello fleet", true); err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +48,7 @@ func TestSpawnPasteCapture(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	ps, err := c.ListPanes("")
-	if err != nil || len(ps) != 1 || ps[0].Agent != "a1" || ps[0].Window != "w1" {
+	if err != nil || len(ps) != 1 || ps[0].Agent != "a1" || ps[0].Window != "w1" || ps[0].SideRows != 5 {
 		t.Fatalf("list: %+v %v", ps, err)
 	}
 	p2, _ := c.Spawn("s", "w2", "", nil, "cat")

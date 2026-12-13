@@ -197,7 +197,7 @@ type PaneInfo struct {
 	OutputGen string
 }
 
-const paneFmt = "#{pane_id}\t#{session_name}\t#{window_id}\t#{window_name}\t#{@fleet_agent}\t#{pane_dead}\t#{pane_current_command}\t#{pane_width}\t#{pane_height}\t#{@fleet_used}\t#{@role}\t#{@fleet_status}\t#{@fleet_status_since}\t#{@fleet_pin}\t#{pane_last}\t#{@fleet_team}\t#{@fleet_team_color}\t#{pane_dead_status}\t#{pane_dead_signal}\t#{@fleet_admiral}\t#{@fleet_noreport}\t#{pane_output_generation}\t#{@fleet_progress}\t#{@fleet_profile}"
+const paneFmt = "#{pane_id}\t#{session_name}\t#{window_id}\t#{window_name}\t#{@fleet_agent}\t#{pane_dead}\t#{pane_current_command}\t#{pane_width}\t#{pane_height}\t#{@fleet_used}\t#{@role}\t#{@fleet_status}\t#{@fleet_status_since}\t#{@fleet_pin}\t#{pane_last}\t#{@fleet_team}\t#{@fleet_team_color}\t#{pane_dead_status}\t#{pane_dead_signal}\t#{@fleet_admiral}\t#{@fleet_noreport}\t#{pane_output_generation}\t#{@fleet_progress}\t#{@fleet_profile}\t#{@fleet_side_rows}"
 
 // ListPanes lists panes; target "" means all (-a), otherwise -t target (a window).
 func (c *Client) ListPanes(target string) ([]PaneInfo, error) {
