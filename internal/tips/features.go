@@ -90,7 +90,7 @@ var Features = []Feature{
 	{ID: "theme", Name: "themes", ADRs: []int{166, 174, 175}, Say: "change the theme", Tool: "T in the overview / fleet theme", When: "the user dislikes the colours", Default: "on", Uses: []string{"cli.theme"}},
 	{ID: "web", Name: "web board", ADRs: []int{66, 253}, Say: "show the board in my browser", Tool: "fleet web", When: "the user is away from the terminal", Default: "opt-in", Uses: []string{"cli.web"}},
 	{ID: "handoff", Name: "handoff to a fresh session", ADRs: []int{256, 290, 327}, Say: "start a fresh admiral session", Tool: "fleet_handoff", When: "the admiral's context is nearly full", Default: "on", Uses: []string{"fleet_admiral.handoff"}},
-	{ID: "todo", Name: "todo lists", ADRs: []int{283, 300}, Say: "what's on <agent>'s list?", Tool: "fleet_info <agent>", When: "the user asks what an agent has left", Default: "on", Uses: []string{"fleet_info"}},
+	{ID: "todo", Name: "todo lists", ADRs: []int{283, 300, 338}, Say: "what's on <agent>'s list?", Tool: "fleet_info <agent>", When: "the user asks what an agent has left", Default: "on", Uses: []string{"fleet_info"}},
 	{ID: "harness", Name: "agent CLI updates", ADRs: []int{236}, Say: "update the agent CLIs", Tool: "fleet harness update", When: "a tool misbehaves after an upstream release", Default: "opt-in", Uses: []string{"cli.harness"}},
 	{ID: "clara", Name: "Clara board", ADRs: []int{310}, Say: "share this work on the repo's board", Tool: "fleet clara", When: "people and agents share a repo", Default: "opt-in", Uses: []string{"cli.clara"}},
 	{ID: "peer", Name: "peer fleets", ADRs: []int{294, 298}, Say: "send this to <person>'s fleet", Tool: "fleet peer", When: "work crosses to another person's fleet", Default: "opt-in", Uses: []string{"cli.peer"}},

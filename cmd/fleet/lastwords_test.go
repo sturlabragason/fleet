@@ -55,8 +55,8 @@ func TestLastWordsReplaysHandoff(t *testing.T) {
 		t.Errorf("only the message after the handoff is marked:\n%s", words)
 	}
 	l, _, err := todolist.Read(todolist.AdmiralPath(f.Home, supervisor.Main))
-	if err != nil || len(l) != 1 || !strings.Contains(l[0].Text, "use the boundaries skill") {
-		t.Fatalf("todo list %v, %v: want the late message as its one open box", l, err)
+	if err != nil || len(l) != 3 || l[2].Depth != 2 || !strings.Contains(l[2].Text, "use the boundaries skill") {
+		t.Fatalf("todo list %v, %v: want the late message as its one task, under Inbox → Inbox (ADR-338)", l, err)
 	}
 
 	// The next restart has nothing to say: its brief must not show these.
