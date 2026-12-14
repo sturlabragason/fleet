@@ -38,7 +38,9 @@ const RegistryFrom = 335
 // NotFeatures are ADRs from RegistryFrom on that CHANGELOG.md names but
 // that add no feature the user would be told about (a fix, an internal
 // change); each needs a reason in a comment.
-var NotFeatures = []int{}
+var NotFeatures = []int{
+	337, // desktop notifications show the fleet icon; it installs itself, nothing to suggest
+}
 
 // Features is the registry: every user-facing feature, roughly in the
 // order a new user meets them.

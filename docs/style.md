@@ -124,6 +124,7 @@ are never combined into one lockup or placed side by side at the same size.
 |---|---|---|
 | fleet lockup | `docs/img/lockup.svg`, `docs/img/lockup-on-ink.svg` | README header, social card, talk slides |
 | fleet icon | `docs/img/logo.svg`, `docs/img/logo-on-ink.svg` | Avatars, favicons, anywhere under 120 px wide |
+| Desktop app icon | `internal/desktop/hicolor/` (SVG plus PNGs at 16 to 256 px) | Desktop notifications and the app entry (ADR-337) |
 | Maker's mark | `docs/img/sturla-bragason.svg`, `docs/img/sturla-bragason-on-ink.svg` | Once, at the foot of the README |
 
 Both marks are framed with square corners, black on white, with a reversed version for dark
@@ -131,6 +132,9 @@ grounds (fleet's frame is a square, the maker's mark 1.88:1). Regenerate
 fleet's own with `python3 scripts/build_logo.py <IBMPlexMono-Bold.ttf> docs/img`; never retype or
 redraw either one, and never recolour, stretch, rotate, outline or shadow them. The one exception
 is the terminal mark below, which is generated from the same geometry, not redrawn by hand.
+The desktop app icon is generated too (`python3 scripts/build_logo.py --app-icons
+internal/desktop/hicolor`): the same mark, black on white, with heavier strokes at 16 to 48 px so
+the lanes and the blue one survive the pixel grid; 64 px and up use the regular weight.
 
 ### In the terminal
 

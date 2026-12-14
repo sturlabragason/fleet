@@ -13,6 +13,7 @@ import (
 
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/companion"
+	"github.com/sturlabragason/fleet/internal/desktop"
 	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/mail"
 	"github.com/sturlabragason/fleet/internal/supervisor"
@@ -147,11 +148,15 @@ func capturePrompt(ctx context.Context) (string, error) {
 }
 
 // notify shows a desktop notice; without notify-send it says nothing.
-// flags go before the text, such as "--urgency=critical".
+// flags go before the text, such as "--urgency=critical". It installs fleet's
+// icon and desktop entry first and names both, so the desktop shows the
+// fleet mark (ADR-337).
 func notify(ctx context.Context, title, body string, flags ...string) {
 	t, err := companion.Find(notifySpec)
 	if err != nil {
 		return
 	}
-	_, _ = t.Run(ctx, companion.Opts{Timeout: 5 * time.Second}, append(append([]string{"--app-name=fleet"}, flags...), title, body)...)
+	desktop.Ensure()
+	args := append([]string{"--app-name=fleet", "--icon=" + desktop.ID, "--hint=string:desktop-entry:" + desktop.ID}, flags...)
+	_, _ = t.Run(ctx, companion.Opts{Timeout: 5 * time.Second}, append(args, title, body)...)
 }

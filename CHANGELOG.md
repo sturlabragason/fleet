@@ -6,6 +6,9 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
+## 2026-12-14
+- Desktop notifications from fleet (decision rounds, weekly calls, pomodoro, capture) show the fleet mark instead of a generic placeholder. fleet installs its icon into the hicolor theme and a hidden `fleet.desktop` entry under `~/.local/share` the first time it sends one, and refreshes them after an upgrade (ADR-337).
+
 ## 2026-12-13
 - Closing a side pane with `q` no longer leaves "side pane … closed" over an agent's wall tile, and `fleet wall show` brings back a tile that tmux command output covered (ADR-336).
 - **Changed default:** `fleet up` opens the panels side pane, with the For-you feed, beside the admiral when it starts the main window. Set `[sidepanes] open = "off"` in config.toml to keep the old empty side column (ADR-335).
