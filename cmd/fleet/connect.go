@@ -35,7 +35,7 @@ const (
 var desktopEnvKeys = []string{"FLEET_HOME", "FLEET_CONFIG", "XDG_CONFIG_HOME"}
 
 // claudeDesktopConfig is where Claude Desktop keeps its config on goos;
-// Linux has only unofficial builds, which use ~/.config/Claude.
+// on Linux (Anthropic's beta .deb, or a repackage of it) that is ~/.config/Claude.
 func claudeDesktopConfig(goos, home string, getenv func(string) string) (string, error) {
 	switch goos {
 	case "darwin":

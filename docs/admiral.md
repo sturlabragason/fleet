@@ -113,7 +113,7 @@ fleet connect claude-desktop --print   # show the config it would write
 fleet connect claude-desktop           # write it (the old file is backed up first)
 ```
 
-Then quit Claude Desktop completely and open it again. It finds the config in `~/Library/Application Support/Claude/` on macOS and `~/.config/Claude/` on Linux (unofficial builds); `--config PATH` points elsewhere. Your other MCP servers stay. `fleet connect claude-desktop --remove` takes fleet out again; `fleet admiral close desktop` then hands its agents to main.
+Then quit Claude Desktop completely and open it again. It finds the config in `~/Library/Application Support/Claude/` on macOS and `~/.config/Claude/` on Linux (Anthropic's beta build for Ubuntu and Debian; other distributions need a repackage of it); `--config PATH` points elsewhere. Your other MCP servers stay. `fleet connect claude-desktop --remove` takes fleet out again; `fleet admiral close desktop` then hands its agents to main.
 
 What is different from a tmux admiral:
 
