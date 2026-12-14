@@ -7,6 +7,7 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
 ## 2026-12-14
+- New admiral asks, promises and handed-over followups land in your area → project → task tree: Taskwarrior files them under the matching `area.project` (e.g. `acme.2-wave1-billing`, else `acme.inbox`) instead of `fleet.main`, and a handoff nests them under the right area and project headings in `~/.fleet/todo/admiral/main.md` instead of appending them flat; what fits nowhere goes under Inbox (ADR-338).
 - Desktop notifications from fleet (decision rounds, weekly calls, pomodoro, capture) show the fleet mark instead of a generic placeholder. fleet installs its icon into the hicolor theme and a hidden `fleet.desktop` entry under `~/.local/share` the first time it sends one, and refreshes them after an upgrade (ADR-337).
 
 ## 2026-12-13

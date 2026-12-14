@@ -267,7 +267,7 @@ func (s *Server) handoffCall(a args) (string, error) {
 	}
 	tasks := s.handoffTasks(a.OpenItems) + s.chatAsks()
 	// The fresh admiral starts from the same todo list (ADR-319).
-	if err := todolist.Add(todolist.AdmiralPath(s.F.Home, s.Me()), "admiral "+s.Me(), a.OpenItems); err != nil {
+	if err := todolist.Add(todolist.AdmiralPath(s.F.Home, s.Me()), "admiral "+s.Me(), s.handoffEntries(a.OpenItems)); err != nil {
 		logx.For("mcp").Warn("carry todo list", "err", err)
 	}
 	if err := supervisor.WriteHandoffOf(s.F.Home, s.Me(), a.Summary.Text+tasks); err != nil {

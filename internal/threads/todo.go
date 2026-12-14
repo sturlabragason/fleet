@@ -13,6 +13,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/companion"
 	"github.com/sturlabragason/fleet/internal/taskcli"
 	"github.com/sturlabragason/fleet/internal/todo"
+	"github.com/sturlabragason/fleet/internal/todolist"
 )
 
 // todoStore keeps the admiral's open items and agent queues (ADR-164) as
@@ -42,7 +43,7 @@ func OpenTodo() (todo.Store, error) {
 
 func item(t taskcli.Task) todo.Item {
 	e, _ := time.Parse("20060102T150405Z", t.Entry)
-	it := todo.Item{UUID: t.UUID, Description: t.Description, Entry: e, Ctx: t.Ctx, Admiral: t.Admiral, Queue: t.Queue, Kind: t.Kind, Close: t.Close}
+	it := todo.Item{UUID: t.UUID, Description: t.Description, Entry: e, Ctx: t.Ctx, Admiral: t.Admiral, Queue: t.Queue, Kind: t.Kind, Close: t.Close, Project: t.Project}
 	for _, a := range t.Annotations {
 		if c, ok := contributor(a.Description); ok {
 			it.Sessions = todo.Contribute(it.Sessions, c)
@@ -105,7 +106,7 @@ func (s *todoStore) export(ctx context.Context, filter ...string) ([]todo.Item, 
 	return is, nil
 }
 
-// Add files it. An admiral item goes in project fleet.<admiral>; a queue
+// Add files it. An admiral item goes in its area.project (place); a queue
 // item in its agent's session project, and a tweak becomes a dependency of
 // the session, so the task CLI shows the session blocked until it is done.
 func (s *todoStore) Add(ctx context.Context, it todo.Item) (todo.Item, error) {
@@ -114,19 +115,20 @@ func (s *todoStore) Add(ctx context.Context, it todo.Item) (todo.Item, error) {
 		return it, errors.New("task: an item is the admiral's or one agent's queue")
 	}
 	var sess *taskcli.Task
-	project := treeProject(it.Admiral)
+	var err error
 	if it.Queue != "" {
-		var err error
 		if sess, err = s.session(ctx, it.Queue); err != nil {
 			return it, err
 		}
-		project = ""
+		it.Project = ""
 		if sess != nil {
-			project = sess.Project
+			it.Project = sess.Project
 		}
+	} else if it.Project, err = s.place(ctx, it); err != nil {
+		return it, err
 	}
 	attrs := []string{"+fleet"}
-	for _, kv := range [][2]string{{"fleet_admiral", it.Admiral}, {"fleet_queue", it.Queue}, {"fleet_kind", it.Kind}, {"ctx", it.Ctx}, {"fleet_close", it.Close}, {"project", project}} {
+	for _, kv := range [][2]string{{"fleet_admiral", it.Admiral}, {"fleet_queue", it.Queue}, {"fleet_kind", it.Kind}, {"ctx", it.Ctx}, {"fleet_close", it.Close}, {"project", it.Project}} {
 		if kv[1] != "" {
 			attrs = append(attrs, kv[0]+":"+kv[1])
 		}
@@ -185,9 +187,9 @@ func (s *todoStore) Done(ctx context.Context, ref string, by ...todo.Contributor
 
 // Hand moves the agent's queue to the leader's session (its project, and
 // its dependencies for tweaks), or with no leader to the admiral as
-// followups in fleet.<admiral>.
+// followups, each in its area.project (place).
 func (s *todoStore) Hand(ctx context.Context, agent, leader, admiral string) (int, error) {
-	mods := []string{"fleet_queue:", "fleet_admiral:" + admiral, "fleet_kind:" + todo.Followup, "project:" + treeProject(admiral)}
+	mods := []string{"fleet_queue:", "fleet_admiral:" + admiral, "fleet_kind:" + todo.Followup}
 	var lead *taskcli.Task
 	if leader != "" {
 		var err error
@@ -204,7 +206,15 @@ func (s *todoStore) Hand(ctx context.Context, agent, leader, admiral string) (in
 		return 0, err
 	}
 	for n, i := range is {
-		if err := s.c.Modify(ctx, i.UUID, mods...); err != nil {
+		m := mods
+		if lead == nil {
+			p, err := s.place(ctx, i)
+			if err != nil {
+				return n, err
+			}
+			m = append(slices.Clip(mods), "project:"+p)
+		}
+		if err := s.c.Modify(ctx, i.UUID, m...); err != nil {
 			return n, err
 		}
 		if lead != nil && todo.Tweak(i.Kind) {
@@ -264,4 +274,37 @@ func (s *todoStore) Tagged(ctx context.Context, tag string) ([]todo.Item, error)
 		is = append(is, item(t))
 	}
 	return is, nil
+}
+
+// place is an admiral item's project in the user's area → project → task
+// tree: area is its ctx ("inbox" without one), project the area's open
+// project sharing the most words with its text and sessions, else
+// <area>.inbox. A Project already in area.project form is kept.
+func (s *todoStore) place(ctx context.Context, it todo.Item) (string, error) {
+	if a, p, ok := strings.Cut(it.Project, "."); ok && a != "" && p != "" && a != "fleet" {
+		return it.Project, nil
+	}
+	area := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(it.Ctx)), ".", "-")
+	if area == "" || area == "fleet" {
+		area = todolist.Inbox
+	}
+	ts, err := s.c.Export(ctx, "status:pending", "project:"+area)
+	if err != nil {
+		return "", fmt.Errorf("task: projects of %s: %w", area, err)
+	}
+	var names []string
+	for _, t := range ts {
+		if p, ok := strings.CutPrefix(t.Project, area+"."); ok && p != "" && !slices.Contains(names, p) {
+			names = append(names, p)
+		}
+	}
+	slices.Sort(names)
+	hint := []string{it.Description}
+	for _, c := range it.Sessions {
+		hint = append(hint, c.Name)
+	}
+	if b := todolist.Best(strings.Join(hint, " "), names); b >= 0 {
+		return area + "." + names[b], nil
+	}
+	return area + "." + todolist.Inbox, nil
 }

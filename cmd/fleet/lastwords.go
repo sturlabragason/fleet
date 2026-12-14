@@ -97,14 +97,14 @@ func saveLastWords(f *fleet.Fleet, adm, prev string, d draft) {
 	if err := supervisor.WriteLastWordsOf(f.Home, adm, prev, lastWords(d.Said, d.Log)); err != nil {
 		log.Warn("save last words", "err", err)
 	}
-	var owed []string
+	var owed []todolist.Entry
 	for _, s := range d.Said {
 		if s.After {
-			owed = append(owed, "pass on or act on the user's message sent after the handoff: "+clip(s.Text))
+			owed = append(owed, todolist.Entry{Text: "pass on or act on the user's message sent after the handoff: " + clip(s.Text)})
 		}
 	}
 	for _, m := range d.Unanswered {
-		owed = append(owed, "answer the user's message the old admiral never answered: "+clip(m))
+		owed = append(owed, todolist.Entry{Text: "answer the user's message the old admiral never answered: " + clip(m)})
 	}
 	if err := todolist.Add(todolist.AdmiralPath(f.Home, adm), "admiral "+adm, owed); err != nil {
 		log.Warn("carry todo list", "err", err)

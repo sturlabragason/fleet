@@ -60,6 +60,9 @@ type Item struct {
 	Admiral     string
 	Queue       string
 	Kind        string
+	// Project is its task CLI project: "area.project" for an admiral item
+	// (ADR-164), where the store filed it.
+	Project string
 	// Close is the fact that closes it, "<kind>:<arg>" (ADR-308); ""
 	// leaves it to the text (InferClose) or an explicit done.
 	Close string

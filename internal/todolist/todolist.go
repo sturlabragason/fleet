@@ -77,11 +77,11 @@ func Seed(path, owner, goal string) error {
 	return nil
 }
 
-// Add appends each item as an open top-level box to the list at path,
-// creating the list for owner when there is none, and skips an item the list
-// already has, ticked or not. A handoff carries the old admiral's open items
-// to the fresh one this way (ADR-319).
-func Add(path, owner string, items []string) error {
+// Add files each item as an open task box under its area and project
+// headings (Entry), creating the list for owner when there is none, and
+// skips an item the list already has, ticked or not. A handoff carries the
+// old admiral's open items to the fresh one this way (ADR-319).
+func Add(path, owner string, items []Entry) error {
 	b, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("read todo list: %w", err)
@@ -94,25 +94,23 @@ func Add(path, owner string, items []string) error {
 	for _, i := range Parse(text) {
 		have[i.Text] = true
 	}
-	var add strings.Builder
-	for _, it := range items {
-		it = strings.Join(strings.Fields(it), " ")
+	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
+	added := false
+	for _, e := range items {
+		it := strings.Join(strings.Fields(e.Text), " ")
 		if it == "" || have[it] {
 			continue
 		}
-		have[it] = true
-		add.WriteString("- [ ] " + it + "\n")
+		have[it], added = true, true
+		lines = file(lines, e.Place, it)
 	}
-	if add.Len() == 0 {
+	if !added {
 		return nil
-	}
-	if !strings.HasSuffix(text, "\n") {
-		text += "\n"
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return fmt.Errorf("todo list dir: %w", err)
 	}
-	if err := os.WriteFile(path, []byte(text+add.String()), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
 		return fmt.Errorf("add to todo list: %w", err)
 	}
 	return nil

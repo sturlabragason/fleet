@@ -97,10 +97,10 @@ and infers each one's `ctx` from the agent's dir with the same rule as threads.
 `fleet.<admiral>[.<leader>].<agent>` (a squad member nests under its leader's session project; a
 dot in a name becomes `-`), with the card goal as description, profile and dir as an annotation
 and the outcome as an `outcome:` annotation when it is completed at close. Admiral items go in
-`fleet.<admiral>`; queue items in their agent's session project. A tweak (`steer`, `queued`,
+the user's `<area>.<project>` (ADR-338); queue items in their agent's session project. A tweak (`steer`, `queued`,
 `prompt`) becomes a `depends:` of the session, so the task CLI shows the session blocked until its
 tweaks are done; `next` items do not block. A hand-over moves items to the leader's project and
-dependencies, or to `fleet.<admiral>` as followups; End drops the dependencies still pending,
+dependencies, or to the admiral's `<area>.<project>` as followups; End drops the dependencies still pending,
 then completes the session. Sessions are never `task start`ed, so a timewarrior hook does not time
 parallel agents. `task projects` and `task summary` show the tree; `task +session list` the open
 sessions; `task <uuid> info` the blocking items.

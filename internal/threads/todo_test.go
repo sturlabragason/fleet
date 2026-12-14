@@ -179,3 +179,49 @@ func TestSessionTree(t *testing.T) {
 		t.Fatalf("leader queue %+v", q)
 	}
 }
+
+// TestAdmiralItemsFileInTree: an admiral item and a followup handed to the
+// admiral land in the user's area.project tree, not fleet.<admiral>.
+func TestAdmiralItemsFileInTree(t *testing.T) {
+	st := openTest(t)
+	ctx := t.Context()
+	c := st.(*todoStore).c
+	if _, err := c.Add(ctx, "Billing demo prep", "project:acme.2-wave1-billing", "ctx:acme"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Add(ctx, todo.Item{Queue: "w1", Kind: todo.Next, Ctx: "acme", Description: "billing sign-in redirect"}); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name string
+		it   todo.Item
+		want string
+	}{
+		{"matches an area project", todo.Item{Ctx: "acme", Description: "ask: Billing presenter sign-in"}, "acme.2-wave1-billing"},
+		{"no match: area inbox", todo.Item{Ctx: "acme", Description: "ask: decide the cap"}, "acme.inbox"},
+		{"no ctx: Inbox area", todo.Item{Description: "ask: something"}, "inbox.inbox"},
+		{"given project kept", todo.Item{Ctx: "acme", Project: "globex.offers", Description: "ask: price"}, "globex.offers"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.it.Admiral, tc.it.Kind = "main", todo.Ask
+			it, err := st.Add(ctx, tc.it)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ts, err := c.Export(ctx, it.UUID)
+			if err != nil || len(ts) != 1 || ts[0].Project != tc.want {
+				t.Fatalf("project %+v %v, want %s", ts, err, tc.want)
+			}
+		})
+	}
+	if n, err := st.Hand(ctx, "w1", "", "main"); n != 1 || err != nil {
+		t.Fatalf("hand %d %v", n, err)
+	}
+	mine, _ := st.Admiral(ctx, "main")
+	if !slices.ContainsFunc(mine, func(i todo.Item) bool {
+		return i.Description == "billing sign-in redirect" && i.Project == "acme.2-wave1-billing"
+	}) {
+		t.Fatalf("handed followup not in its area project: %+v", mine)
+	}
+}

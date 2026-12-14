@@ -1,17 +1,19 @@
 package todolist
 
 import (
+	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
 func TestAddKeepsListAndSkipsDuplicates(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "admiral", "main.md")
-	if err := Add(path, "admiral main", []string{"ask: pick a date", "", "promise: open the PR"}); err != nil {
+	if err := Add(path, "admiral main", []Entry{{Text: "ask: pick a date"}, {}, {Text: "promise: open the PR"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := Add(path, "admiral main", []string{"ask:  pick a date", "request: page v2"}); err != nil {
+	if err := Add(path, "admiral main", []Entry{{Text: "ask:  pick a date"}, {Text: "request: page v2"}}); err != nil {
 		t.Fatal(err)
 	}
 	l, ok, err := Read(path)
@@ -19,8 +21,71 @@ func TestAddKeepsListAndSkipsDuplicates(t *testing.T) {
 	for _, i := range l {
 		got = append(got, i.Text)
 	}
-	if want := []string{"ask: pick a date", "promise: open the PR", "request: page v2"}; !ok || err != nil || !slices.Equal(got, want) {
+	if want := []string{"Inbox", "Inbox", "ask: pick a date", "promise: open the PR", "request: page v2"}; !ok || err != nil || !slices.Equal(got, want) {
 		t.Fatalf("got %q (%v, %v), want %q", got, ok, err, want)
+	}
+}
+
+func TestAddFilesUnderAreaAndProject(t *testing.T) {
+	const tree = "# Todo: admiral main\n\n" +
+		"- [ ] Acme Platform\n" +
+		"  - [ ] Billing Wave 1 demo (Tue 15 Dec)\n" +
+		"    - [ ] ask: sign in\n" +
+		"      note under it\n" +
+		"  - [ ] Service catalogue\n" +
+		"    - [ ] PR 42\n" +
+		"- [ ] Bjørnsen / Ltd\n" +
+		"  - [ ] Estimates and deck\n" +
+		"    - [ ] slide 16\n"
+	tests := []struct {
+		name string
+		in   Entry
+		want string // the list after tree's first line with "+ " marking added lines
+	}{
+		{"place matches area and project", Entry{"acme.2-wave1-billing", "ask: add Dana"},
+			"- [ ] Acme Platform\n  - [ ] Billing Wave 1 demo (Tue 15 Dec)\n    - [ ] ask: sign in\n      note under it\n+    - [ ] ask: add Dana\n  - [ ] Service catalogue\n    - [ ] PR 42\n- [ ] Bjørnsen / Ltd\n  - [ ] Estimates and deck\n    - [ ] slide 16\n"},
+		{"folded area, new project", Entry{"bjornsen.servicedesk", "promise: remind Lee"},
+			"- [ ] Acme Platform\n  - [ ] Billing Wave 1 demo (Tue 15 Dec)\n    - [ ] ask: sign in\n      note under it\n  - [ ] Service catalogue\n    - [ ] PR 42\n- [ ] Bjørnsen / Ltd\n  - [ ] Estimates and deck\n    - [ ] slide 16\n+  - [ ] Servicedesk\n+    - [ ] promise: remind Lee\n"},
+		{"new area", Entry{"globex.offers", "ask: contracting party"},
+			"- [ ] Acme Platform\n  - [ ] Billing Wave 1 demo (Tue 15 Dec)\n    - [ ] ask: sign in\n      note under it\n  - [ ] Service catalogue\n    - [ ] PR 42\n- [ ] Bjørnsen / Ltd\n  - [ ] Estimates and deck\n    - [ ] slide 16\n+- [ ] Globex\n+  - [ ] Offers\n+    - [ ] ask: contracting party\n"},
+		{"no place, text matches a project", Entry{"", "ask: service catalogue Excel sheet 2"},
+			"- [ ] Acme Platform\n  - [ ] Billing Wave 1 demo (Tue 15 Dec)\n    - [ ] ask: sign in\n      note under it\n  - [ ] Service catalogue\n    - [ ] PR 42\n+    - [ ] ask: service catalogue Excel sheet 2\n- [ ] Bjørnsen / Ltd\n  - [ ] Estimates and deck\n    - [ ] slide 16\n"},
+		{"no place, no match: Inbox", Entry{"", "answer the user's message: hi"},
+			"- [ ] Acme Platform\n  - [ ] Billing Wave 1 demo (Tue 15 Dec)\n    - [ ] ask: sign in\n      note under it\n  - [ ] Service catalogue\n    - [ ] PR 42\n- [ ] Bjørnsen / Ltd\n  - [ ] Estimates and deck\n    - [ ] slide 16\n+- [ ] Inbox\n+  - [ ] Inbox\n+    - [ ] answer the user's message: hi\n"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "main.md")
+			if err := os.WriteFile(path, []byte(tree), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := Add(path, "admiral main", []Entry{tc.in}); err != nil {
+				t.Fatal(err)
+			}
+			b, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := "# Todo: admiral main\n\n" + strings.ReplaceAll(strings.ReplaceAll(tc.want, "\n+", "\n"), "+- ", "- ")
+			if string(b) != want {
+				t.Fatalf("got\n%s\nwant\n%s", b, want)
+			}
+		})
+	}
+}
+
+func TestAddFlatListTasksAreNoHeadings(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "main.md")
+	if err := os.WriteFile(path, []byte("# Todo: admiral main\n\n- [ ] ask: review the acme billing PR\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := Add(path, "admiral main", []Entry{{"acme.2-wave1-billing", "ask: add Dana"}, {"", "ask: billing sign-in"}}); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(path)
+	want := "# Todo: admiral main\n\n- [ ] ask: review the acme billing PR\n- [ ] Acme\n  - [ ] Wave1 billing\n    - [ ] ask: add Dana\n    - [ ] ask: billing sign-in\n"
+	if string(b) != want {
+		t.Fatalf("got\n%s\nwant\n%s", b, want)
 	}
 }
 
