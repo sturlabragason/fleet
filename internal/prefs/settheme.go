@@ -11,11 +11,25 @@ import (
 )
 
 // SetTheme writes `theme = "<name>"` under [defaults] in the config file
-// (the overview's theme picker, ADR-175). The rest of the file is kept as
-// written: an existing theme line is replaced in place, otherwise the key
-// goes first under [defaults], and a file without that table gets it at the
-// end. A symlinked config is written through the link, atomically.
+// (the overview's theme picker, ADR-175), or under [ui] while the ghost
+// style is on, so a pick sticks to the style it was made in (ADR-342). The
+// rest of the file is kept as written: an existing theme line is replaced in
+// place, otherwise the key goes first under its table, and a file without
+// that table gets it at the end. A symlinked config is written through the
+// link, atomically.
 func SetTheme(name string) error {
+	sec := "defaults"
+	if p, err := Load(); err == nil && p.UI().Ghost {
+		sec = "ui"
+	}
+	return setConfig(sec, "theme", strconv.Quote(name))
+}
+
+// SetUI writes key = val (val already TOML) under [ui] (ADR-342), the same
+// way SetTheme writes.
+func SetUI(key, val string) error { return setConfig("ui", key, val) }
+
+func setConfig(sec, key, val string) error {
 	path := Path()
 	if target, err := filepath.EvalSymlinks(path); err == nil {
 		path = target
@@ -28,7 +42,7 @@ func SetTheme(name string) error {
 	if st, err := os.Stat(path); err == nil {
 		mode = st.Mode().Perm()
 	}
-	out := setDefault(string(b), "theme", strconv.Quote(name))
+	out := setKey(string(b), sec, key, val)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return fmt.Errorf("config dir: %w", err)
 	}
@@ -53,9 +67,9 @@ func SetTheme(name string) error {
 	return nil
 }
 
-// setDefault sets key = val (val already TOML) in the [defaults] table of
-// the TOML text s.
-func setDefault(s, key, val string) string {
+// setKey sets key = val (val already TOML) in the [table] table of the TOML
+// text s.
+func setKey(s, table, key, val string) string {
 	line := key + " = " + val
 	lines := strings.Split(s, "\n")
 	sec, head := "", -1
@@ -67,12 +81,12 @@ func setDefault(s, key, val string) string {
 				end = len(t)
 			}
 			sec = strings.Trim(strings.TrimSpace(strings.TrimLeft(t[:end], "[")), `"`)
-			if sec == "defaults" {
+			if sec == table {
 				head = i
 			}
 			continue
 		}
-		if k, _, ok := strings.Cut(t, "="); ok && sec == "defaults" && strings.Trim(strings.TrimSpace(k), `"`) == key {
+		if k, _, ok := strings.Cut(t, "="); ok && sec == table && strings.Trim(strings.TrimSpace(k), `"`) == key {
 			lines[i] = line
 			return strings.Join(lines, "\n")
 		}
@@ -86,5 +100,5 @@ func setDefault(s, key, val string) string {
 	if s != "" {
 		s += "\n"
 	}
-	return s + "[defaults]\n" + line + "\n"
+	return s + "[" + table + "]\n" + line + "\n"
 }

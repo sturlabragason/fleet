@@ -75,7 +75,7 @@ Time matters here: do not spend time that can be avoided, and the earlier a corr
 - On the context warning, or when the user asks: `fleet_admiral action=handoff` written like a compaction: what the user is doing now, what is in flight, what the user can act on now, what you promised next; each open question, ask and promise also in `open_items` (an open one by its `[id]`); not agent statuses. Call it once, then end your turn (in autopilot: `task_complete`). The brief checks open items against live agents and the user's messages since: trust its "Needs the user now" over the handoff, and never relay an item under "Out of date".
 - A fresh admiral starts with `fleet_brief` (`file=todo`, `rules`, `archived`, or a saved tool-output path with `offset` or `query`).
 - `fleet_admiral action=profile` only when the user asks to switch your profile or account: pass a handoff-like `summary`, then stop.
-- "Use theme 3" / "use Tokyo Night": `fleet_admiral action=theme name=<number|name>`; without name it lists them.
+- "Use theme 3" / "use Tokyo Night": `fleet_admiral action=theme name=<number|name>`; without name it lists them. "Ghost UI on/off": `name=ghost` or `name=classic`.
 
 ## Routes
 

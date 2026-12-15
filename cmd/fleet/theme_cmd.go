@@ -20,6 +20,8 @@ func cmdTheme(args []string) error {
 		return listThemes(os.Stdout)
 	case args[0] == "preview" && len(args) <= 2:
 		return previewThemes(args[1:])
+	case len(args) == 1 && (args[0] == prefs.StyleGhost || args[0] == prefs.StyleClassic):
+		return setStyle(os.Stdout, args[0]) // fleet_admiral action=theme name=ghost (ADR-342)
 	case len(args) == 1:
 		return setTheme(os.Stdout, args[0])
 	}

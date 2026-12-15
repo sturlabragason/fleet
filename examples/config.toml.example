@@ -29,6 +29,7 @@
 # FLEET_NO_ANIM. The banner is also off in CI, inside tmux and when the
 # output is not a terminal.
 # animation = true
+# The ghost look (ADR-342) sits under its own [ui] section below.
 # Sound when an agent's work lands (a merge or a passed done-check, ADR-247),
 # played with pw-play or paplay ([integrations.sound] or FLEET_SOUND pick
 # another player). true plays the freedesktop "complete" sound, a path plays
@@ -451,3 +452,20 @@ mode_args = { autopilot = "--allow-all --autopilot", plan = "--plan" }
 # [do.preset]
 # about = "set the wall preset (1, 2, 4, 6, 9, m)"
 # fleet = ["wall", "preset", "{arg}"]
+
+[ui]
+# The overview's look (ADR-342): "classic" (default) is the plain wall,
+# "ghost" the operator console (green phosphor, id plates, context gauges, a
+# condition header, title cards, a jack-in boot and a dive into a pane).
+# `fleet ui ghost` / `fleet ui classic` set it; a running fleet switches in a
+# few seconds and keeps every agent and selection.
+# style = "classic"
+# The palette while ghost is on; a theme picked with T or `fleet theme` while
+# ghost is on is saved here, so classic keeps [defaults] theme.
+# theme = "netdive"
+# Parts of the ghost look, each on by default (`fleet ui motion off` etc.).
+# Reduced motion (animation = false, NO_COLOR, FLEET_NO_ANIM) still shows
+# every end state without frames.
+# motion = true
+# title_cards = true
+# boot = true

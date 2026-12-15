@@ -15,7 +15,7 @@ func TestSetDefault(t *testing.T) {
 		{"other table's key untouched", "[x]\ntheme = \"keep\"\n[defaults]\n", "[x]\ntheme = \"keep\"\n[defaults]\ntheme = \"nord\"\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := setDefault(tc.in, "theme", `"nord"`); got != tc.want {
+			if got := setKey(tc.in, "defaults", "theme", `"nord"`); got != tc.want {
 				t.Fatalf("got\n%q\nwant\n%q", got, tc.want)
 			}
 		})
