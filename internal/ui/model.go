@@ -20,7 +20,10 @@ import (
 
 // Model is the overview state.
 type Model struct {
-	style     Style // classic or ghost, live (ADR-342)
+	style     Style             // classic or ghost, live (ADR-342)
+	plates    map[string]int    // agent -> its ghost id plate number, kept for its life (ADR-342)
+	traces    map[string]*trace // agent -> output changes a minute, for the ghost sparkline
+	ctxPct    map[string]int    // agent -> context fill %, polled only in ghost
 	be        Backend
 	watch     loopWatch            // notices a stalled event loop (stall.go)
 	still     bool                 // the header logo holds still (ADR-173)
@@ -76,6 +79,7 @@ type agentsMsg struct {
 	offline time.Time
 	threads []fleet.ThreadRef
 	ciWait  map[string]bool
+	ctxPct  map[string]int
 	adms    []AdmiralInfo
 	badgeBy string
 	ext     []any // extPoll's result
@@ -136,7 +140,7 @@ func (m *Model) saveCursor() {
 }
 
 func (m *Model) poll() tea.Cmd {
-	be, tail := m.be, m.juice.tail
+	be, tail, ghost := m.be, m.juice.tail, m.style.Ghost
 	return func() tea.Msg {
 		if pb, ok := be.(PollBackend); ok {
 			be = pb.ForPoll()
@@ -163,7 +167,11 @@ func (m *Model) poll() tea.Cmd {
 		if cb, ok := be.(CIWaitBackend); ok {
 			ci = cb.CIWait()
 		}
-		return agentsMsg{ciWait: ci, events: tail.next(), ext: extPoll(be), offline: off, threads: ths, adms: adms, badgeBy: by, agents: as, onWall: be.OnWall(), pinned: be.Pinned(), teams: be.Teams(), target: be.Target(), supCtx: [2]string{l, c}, reports: be.Reports(), err: err}
+		var ctx map[string]int
+		if xb, ok := be.(ContextBackend); ok && ghost {
+			ctx = xb.Context()
+		}
+		return agentsMsg{ctxPct: ctx, ciWait: ci, events: tail.next(), ext: extPoll(be), offline: off, threads: ths, adms: adms, badgeBy: by, agents: as, onWall: be.OnWall(), pinned: be.Pinned(), teams: be.Teams(), target: be.Target(), supCtx: [2]string{l, c}, reports: be.Reports(), err: err}
 	}
 }
 

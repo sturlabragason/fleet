@@ -56,9 +56,11 @@ func (m *Model) Update(msg tea.Msg) (_ tea.Model, cmd tea.Cmd) {
 		m.offline = msg.offline
 		m.threads = msg.threads
 		m.ciWait = msg.ciWait
+		m.ctxPct = msg.ctxPct
 		m.adms, m.badgeBy = msg.adms, msg.badgeBy
 		extApply(m, msg.ext)
 		m.setAgents(msg.agents) // tiers need the wall and teams
+		m.observe(msg.agents)
 		var more tea.Cmd
 		if m.wv != nil {
 			more = m.loadWaits()
