@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -170,9 +171,16 @@ func (s *todoStore) Queues(ctx context.Context) (map[string]int, error) {
 }
 
 // Done completes the one pending fleet item whose uuid starts with ref
-// (8 characters or more), noting by among its sessions first.
+// (8 characters or more), noting by among its sessions first. A ref that
+// matches no pending item but one completed fleet item returns that item
+// and todo.ErrClosed.
 func (s *todoStore) Done(ctx context.Context, ref string, by ...todo.Contributor) (todo.Item, error) {
 	it, err := s.one(ctx, ref)
+	if errors.Is(err, errNoMatch) {
+		if c, ok := s.completed(ctx, ref); ok {
+			return c, fmt.Errorf("task [%s]: %w", c.ID(), todo.ErrClosed)
+		}
+	}
 	if err != nil {
 		return it, err
 	}
@@ -229,12 +237,17 @@ func (s *todoStore) Hand(ctx context.Context, agent, leader, admiral string) (in
 func (s *todoStore) Context(dir string) string { return s.cfg.ctxFor(dir) }
 
 // Note annotates the task with uuid ref, done or not, else the one pending
-// fleet item whose uuid starts with ref.
+// fleet item whose uuid starts with ref, else the one completed one.
 func (s *todoStore) Note(ctx context.Context, ref, text string) error {
 	if len(ref) == 36 {
 		return s.c.Annotate(ctx, ref, text)
 	}
 	it, err := s.one(ctx, ref)
+	if errors.Is(err, errNoMatch) {
+		if c, ok := s.completed(ctx, ref); ok {
+			it, err = c, nil
+		}
+	}
 	if err != nil {
 		return err
 	}
@@ -258,10 +271,41 @@ func (s *todoStore) one(ctx context.Context, ref string) (todo.Item, error) {
 			hit = append(hit, i)
 		}
 	}
+	if len(hit) == 0 {
+		return todo.Item{}, fmt.Errorf("task: %w %q", errNoMatch, ref)
+	}
 	if len(hit) != 1 {
 		return todo.Item{}, fmt.Errorf("task: %d open fleet items match %q", len(hit), ref)
 	}
 	return hit[0], nil
+}
+
+var errNoMatch = errors.New("no open fleet item matches")
+
+// uuidRefRe is a uuid prefix, the only kind of ref the task CLI takes as an
+// id filter rather than a description search.
+var uuidRefRe = regexp.MustCompile(`^[0-9a-f][0-9a-f-]{7,35}$`)
+
+// completed is the one completed fleet item whose uuid starts with ref.
+func (s *todoStore) completed(ctx context.Context, ref string) (todo.Item, bool) {
+	ref = strings.ToLower(strings.TrimSpace(ref))
+	if !uuidRefRe.MatchString(ref) {
+		return todo.Item{}, false
+	}
+	ts, err := s.c.Export(ctx, "+fleet", "status:completed", ref)
+	if err != nil {
+		return todo.Item{}, false // the caller's "no open item" error stands
+	}
+	var hit []todo.Item
+	for _, t := range ts {
+		if strings.HasPrefix(t.UUID, ref) {
+			hit = append(hit, item(t))
+		}
+	}
+	if len(hit) != 1 {
+		return todo.Item{}, false
+	}
+	return hit[0], true
 }
 
 func (s *todoStore) Tagged(ctx context.Context, tag string) ([]todo.Item, error) {

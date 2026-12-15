@@ -3747,7 +3747,7 @@ Sections 1, 2, 4 and the state are kept whole even past the budget; only turns a
 
 **Rejected.** Deleting old items: an ask the user still wants would be gone. Completing a closed agent's undelivered queued tweaks on a done close: the done gate already refuses a clean done while one is open, so only a tweak typed after the done would be lost.
 
-**Trade-offs.** An ask that waits on the user for more than 3 days leaves the list; the admiral files it again when it still matters. Matching an item to an agent by name misses items that call the agent something else.
+**Trade-offs.** An ask that waits on the user for more than 3 days leaves the list; the admiral files it again when it still matters. Matching an item to an agent by name misses items that call the agent something else. (d) usually closes an item a second before the admiral's own `fleet_note done=<id>` after reading the report, so `done=` (and `answer=`) on an id that matches only a completed fleet item answers "was already closed (<archive reason>); noted" and logs the done note, instead of "0 open fleet items match" (#79, 2026-12-15).
 **ADR-267: a pushed branch is handed to fleet's CI merge, so no agent holds a working slot waiting on CI** (§4 Merging back, §6.7; amends ADR-69, ADR-129, ADR-160; builds on ADR-206) — accepted 2026-12-02.
 
 **Context.** The playbook told a worker to push its `fleet/` branch and then watch CI in the foreground before `fleet merge`, so every finished agent sat in a working slot for the length of a CI run while `max_working` was full and errands queued. Telling agents to report done after the push did not help: the done gate (ADR-160) refused an unmerged branch, and nothing merged it once the agent had stopped.

@@ -60,23 +60,52 @@ func (f *Fleet) AddItem(admiral, kind, text, agent, ctx string, closeWhen ...str
 // DoneItem completes the open item ref (fleet_note done=, `fleet note
 // --done`) and logs a "done" note from admiral, with text as the outcome.
 func (f *Fleet) DoneItem(admiral, agent, ref, text string) (todo.Item, error) {
-	var it todo.Item
+	it, _, err := f.doneItem(admiral, agent, ref, text)
+	return it, err
+}
+
+// doneItem is DoneItem that also says when the item was closed already
+// (fleet archived it when the agent it names reported done, ADR-266, or a
+// second close came in): the done note is logged all the same, and
+// already is why it closed earlier, else "".
+func (f *Fleet) doneItem(admiral, agent, ref, text string) (it todo.Item, already string, err error) {
 	ok, err := TodoDo(func(c context.Context, st todo.Store) error {
 		var err error
 		it, err = st.Done(c, ref, f.sessions(admiral, agent)...)
 		return err
 	})
+	if errors.Is(err, todo.ErrClosed) {
+		already, err = f.archivedWhy(it.UUID), nil
+	}
 	if err != nil {
-		return it, err
+		return it, "", err
 	}
 	if !ok {
-		return it, errors.New("done= needs a todo store, which this build does not have")
+		return it, "", errors.New("done= needs a todo store, which this build does not have")
 	}
 	line := "done " + it.Line()
+	if already != "" {
+		line += " (already closed: " + already + ")"
+	}
 	if t := strings.TrimSpace(text); t != "" {
 		line += " -- " + t
 	}
-	return it, supervisor.AppendNoteBy(f.Home, admiral, agent, line)
+	return it, already, supervisor.AppendNoteBy(f.Home, admiral, agent, line)
+}
+
+// archivedWhy is the archive log's reason for the item with uuid, else
+// "closed earlier".
+func (f *Fleet) archivedWhy(uuid string) string {
+	recs, err := todo.ArchivedItems(f.ArchiveFile())
+	if err != nil {
+		logx.For("todo").Warn("read archive log", "err", err)
+	}
+	for _, r := range recs {
+		if r.Item.UUID == uuid && r.Reason != "" {
+			return r.Reason
+		}
+	}
+	return "closed earlier"
 }
 
 // NoteItem annotates the open item ref (8 characters or more of its id)

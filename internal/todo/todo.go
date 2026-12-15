@@ -177,6 +177,11 @@ type Store interface {
 // (not installed, switched off); Do treats it as "no store", not a failure.
 var ErrNone = errors.New("todo: no store")
 
+// ErrClosed is Store.Done on an item that is already completed (fleet's
+// tidy archived it, or another close got there first); the item comes back
+// with it.
+var ErrClosed = errors.New("todo: already closed")
+
 const timeout = 10 * time.Second
 
 // Do opens a store with open and runs fn under a timeout. No opener, or

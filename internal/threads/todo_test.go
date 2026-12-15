@@ -1,6 +1,7 @@
 package threads
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -62,6 +63,17 @@ func TestTodoLifecycle(t *testing.T) {
 	}
 	if mine, _ := st.Admiral(ctx, "main"); len(mine) != 1 {
 		t.Errorf("after done %+v", mine)
+	}
+	// A second close of the same id (fleet archived it first, ADR-266) is
+	// the item and ErrClosed, not "0 open fleet items match".
+	if it, err := st.Done(ctx, ask.ID()); !errors.Is(err, todo.ErrClosed) || it.UUID != ask.UUID {
+		t.Errorf("done again %+v %v", it, err)
+	}
+	if err := st.Note(ctx, ask.ID(), "answer: repo x"); err != nil {
+		t.Errorf("note on a closed item: %v", err)
+	}
+	if _, err := st.Done(ctx, "ffffffff"); err == nil || errors.Is(err, todo.ErrClosed) {
+		t.Errorf("unknown id: %v", err)
 	}
 }
 

@@ -235,9 +235,12 @@ func (f *Fleet) CloseItem(admiral, agent, ref, text string) (string, error) {
 		return line, err
 	}
 	if !strings.HasPrefix(ref, pages.KeyPrefix) {
-		it, err := f.DoneItem(admiral, agent, ref, text)
+		it, already, err := f.doneItem(admiral, agent, ref, text)
 		if err != nil {
 			return "", err
+		}
+		if already != "" {
+			return "task [" + it.ID() + "] " + it.Description + " was already closed (" + already + "); noted", nil
 		}
 		return "closed task [" + it.ID() + "] " + it.Description, nil
 	}
