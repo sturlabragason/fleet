@@ -42,7 +42,7 @@ const (
 // returns nil and leaves patched false when the tick needs a full frame.
 func (m *Model) bgPatch() tea.Cmd {
 	_, fullGlass, _ := m.bgShown()
-	if m.bg.lastView == "" || m.bg.stale || !m.baseFits(fullGlass) || m.now().Sub(m.bg.fullAt) < patchAfter {
+	if !m.bg.tickOnly || m.bg.lastView == "" || m.bg.stale || !m.baseFits(fullGlass) || m.now().Sub(m.bg.fullAt) < patchAfter {
 		return nil
 	}
 	if m.bg.inflight { // one patch at a time: Bubble Tea runs commands concurrently

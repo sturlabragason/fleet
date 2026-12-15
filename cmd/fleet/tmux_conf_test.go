@@ -135,6 +135,16 @@ func TestBorderFormatTargetAndNextOut(t *testing.T) {
 	if !strings.HasSuffix(strings.TrimSpace(got), "waiting#[default] #[fg="+theme.Gone+"]· next out#[default]") {
 		t.Errorf("next out: %q", got)
 	}
+	c.Run("set-option", "-w", "-t", "f:main", "@fleet_next_out", "")
+	c.SetPaneOption(pane, "@fleet_hud", "ctx 40% · lead admiral")
+	if got := expand(); got != plain {
+		t.Errorf("hud shows unzoomed: %q, want %q", got, plain)
+	}
+	c.Run("split-window", "-d", "-t", pane, "cat")
+	c.Run("resize-pane", "-Z", "-t", pane)
+	if got, want := expand(), "a1#[nobold] #[fg="+theme.Text+"]waiting#[fg="+theme.Muted+"] · ctx 40% · lead admiral"; !strings.Contains(got, want) {
+		t.Errorf("zoomed hud: %q, want it to contain %q", got, want)
+	}
 }
 
 // Every fleet pane runs a program that turns mouse reporting on (Copilot,

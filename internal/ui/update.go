@@ -81,13 +81,19 @@ func (m *Model) Update(msg tea.Msg) (_ tea.Model, cmd tea.Cmd) {
 		m.reloadTheme()
 		return m, m.poll()
 	case bgMsg:
-		return m, m.bgTick(msg)
+		ghost := m.ghostTick(msg)
+		return m, tea.Batch(ghost, m.bgTick(msg))
+	case bootChecksMsg:
+		if m.boot != nil {
+			m.boot.checks, m.boot.got = msg, true
+		}
 	case animMsg:
 		if !m.still {
 			m.tick++
 		}
 		m.juiceTick()
 		m.cardTick()
+		m.bootAnim()
 		if m.msg != "" && m.now().Sub(m.msgAt) >= msgTTL {
 			m.msg = ""
 		}
@@ -123,6 +129,15 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 	}
 	if extViewOpen(m) || m.wv != nil || m.ans != nil || m.tp != nil {
 		return nil
+	}
+	if _, click := msg.(tea.MouseClickMsg); click {
+		if m.bootSkip() {
+			return nil
+		}
+		if m.dive != nil { // a click ends a running dive at its end state first
+			done := m.diveDone()
+			return tea.Batch(done, m.mouse(msg))
+		}
 	}
 	ms := msg.Mouse()
 	switch msg := msg.(type) {

@@ -190,7 +190,7 @@ func tmuxCommands(f *fleet.Fleet) [][]string {
 		// Not Select: Lavender means "target slot" and nothing else (ADR-37).
 		{"set-option", "-g", "pane-active-border-style", "fg=" + theme.Text},
 		{"set-option", "-g", "pane-border-format",
-			" #{?#{==:#{@role},sup},#[fg=#{?" + fleet.MultiOption + ",#{@fleet_admiral_color}," + theme.Supervisor + "}]#[bold]admiral#{?" + fleet.MultiOption + ", #{@fleet_admiral_name},}#[default]#{?@fleet_admiral_profile,#[fg=" + theme.Muted + "] · #{@fleet_admiral_profile}#[default],}#{?" + fleet.MultiOption + ",#{?@fleet_admiral_unread,#[fg=" + theme.Waiting + "] · ● #{@fleet_admiral_unread}#[default],},}#{?@fleet_admiral_ext,#[fg=" + theme.Waiting + "] · #{@fleet_admiral_ext}#[default],}#{?@fleet_ctx,#[fg=#{@fleet_ctx_color}] · ctx #{@fleet_ctx}#[default],}#{?@fleet_rc,#[fg=#{@fleet_rc_color}] · rc #{@fleet_rc}#[default],},#{?#{m:ov*,#{@role}},#[fg=" + theme.Text + "]#[bold]overview#[default],#{?#{==:#{@role},side},#[fg=" + theme.Supervisor + "]#[bold]#{@fleet_glyph}#[default]," + targetMark + ownerMark + "#[fg=#{?@fleet_color,#{@fleet_color},default}]#{@fleet_glyph} #{@fleet_agent}" + pinMark + noReportMark + "#{?@fleet_team, #[fg=#{@fleet_team_color}]◆,}" + whereMark + " #[fg=" + theme.Muted + "]#{?@fleet_profile,#{@fleet_profile} · ,}#{@fleet_status}#{?@fleet_progress, #{@fleet_progress},}#[default]" + nextOutMark + "}}} "},
+			" #{?#{==:#{@role},sup},#[fg=#{?" + fleet.MultiOption + ",#{@fleet_admiral_color}," + theme.Supervisor + "}]#[bold]admiral#{?" + fleet.MultiOption + ", #{@fleet_admiral_name},}#[default]#{?@fleet_admiral_profile,#[fg=" + theme.Muted + "] · #{@fleet_admiral_profile}#[default],}#{?" + fleet.MultiOption + ",#{?@fleet_admiral_unread,#[fg=" + theme.Waiting + "] · ● #{@fleet_admiral_unread}#[default],},}#{?@fleet_admiral_ext,#[fg=" + theme.Waiting + "] · #{@fleet_admiral_ext}#[default],}#{?@fleet_ctx,#[fg=#{@fleet_ctx_color}] · ctx #{@fleet_ctx}#[default],}#{?@fleet_rc,#[fg=#{@fleet_rc_color}] · rc #{@fleet_rc}#[default],},#{?#{m:ov*,#{@role}},#[fg=" + theme.Text + "]#[bold]overview#[default],#{?#{==:#{@role},side},#[fg=" + theme.Supervisor + "]#[bold]#{@fleet_glyph}#[default]," + hudMark + targetMark + ownerMark + "#[fg=#{?@fleet_color,#{@fleet_color},default}]#{@fleet_glyph} #{@fleet_agent}" + pinMark + noReportMark + "#{?@fleet_team, #[fg=#{@fleet_team_color}]◆,}" + whereMark + " #[fg=" + theme.Muted + "]#{?@fleet_profile,#{@fleet_profile} · ,}#{@fleet_status}#{?@fleet_progress, #{@fleet_progress},}#[default]" + nextOutMark + "}}}} "},
 		// Unfocused panes recede one step (Overlay2, 5.8:1 on Base: still
 		// readable, so an emphasised pane you are not in stays legible).
 		{"set-option", "-g", "window-style", "fg=" + theme.Overlay2 + ",bg=" + theme.Base},
@@ -395,6 +395,11 @@ var (
 	// ownerMark is the owner chip on an agent's border while several
 	// admirals exist (@fleet_owner is only set then, DESIGN §6.12).
 	ownerMark string
+	// hudMark opens the ghost HUD (ADR-342): a zoomed agent pane whose
+	// @fleet_hud the ghost overview set after a dive shows its name, status
+	// and the HUD instead of the usual title; the title's closing brace ends
+	// it. Without @fleet_hud (classic) the title is unchanged.
+	hudMark string
 )
 
 func init() {
@@ -406,6 +411,7 @@ func init() {
 		ownerMark = "#{?" + fleet.MultiOption + ",#{?@fleet_owner,#[fg=" + theme.Crust + "#,bg=#{@fleet_owner_color}#,bold] #{@fleet_owner} #[default] ,},}"
 		whereMark = "#{?@fleet_where, #[fg=" + theme.Crust + "#,bg=" + theme.Subtext0 + "#,bold] #{@fleet_where} #[default],}"
 		nextOutMark = "#{?#{==:#{pane_id},#{@fleet_next_out}}, #[fg=" + theme.Gone + "]· next out#[default],}"
+		hudMark = "#{?#{&&:#{window_zoomed_flag},#{@fleet_hud}},#[fg=" + theme.Select + "]#[bold]#{@fleet_agent}#[nobold] #[fg=" + theme.Text + "]#{@fleet_status}#[fg=" + theme.Muted + "] · #{@fleet_hud}#[default],"
 	})
 }
 

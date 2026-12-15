@@ -65,6 +65,8 @@ type Model struct {
 	juice     juice       // landing flash and today's count (ADR-247, juice.go)
 	radarOff  bool        // v: the workstream radar strip hidden (ADR-249, radar.go)
 	quitAt    time.Time   // a first q or Ctrl-C asked for the second that quits (quit.go)
+	boot      *bootRun    // the ghost jack-in boot while it plays (ghost_boot.go)
+	dive      *diveRun    // a ghost dive or surface while it plays (ghost_dive.go)
 
 	themes *theme.Reloader // live reload of the theme files (ADR-201)
 }
@@ -178,7 +180,7 @@ func (m *Model) poll() tea.Cmd {
 }
 
 // Init starts polling.
-func (m *Model) Init() tea.Cmd { return tea.Batch(m.poll(), anim(), m.bgStart()) }
+func (m *Model) Init() tea.Cmd { return tea.Batch(m.poll(), anim(), m.bgStart(), m.bootStart()) }
 
 // animEvery is the housekeeping tick: it expires header messages and steps
 // the header word's glint (ADR-173). A tick that changes nothing leaves the
@@ -195,6 +197,13 @@ func pollLater() tea.Cmd {
 }
 
 func (m *Model) key(k string) tea.Cmd {
+	if m.bootSkip() {
+		return nil
+	}
+	if m.dive != nil { // a key ends a running dive at its end state first
+		done := m.diveDone()
+		return tea.Batch(done, m.key(k))
+	}
 	armed := m.quitAt
 	m.quitAt = time.Time{}
 	if k == "ctrl+c" {
@@ -309,7 +318,7 @@ func (m *Model) key(k string) tea.Cmd {
 		m.saveCursor()
 		m.reveal()
 	case "enter":
-		return m.show()
+		return m.enter()
 	case "a", "+", "shift+enter":
 		return m.add()
 	case "space":
@@ -322,15 +331,10 @@ func (m *Model) key(k string) tea.Cmd {
 		if m.target == "" {
 			return nil
 		}
-		m.target, m.msg = "", "▶ cleared"
-		be := m.be
-		return func() tea.Msg {
-			if err := be.Untarget(); err != nil {
-				logx.For("ui").Error("untarget", "err", err)
-				return infoMsg("clear ▶: " + err.Error())
-			}
-			return nil
+		if m.style.Ghost {
+			return m.diveStart(true, m.target, m.untarget)
 		}
+		return m.untarget()
 	case "R":
 		if !m.be.WallEnabled() {
 			m.msg = "R needs fleet up"
@@ -396,4 +400,17 @@ func (m *Model) key(k string) tea.Cmd {
 		}
 	}
 	return nil
+}
+
+// untarget is Esc: clear the ▶ target.
+func (m *Model) untarget() tea.Cmd {
+	m.target, m.msg = "", "▶ cleared"
+	be := m.be
+	return func() tea.Msg {
+		if err := be.Untarget(); err != nil {
+			logx.For("ui").Error("untarget", "err", err)
+			return infoMsg("clear ▶: " + err.Error())
+		}
+		return nil
+	}
 }

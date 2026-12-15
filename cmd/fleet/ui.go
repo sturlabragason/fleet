@@ -50,6 +50,7 @@ type backend struct {
 	themeSeq atomic.Int64
 	themeMu  sync.Mutex
 	themeRan int64
+	ctx      context.Context // the overview's run, for the boot checks' git
 }
 
 // supCtxEvery is how often a snapshot poll recomputes the admiral meter.
@@ -343,6 +344,7 @@ func cmdUI(f *fleet.Fleet, args []string) error {
 	} else {
 		// The main overview shows the start card; one screen is enough.
 		_ = os.Setenv(ui.StartShownEnv, "1") // Setenv fails only on a bad name
+		_ = os.Setenv(ui.BootShownEnv, "1")
 	}
 	w := wall.New(f.T, fleet.Session)
 	w.KeepFocus = true // keys typed after a click/Enter/Tab/a must still reach the overview
@@ -356,6 +358,9 @@ func cmdUI(f *fleet.Fleet, args []string) error {
 	themes.Settled = func() { // fleet ui ghost|classic switches live (ADR-342)
 		if p, err := prefs.Load(); err == nil {
 			m.SetStyle(uiStyle(p))
+			if !p.UI().Ghost && !mirror {
+				be.clearHUD()
+			}
 		}
 	}
 	m.SetThemeReloader(themes)
@@ -368,6 +373,10 @@ func cmdUI(f *fleet.Fleet, args []string) error {
 	// A rebuilt bin/fleet takes over this pane (ADR-62).
 	re := newUIReexec(f.Exe, "", probeBinary, p.Quit)
 	ctx, stop := context.WithCancel(context.Background())
+	be.ctx = ctx
+	if !f.Prefs.UI().Ghost && !mirror {
+		go be.clearHUD() // a ghost run before this one may have left HUDs
+	}
 	go re.run(ctx, watch.StopEvery)
 	go m.WatchLoop(ctx, 2*time.Second)                         // a frozen overview logs its stacks
 	if file := f.Prefs.LandingSound(); file != "" && !mirror { // ADR-247

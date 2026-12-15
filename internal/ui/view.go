@@ -43,7 +43,7 @@ func (m *Model) render() (out string) {
 	if m.radarShown() {
 		top = append(top, m.radarLine())
 	}
-	return m.frame(func() string { return zone.Scan(m.fitPane(m.cardOver(append(top, m.body()...)))) })
+	return m.frame(func() string { return zone.Scan(m.fitPane(m.cardOver(append(top, m.ghostScreen()...)))) })
 }
 
 // body is everything below the header: the help overlay, the tiers, or the
