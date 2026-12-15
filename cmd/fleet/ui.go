@@ -165,6 +165,19 @@ func (b *backend) CIWait() map[string]bool {
 	return out
 }
 
+// Context is each agent's context fill from its spend, for the ghost
+// tile's CTX gauge (ADR-342). Spend reads each session file only where it
+// grew, and the overview asks only while the ghost style is on.
+func (b *backend) Context() map[string]int {
+	out := map[string]int{}
+	for _, a := range b.f.Store.Load().Agents {
+		if s, ok := b.f.SpendOf(a); ok && s.Context > 0 {
+			out[a.Name] = s.Context
+		}
+	}
+	return out
+}
+
 func (b *backend) OfflineSince() time.Time {
 	if off, since := b.f.Offline(); off {
 		return since

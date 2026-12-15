@@ -42,11 +42,7 @@ func (m *Model) richLines(a *board.Agent, w, n int, col color.Color) []string {
 	dim := lipgloss.NewStyle().Foreground(colIdle)
 	var out []string
 	out = append(out, pad(styled(dim, wrapN(goalOf(a), cardMark+" ", w, span)), span)...)
-	now := ""
-	if a.Status != "queued" && strings.TrimSpace(a.LastLine) != "" {
-		now = shorten(nowMark+" "+a.LastLine, w)
-	}
-	out = append(out, lipgloss.NewStyle().Foreground(colText).Render(now))
+	out = append(out, lipgloss.NewStyle().Foreground(colText).Render(nowText(a, w)))
 	out = append(out, pad(m.reportRows(a, w, span), span)...)
 	out = append(out, nextLine(a, w))
 	if big {
@@ -64,6 +60,15 @@ func (m *Model) richLines(a *board.Agent, w, n int, col color.Color) []string {
 		out = append(out, "")
 	}
 	return append(out[:n-1], ansi.Truncate(last, w, ""))
+}
+
+// nowText is the activity line, "› " and the pane's last line in w
+// cells, or "" for a queued agent or an empty line.
+func nowText(a *board.Agent, w int) string {
+	if a.Status == "queued" || strings.TrimSpace(a.LastLine) == "" {
+		return ""
+	}
+	return shorten(nowMark+" "+a.LastLine, w)
 }
 
 // goalOf is the task in one line: the card's goal, else the first line of
@@ -123,8 +128,8 @@ func nextLine(a *board.Agent, w int) string {
 // task, and the squad it leads or the leader it reports to.
 func (m *Model) facts(a *board.Agent) string {
 	var f []string
-	if a.Model != "" {
-		f = append(f, strings.TrimPrefix(a.Model, "claude-"))
+	if md := shortModel(a.Model); md != "" {
+		f = append(f, md)
 	}
 	if a.Effort != "" {
 		f = append(f, a.Effort)
@@ -136,6 +141,16 @@ func (m *Model) facts(a *board.Agent) string {
 	if t := since(start, m.now()); t != "" && a.Status != "queued" {
 		f = append(f, "task "+t)
 	}
+	return strings.Join(append(f, m.crew(a)...), " · ")
+}
+
+// shortModel is the model name without its "claude-" prefix.
+func shortModel(model string) string { return strings.TrimPrefix(model, "claude-") }
+
+// crew is the squad the agent leads ("▲ squad of 3") and the leader it
+// reports to ("↑ lead"), each when it has one.
+func (m *Model) crew(a *board.Agent) []string {
+	var f []string
 	k := 0
 	for _, o := range m.agents {
 		if o.LeadBy == a.Name {
@@ -148,7 +163,7 @@ func (m *Model) facts(a *board.Agent) string {
 	if a.LeadBy != "" {
 		f = append(f, "↑ "+a.LeadBy)
 	}
-	return strings.Join(f, " · ")
+	return f
 }
 
 // wrapN word-wraps prefix+s into at most n rows of w cells, the last one

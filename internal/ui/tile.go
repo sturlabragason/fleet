@@ -118,7 +118,8 @@ func (m *Model) tileSized(a *board.Agent, tw, th int) string {
 		tgt, tw2 = tgt+" "+wc, tw2+1+ansi.StringWidth(wc)
 	}
 	chip := m.ownerChip(a)
-	tw2 += ansi.StringWidth(chip)
+	plate := m.idPlate(a, col) // ghost only (ADR-342)
+	tw2 += ansi.StringWidth(chip) + ansi.StringWidth(plate)
 	inner := w - 4
 	st1 := cursorStyle(lipgloss.NewStyle().Foreground(col).Bold(true), a.Name == m.sel)
 	if a.Name == m.sel {
@@ -151,14 +152,20 @@ func (m *Model) tileSized(a *board.Agent, tw, th int) string {
 			l2 = ts.Render(tn) + lipgloss.NewStyle().Foreground(colIdle).Render(" · "+meta)
 		}
 	}
-	l1 = chip + l1
+	if m.style.Ghost {
+		l2 = m.ghostMeta(a, state, inner, col)
+	}
+	l1 = chip + plate + l1
 	if m.flashing(a.Name) {
 		l2 = lipgloss.NewStyle().Foreground(colWorking).Bold(true).Render("✔ landed")
 	}
 	text := l1 + "\n" + l2 + "\n"
-	if n := th - 4; n >= richRows {
+	switch n := th - 4; {
+	case m.style.Ghost:
+		text += m.ghostBody(a, inner, n, col)
+	case n >= richRows:
 		text += strings.Join(m.richLines(a, inner, n, col), "\n")
-	} else {
+	default:
 		text += m.smallLines(a, inner, col)
 	}
 	body := lipgloss.NewStyle().Width(inner+2).Padding(0, 1).Render(text)
