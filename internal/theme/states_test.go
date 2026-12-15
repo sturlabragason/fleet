@@ -16,9 +16,10 @@ func TestStateTableCoversStatuses(t *testing.T) {
 		}
 	}
 	roles := map[string]bool{"working": true, "waiting": true, "error": true, "stuck": true, "idle": true, "gone": true}
+	borders := map[string]bool{BorderBrackets: true, BorderHeavy: true, BorderDouble: true, BorderCamo: true, BorderTorn: true, BorderPhantom: true}
 	for name, s := range states {
-		if !roles[s.Role] || s.Glyph == "" {
-			t.Errorf("state %q: role %q glyph %q", name, s.Role, s.Glyph)
+		if !roles[s.Role] || s.Glyph == "" || !borders[s.Border] {
+			t.Errorf("state %q: role %q glyph %q border %q", name, s.Role, s.Glyph, s.Border)
 		}
 	}
 	for name, s := range reports {

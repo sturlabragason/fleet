@@ -16,8 +16,8 @@ func TestUI(t *testing.T) {
 		{name: "missing is classic", toml: "[defaults]\ntheme = \"lane\"\n", want: DefaultUI(), theme: "lane"},
 		{name: "ghost uses its theme", toml: "[defaults]\ntheme = \"lane\"\n[ui]\nstyle = \"ghost\"\ntheme = \"Netdive\"\n", want: UI{Ghost: true, Theme: "netdive", Motion: true, Cards: true, Boot: true}, theme: "netdive"},
 		{name: "classic keeps defaults theme", toml: "[defaults]\ntheme = \"lane\"\n[ui]\nstyle = \"classic\"\ntheme = \"netdive\"\n", want: UI{Theme: "netdive", Motion: true, Cards: true, Boot: true}, theme: "lane"},
-		{name: "ghost without its theme", toml: "[defaults]\ntheme = \"lane\"\n[ui]\nstyle = \"ghost\"\n", want: UI{Ghost: true, Motion: true, Cards: true, Boot: true}, theme: "lane"},
-		{name: "sub-switches", toml: "[ui]\nstyle = \"ghost\"\nmotion = false\ntitle_cards = false\nboot = false\n", want: UI{Ghost: true}},
+		{name: "ghost without its theme is netdive", toml: "[defaults]\ntheme = \"lane\"\n[ui]\nstyle = \"ghost\"\n", want: UI{Ghost: true, Motion: true, Cards: true, Boot: true}, theme: "netdive"},
+		{name: "sub-switches", toml: "[ui]\nstyle = \"ghost\"\nmotion = false\ntitle_cards = false\nboot = false\n", want: UI{Ghost: true}, theme: "netdive"},
 		{name: "typo", toml: "[ui]\nstyle = \"gost\"\n", bad: true},
 	}
 	for _, tc := range cases {
