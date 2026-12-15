@@ -99,6 +99,23 @@ func TestGhostTileGolden(t *testing.T) {
 	}
 }
 
+// TestGhostMetaWord: the state's first word goes to capitals whatever it
+// is, so a word that stands in for the status (the phantom state's
+// "unverified") reads right too.
+func TestGhostMetaWord(t *testing.T) {
+	m, a := ghostModel(t)
+	a.Model, a.LeadBy = "", ""
+	for state, want := range map[string]string{
+		"working · question 3m": "WORKING · question 3m",
+		"unverified 2m":         "UNVERIFIED 2m",
+		"idle":                  "IDLE",
+	} {
+		if got := ansi.Strip(m.ghostMeta(a, state, 40, colIdle)); got != want {
+			t.Errorf("%q: %q, want %q", state, got, want)
+		}
+	}
+}
+
 // TestGhostGaugeAmber: the CTX gauge turns amber at 80 % and shows -- for
 // an unknown fill.
 func TestGhostGaugeAmber(t *testing.T) {

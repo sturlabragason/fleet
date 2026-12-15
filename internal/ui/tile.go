@@ -153,7 +153,7 @@ func (m *Model) tileSized(a *board.Agent, tw, th int) string {
 		}
 	}
 	if m.style.Ghost {
-		l2 = m.ghostMeta(a, shown, state, inner, col)
+		l2 = m.ghostMeta(a, state, inner, col)
 	}
 	l1 = chip + plate + l1
 	if m.flashing(a.Name) {

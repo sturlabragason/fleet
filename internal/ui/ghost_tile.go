@@ -38,22 +38,24 @@ func (m *Model) idPlate(a *board.Agent, col color.Color) string {
 	return st.Render(fmt.Sprintf("%02d", n)) + " "
 }
 
-// ghostMeta is the ghost tile's second line: the status word in capitals
-// with its marks and age, then the model and the squad, each dropped when
-// it does not fit in w cells.
-func (m *Model) ghostMeta(a *board.Agent, shown, state string, w int, col color.Color) string {
-	head := ansi.Truncate(strings.ToUpper(shown)+strings.TrimPrefix(state, shown), w, "…")
+// ghostMeta is the ghost tile's second line: the state's first word (the
+// status, or the word that stands in for it) in capitals with its marks
+// and age, then the model and the squad, each dropped when it does not fit
+// in w cells.
+func (m *Model) ghostMeta(a *board.Agent, state string, w int, col color.Color) string {
+	word, rest, _ := strings.Cut(state, " ")
+	head := ansi.Truncate(strings.TrimSpace(strings.ToUpper(word)+" "+rest), w, "…")
 	used := ansi.StringWidth(head)
-	var rest strings.Builder
+	var more strings.Builder
 	for _, p := range append([]string{shortModel(a.Model)}, m.crew(a)...) {
 		if p == "" || used+3+ansi.StringWidth(p) > w {
 			continue
 		}
-		rest.WriteString(" · " + p)
+		more.WriteString(" · " + p)
 		used += 3 + ansi.StringWidth(p)
 	}
 	return lipgloss.NewStyle().Foreground(col).Bold(true).Render(head) +
-		lipgloss.NewStyle().Foreground(colIdle).Render(rest.String())
+		lipgloss.NewStyle().Foreground(colIdle).Render(more.String())
 }
 
 // ghostGauge is the CTX gauge and the output sparkline in w cells:
