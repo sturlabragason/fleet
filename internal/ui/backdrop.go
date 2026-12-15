@@ -117,6 +117,10 @@ func (m *Model) bgTick(msg bgMsg) tea.Cmd {
 	}
 	m.bg.lean.Row += (target.Row - m.bg.lean.Row) * k
 	m.bg.lean.Pull += (target.Pull - m.bg.lean.Pull) * k
+	if m.cardAdvance() { // a title card moved: a full frame, not a patch
+		m.bg.tickOnly = false
+		return m.bgNext()
+	}
 	return tea.Batch(m.bgPatch(), m.bgNext())
 }
 

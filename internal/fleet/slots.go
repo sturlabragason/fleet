@@ -85,6 +85,13 @@ func (f *Fleet) autoCap(p *prefs.Prefs, s capacity.Slots, c int) int {
 	return capacity.Adaptive(s, c)
 }
 
+// Slots is the agents busy now and the work lane's cap (0 = no cap), for
+// the ghost header (ADR-342).
+func (f *Fleet) Slots() (busy, limit int) {
+	busy, _ = f.working()
+	return busy, f.workCap(f.livePrefs())
+}
+
 // CapacityLine is fleet_status's capacity line: the safe estimate, what
 // binds it, and the cap in force.
 func (f *Fleet) CapacityLine() string {

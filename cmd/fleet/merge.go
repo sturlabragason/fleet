@@ -102,7 +102,7 @@ func cmdMerge(args []string) error {
 	}
 	fmt.Printf("merged %s into %s in %s\n", p.Branch, p.Base, p.BaseDir)
 	fmt.Println("worktree and branch left in place; nothing pushed")
-	recordMerge(p.Branch)
+	recordMerge(p.BaseDir, p.Branch)
 	rebuildGraph(p.BaseDir)
 	return nil
 }
@@ -121,10 +121,11 @@ func withADRIndexCheck(check func(string) error) func(string) error {
 }
 
 // recordMerge writes the merge event the run ledger times the merge phase
-// from (ADR-208), for an agent's fleet/<name> branch.
-func recordMerge(branch string) {
+// from (ADR-208), for an agent's fleet/<name> branch. Its detail is the
+// landed commit, which the ghost LANDED card shows (ADR-342).
+func recordMerge(dir, branch string) {
 	if name, ok := strings.CutPrefix(branch, "fleet/"); ok {
-		board.NewStore(logx.Home()).AppendEvent(board.Event{Time: time.Now(), Agent: name, Kind: board.KindMerge})
+		board.NewStore(logx.Home()).AppendEvent(board.Event{Time: time.Now(), Agent: name, Kind: board.KindMerge, Detail: worktree.ShortCommit(dir, branch)})
 	}
 }
 

@@ -61,6 +61,7 @@ func (m *Model) Update(msg tea.Msg) (_ tea.Model, cmd tea.Cmd) {
 		extApply(m, msg.ext)
 		m.setAgents(msg.agents) // tiers need the wall and teams
 		m.observe(msg.agents)
+		m.applyGauges(msg.gauges)
 		var more tea.Cmd
 		if m.wv != nil {
 			more = m.loadWaits()
@@ -86,6 +87,7 @@ func (m *Model) Update(msg tea.Msg) (_ tea.Model, cmd tea.Cmd) {
 			m.tick++
 		}
 		m.juiceTick()
+		m.cardTick()
 		if m.msg != "" && m.now().Sub(m.msgAt) >= msgTTL {
 			m.msg = ""
 		}

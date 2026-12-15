@@ -43,7 +43,7 @@ func (m *Model) render() (out string) {
 	if m.radarShown() {
 		top = append(top, m.radarLine())
 	}
-	return m.frame(func() string { return zone.Scan(m.fitPane(append(top, m.body()...))) })
+	return m.frame(func() string { return zone.Scan(m.fitPane(m.cardOver(append(top, m.body()...)))) })
 }
 
 // body is everything below the header: the help overlay, the tiers, or the
@@ -155,6 +155,9 @@ func (m *Model) header() string {
 		badge = "  " + offlineMark + " offline since " + m.offline.Format("15:04") + badge
 	}
 	landed := m.landedBadge()
+	if m.style.Ghost { // the condition header replaces the logo and counts (ADR-342)
+		name, h, landed = m.ghostLead(), "", m.ghostLanded()
+	}
 	room := m.w - ansi.StringWidth(name) - ansi.StringWidth(h) - ansi.StringWidth(badge) - ansi.StringWidth(landed) - 2
 	var hint string
 	switch {

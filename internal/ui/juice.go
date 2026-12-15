@@ -62,6 +62,7 @@ type eventTail struct {
 type eventBatch struct {
 	first   bool // the backlog read at start: counted, never flashed
 	landed  []board.Event
+	blocked []board.Event // failed done-checks: the ghost BLOCKED card
 	touched map[string]time.Time
 }
 
@@ -79,6 +80,9 @@ func (t *eventTail) next() eventBatch {
 	for _, e := range evs {
 		if landing(e) {
 			b.landed = append(b.landed, e)
+		}
+		if e.Kind == board.KindDoneCheck && strings.HasPrefix(e.Detail, "fail") {
+			b.blocked = append(b.blocked, e)
 		}
 		if e.Time.After(b.touched[e.Agent]) {
 			b.touched[e.Agent] = e.Time
@@ -112,6 +116,7 @@ func (m *Model) SetLandingSound(play func()) { m.juice.sound = play }
 // unless the overview holds still or this is the start-up backlog, flashes
 // the landed tiles and plays the sound.
 func (m *Model) applyEvents(b eventBatch) tea.Cmd {
+	m.eventCards(b)
 	j, now := &m.juice, m.now()
 	if day := now.Format(time.DateOnly); day != j.day {
 		j.day, j.landed = day, map[string]bool{}

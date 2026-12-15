@@ -74,7 +74,7 @@ func runQueue(ctx context.Context, top string, items []worktree.QueueItem, check
 	res, err := worktree.Queue(opts)
 	if res != nil {
 		for _, b := range res.Merged {
-			recordMerge(b)
+			recordMerge(res.BaseDir, b)
 		}
 		if len(res.Merged) > 0 {
 			rebuildGraph(res.BaseDir)

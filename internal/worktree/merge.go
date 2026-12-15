@@ -294,6 +294,15 @@ func mergeBase(dir, a, b string) (string, error) {
 	return strings.TrimSpace(out), err
 }
 
+// ShortCommit is rev's commit in dir, shortened; "" when git can't name it.
+func ShortCommit(dir, rev string) string {
+	s, err := revParse(dir, rev)
+	if err != nil {
+		return "" // the merge event just goes without its commit
+	}
+	return shortSHA(s)
+}
+
 func shortSHA(s string) string {
 	if len(s) > 12 {
 		return s[:12]

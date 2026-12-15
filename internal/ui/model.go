@@ -24,6 +24,7 @@ type Model struct {
 	plates    map[string]int    // agent -> its ghost id plate number, kept for its life (ADR-342)
 	traces    map[string]*trace // agent -> output changes a minute, for the ghost sparkline
 	ctxPct    map[string]int    // agent -> context fill %, polled only in ghost
+	ghost     ghostState        // the ghost header and title cards (ghost_header.go)
 	be        Backend
 	watch     loopWatch            // notices a stalled event loop (stall.go)
 	still     bool                 // the header logo holds still (ADR-173)
@@ -84,6 +85,7 @@ type agentsMsg struct {
 	badgeBy string
 	ext     []any // extPoll's result
 	events  eventBatch
+	gauges  *Gauges // the ghost header's gauges; nil = not read this poll
 	err     error
 }
 
@@ -140,7 +142,7 @@ func (m *Model) saveCursor() {
 }
 
 func (m *Model) poll() tea.Cmd {
-	be, tail, ghost := m.be, m.juice.tail, m.style.Ghost
+	be, tail, ghost, gauges := m.be, m.juice.tail, m.style.Ghost, m.gaugePoll()
 	return func() tea.Msg {
 		if pb, ok := be.(PollBackend); ok {
 			be = pb.ForPoll()
@@ -171,7 +173,7 @@ func (m *Model) poll() tea.Cmd {
 		if xb, ok := be.(ContextBackend); ok && ghost {
 			ctx = xb.Context()
 		}
-		return agentsMsg{ctxPct: ctx, ciWait: ci, events: tail.next(), ext: extPoll(be), offline: off, threads: ths, adms: adms, badgeBy: by, agents: as, onWall: be.OnWall(), pinned: be.Pinned(), teams: be.Teams(), target: be.Target(), supCtx: [2]string{l, c}, reports: be.Reports(), err: err}
+		return agentsMsg{ctxPct: ctx, gauges: gauges(be), ciWait: ci, events: tail.next(), ext: extPoll(be), offline: off, threads: ths, adms: adms, badgeBy: by, agents: as, onWall: be.OnWall(), pinned: be.Pinned(), teams: be.Teams(), target: be.Target(), supCtx: [2]string{l, c}, reports: be.Reports(), err: err}
 	}
 }
 
