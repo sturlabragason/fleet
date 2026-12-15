@@ -88,6 +88,9 @@ func (f *Fleet) adopt(o AdoptOpts, rec *board.Agent, claimed bool, prompt string
 	// Resuming in the home directory is the same mistake as spawning there
 	// (ADR-47): the session keeps its history, it just gets a dir of its own.
 	dir, _ = f.safeDir(name, dir)
+	if err := spawnPreflight(name, dir); err != nil {
+		return nil, err
+	}
 	f.TrustDir(o.Profile, p, dir)
 	// An adopted session is a fresh process, so it needs the permission mode
 	// a spawn would have given it (ADR-56).

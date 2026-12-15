@@ -41,6 +41,7 @@ const RegistryFrom = 335
 var NotFeatures = []int{
 	337, // desktop notifications show the fleet icon; it installs itself, nothing to suggest
 	339, // stale admiral asks expire on the user's own messages; automatic, nothing to suggest
+	340, // [spawn] preflight is a config-only gate the user sets once; nothing fleet sees to suggest it from
 }
 
 // Features is the registry: every user-facing feature, roughly in the

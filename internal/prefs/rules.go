@@ -39,3 +39,16 @@ func LoadHandoffTiers() bool {
 	v, _ := conf.Bool(d["handoff"], "tiers")
 	return v
 }
+
+// LoadSpawnPreflight reads [spawn] preflight: a shell command fleet runs in
+// an agent's dir before every spawn, wake and resume, refusing it on a
+// non-zero exit. "" (or no line) is off. A config fleet cannot read is an
+// error, so a broken file never silently turns the gate off.
+func LoadSpawnPreflight() (string, error) {
+	path := Path()
+	d, err := conf.ParseFile(path)
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", path, err)
+	}
+	return strings.TrimSpace(conf.Str(d["spawn"], "preflight")), nil
+}
