@@ -80,17 +80,7 @@ func (m *Model) tileSized(a *board.Agent, tw, th int) string {
 	shown := a.Shown() // waiting for an agent idle on its question (ADR-90)
 	col := statusColor(shown)
 	w := tw - 2
-	border := lipgloss.RoundedBorder()
-	if a.Name == m.sel {
-		border = lipgloss.ThickBorder()
-	}
-	bc := col
-	if a.Name == m.sel {
-		bc = cursorColor(col)
-	}
-	if m.flashing(a.Name) { // landed (ADR-247): double wins over the cursor's thick border
-		border, bc = lipgloss.DoubleBorder(), colWorking
-	}
+	border, bc := m.tileBorder(a.Name, shown, col)
 	wall := ""
 	if m.onWall[a.Name] {
 		wall = " ▣"
@@ -126,6 +116,9 @@ func (m *Model) tileSized(a *board.Agent, tw, th int) string {
 	}
 	l1 := st1.Render(theme.Glyph(shown)+" "+ansi.Truncate(a.Name, inner-4-tw2, "…")) + tgt + st1.Render(wall)
 	st := shown
+	if m.style.Ghost && theme.StateOf(shown).Border == theme.BorderPhantom {
+		st = unverified
+	}
 	if a.Asking() {
 		st += " · question"
 	}

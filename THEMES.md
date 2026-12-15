@@ -103,6 +103,9 @@ was left out for the same reason (no licence).
 | `hotline` | fleet's own | - | - | - |
 | `bubblegum` | fleet's own | - | - | - |
 
+`netdive`, `amber-ops` and `megacity-88` are fleet's own palettes for the ghost look (ADR-342), tuned
+to P1 green and P3 amber CRT phosphors and an 80s anime night city. They have no upstream.
+
 The MIT text below applies to the MIT sources. Tokyo Night is under the Apache License 2.0
 (https://www.apache.org/licenses/LICENSE-2.0); fleet uses its colour values only, with this
 attribution.

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/sturlabragason/fleet/internal/conf"
+	"github.com/sturlabragason/fleet/internal/theme"
 )
 
 // Styles for [ui] style (ADR-342). Classic is the default and is today's
@@ -42,15 +43,17 @@ func (p *Prefs) UI() UI {
 	return p.ui
 }
 
-// Theme is the TUI palette name (ADR-55): [ui] theme while the ghost style
-// is on and it is set, else [defaults] theme. "" = the default palette; the
-// name is validated by theme.Load at start-up.
+// Theme is the TUI palette name (ADR-55): while the ghost style is on,
+// [ui] theme, or Netdive when it is unset; else [defaults] theme. "" = the
+// default palette; the name is validated by theme.Load at start-up.
 func (p *Prefs) Theme() string {
-	if p == nil {
+	switch {
+	case p == nil:
 		return ""
-	}
-	if p.ui.Ghost && p.ui.Theme != "" {
+	case p.ui.Ghost && p.ui.Theme != "":
 		return p.ui.Theme
+	case p.ui.Ghost:
+		return theme.DefaultGhost
 	}
 	return p.theme
 }

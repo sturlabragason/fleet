@@ -4464,4 +4464,6 @@ Amends: ADR-81 (nothing animates) holds for classic; ghost allows event-driven m
 
 Rejected: a separate binary or build tag for the look: no live switch. Ghost as a set of themes only: the tile anatomy, header and motion are not colours. A restart to switch: the user wants a way out that costs nothing. Kana status words (proposed as opt-in): the user turned them down.
 
+Ghost palettes and borders: `netdive`, `amber-ops` and `megacity-88` (internal/theme/ghost_palettes.go) are ordinary palettes under the same contrast tests; `netdive` is what ghost draws in when `[ui] theme` is unset. The state table carries each status's ghost border shape: working, idle, starting, offline, limited, gone and queued rest in corner brackets; waiting and stuck (needs you) are heavy; error is double; parked is a dithered ░ camo border in the dim Gone ink; lost is a torn border (a broken bottom row and a gap in the right side); unknown and any unlisted status are a dashed phantom border whose status word reads UNVERIFIED. Under the cursor a resting tile gets the full heavy frame, any other shape keeps its own in the cursor colour; the landing flash's double border wins in both looks. The one call site is `Model.tileBorder` (internal/ui/ghost_border.go).
+
 Trade-offs: two looks to keep working; every ghost change needs a classic golden test that proves classic did not move.

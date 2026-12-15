@@ -279,6 +279,7 @@ theme = "stealth"   # lane (default), catppuccin, claude, stealth, neon-drive, p
                     # mocha-vivid, aura, eldritch, cyberdream, moonfly, poimandres, horizon, ultraviolet
                     # laserwave, fairy-floss, vaporwave, tokyo-night-storm, rose-pine-moon, moonlight, spaceduck, challenger-deep,
                     # fluoromachine, synthwave-glow, neon-acid, cyberpunk, outrun, hotline, bubblegum
+                    # netdive, amber-ops, megacity-88 (the ghost look's palettes, ADR-342)
                     # or a VS Code theme: shades-of-purple, dracula, github-light, ...
 ```
 
@@ -348,6 +349,9 @@ as the floor (ADR-174). Sources, licences and the themes left out are in
 | `outrun` | `#120b22` | `#2de2a6` | `#ffd319` | `#ff2975` | Cyan `#00e5ff` | Magenta and cyan sunset grid, fleet's own |
 | `hotline` | `#140814` | `#4dffb4` | `#fff04d` | `#ff3355` | Cyan `#2ee6ff` | Hot pink and cyan on black magenta, fleet's own |
 | `bubblegum` | `#1a0f1f` | `#7dffc8` | `#fff27a` | `#ff4d6d` | Sky `#9fe8ff` | Candy pinks and grape on plum, fleet's own |
+| `netdive` | `#020a06` | `#39ff7a` | Amber `#ffc23d` | `#ff3d33` | Cyan `#5cf2ff` | Green phosphor and cyan vector; the ghost look's default (ADR-342) |
+| `amber-ops` | `#0d0700` | Amber `#ffb000` | Near-white `#fff4dc` | `#ff4b2b` | Cyan `#5ee7ff` | One-hue P3 amber terminal: white means it needs you |
+| `megacity-88` | `#0b0716` | Mint `#3df5c8` | `#ffe14d` | `#ff2b3a` | Magenta `#ff4df0` | 80s anime city at night on indigo |
 
 Every theme keeps the rules below, and `internal/theme`'s palette test enforces the measurable
 half of them: each role clears its floor on its own theme's base, `gone` stays dimmer than `idle`

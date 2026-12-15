@@ -2,33 +2,47 @@ package theme
 
 // State is how one agent status draws, everywhere fleet draws it: the TUI
 // tiles, the tmux pane borders and the web board (ADR-201). Role names the
-// palette colour; Rank sorts by attention, lower first.
+// palette colour; Rank sorts by attention, lower first; Border is the tile's
+// border shape in the ghost style (ADR-342).
 type State struct {
-	Role  string
-	Glyph string
-	Rank  int
+	Role   string
+	Glyph  string
+	Rank   int
+	Border string
 }
+
+// Ghost tile border shapes (ADR-342): the state lives in the border. A
+// resting tile has corner brackets only, so the eye goes to the ones that
+// need you.
+const (
+	BorderBrackets = "brackets" // resting: corners only
+	BorderHeavy    = "heavy"    // needs you
+	BorderDouble   = "double"   // error
+	BorderCamo     = "camo"     // parked: dithered, half-invisible
+	BorderTorn     = "torn"     // lost: process gone, card kept
+	BorderPhantom  = "phantom"  // unknown: dashed, UNVERIFIED
+)
 
 // states is the one state table. Glyphs are static (ADR-81): colour tells
 // working ○ from idle ○, never motion. Statuses with no entry draw as
 // unknownState.
 var states = map[string]State{
-	"waiting":  {"waiting", "●", 0},
-	"error":    {"error", "✖", 1},
-	"stuck":    {"stuck", "⧗", 2},
-	"working":  {"working", "○", 3},
-	"starting": {"working", "▸", 3},
-	"idle":     {"idle", "○", 4},
-	"unknown":  {"idle", "?", 5},
-	"offline":  {"idle", "⊘", 6},
-	"limited":  {"idle", "⊘", 6},
-	"gone":     {"gone", "·", 6},
-	"queued":   {"gone", "‖", 7},
-	"parked":   {"gone", "z", 8},
-	"lost":     {"gone", "↺", 7},
+	"waiting":  {"waiting", "●", 0, BorderHeavy},
+	"error":    {"error", "✖", 1, BorderDouble},
+	"stuck":    {"stuck", "⧗", 2, BorderHeavy},
+	"working":  {"working", "○", 3, BorderBrackets},
+	"starting": {"working", "▸", 3, BorderBrackets},
+	"idle":     {"idle", "○", 4, BorderBrackets},
+	"unknown":  {"idle", "?", 5, BorderPhantom},
+	"offline":  {"idle", "⊘", 6, BorderBrackets},
+	"limited":  {"idle", "⊘", 6, BorderBrackets},
+	"gone":     {"gone", "·", 6, BorderBrackets},
+	"queued":   {"gone", "‖", 7, BorderBrackets},
+	"parked":   {"gone", "z", 8, BorderCamo},
+	"lost":     {"gone", "↺", 7, BorderTorn},
 }
 
-var unknownState = State{"idle", "?", 6}
+var unknownState = State{"idle", "?", 6, BorderPhantom}
 
 // reports is the same table for a report's state on a tile.
 var reports = map[string]State{
