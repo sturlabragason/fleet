@@ -346,11 +346,20 @@ func wallAttach(f *fleet.Fleet) error {
 	if !f.T.HasSession(fleet.Session) {
 		return fmt.Errorf("fleet is not up; run fleet up --monitors 2")
 	}
+	if insideFleetTmux(os.Getenv("TMUX"), f.T.SocketPath()) {
+		return fmt.Errorf("fleet wall attach runs in its own terminal, not inside fleet's tmux (it would nest the wall in itself); use fleet up --monitors 2")
+	}
 	if f.T.HasSession(wallSession) {
 		f.T.Run("select-window", "-t", wallSession+":main")
 		return attachTmux("attach-session", "-t", "="+wallSession)
 	}
 	return attachTmux(wallSessionArgs()...)
+}
+
+// insideFleetTmux reports whether $TMUX names fleet's own server socket.
+func insideFleetTmux(tmuxEnv, socketPath string) bool {
+	sock, _, _ := strings.Cut(tmuxEnv, ",")
+	return sock != "" && sock == socketPath
 }
 
 // wallSessionArgs creates and attaches the wall session in one tmux call.

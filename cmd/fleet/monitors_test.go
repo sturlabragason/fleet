@@ -264,3 +264,18 @@ func TestOrphanedMonitorsHeal(t *testing.T) {
 		t.Errorf("after apply: main holds %v (want %s %s %s %s), two monitors %v", got, sup, sup2, ov, ag, twoMonitors(f))
 	}
 }
+
+func TestInsideFleetTmux(t *testing.T) {
+	for _, c := range []struct {
+		env, sock string
+		want      bool
+	}{
+		{"/tmp/tmux-1/fleet,123,0", "/tmp/tmux-1/fleet", true},
+		{"/tmp/tmux-1/default,123,0", "/tmp/tmux-1/fleet", false},
+		{"", "/tmp/tmux-1/fleet", false},
+	} {
+		if got := insideFleetTmux(c.env, c.sock); got != c.want {
+			t.Errorf("insideFleetTmux(%q) = %v", c.env, got)
+		}
+	}
+}
