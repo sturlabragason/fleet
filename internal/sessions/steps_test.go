@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestUnanswered(t *testing.T) {
@@ -137,5 +138,31 @@ func TestStepsSkipScreenshots(t *testing.T) {
 				t.Fatalf("user messages %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+// TestStepsTimes checks a user message keeps its log time (ADR-339), which
+// the admiral's memory compares with an item's filing time.
+func TestStepsTimes(t *testing.T) {
+	dir := t.TempDir()
+	cp := filepath.Join(dir, "copilot")
+	if err := os.Mkdir(cp, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	lines := map[string]string{
+		filepath.Join(cp, "events.jsonl"): `{"type":"user.message","timestamp":"2026-12-15T11:05:38.951Z","data":{"content":"wave1 status"}}`,
+		filepath.Join(dir, "c.jsonl"):     `{"type":"user","timestamp":"2026-12-15T11:05:38.951Z","message":{"content":"wave1 status"}}`,
+	}
+	want := time.Date(2026, 12, 15, 11, 5, 38, 951e6, time.UTC)
+	for p, l := range lines {
+		if err := os.WriteFile(p, []byte(l+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, p := range []string{cp, filepath.Join(dir, "c.jsonl")} {
+		s := Steps(p)
+		if len(s) != 1 || s[0].User != "wave1 status" || !s[0].At.Equal(want) {
+			t.Errorf("Steps(%s) = %+v, want one message at %v", p, s, want)
+		}
 	}
 }

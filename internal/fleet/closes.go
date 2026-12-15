@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -72,7 +73,36 @@ func (f *Fleet) closePlan(ctx context.Context, admiral string, open []todo.Item,
 			plan = append(plan, todo.Archive{Item: it, Reason: "auto-closed: " + ev})
 		}
 	}
-	return plan
+	return append(plan, f.outdatedPlan(admiral, open, plan, now)...)
+}
+
+// outdatedPlan is the archive of the open asks and promises the user's
+// messages since invalidate (ADR-339): time-bound ones whose event is over,
+// and ones the user said are done. Each is restorable and its evidence is
+// noted on it and listed in the brief.
+func (f *Fleet) outdatedPlan(admiral string, open []todo.Item, planned []todo.Archive, now time.Time) []todo.Archive {
+	if !slices.ContainsFunc(open, func(it todo.Item) bool { return it.Kind == todo.Ask || it.Kind == todo.Promise }) {
+		return nil
+	}
+	said := f.userSaid(admiral, open)
+	var plan []todo.Archive
+	for _, it := range open {
+		if slices.ContainsFunc(planned, func(a todo.Archive) bool { return a.Item.UUID == it.UUID }) {
+			continue
+		}
+		if ev, ok := todo.Outdated(it, said, now); ok {
+			plan = append(plan, todo.Archive{Item: it, Reason: ev})
+		}
+	}
+	if len(plan) == 0 {
+		return nil
+	}
+	restored, err := todo.RestoredOutdated(f.ArchiveFile())
+	if err != nil {
+		logx.For("todo").Warn("read restored items", "admiral", admiral, "err", err)
+		return nil // unsure which were overruled: archive none
+	}
+	return slices.DeleteFunc(plan, func(a todo.Archive) bool { return restored[a.Item.UUID] })
 }
 
 // timerStopped holds when no interval is open and one ended after the item

@@ -103,7 +103,7 @@ func (s *Server) handoffTasks(items []string) string {
 		if raw == "" {
 			continue
 		}
-		if id, ok := itemRef(raw); ok {
+		if id, ok := itemRef(raw); ok || refWithKind(raw, &id) {
 			if !checked {
 				fmt.Fprintf(&b, "\n- %s (not checked: the todo store is unavailable)", raw)
 				continue
@@ -139,6 +139,21 @@ func (s *Server) handoffTasks(items []string) string {
 // itemRe is a line that starts "[id]", as Item.Line writes it; a tag such
 // as "[ADR-12]" or "[blocked]" is not an id.
 var itemRe = regexp.MustCompile(`^\[([0-9a-f]{4,})\]`)
+
+// refWithKind sets id to the item a "kind: [id] …" line names (ADR-339): an
+// admiral that writes the kind before an item's id keeps that item, its
+// filing time and close condition, instead of filing a copy.
+func refWithKind(line string, id *string) bool {
+	kind, text := todo.Kind(line)
+	if kind == "" {
+		return false
+	}
+	ref, ok := itemRef(text)
+	if ok {
+		*id = ref
+	}
+	return ok
+}
 
 // itemRef is the id a line starts with.
 func itemRef(line string) (string, bool) {
@@ -282,23 +297,35 @@ func (s *Server) todoBrief(o openState, now time.Time) string {
 const staleWindow = 24 * time.Hour
 
 // staleAsks is the brief's "still true?" line: the admiral's asks archived
-// as stale in the last staleWindow, which a restore opens again; "" for
-// none.
+// as stale in the last staleWindow, which a restore opens again; then its
+// asks and promises archived as out of date (ADR-339) in that window, each
+// with the evidence, so a fresh admiral does not relay them from a
+// handoff; "" for none.
 func (s *Server) staleAsks(now time.Time) string {
 	recs, err := todo.ArchivedItems(s.F.ArchiveFile())
 	if err != nil {
 		return ""
 	}
-	var ls []string
+	var ls, out []string
 	for _, r := range recs {
-		if r.Item.Admiral == s.Me() && r.Item.Kind == todo.Ask && strings.HasPrefix(r.Reason, "stale") && now.Sub(r.At) < staleWindow {
+		if r.Item.Admiral != s.Me() || now.Sub(r.At) >= staleWindow {
+			continue
+		}
+		switch {
+		case r.Item.Kind == todo.Ask && strings.HasPrefix(r.Reason, "stale"):
 			ls = append(ls, r.Item.Line())
+		case strings.HasPrefix(r.Reason, "expired:") || strings.HasPrefix(r.Reason, "said done:"):
+			out = append(out, r.Item.Line()+" -- "+r.Reason)
 		}
 	}
-	if len(ls) == 0 {
-		return ""
+	var b strings.Builder
+	if len(ls) > 0 {
+		b.WriteString("## Still true? (asks archived after 3 days open; fleet_note restore=<id> opens one again)\n- " + strings.Join(ls, "\n- ") + "\n")
 	}
-	return "## Still true? (asks archived after 3 days open; fleet_note restore=<id> opens one again)\n- " + strings.Join(ls, "\n- ") + "\n"
+	if len(out) > 0 {
+		b.WriteString("## Out of date: do not relay (the user's messages since invalidate them; fleet_note restore=<id> if wrong)\n- " + strings.Join(out, "\n- ") + "\n")
+	}
+	return b.String()
 }
 
 // openItemsBrief is the admiral's pending items ranked (rankItems) in

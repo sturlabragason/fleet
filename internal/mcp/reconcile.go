@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"fmt"
 	"maps"
 	"regexp"
 	"slices"
@@ -174,6 +175,19 @@ func freshHandoff(text string, open []todo.Item, waits map[string]string) string
 			lines[i] += " (now: closed since the handoff)"
 		case waits[open[j].UUID] != "":
 			lines[i] += " (now: waiting on " + waits[open[j].UUID] + ", not on the user)"
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+// markTimeBound flags each handoff line that ties something to an event
+// the user is in ("while Sturla presents on a call", "after the call"):
+// written at at, it is a claim about then, not now (ADR-339).
+func markTimeBound(text string, at time.Time) string {
+	lines := strings.Split(text, "\n")
+	for i, l := range lines {
+		if ev, ok := todo.TimeBound(l); ok {
+			lines[i] = l + fmt.Sprintf(" (%q was true at %s: check the user's messages since before you relay it)", ev, at.Format("15:04"))
 		}
 	}
 	return strings.Join(lines, "\n")

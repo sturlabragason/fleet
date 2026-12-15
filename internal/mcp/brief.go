@@ -64,6 +64,7 @@ func (s *Server) brief() (string, error) {
 		if open.ok && open.err == nil {
 			h = freshHandoff(h, open.mine, open.waits)
 		}
+		h = markTimeBound(h, at)
 		fmt.Fprintf(&head, "## Handoff (%s)\n%s\n\n", at.Format("2006-01-02 15:04"), h)
 	} else {
 		head.WriteString("## Handoff\nnone\n\n")

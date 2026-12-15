@@ -149,3 +149,32 @@ func TestOpenItemsBriefTodayFirst(t *testing.T) {
 		t.Errorf("oldest asks not cut:\n%s", out)
 	}
 }
+
+// TestHandoffKeepsTimeBoundItem replays the 15 Dec 12:18 handoff (ADR-339):
+// the admiral wrote "ask: [ff80090b] …", which filed a fresh copy without
+// the original's filing time and close condition; and its prose said the
+// user was on a call, which the fresh admiral relayed as current.
+func TestHandoffKeepsTimeBoundItem(t *testing.T) {
+	for _, tc := range []struct {
+		line, id string
+	}{
+		{"ask: [ff80090b] after call: Sturla signs in to Teams in agent Brave", "ff80090b"},
+		{"[ff80090b] after call", "ff80090b"},
+		{"promise: relay wave1-lead3 done", ""},
+		{"ask: [ADR-12] pick one", ""},
+	} {
+		id, ok := itemRef(tc.line)
+		if !ok {
+			ok = refWithKind(tc.line, &id)
+		}
+		if ok != (tc.id != "") || ok && id != tc.id {
+			t.Errorf("%q: id %q, %v; want %q", tc.line, id, ok, tc.id)
+		}
+	}
+	at := time.Date(2026, 12, 15, 12, 18, 0, 0, time.UTC)
+	h := "Today's run is blocked on a Teams sign-in while Sturla presents on a call.\nThe archive is done."
+	got := markTimeBound(h, at)
+	if !strings.Contains(got, `call. ("while sturla presents" was true at 12:18`) || strings.Contains(got, "done. (") {
+		t.Errorf("markTimeBound:\n%s", got)
+	}
+}

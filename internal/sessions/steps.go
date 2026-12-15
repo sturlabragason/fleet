@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 )
 
 // tailRead is how much of the end of a transcript Steps reads; it skips a
@@ -24,14 +25,15 @@ const (
 // transcript. A restart that kills the session needs them: user messages the
 // model never saw (ADR-196) and calls cut off mid-way (ADR-231).
 type Step struct {
-	User   string // the user's message; "" for a tool call
-	Seen   bool   // a user message the assistant took a step after
-	Tool   string // the tool called, e.g. "fleet-fleet_send"
-	Target string // the agent or name the call is about
-	Text   string // the call's main argument: the text sent, the task, the command
-	Action string // the call's action argument, e.g. handoff for fleet_admiral (ADR-242)
-	Done   bool   // the call returned
-	Failed bool   // it returned an error
+	User   string    // the user's message; "" for a tool call
+	At     time.Time // when the log stamped it; zero when it has no stamp
+	Seen   bool      // a user message the assistant took a step after
+	Tool   string    // the tool called, e.g. "fleet-fleet_send"
+	Target string    // the agent or name the call is about
+	Text   string    // the call's main argument: the text sent, the task, the command
+	Action string    // the call's action argument, e.g. handoff for fleet_admiral (ADR-242)
+	Done   bool      // the call returned
+	Failed bool      // it returned an error
 
 	id string
 }
@@ -72,9 +74,9 @@ type builder struct {
 	unseen int // index of the first user message no assistant step followed
 }
 
-func (b *builder) user(text string) {
+func (b *builder) user(text string, at time.Time) {
 	if text != "" {
-		b.steps = append(b.steps, Step{User: text})
+		b.steps = append(b.steps, Step{User: text, At: at})
 	}
 }
 
@@ -113,8 +115,9 @@ func (b *builder) copilot(l []byte) {
 		return
 	}
 	var e struct {
-		Type string
-		Data struct {
+		Type      string
+		Timestamp time.Time
+		Data      struct {
 			Content    any
 			ToolCallID string `json:"toolCallId"`
 			ToolName   string `json:"toolName"`
@@ -128,7 +131,7 @@ func (b *builder) copilot(l []byte) {
 	switch e.Type {
 	case "user.message":
 		c, _ := e.Data.Content.(string)
-		b.user(strings.TrimSpace(c))
+		b.user(strings.TrimSpace(c), e.Timestamp)
 	case "assistant.message":
 		b.reply()
 	case "tool.execution_start":
@@ -140,9 +143,10 @@ func (b *builder) copilot(l []byte) {
 
 func (b *builder) claude(l []byte) {
 	var e struct {
-		Type    string
-		IsMeta  bool
-		Message struct{ Content json.RawMessage }
+		Type      string
+		IsMeta    bool
+		Timestamp time.Time
+		Message   struct{ Content json.RawMessage }
 	}
 	if json.Unmarshal(l, &e) != nil {
 		return
@@ -162,7 +166,7 @@ func (b *builder) claude(l []byte) {
 			}
 		}
 		if t := UserText(e.Message.Content); !e.IsMeta && !strings.HasPrefix(t, "[Request interrupted") {
-			b.user(t)
+			b.user(t, e.Timestamp)
 		}
 	case "assistant":
 		b.reply()
