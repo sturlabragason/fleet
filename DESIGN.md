@@ -4431,3 +4431,15 @@ Decision: (a) `[spawn] preflight = "<cmd>"` in the user's config, read on every 
 Rejected: a built-in check of repo agent config inside fleet: which surfaces count and how to allow one is the user's policy, and a companion command can change without a fleet release. Removing the worktree a refused spawn made: the next spawn of the same name reuses it, and `fleet worktrees --prune` removes it (it has no commits of its own).
 
 Trade-offs: every spawn waits for the command; a slow check slows every spawn. A refused spawn leaves its fresh worktree and branch behind.
+
+**ADR-341: `[spawn] wrap` puts a command such as a sandbox in front of an agent, for the dirs `wrap_when` picks** (§6.14; extends ADR-340) — accepted 2026-12-15.
+
+Context: the spawn preflight (ADR-340) can refuse a repo, but an agent that runs in a cloned third-party repo still runs as the user, with the user's SSH keys, cloud logins and browser profiles in reach. Sandboxing every agent breaks the user's own work, which needs those logins mid-task (push, cloud CLIs, published pages). A sandbox only pays off for repos the user does not own.
+
+Decision: (a) `[spawn] wrap = "<cmd>"` and `wrap_when = "<cmd>"` in the user's config, read on every start. (b) `fleet.spawnWrap` runs in `start`, the one place every spawn, queue start, ACP host, wake, adopt and resume passes before its tmux pane, so a woken or resumed agent is wrapped again by the same rule. (c) `wrap_when` runs in the agent's dir through `routes.RunPreflight` (same `sh -c`, timeout and output trim as ADR-340): exit 0 wraps, exit 1 does not, anything else refuses the start with its output, so a broken check never runs an agent unwrapped. No `wrap_when` wraps every agent. (d) The agent's argv becomes `sh -c 'exec <wrap> "$@"' fleet-wrap <argv...>`, so `wrap` keeps shell quoting and gets the agent's argv as its arguments. (e) `wrap` empty or missing is off; fleet ships no sandbox: which dirs to hide and which repos count as owned is the user's policy, in companion scripts.
+
+(d) Sticky: a wrapped start writes `$XDG_STATE_HOME/fleet/wrapped/<agent>` (default `~/.local/state`), and a later start of that agent is wrapped even when `wrap_when` exits 1; `Close` removes it. A wrapped agent can edit its own board entry (its dir) in `~/.fleet`, so without the marker it could point its next wake at an owned repo and run unwrapped; the wrapper must keep the state dir read-only.
+
+Rejected: a built-in bubblewrap profile in fleet: the dirs to hide differ per machine and the tool is Linux-only. Sandboxing every agent: the user's own repos need the credentials it hides. Wrapping in `launch`, `wake` and `adopt` separately: three call sites to keep in step, where `start` is one.
+
+Trade-offs: every start runs `wrap_when`; a slow check slows every spawn. A wrapper that hides what fleet itself needs (its home dir, the agent's worktree, the MCP socket) breaks the agent's reports, so the wrapper has to keep them reachable.

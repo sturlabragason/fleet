@@ -40,6 +40,9 @@ func (f *Fleet) Close(name string) error {
 	if n, err := panels.DropOwner(f.Home, name); err != nil || n > 0 {
 		logx.For("fleet").Info("dropped side pane panels", "agent", name, "n", n, "err", err)
 	}
+	if err := os.Remove(wrapMarker(name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		logx.For("fleet").Warn("remove wrap marker", "agent", name, "err", err)
+	}
 	if err := os.RemoveAll(tools.PluginDir(f.Home, name)); err != nil {
 		logx.For("fleet").Warn("remove plugin dir", "agent", name, "err", err)
 	}

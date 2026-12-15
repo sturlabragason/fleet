@@ -52,3 +52,16 @@ func LoadSpawnPreflight() (string, error) {
 	}
 	return strings.TrimSpace(conf.Str(d["spawn"], "preflight")), nil
 }
+
+// LoadSpawnWrap reads [spawn] wrap and wrap_when (ADR-341): wrap is a shell
+// command fleet puts in front of an agent's command, wrap_when a check run in
+// the agent's dir that decides whether it does ("" = always). wrap "" is off.
+// A config fleet cannot read is an error, as for the preflight.
+func LoadSpawnWrap() (wrap, when string, err error) {
+	path := Path()
+	d, err := conf.ParseFile(path)
+	if err != nil {
+		return "", "", fmt.Errorf("%s: %w", path, err)
+	}
+	return strings.TrimSpace(conf.Str(d["spawn"], "wrap")), strings.TrimSpace(conf.Str(d["spawn"], "wrap_when")), nil
+}

@@ -235,6 +235,15 @@ mode_args = { autopilot = "--allow-all --autopilot", plan = "--plan" }
 # "" or no line is off. A route's own preflight (ADR-303) runs as well.
 #[spawn]
 #preflight = "my-repo-check ."
+#
+# Spawn wrap (ADR-341): a command fleet puts in front of the agent's command,
+# such as a sandbox, at every spawn, queue start, wake, adopt and resume. It
+# runs as written through `sh -c 'exec <wrap> "$@"'` with the agent's argv.
+# wrap_when is a check run like the preflight in the agent's dir: exit 0
+# wraps, exit 1 runs the agent unwrapped, anything else (a timeout, a missing
+# command) refuses the spawn. No wrap_when wraps every agent. "" wrap is off.
+#wrap = "my-sandbox"
+#wrap_when = "my-not-owned-check ."
 
 # The RAM guard (DESIGN §7, ADR-44). When free memory (MemAvailable) falls
 # under min_free, fleet parks the longest-idle agent -- never a pinned,

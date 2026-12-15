@@ -341,6 +341,10 @@ func (f *Fleet) start(name, profile string, p tools.Profile, dir, goal, secret, 
 		log.Warn("rm guard not installed", "agent", name, "err", err)
 	}
 	env = append(env, rmguard.DirEnv+"="+dir)
+	argv, err := spawnWrap(name, dir, argv)
+	if err != nil {
+		return nil, err
+	}
 	cmd := tools.ShellCommand(argv)
 	if ex.PromptFile != "" {
 		cmd = tools.ShellCommandFile(argv, secret, ex.PromptFile)
