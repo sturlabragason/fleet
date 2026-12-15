@@ -131,6 +131,7 @@ type Prefs struct {
 	maxErrands   int
 	workingAuto  int // [defaults] max_working_auto: the adaptive cap's ceiling, 0 = off (ADR-273)
 	theme        string
+	ui           UI // [ui]: the ghost style switch (ADR-342)
 	still        bool
 	landSound    string // [defaults] landing_sound: the file to play, "" = off (ADR-247)
 	profile      string
@@ -221,15 +222,6 @@ func (p *Prefs) Stray() string {
 		return ""
 	}
 	return fmt.Sprintf("config.toml: %s outside any [section] is ignored; theme and the spawn defaults go under [defaults]", strings.Join(p.stray, ", "))
-}
-
-// Theme is [defaults] theme: the TUI palette name (ADR-55). "" = the default
-// palette; the name is validated by theme.Load at start-up.
-func (p *Prefs) Theme() string {
-	if p == nil {
-		return ""
-	}
-	return p.theme
 }
 
 // Animation is [defaults] animation: false asks for a still start-up banner
@@ -354,6 +346,9 @@ func Load() (*Prefs, error) {
 		if p.burn, err = applyBurn(p.burn, sec, path); err != nil {
 			return nil, err
 		}
+	}
+	if p.ui, err = applyUI(d["ui"], path); err != nil {
+		return nil, err
 	}
 	p.usage = d["usage"]
 	for name, sec := range d {

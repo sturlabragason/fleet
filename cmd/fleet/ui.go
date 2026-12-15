@@ -18,6 +18,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/logo"
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/netwatch"
+	"github.com/sturlabragason/fleet/internal/prefs"
 	"github.com/sturlabragason/fleet/internal/team"
 	"github.com/sturlabragason/fleet/internal/tmux"
 	"github.com/sturlabragason/fleet/internal/tools"
@@ -307,7 +308,10 @@ func insideFleet(f *fleet.Fleet) bool {
 // shows and acts like the overview but leaves the queue, housekeeping, tips,
 // net probe, done-checks, extensions and landing sound to the overview.
 func cmdUI(f *fleet.Fleet, args []string) error {
-	_, mirror := cutFlag(args, "--mirror")
+	args, mirror := cutFlag(args, "--mirror")
+	if len(args) > 0 { // fleet ui ghost|classic|... (ADR-342)
+		return cmdUIStyle(os.Stdout, args)
+	}
 	zone.NewGlobal()
 	// Off-wall panes are captured every 5 s instead of every poll (DESIGN §7a).
 	f.OffWallEvery = 5 * time.Second
@@ -334,7 +338,14 @@ func cmdUI(f *fleet.Fleet, args []string) error {
 	m := ui.New(be, f.Home)
 	still := !f.Prefs.Animation() || logo.Still(os.Getenv)
 	m.SetStill(still)
-	m.SetThemeReloader(themeReloader())
+	m.SetStyle(uiStyle(f.Prefs))
+	themes := themeReloader()
+	themes.Settled = func() { // fleet ui ghost|classic switches live (ADR-342)
+		if p, err := prefs.Load(); err == nil {
+			m.SetStyle(uiStyle(p))
+		}
+	}
+	m.SetThemeReloader(themes)
 	if !still {
 		m.SetBackdropSeed(rand.Uint64() | 1)
 		m.SetBackdropStart(12)

@@ -21,6 +21,10 @@ type Reloader struct {
 	// that does not stop the reload; an error keeps the current theme and
 	// is the warning.
 	Name func() (name, warn string, err error)
+	// Settled, when set, runs once for each settled change of the sources,
+	// before the palette reload: the overview re-reads its [ui] style there
+	// (ADR-342).
+	Settled func()
 
 	started       bool
 	seen, applied string
@@ -43,6 +47,9 @@ func (r *Reloader) Check() (changed bool, warn string) {
 		return false, ""
 	}
 	r.applied = s
+	if r.Settled != nil {
+		r.Settled()
+	}
 	return r.reload()
 }
 

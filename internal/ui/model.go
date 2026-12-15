@@ -20,6 +20,7 @@ import (
 
 // Model is the overview state.
 type Model struct {
+	style     Style // classic or ghost, live (ADR-342)
 	be        Backend
 	watch     loopWatch            // notices a stalled event loop (stall.go)
 	still     bool                 // the header logo holds still (ADR-173)

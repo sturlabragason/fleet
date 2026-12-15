@@ -11,6 +11,9 @@ var usage = `usage:
                                             ($FLEET_TERMINAL picks it); --monitors 1 undoes it
   fleet wall attach                         show the wall in this terminal (the second screen)
   fleet ui [--mirror]                       run the overview TUI in this terminal (--mirror: a second view)
+  fleet ui ghost | classic                  switch the overview's look live: ghost is the operator console, classic
+                                            today's wall (default); fleet ui style shows it, fleet ui motion|cards|boot
+                                            on|off sets one part of the ghost look (ADR-342)
   fleet spawn [--worktree|--no-worktree] [--leader] [--interactive] [--effort LEVEL] [--admiral NAME] <name> <profile> [dir] ["prompt"]
              [--driver tmux|acp] [--model MODEL] [--mode MODE] [--goal "one line"] [--check "cmd"] [--check-exit N] [--result FILE]
                                             in a git repo the agent gets its own worktree,
@@ -477,6 +480,8 @@ local preferences (never committed): ~/.config/fleet/config.toml ($FLEET_CONFIG 
   one of 20 VS Code themes (shades-of-purple, dracula, ...; see THEMES.md) --
   set it with fleet theme <name>, or press T in the overview to preview and
   save one;
+  [ui] style = "ghost" turns on the operator-console look and [ui] theme
+  its palette; motion, title_cards and boot switch its parts (ADR-342);
   [defaults] animation = false keeps the start-up banner and the header
   logo still (both also off under NO_COLOR and FLEET_NO_ANIM; the banner also
   in CI, outside a terminal and inside tmux);

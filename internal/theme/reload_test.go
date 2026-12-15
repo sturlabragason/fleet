@@ -129,3 +129,22 @@ func TestReloaderUnreadableDir(t *testing.T) {
 		t.Errorf("mine listed=%v active=%s, want listed and active", ok, Active().Name)
 	}
 }
+
+// Settled runs once per settled config change, even when the palette stays:
+// the overview re-reads [ui] style there (ADR-342).
+func TestReloaderSettled(t *testing.T) {
+	dir := t.TempDir()
+	cfg := filepath.Join(dir, "config.toml")
+	n := 0
+	r := &Reloader{Dir: dir, Config: cfg, Name: func() (string, string, error) { return Active().Name, "", nil }, Settled: func() { n++ }}
+	r.Check()
+	if err := os.WriteFile(cfg, []byte("[ui]\nstyle = \"ghost\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		r.Check()
+	}
+	if n != 1 {
+		t.Errorf("Settled ran %d times, want 1", n)
+	}
+}
