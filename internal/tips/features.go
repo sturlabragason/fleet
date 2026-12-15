@@ -40,6 +40,7 @@ const RegistryFrom = 335
 // change); each needs a reason in a comment.
 var NotFeatures = []int{
 	337, // desktop notifications show the fleet icon; it installs itself, nothing to suggest
+	339, // stale admiral asks expire on the user's own messages; automatic, nothing to suggest
 }
 
 // Features is the registry: every user-facing feature, roughly in the
