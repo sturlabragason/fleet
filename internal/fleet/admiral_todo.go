@@ -13,6 +13,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/supervisor"
 	"github.com/sturlabragason/fleet/internal/todo"
+	"github.com/sturlabragason/fleet/internal/todolist"
 )
 
 // AddItem records one of admiral's open items (ADR-164), for fleet_note
@@ -220,4 +221,40 @@ func (f *Fleet) sessions(names ...string) []todo.Contributor {
 		}
 	}
 	return cs
+}
+
+// tickClosed ticks the lines of admiral's todo list that name id once none
+// of their ids is open (ADR-344 b), so a closed task stops showing there.
+func (f *Fleet) tickClosed(admiral, id string) {
+	open, ok := f.OpenItems(admiral)
+	if !ok || id == "" {
+		return
+	}
+	if _, err := todolist.Tidy(todolist.AdmiralPath(f.Home, admiral), open.Has, id, true); err != nil {
+		logx.For("todo").Warn("tick todo list", "err", err)
+	}
+}
+
+// OpenSet is an admiral's open task ids with when each was filed.
+type OpenSet map[string]time.Time
+
+// Has reports whether id is open.
+func (o OpenSet) Has(id string) bool { _, ok := o[id]; return ok }
+
+// OpenItems is admiral's open task ids; ok is false when the build has no
+// todo store or it can't be read, and nothing may be judged closed.
+func (f *Fleet) OpenItems(admiral string) (OpenSet, bool) {
+	open := OpenSet{}
+	ok, err := TodoDo(func(c context.Context, st todo.Store) error {
+		items, err := st.Admiral(c, admiral)
+		for _, it := range items {
+			open[it.ID()] = it.Entry
+		}
+		return err
+	})
+	if err != nil {
+		logx.For("todo").Warn("read open items", "err", err)
+		return nil, false
+	}
+	return open, ok
 }

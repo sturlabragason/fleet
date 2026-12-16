@@ -17,6 +17,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/supervisor"
 	"github.com/sturlabragason/fleet/internal/tips"
 	"github.com/sturlabragason/fleet/internal/tmux"
+	"github.com/sturlabragason/fleet/internal/todolist"
 	"github.com/sturlabragason/fleet/internal/wall"
 )
 
@@ -439,5 +440,27 @@ func TestFeatureUsesNameRealTools(t *testing.T) {
 				t.Errorf("feature %s: %s is not an MCP tool", f.ID, u)
 			}
 		}
+	}
+}
+
+// The brief shows the admiral's open todo lines newest first, not the
+// file's oldest 25 (ADR-344 b).
+func TestBriefTodoNewestFirst(t *testing.T) {
+	s, _, _ := memServer(t)
+	var b strings.Builder
+	b.WriteString("# Todo: admiral main\n\n- [ ] Area\n")
+	for i := range 30 {
+		fmt.Fprintf(&b, "  - [ ] item %02d\n", i)
+	}
+	path := todolist.AdmiralPath(s.F.Home, s.Me())
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(b.String()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out := s.listBrief()
+	if !strings.Contains(out, "Newest first:\n- [ ] item 29\n") || strings.Contains(out, "item 04") || !strings.Contains(out, "… 5 more") || strings.Contains(out, "- [ ] Area") {
+		t.Fatalf("brief:\n%s", out)
 	}
 }

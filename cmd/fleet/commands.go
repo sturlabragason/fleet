@@ -172,6 +172,7 @@ var fleetCmds = map[string]func(f *fleet.Fleet, args []string) error{
 	"config":     cmdConfig,
 	"profiles":   cmdProfiles,
 	"note":       cmdNote,
+	"prune":      cmdPrune,
 	"ui":         cmdUI,
 	"up":         cmdUp,
 	"wall":       cmdWall,

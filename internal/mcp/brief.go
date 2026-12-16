@@ -357,5 +357,30 @@ func (s *Server) listBrief() string {
 	case !ok || len(l) == 0:
 		return h + "none yet: write one before your next action\n\n"
 	}
-	return h + l.Summary() + "\n" + strings.Join(l.Lines(25), "\n") + "\n\n"
+	open, store := s.F.OpenItems(s.Me())
+	closed := func(t string) bool {
+		ids := todolist.IDs(t)
+		return store && len(ids) > 0 && !slices.ContainsFunc(ids, open.Has)
+	}
+	newest := func(t string) int64 {
+		var n int64
+		for _, id := range todolist.IDs(t) {
+			n = max(n, open[id].Unix())
+		}
+		return n
+	}
+	recent, more, hidden := l.Recent(listBriefMax, newest, closed)
+	var b strings.Builder
+	b.WriteString(h + l.Summary() + "\n")
+	if hidden > 0 {
+		fmt.Fprintf(&b, "(%d open lines name only closed tasks, not shown: `fleet prune` lists them)\n", hidden)
+	}
+	b.WriteString("Newest first:\n" + strings.Join(recent.Lines(0), "\n") + "\n")
+	if more > 0 {
+		fmt.Fprintf(&b, "… %d more in the file\n", more)
+	}
+	return b.String() + "\n"
 }
+
+// listBriefMax is how many open todo lines the brief shows (ADR-344 b).
+const listBriefMax = 25

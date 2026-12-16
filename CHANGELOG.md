@@ -7,6 +7,7 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
 ## 2026-12-16
+- The admiral's todo list keeps up with its tasks: closing a task ticks its lines, a handoff no longer adds a task the list already has, and the brief shows the newest open lines first. `fleet prune` lists the stale lines and duplicate pins a clean-up would remove; `fleet prune --apply` removes them.
 - The admiral can retire a stale pin itself: `fleet_note retire=<timestamp or text>` (or `fleet note --retire`) moves it to `pinned.archive.log` and notes the undo, and `pin=true retire=<old>` replaces an old pin with a new one in one call.
 - Clicking into a pane no longer puts a stray word or two on your system clipboard when the pointer slips while you click: a drag that ends within three cells of where it started on the same row copies nothing; drag further, double-click or triple-click to copy (ADR-343).
 
