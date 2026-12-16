@@ -85,3 +85,41 @@ func TestExpiredPinsArchive(t *testing.T) {
 		t.Fatalf("expired topic pin still shown: %q", got)
 	}
 }
+
+func TestRetirePin(t *testing.T) {
+	pins := "2026-12-04T16:20 Billing cap lifted\n2026-12-06T11:38 Billing cap raised to 100 h\n2026-12-07T09:00 no work on weekends\n"
+	for _, c := range []struct {
+		name, match, gone string // gone "" = error, nothing retired
+	}{
+		{"by timestamp", "2026-12-04T16:20", "2026-12-04T16:20 Billing cap lifted"},
+		{"by text, any case", "WEEKENDS", "2026-12-07T09:00 no work on weekends"},
+		{"ambiguous", "billing cap", ""},
+		{"no match", "nothing", ""},
+		{"empty", " ", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			home := t.TempDir()
+			if err := os.WriteFile(filepath.Join(home, "pinned.log"), []byte(pins), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			got, err := RetirePin(home, c.match)
+			left, _ := os.ReadFile(filepath.Join(home, "pinned.log"))
+			arch, _ := os.ReadFile(filepath.Join(home, "pinned.archive.log"))
+			if c.gone == "" {
+				if err == nil || string(left) != pins || len(arch) != 0 {
+					t.Fatalf("want error and nothing moved, got %q, %v, archive %q", got, err, arch)
+				}
+				return
+			}
+			if err != nil || got != c.gone {
+				t.Fatalf("got %q, %v", got, err)
+			}
+			if strings.Contains(string(left), c.gone) || string(arch) != c.gone+"\n" {
+				t.Fatalf("pinned %q, archive %q", left, arch)
+			}
+			if strings.Count(string(left), "\n") != 2 {
+				t.Fatalf("other pins lost: %q", left)
+			}
+		})
+	}
+}

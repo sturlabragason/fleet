@@ -267,7 +267,8 @@ func cmdNote(f *fleet.Fleet, args []string) error {
 	fs := flag.NewFlagSet("note", flag.ContinueOnError)
 	agent := fs.String("agent", "", "agent the note is about")
 	adm := fs.String("admiral", supervisor.Main, "admiral the note is from")
-	pin := fs.Bool("pin", false, "a standing rule: fleet_brief always shows it (unpin by deleting its line from ~/.fleet/pinned.log)")
+	pin := fs.Bool("pin", false, "a standing rule: fleet_brief always shows it (unpin with --retire)")
+	retire := fs.String("retire", "", "move the one pin matching this timestamp or text to pinned.archive.log; with --pin and text, the new pin replaces it")
 	topic := fs.String("topic", "", "with --pin: the route the pin is about; shown with that route, counted in fleet_brief")
 	until := fs.String("until", "", "with --pin: last day the pin applies (YYYY-MM-DD); then it moves to pinned.archive.log")
 	open := fs.String("open", "", "also an open item in the todo store: "+strings.Join(todo.AdmiralKinds, ", "))
@@ -290,8 +291,19 @@ func cmdNote(f *fleet.Fleet, args []string) error {
 		fmt.Println(line)
 		return nil
 	}
+	if *retire != "" && strings.TrimSpace(text) == "" {
+		line, err := supervisor.RetirePinBy(f.Home, *adm, *retire, "")
+		if err != nil {
+			return err
+		}
+		fmt.Println("retired " + line)
+		return nil
+	}
 	if strings.TrimSpace(text) == "" {
-		return errors.New(`usage: fleet note [--agent NAME] [--pin [--topic ROUTE] [--until YYYY-MM-DD]] [--open KIND [--ctx CTX]] "text" | fleet note --done ID ["outcome"] | fleet note --archived | fleet note --restore ID`)
+		return errors.New(`usage: fleet note [--agent NAME] [--pin [--topic ROUTE] [--until YYYY-MM-DD] [--retire MATCH]] [--open KIND [--ctx CTX]] "text" | fleet note --retire MATCH | fleet note --done ID ["outcome"] | fleet note --archived | fleet note --restore ID`)
+	}
+	if *retire != "" && !*pin {
+		return errors.New("--retire with text needs --pin: the new pin replaces the retired one")
 	}
 	if err := todo.CheckOpen(*open); err != nil {
 		return err
@@ -305,6 +317,16 @@ func cmdNote(f *fleet.Fleet, args []string) error {
 		add = func(home, adm, agent, text string) error {
 			return supervisor.AppendPinnedScoped(home, adm, agent, text, sc)
 		}
+	}
+	if *retire != "" {
+		if err := sc.Check(); err != nil {
+			return err // checked before the retire so a bad scope loses no pin
+		}
+		line, err := supervisor.RetirePinBy(f.Home, *adm, *retire, text)
+		if err != nil {
+			return err
+		}
+		fmt.Println("retired " + line)
 	}
 	if err := add(f.Home, *adm, *agent, text); err != nil {
 		return err

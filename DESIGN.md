@@ -4483,3 +4483,13 @@ Decision: the copy-mode and copy-mode-vi `MouseDragEnd1Pane` bindings first test
 Rejected: sending mouse copies to PRIMARY instead of CLIPBOARD (ADR-38 chose CLIPBOARD so `Ctrl+Shift+V` pastes the selection); a minimum length on the copied text (the guard in `copy-command` sees text, not how far the pointer moved, and a three-character word is a real copy by double-click).
 
 Trade-offs: a drag of one or two characters on one row no longer copies; double-click covers a short word.
+
+**ADR-344: the admiral keeps its own memory small: pins retire through fleet_note, the todo list follows the task store, and fleet's own notices don't wake it** (§6.12, R4; amends ADR-62, ADR-241, ADR-283) — accepted 2026-12-16.
+
+Context: an evaluation of the main admiral's week (9–16 Dec: 65 generations, 966 user messages) found its memory only grows. The instructions told it to retire a stale pin by deleting its line from `~/.fleet/pinned.log`, but the admiral has only MCP tools and none removed a pin: pinned.log went from 98 to 160 lines (37 KB) and the brief showed none of the 93 global pins, while three contradicting pins on one budget cap stayed live and the admiral asked the user to confirm it nine times.
+
+Decision: (a) `fleet_note retire=<match>` (CLI `fleet note --retire`) moves the one live pin whose timestamp starts with match, or whose text contains it (case-insensitive), to `pinned.archive.log` under the pins lock, and writes a `decision: retired pin …; undo: …` note with the whole line. No match, or more than one, retires nothing and lists the candidates. With `pin=true` and text the new pin replaces the old one in the same call: the retire runs first, so a bad match pins nothing.
+
+Rejected: retiring every pin a match hits (one loose word could empty the file); a pin id field (pins are log lines; the timestamp already names one).
+
+Trade-offs: two pins written in the same minute need a piece of text to tell them apart.
