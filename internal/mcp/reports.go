@@ -124,11 +124,11 @@ func RenderReports(ms []mail.Msg, all bool) string {
 }
 
 // shortKeep are the detail-line prefixes RenderReportsShort keeps.
-var shortKeep = []string{"next:", "risk", "decision", "queue:"}
+var shortKeep = []string{"next:", "risk", "decision", "queue:", "paused:"}
 
 // RenderReportsShort is the admiral's unread fleet_reports (ADR-195): a done
-// or progress report shows its headline and its next:, risks: and
-// decisions: lines; blocked and question reports, which need the admiral
+// or progress report shows its headline and its next:, risks:, decisions:
+// and paused: lines; blocked and question reports, which need the admiral
 // to act, come in full. name=<agent> all=true has the rest.
 func RenderReportsShort(ms []mail.Msg) string {
 	if len(ms) == 0 {

@@ -137,7 +137,7 @@ func (f *Fleet) bounce(me, summary, reason, code, reply string, shown []string) 
 	logx.For("fleet").Info("done refused", "agent", me, "reason", reason, "bounce", n)
 	return gateVerdict{
 		state:   "progress",
-		summary: fmt.Sprintf("done refused by fleet (%d/%d): %s. %s", n, MaxDoneBounces, reason, summary),
+		summary: fmt.Sprintf("%s (%d/%d): %s. %s", board.DoneRefusedPrefix, n, MaxDoneBounces, reason, summary),
 		reply:   reply,
 	}
 }

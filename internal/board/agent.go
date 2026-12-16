@@ -62,8 +62,9 @@ func (a *Agent) WithUser(now time.Time) bool {
 var NoReportAfter = 20 * time.Second
 
 // NoReport reports whether the agent ended its turn mid-task: idle for
-// NoReportAfter, given work by fleet, and with no done, blocked or question
-// report since then. A progress report is not an ending. An agent the user
+// NoReportAfter, given work by fleet, and with no report since then that
+// ends its turn (Report.Ends): a progress report ends it only with a paused:
+// line. An agent the user
 // is talking to is never flagged: idle there is waiting for the user (ADR-68).
 // A screen that changed within NoReportAfter is not idle, whatever the
 // patterns read (fleet#12). Once the owner was told in this idle spell the
@@ -77,7 +78,7 @@ func (a *Agent) NoReport(now time.Time) bool {
 		return false
 	}
 	r := a.Report
-	return r == nil || r.At.Before(a.PromptAt) || r.State == "progress"
+	return r == nil || r.At.Before(a.PromptAt) || !r.Ends()
 }
 
 // stillFor reports whether the agent has been idle and its pane screen

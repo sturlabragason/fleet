@@ -215,6 +215,12 @@ func TestDefaultCarriesStandingRules(t *testing.T) {
 	if !strings.Contains(d, "git push origin --delete fleet/<name>") {
 		t.Error("worker playbook lost the delete-the-merged-remote-branch rule (ADR-87)")
 	}
+	// Adopt retro 2026-12-16: a wait on CI or a click is progress with paused:, not blocked.
+	for _, l := range Levels {
+		if !strings.Contains(Text(l), "is no block: `progress` with `paused: <what> <URL>`") {
+			t.Errorf("%s playbook lost the paused-not-blocked rule", l)
+		}
+	}
 	// Process review (docs/process-review.md): merge order is read, ADR numbers are given, and the two shared
 	// files conflict by construction.
 	if !strings.Contains(d, "Merge order comes from branch state, not from a reply: fewer touched files goes first") {

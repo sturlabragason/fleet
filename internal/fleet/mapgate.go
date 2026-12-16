@@ -43,7 +43,7 @@ func (f *Fleet) mapBounce(a *board.Agent, summary string) (gateVerdict, bool) {
 	shown := files[:min(len(files), mapShown)]
 	return gateVerdict{
 		state:   "progress",
-		summary: "done refused by fleet (code map): " + reason + ". " + summary,
+		summary: board.DoneRefusedPrefix + " (code map): " + reason + ". " + summary,
 		reply: DoneRefused + "you changed code without consulting the code map (no `fleet recall`, `fleet graph find|show`, `fleet touching <files>` or" +
 			" `fleet merge --dry-run` since spawn). Run `fleet recall " + strings.Join(shown, " ") +
 			"`, check that what uses them still works, then report done again. This goes back to you once per task.",
