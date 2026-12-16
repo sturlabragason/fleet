@@ -7,6 +7,7 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
 ## 2026-12-16
+- `fleet recall` and `fleet_recall` search sessions with cass's lexical search at low priority and reuse an answer for 10 minutes, so a session search takes under a second and about 0.5 GB instead of 16-27 s, a full core and 4 GB (it often timed out with no sessions); `fleet doctor` warns when cass reports an unhealthy or unready index (ADR-119).
 - Clicking into a pane no longer puts a stray word or two on your system clipboard when the pointer slips while you click: a drag that ends within three cells of where it started on the same row copies nothing; drag further, double-click or triple-click to copy (ADR-343).
 
 ## 2026-12-15

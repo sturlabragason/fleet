@@ -84,7 +84,7 @@ func Search(ctx context.Context, topic string, o Opts) Result {
 		}
 		r.Code = code
 	}
-	hits, err := cassSearch(ctx, topic, o.Days, o.Limit)
+	hits, age, err := sessionsCached(ctx, o.Home, topic, o.Days, o.Limit, o.Now)
 	switch {
 	case errors.Is(err, ErrNoCass):
 		r.noCass = true
@@ -96,9 +96,7 @@ func Search(ctx context.Context, topic string, o Opts) Result {
 		name(&hits[i], o.Agents)
 	}
 	r.Sessions = hits
-	if err == nil {
-		r.IndexAge, _ = IndexAge(ctx)
-	}
+	r.IndexAge = age
 	return r
 }
 
