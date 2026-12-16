@@ -31,10 +31,10 @@ func AppendNoteBy(home, admiral, agent, text string) error {
 // line to decisions.log, which keeps the full history, and to pinned.log,
 // which fleet_brief shows whole (ADR-62). The brief shows only the last 30
 // notes, so a rule the user set days ago would otherwise drop out of a new
-// admiral's memory. Unpinning is deleting the line from pinned.log. sc gives
+// admiral's memory. RetirePin unpins one (ADR-344). sc gives
 // the pin an optional topic (a route) and/or an end date (ADR-241).
 func AppendPinnedScoped(home, admiral, agent, text string, sc PinScope) error {
-	if err := sc.check(); err != nil {
+	if err := sc.Check(); err != nil {
 		return err
 	}
 	line, err := noteLine(admiral, agent, text, sc.marker())

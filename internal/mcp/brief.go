@@ -311,7 +311,7 @@ func pinnedBrief(pinned []string, topics string, room int) string {
 	}
 	var warn string
 	if size > pinnedWarn {
-		warn = fmt.Sprintf("(pinned notes are %.1f KB, crowding the rest of this brief out: retire stale or superseded ones yourself by deleting the line from ~/.fleet/pinned.log, and fleet_note each as decision: with the line as its undo)\n", float64(size)/1024)
+		warn = fmt.Sprintf("(pinned notes are %.1f KB, crowding the rest of this brief out: retire stale or superseded ones with fleet_note retire=<timestamp>, or pin=true retire=<old> to replace one)\n", float64(size)/1024)
 	}
 	const h = "## Pinned\n"
 	room -= len(h) + len(warn) + len(topics) + 120

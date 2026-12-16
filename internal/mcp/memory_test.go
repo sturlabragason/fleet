@@ -209,6 +209,38 @@ func TestBriefShowsPinnedNotes(t *testing.T) {
 	}
 }
 
+// fleet_note retire= takes a pin out of the brief, alone or replaced by a
+// new pin in the same call, and leaves its undo in the decisions log
+// (ADR-344).
+func TestNoteRetiresPin(t *testing.T) {
+	s, _, _ := memServer(t)
+	callText(t, s, "fleet_note", map[string]any{"text": "Billing cap lifted", "pin": true})
+	callText(t, s, "fleet_note", map[string]any{"text": "Acme demo Tuesday", "pin": true})
+	if out, isErr := callText(t, s, "fleet_note", map[string]any{"text": "Billing cap is 100 h", "pin": true, "retire": "cap lifted"}); isErr || !strings.Contains(out, "retired") {
+		t.Fatalf("replace: %q", out)
+	}
+	if out, isErr := callText(t, s, "fleet_note", map[string]any{"retire": "acme demo"}); isErr || !strings.Contains(out, "retired") {
+		t.Fatalf("retire: %q", out)
+	}
+	if _, isErr := callText(t, s, "fleet_note", map[string]any{"text": "x", "retire": "100 h"}); !isErr {
+		t.Fatal("retire with text and no pin should fail")
+	}
+	if _, isErr := callText(t, s, "fleet_note", map[string]any{"text": "Billing cap is 90 h", "pin": true, "retire": "100 h", "until": "2026-13-40"}); !isErr {
+		t.Fatal("a bad until should fail before the retire")
+	}
+	if _, isErr := callText(t, s, "fleet_note", map[string]any{"retire": "nothing like this"}); !isErr {
+		t.Fatal("retire with no match should fail")
+	}
+	pins := strings.Join(supervisor.Pinned(s.F.Home), "\n")
+	if strings.Contains(pins, "lifted") || strings.Contains(pins, "Acme") || !strings.Contains(pins, "100 h") {
+		t.Fatalf("pins:\n%s", pins)
+	}
+	notes := strings.Join(supervisor.TailNotes(s.F.Home, 10), "\n")
+	if !strings.Contains(notes, `replaced by "Billing cap is 100 h"; undo:`) || !strings.Contains(notes, "Billing cap lifted") {
+		t.Fatalf("decision notes:\n%s", notes)
+	}
+}
+
 // A rule added with fleet_note rule=true and no pin reaches the admiral's
 // brief whole, not only every worker's playbook; past briefRulesMax the
 // newest rules stay and the older ones are counted (ADR-304, issue 58).

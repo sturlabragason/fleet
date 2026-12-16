@@ -105,7 +105,10 @@ type args struct {
 	// Restore opens an archived one again (ADR-241); OpenItems are
 	// fleet_handoff's (ADR-164).
 	Open, Done, Ctx, Restore string
-	OpenItems                []string `json:"open_items"`
+	// Retire moves a pin to pinned.archive.log; with pin=true the new pin
+	// replaces it (ADR-344).
+	Retire    string
+	OpenItems []string `json:"open_items"`
 	// shape is the reply shaping of a shapeable tool (shape.go, ADR-239).
 	shape shapeArgs
 }

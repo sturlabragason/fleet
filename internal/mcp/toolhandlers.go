@@ -203,6 +203,9 @@ func (s *Server) noteCall(a args) (string, error) {
 	if a.Restore != "" {
 		return s.noteRestore(a)
 	}
+	if a.Retire != "" && strings.TrimSpace(a.Text) == "" {
+		return s.retirePin(a.Retire, "")
+	}
 	if err := need(strings.TrimSpace(a.Text), "text"); err != nil {
 		return "", err
 	}
@@ -223,6 +226,19 @@ func (s *Server) noteCall(a args) (string, error) {
 			return supervisor.AppendPinnedScoped(home, adm, agent, text, sc)
 		}
 	}
+	if a.Retire != "" && !a.Pin {
+		return "", fmt.Errorf("retire with text needs pin=true: the new pin replaces the retired one")
+	}
+	if a.Retire != "" {
+		if err := sc.Check(); err != nil {
+			return "", err // checked before the retire so a bad scope loses no pin
+		}
+		r, err := s.retirePin(a.Retire, a.Text)
+		if err != nil {
+			return "", err // nothing pinned or retired
+		}
+		out = r + "; pinned"
+	}
 	if err := add(s.F.Home, s.Me(), a.Agent, a.Text); err != nil {
 		return out, err
 	}
@@ -231,6 +247,15 @@ func (s *Server) noteCall(a args) (string, error) {
 		return out, nil
 	}
 	return ruleNote(out, s.F.Home, a.Text)
+}
+
+// retirePin is fleet_note retire=<match> (ADR-344).
+func (s *Server) retirePin(match, by string) (string, error) {
+	line, err := supervisor.RetirePinBy(s.F.Home, s.Me(), match, by)
+	if err != nil {
+		return "", err
+	}
+	return "retired " + line, nil
 }
 
 func (s *Server) accessCall(a args) (string, error) {

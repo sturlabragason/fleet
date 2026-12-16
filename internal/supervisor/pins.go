@@ -29,7 +29,8 @@ type Pin struct {
 // PinScope is the optional topic and end date of a new pin.
 type PinScope struct{ Topic, Until string }
 
-func (sc PinScope) check() error {
+// Check rejects a topic or end date fleet cannot use (ADR-241).
+func (sc PinScope) Check() error {
 	if sc.Topic != "" && !routes.ValidName(sc.Topic) {
 		return fmt.Errorf("topic %q: want a route name (lowercase letters, digits, - and _)", sc.Topic)
 	}
@@ -177,4 +178,74 @@ func CutScope(rest string) string {
 		return after
 	}
 	return rest
+}
+
+// RetirePin moves the one live pin matching match to pinned.archive.log
+// and returns its line (ADR-344). match is a pin's timestamp
+// ("2026-12-04T16:20") or a piece of its text, case-insensitive; no match,
+// or more than one, retires nothing and says which pins it saw. The
+// archived line is the undo.
+func RetirePin(home, match string) (string, error) {
+	match = strings.TrimSpace(match)
+	if match == "" {
+		return "", fmt.Errorf("retire: empty match")
+	}
+	var line string
+	err := withPinsLock(home, func() error {
+		lines := readLines(pinnedPath(home))
+		hits := matchPins(lines, match)
+		switch {
+		case len(hits) == 0:
+			return fmt.Errorf("no pin matches %q (fleet_brief file=pinned lists them)", match)
+		case len(hits) > 1:
+			show := make([]string, 0, 5)
+			for _, i := range hits[:min(5, len(hits))] {
+				show = append(show, lines[i])
+			}
+			return fmt.Errorf("%d pins match %q, retire one at a time by its timestamp:\n- %s", len(hits), match, strings.Join(show, "\n- "))
+		}
+		line = lines[hits[0]]
+		if err := appendLine(home, archivePath(home), line); err != nil {
+			return fmt.Errorf("archive pin: %w", err)
+		}
+		keep := append(lines[:hits[0]:hits[0]], lines[hits[0]+1:]...)
+		body := ""
+		if len(keep) > 0 {
+			body = strings.Join(keep, "\n") + "\n"
+		}
+		return fsx.WriteFile(pinnedPath(home), []byte(body), 0o644)
+	})
+	return line, err
+}
+
+// RetirePinBy is RetirePin with a decision note from admiral in
+// decisions.log that keeps the retired line as the undo; by is the text of
+// the pin that replaces it, "" when none does.
+func RetirePinBy(home, admiral, match, by string) (string, error) {
+	line, err := RetirePin(home, match)
+	if err != nil {
+		return "", err
+	}
+	why := "decision: retired pin"
+	if by = strings.TrimSpace(by); by != "" {
+		why += `, replaced by "` + by + `"`
+	}
+	if err := AppendNoteBy(home, admiral, "", why+"; undo: pin it again from pinned.archive.log: "+line); err != nil {
+		return line, fmt.Errorf("pin retired, but the decision note failed: %w", err)
+	}
+	return line, nil
+}
+
+// matchPins is the indexes of the lines whose timestamp starts with match
+// or whose text contains it.
+func matchPins(lines []string, match string) []int {
+	low := strings.ToLower(match)
+	var hits []int
+	for i, l := range lines {
+		ts, _, _ := strings.Cut(l, " ")
+		if strings.HasPrefix(ts, match) || strings.Contains(strings.ToLower(l), low) {
+			hits = append(hits, i)
+		}
+	}
+	return hits
 }
