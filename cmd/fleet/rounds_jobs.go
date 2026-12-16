@@ -51,7 +51,7 @@ func (r roundRun) report(text string) {
 	if r.dry || !supervisor.Exists(r.f.Home, board.Main) {
 		return
 	}
-	if err := r.f.ReportToAdmiral(mail.BoxOf(board.Main), roundsFrom, "progress", text); err != nil {
+	if err := r.f.NoticeToAdmiral(mail.BoxOf(board.Main), roundsFrom, text); err != nil {
 		logx.For("rounds").Warn("report", "err", err)
 	}
 }

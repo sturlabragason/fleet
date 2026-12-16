@@ -117,12 +117,33 @@ const guardName = "fleet"
 // itself, such as a published burn report (ADR-235).
 func (f *Fleet) TellAdmiral(text string) { f.tellAdmiralBox(mail.Admiral, text) }
 
-// tellAdmiralBox posts a report from fleet itself to one admiral's inbox
-// and nudges the pane, so an auto-park is never silent (DESIGN §6.7, §6.12).
+// tellAdmiralBox posts a notice from fleet itself to one admiral's inbox
+// without waking it (ADR-344 c): the admiral sees its headline under its
+// next tool reply and in fleet_reports, so an auto-park is never silent
+// (DESIGN §6.7, §6.12) but does not cost a turn of its own.
 func (f *Fleet) tellAdmiralBox(box, text string) {
-	if err := f.ReportToAdmiral(box, guardName, "progress", text); err != nil {
-		logx.For("fleet").Warn("memory guard: report failed", "err", err)
+	if err := f.NoticeToAdmiral(box, guardName, text); err != nil {
+		logx.For("fleet").Warn("notice to admiral failed", "err", err)
 	}
+}
+
+// alertAdmiralBox is tellAdmiralBox for a notice the admiral must act on:
+// it queues the wake line too.
+func (f *Fleet) alertAdmiralBox(box, text string) {
+	if err := f.ReportToAdmiral(box, guardName, "progress", text); err != nil {
+		logx.For("fleet").Warn("alert to admiral failed", "err", err)
+	}
+}
+
+// NoticeToAdmiral files text as a progress report from `from` in an
+// admiral's box and wakes nobody (ADR-344 c): fleet's own FYI lines
+// (follow-ups, bursts, rounds, guards) reach the admiral with its next tool
+// reply instead of a turn each.
+func (f *Fleet) NoticeToAdmiral(box, from, text string) error {
+	if _, err := f.Mail().ReportTo(from, box, "progress", text); err != nil {
+		return fmt.Errorf("notice to %s: %w", box, err)
+	}
+	return nil
 }
 
 // ReportToAdmiral files text as a report from `from` in an admiral's box

@@ -74,7 +74,7 @@ func autoBurst(ctx context.Context, f *fleet.Fleet, now time.Time) {
 	}
 	// Reported outside the lock, once: the burst is already recorded ended.
 	if sum != "" && ctx.Err() == nil && supervisor.Exists(f.Home, board.Main) {
-		if err := f.ReportToAdmiral(mail.BoxOf(board.Main), burstFrom, "progress", sum); err != nil {
+		if err := f.NoticeToAdmiral(mail.BoxOf(board.Main), burstFrom, sum); err != nil {
 			log.Warn("report", "err", err)
 		}
 	}

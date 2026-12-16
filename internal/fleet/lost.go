@@ -140,7 +140,7 @@ func (f *Fleet) autoWake(a *board.Agent) {
 	case err != nil:
 		detail = "failed"
 		log.Warn("auto resume failed", "agent", a.Name, "err", err)
-		f.tellAdmiralBox(f.lostBox(a), fmt.Sprintf("fleet could not resume %s after the restart (%v); it stays lost: fleet_park action=wake name=%s (fleet wake %s).", a.Name, err, a.Name, a.Name))
+		f.alertAdmiralBox(f.lostBox(a), fmt.Sprintf("fleet could not resume %s after the restart (%v); it stays lost: fleet_park action=wake name=%s (fleet wake %s).", a.Name, err, a.Name, a.Name))
 	default:
 		log.Info("auto resumed after reboot", "agent", a.Name, "interactive", a.Interactive, "was", a.Status)
 	}
