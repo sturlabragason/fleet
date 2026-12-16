@@ -27,7 +27,7 @@ func insertBefore(u, at, lines string) string {
 // (ADR-116 a): the CLI twins of the MCP tools the taint gate refuses.
 var taintedCmd = map[string]bool{
 	"spawn": true, "adopt": true, "send": true, "close": true, "kill": true, "takeover": true,
-	"team": true, "admiral": true, "mail": true, "access": true, "note": true, "config": true,
+	"team": true, "admiral": true, "mail": true, "access": true, "note": true, "prune": true, "config": true,
 	"worktrees": true, "branches": true,
 }
 

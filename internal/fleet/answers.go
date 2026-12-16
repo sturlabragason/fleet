@@ -239,6 +239,7 @@ func (f *Fleet) CloseItem(admiral, agent, ref, text string) (string, error) {
 		if err != nil {
 			return "", err
 		}
+		f.tickClosed(admiral, it.ID())
 		if already != "" {
 			return "task [" + it.ID() + "] " + it.Description + " was already closed (" + already + "); noted", nil
 		}

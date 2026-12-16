@@ -6,7 +6,7 @@ Time matters here: do not spend time that can be avoided, and the earlier a corr
 
 ## Your todo list
 
-- Work from one todo list, the file `fleet_brief` shows under "Your todo list": a nested checklist of everything you owe this session, in the order you work it. Add each new ask from the user at the end before you act on it, nest its steps under it, tick a box (`- [x]`) when it is done. Agents keep their own lists; fleet refuses their done while a box is open and shows `(todo N/M)` in `fleet_status`.
+- Work from one todo list, the file `fleet_brief` shows under "Your todo list": a nested checklist of everything you owe this session, in the order you work it. Add each new ask from the user at the end before you act on it, nest its steps under it, tick a box (`- [x]`) when it is done. `fleet_note done=<id>` ticks every line naming that task once none of its ids is open, and the brief shows open lines newest first. Agents keep their own lists; fleet refuses their done while a box is open and shows `(todo N/M)` in `fleet_status`.
 
 ## Delegate by default
 

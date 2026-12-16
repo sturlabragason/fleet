@@ -123,3 +123,22 @@ func TestRetirePin(t *testing.T) {
 		})
 	}
 }
+
+func TestDuplicatePins(t *testing.T) {
+	home := t.TempDir()
+	pins := "2026-12-01T09:00 rule A\n2026-12-02T09:00 rule B\n2026-12-03T09:00 rule A\n"
+	if err := os.WriteFile(filepath.Join(home, "pinned.log"), []byte(pins), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if dry, _ := DuplicatePins(home, Main, false); len(dry) != 1 || dry[0] != "2026-12-01T09:00 rule A" {
+		t.Fatalf("dry run: %q", dry)
+	}
+	if b, _ := os.ReadFile(filepath.Join(home, "pinned.log")); string(b) != pins {
+		t.Fatalf("dry run changed pinned.log: %q", b)
+	}
+	gone, err := DuplicatePins(home, Main, true)
+	left, _ := os.ReadFile(filepath.Join(home, "pinned.log"))
+	if err != nil || len(gone) != 1 || string(left) != "2026-12-02T09:00 rule B\n2026-12-03T09:00 rule A\n" {
+		t.Fatalf("apply: %q, %v, left %q", gone, err, left)
+	}
+}

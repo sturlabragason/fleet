@@ -59,6 +59,7 @@ var CLIParity = map[string]string{
 	"admiral profile": "fleet_admiral action=profile",
 	"admiral restart": "fleet_admiral action=profile",
 	"note":            "fleet_note",
+	"prune":           "user: a one-off clean-up of the admiral's todo list and pins the user OKs (ADR-344); fleet_note done= and retire= do it item by item",
 	"rule":            "fleet_note",
 	"playbook":        "agent: prints the playbook fleet already prepends to every spawn prompt",
 	"touching":        "fleet_repo action=touching",

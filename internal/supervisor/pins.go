@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -125,29 +126,16 @@ func hasExpired(lines []string) bool {
 // lock: archive first, then rewrite pinned.log atomically, so a crash in
 // between leaves a line in both files, never in neither.
 func archiveExpired(home string) error {
-	return withPinsLock(home, func() error {
-		var keep, gone []string
-		for _, l := range readLines(pinnedPath(home)) {
+	_, err := retirePins(home, func(lines []string) ([]int, error) {
+		var out []int
+		for i, l := range lines {
 			if ParsePin(l).expired() {
-				gone = append(gone, l)
-			} else {
-				keep = append(keep, l)
+				out = append(out, i)
 			}
 		}
-		if len(gone) == 0 {
-			return nil
-		}
-		for _, l := range gone {
-			if err := appendLine(home, archivePath(home), l); err != nil {
-				return fmt.Errorf("archive pin: %w", err)
-			}
-		}
-		body := ""
-		if len(keep) > 0 {
-			body = strings.Join(keep, "\n") + "\n"
-		}
-		return fsx.WriteFile(pinnedPath(home), []byte(body), 0o644)
+		return out, nil
 	})
+	return err
 }
 
 // withPinsLock runs fn holding pinned.log.lock, which appends and the
@@ -190,32 +178,92 @@ func RetirePin(home, match string) (string, error) {
 	if match == "" {
 		return "", fmt.Errorf("retire: empty match")
 	}
-	var line string
-	err := withPinsLock(home, func() error {
-		lines := readLines(pinnedPath(home))
+	gone, err := retirePins(home, func(lines []string) ([]int, error) {
 		hits := matchPins(lines, match)
 		switch {
 		case len(hits) == 0:
-			return fmt.Errorf("no pin matches %q (fleet_brief file=pinned lists them)", match)
+			return nil, fmt.Errorf("no pin matches %q (fleet_brief file=pinned lists them)", match)
 		case len(hits) > 1:
 			show := make([]string, 0, 5)
 			for _, i := range hits[:min(5, len(hits))] {
 				show = append(show, lines[i])
 			}
-			return fmt.Errorf("%d pins match %q, retire one at a time by its timestamp:\n- %s", len(hits), match, strings.Join(show, "\n- "))
+			return nil, fmt.Errorf("%d pins match %q, retire one at a time by its timestamp:\n- %s", len(hits), match, strings.Join(show, "\n- "))
 		}
-		line = lines[hits[0]]
-		if err := appendLine(home, archivePath(home), line); err != nil {
-			return fmt.Errorf("archive pin: %w", err)
+		return hits, nil
+	})
+	if err != nil {
+		return "", err
+	}
+	return gone[0], nil
+}
+
+// DuplicatePins is the pins whose text a newer pin repeats word for word
+// (after the timestamp), oldest first: what `fleet prune` retires. With
+// apply they move to pinned.archive.log, with one decision note each.
+func DuplicatePins(home, admiral string, apply bool) ([]string, error) {
+	if !apply {
+		lines := readLines(pinnedPath(home))
+		var out []string
+		for _, i := range dupPins(lines) {
+			out = append(out, lines[i])
 		}
-		keep := append(lines[:hits[0]:hits[0]], lines[hits[0]+1:]...)
+		return out, nil
+	}
+	gone, err := retirePins(home, func(lines []string) ([]int, error) { return dupPins(lines), nil })
+	for _, l := range gone {
+		if nerr := AppendNoteBy(home, admiral, "", "decision: retired duplicate pin; undo: pin it again from pinned.archive.log: "+l); nerr != nil {
+			return gone, fmt.Errorf("pin retired, but the decision note failed: %w", nerr)
+		}
+	}
+	return gone, err
+}
+
+// dupPins is the indexes of the lines whose text a later line repeats.
+func dupPins(lines []string) []int {
+	seen := map[string]bool{}
+	var out []int
+	for i, l := range slices.Backward(lines) {
+		_, text, _ := strings.Cut(l, " ")
+		if seen[text] {
+			out = append(out, i)
+		}
+		seen[text] = true
+	}
+	slices.Reverse(out)
+	return out
+}
+
+// retirePins moves the lines pick chooses from pinned.log to
+// pinned.archive.log under the pins lock, archive first, and returns them.
+func retirePins(home string, pick func(lines []string) ([]int, error)) ([]string, error) {
+	var gone []string
+	err := withPinsLock(home, func() error {
+		lines := readLines(pinnedPath(home))
+		hits, err := pick(lines)
+		if err != nil || len(hits) == 0 {
+			return err
+		}
+		drop := map[int]bool{}
+		for _, i := range hits {
+			if err := appendLine(home, archivePath(home), lines[i]); err != nil {
+				return fmt.Errorf("archive pin: %w", err)
+			}
+			drop[i], gone = true, append(gone, lines[i])
+		}
+		var keep []string
+		for i, l := range lines {
+			if !drop[i] {
+				keep = append(keep, l)
+			}
+		}
 		body := ""
 		if len(keep) > 0 {
 			body = strings.Join(keep, "\n") + "\n"
 		}
 		return fsx.WriteFile(pinnedPath(home), []byte(body), 0o644)
 	})
-	return line, err
+	return gone, err
 }
 
 // RetirePinBy is RetirePin with a decision note from admiral in

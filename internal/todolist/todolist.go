@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -79,7 +80,8 @@ func Seed(path, owner, goal string) error {
 
 // Add files each item as an open task box under its area and project
 // headings (Entry), creating the list for owner when there is none, and
-// skips an item the list already has, ticked or not. A handoff carries the
+// skips an item the list already has, ticked or not, and one whose task
+// ids an open line already names (ADR-344 b). A handoff carries the
 // old admiral's open items to the fresh one this way (ADR-319).
 func Add(path, owner string, items []Entry) error {
 	b, err := os.ReadFile(path)
@@ -90,18 +92,25 @@ func Add(path, owner string, items []Entry) error {
 	if text == "" {
 		text = "# Todo: " + owner + "\n\n"
 	}
-	have := map[string]bool{}
+	have, openID := map[string]bool{}, map[string]bool{}
 	for _, i := range Parse(text) {
 		have[i.Text] = true
+		for _, id := range IDs(i.Text) {
+			openID[id] = openID[id] || !i.Done
+		}
 	}
 	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
 	added := false
 	for _, e := range items {
 		it := strings.Join(strings.Fields(e.Text), " ")
-		if it == "" || have[it] {
+		ids := IDs(it)
+		if it == "" || have[it] || (len(ids) > 0 && !slices.ContainsFunc(ids, func(id string) bool { return !openID[id] })) {
 			continue
 		}
 		have[it], added = true, true
+		for _, id := range ids {
+			openID[id] = true
+		}
 		lines = file(lines, e.Place, it)
 	}
 	if !added {
