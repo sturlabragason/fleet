@@ -324,7 +324,7 @@ func TestBriefStaysUnderBudget(t *testing.T) {
 	if len(out) > briefBudget {
 		t.Errorf("big pinned brief is %d bytes, budget %d", len(out), briefBudget)
 	}
-	if strings.Contains(out, "PIN-0 ") || !strings.Contains(out, "BIG-29 ") || !strings.Contains(out, "retire stale or superseded ones yourself") ||
+	if strings.Contains(out, "PIN-0 ") || !strings.Contains(out, "BIG-29 ") || !strings.Contains(out, "retire stale or superseded ones with fleet_note retire=") ||
 		!strings.Contains(out, "## Agents\nno agents\n") || !strings.Contains(out, "note-199 ") {
 		t.Errorf("big pinned brief:\n%s", out)
 	}
