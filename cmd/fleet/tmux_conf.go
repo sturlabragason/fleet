@@ -329,11 +329,21 @@ func mouseSelectBindings(copied bool) [][]string {
 		{"bind-key", "-n", "DoubleClick1Pane", "select-pane -t = ; " + grab("select-word")},
 		{"bind-key", "-n", "TripleClick1Pane", "select-pane -t = ; " + grab("select-line")},
 	}
+	// A click whose pointer slips a cell or two is a drag to tmux; copying it
+	// put stray fragments on the clipboard. A drag that ends within
+	// slipCells of its start on the same row is cancelled instead.
+	d := "#{e|-:#{selection_end_x},#{selection_start_x}}"
+	n := strconv.Itoa(slipCells)
+	slip := "#{&&:#{==:#{selection_start_y},#{selection_end_y}},#{&&:#{e|<:" + d + "," + n + "},#{e|>:" + d + ",-" + n + "}}}"
+	end := "if-shell -F '" + slip + "' 'send-keys -X cancel' '" + pipe + "'"
 	for _, table := range []string{"copy-mode", "copy-mode-vi"} {
-		set = append(set, []string{"bind-key", "-T", table, "MouseDragEnd1Pane", pipe})
+		set = append(set, []string{"bind-key", "-T", table, "MouseDragEnd1Pane", end})
 	}
 	return set
 }
+
+// slipCells is how far a click may slip on one row and still not copy.
+const slipCells = 3
 
 // copiedMessage confirms a mouse copy and names Alt-y.
 const copiedMessage = "copied to the clipboard · Alt-y copies the last command an agent gave you"

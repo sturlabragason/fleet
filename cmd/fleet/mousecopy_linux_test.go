@@ -27,15 +27,18 @@ func TestMouseDragOverMouseReportingPaneCopies(t *testing.T) {
 		name  string
 		bind  bool
 		role  string
+		to    int // column the drag ends on; it starts on 1
 		wantC bool
 	}{
-		{"fleet bindings copy the drag", true, "", true},
+		{"fleet bindings copy the drag", true, "", 24, true},
 		// The overview's cards answer the click, so it keeps the old
 		// behaviour and a drag there must not take the clipboard (ADR-31).
-		{"the overview keeps its clicks", true, "ov", false},
+		{"the overview keeps its clicks", true, "ov", 24, false},
+		// A click that slips a cell is not a selection (ADR-343).
+		{"a slipped click copies nothing", true, "", 2, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			got := dragCopy(t, c.bind, c.role)
+			got := dragCopy(t, c.bind, c.role, c.to)
 			if c.wantC && !strings.Contains(got, "ALPHA BRAVO") {
 				t.Errorf("clipboard %q, want the dragged text", got)
 			}
@@ -48,8 +51,9 @@ func TestMouseDragOverMouseReportingPaneCopies(t *testing.T) {
 
 // dragCopy starts a tmux server whose pane runs a program with mouse
 // reporting on, optionally applies mouseSelectBindings, drags the left button
-// across the first row and returns whatever copy-command received.
-func dragCopy(t *testing.T, bind bool, role string) string {
+// along the first row from column 1 to column to and returns whatever
+// copy-command received.
+func dragCopy(t *testing.T, bind bool, role string, to int) string {
 	t.Helper()
 	clip := filepath.Join(t.TempDir(), "clip")
 	c := &tmux.Client{Socket: fmt.Sprintf("fleet-test-%d", rand.Int63()), Config: "/dev/null"}
@@ -105,8 +109,9 @@ func dragCopy(t *testing.T, bind bool, role string) string {
 		}
 	}()
 	time.Sleep(900 * time.Millisecond)
-	// Press at column 1, move right twice, release: a drag across row 1.
-	for _, seq := range []string{"\033[<0;1;1M", "\033[<32;10;1M", "\033[<32;24;1M", "\033[<0;24;1m"} {
+	// Press at column 1, move right twice, release: a drag along row 1.
+	mid := max(2, to/2)
+	for _, seq := range []string{"\033[<0;1;1M", fmt.Sprintf("\033[<32;%d;1M", mid), fmt.Sprintf("\033[<32;%d;1M", to), fmt.Sprintf("\033[<0;%d;1m", to)} {
 		m.WriteString(seq)
 		time.Sleep(350 * time.Millisecond)
 	}

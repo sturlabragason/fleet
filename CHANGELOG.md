@@ -6,6 +6,9 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
+## 2026-12-16
+- Clicking into a pane no longer puts a stray word or two on your system clipboard when the pointer slips while you click: a drag that ends within three cells of where it started on the same row copies nothing; drag further, double-click or triple-click to copy (ADR-343).
+
 ## 2026-12-15
 - In the ghost look the overview starts with a short jack-in boot of real checks (tmux, watcher, board, quota, code map, reports) ending on the condition, which any key skips; Enter dives into a tile and Esc surfaces with a 0.25 s frame, and a zoomed agent pane's border shows its status, context, squad, lead and start time (ADR-342).
 - In the ghost look the overview header shows the condition (GREEN, AMBER or RED), a mission clock, slots in use and your fullest quota windows with their reset time, and big LANDED, BLOCKED and QUOTA title cards cross the wall when work merges, a done-check fails or a quota passes 95 %, at most one per 20 s; `fleet ui cards off` turns the cards off, and with reduced motion a card is a one-line header notice (ADR-342).

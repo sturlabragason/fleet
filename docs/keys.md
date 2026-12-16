@@ -98,7 +98,7 @@ Copying works in the admiral and agent panes:
 | Double-click | that word on the clipboard |
 | Triple-click | that line on the clipboard |
 
-The text is on the system clipboard as soon as you let go, so `Ctrl+Shift+V` pastes it straight back into a pane; there is no `Ctrl+Shift+C` step. Fleet takes the left-button drag for tmux even though the agent's own TUI asks for the mouse, which is why selecting works at all here (DESIGN.md ADR-38); clicks, the wheel and the right-click menu still go to the agent. The overview pane is the exception: its cards answer clicks, so dragging there selects nothing.
+The text is on the system clipboard as soon as you let go, so `Ctrl+Shift+V` pastes it straight back into a pane; there is no `Ctrl+Shift+C` step. Fleet takes the left-button drag for tmux even though the agent's own TUI asks for the mouse, which is why selecting works at all here (DESIGN.md ADR-38); clicks, the wheel and the right-click menu still go to the agent. The overview pane is the exception: its cards answer clicks, so dragging there selects nothing. A drag that ends within three cells of its start on the same row counts as a click and copies nothing, so a click that slips does not replace what is on your clipboard (DESIGN.md ADR-343).
 
 ## Two monitors
 
