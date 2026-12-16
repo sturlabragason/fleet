@@ -60,7 +60,7 @@ func (f *Fleet) followUp(ctx context.Context, now time.Time) {
 			logx.For(followName).Warn("thread not resurfaced", "thread", it.Thread, "err", err)
 		}
 	}
-	if err := f.ReportToAdmiral(mail.Admiral, followName, "progress", followup.Render(items, now, followMax)); err != nil {
+	if err := f.NoticeToAdmiral(mail.Admiral, followName, followup.Render(items, now, followMax)); err != nil {
 		logx.For(followName).Error("follow-up not reported", "err", err)
 	}
 }

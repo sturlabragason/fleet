@@ -332,7 +332,7 @@ func (f *Fleet) parkRunaway(a *board.Agent, reason string) {
 	log := logx.For("fleet")
 	if err := f.ParkRunaway(a.Name, "process guard: "+reason); err != nil {
 		log.Warn("process guard: park failed", "agent", a.Name, "reason", reason, "err", err)
-		f.tellAdmiralBox(f.AdmiralBoxOf(a.Name), fmt.Sprintf("%s is a runaway (%s) but parking it failed: %v. Close it or stop its processes.", a.Name, reason, err))
+		f.alertAdmiralBox(f.AdmiralBoxOf(a.Name), fmt.Sprintf("%s is a runaway (%s) but parking it failed: %v. Close it or stop its processes.", a.Name, reason, err))
 		return
 	}
 	log.Warn("process guard: parked", "agent", a.Name, "status", a.Status, "reason", reason)
