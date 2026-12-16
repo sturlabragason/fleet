@@ -6,6 +6,9 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
+## 2026-12-16
+- `fleet recall` and `fleet_recall` search sessions with cass's lexical search at low priority and reuse an answer for 10 minutes, so a session search takes under a second and about 0.5 GB instead of 16-27 s, a full core and 4 GB (it often timed out with no sessions); `fleet doctor` warns when cass reports an unhealthy or unready index (ADR-119).
+
 ## 2026-12-15
 - `[spawn] wrap = "<cmd>"` in your fleet config puts a command such as a sandbox in front of an agent's command at every spawn, queue start, wake, adopt and resume; `wrap_when = "<cmd>"` runs a check in the agent's dir and wraps only when it exits 0 (exit 1 runs the agent as usual, anything else refuses the spawn), so you can sandbox agents in repos you do not own; empty `wrap` turns it off (ADR-341).
 - `[spawn] preflight = "<cmd>"` in your fleet config runs a check in the agent's dir (its worktree) before every spawn, scheduled run, queue start, wake, adopt and resume, and refuses it on a non-zero exit with the command's output, for example a guard that rejects a repo's unknown agent hooks; empty turns it off (ADR-340).

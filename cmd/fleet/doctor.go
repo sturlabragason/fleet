@@ -60,6 +60,7 @@ type doctorEnv struct {
 	companions          func() []companion.Status      // nil: not checked
 	schedules           bool                           // check scheduled routes' timers (ADR-211)
 	remote              func() string                  // main admiral's Remote Control link; nil: not read (ADR-309)
+	cassHealth          func() string                  // what is wrong with the cass index, "" when fine; nil: not checked
 }
 
 func cmdDoctor(args []string) error {
@@ -86,6 +87,7 @@ func cmdDoctor(args []string) error {
 		return out
 	}
 	env.schedules = true
+	env.cassHealth = cassHealthNow
 	env.remote = func() string {
 		f, err := fleet.Open()
 		if err != nil {
@@ -149,6 +151,9 @@ func doctor(env doctorEnv) []doctorCheck {
 	}
 	if env.companions != nil {
 		cs = append(cs, checkCompanions(env.companions())...)
+	}
+	if c, ok := checkCass(env.cassHealth); ok {
+		cs = append(cs, c)
 	}
 	if c, ok := checkDesktop(env.userHome, env.getenv); ok && env.userHome != "" {
 		cs = append(cs, c)

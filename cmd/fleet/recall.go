@@ -57,6 +57,8 @@ func cmdRecall(f *fleet.Fleet, args []string) error {
 	if *refresh {
 		if err := recall.Refresh(ctx); err != nil {
 			fmt.Fprintln(os.Stderr, "fleet recall:", err)
+		} else {
+			recall.DropCache(f.Home)
 		}
 	}
 	bd := recall.FromBoard(f.Store.Load())

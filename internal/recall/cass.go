@@ -27,9 +27,13 @@ const CassHint = "Session search is off: cass is not installed. Install it (a lo
 // ErrNoCass is returned when no cass binary is found.
 var ErrNoCass = errors.New("cass is not installed")
 
-// cassTimeout bounds one cass search or status call; both take well
+// cassTimeout bounds one cass status or sessions call; both take well
 // under a second on an index of a few thousand sessions.
 const cassTimeout = 20 * time.Second
+
+// searchTimeout bounds one lexical `cass search`, which answers in well
+// under a second even on 200k messages.
+const searchTimeout = 10 * time.Second
 
 // refreshTimeout bounds `fleet recall --refresh`'s incremental index.
 const refreshTimeout = 5 * time.Minute
@@ -63,13 +67,25 @@ type cassHit struct {
 }
 
 // cassSearch runs `cass search` and returns one hit per session, best
-// first, at most limit of them.
+// first, at most limit of them. It asks for lexical (BM25) search: cass's
+// default hybrid mode scores every stored embedding, which on a corpus of
+// 200k messages took 16-27 s of a full core and 4 GB per call against
+// 0.3 s and 0.5 GB lexical (fan-hunt, 16 Dec 2026). It runs at nice 19 and
+// idle IO, and retries once without --mode on a cass too old to have it.
 func cassSearch(ctx context.Context, query string, days, limit int) ([]Hit, error) {
 	args := []string{"search", query, "--json", "--limit", strconv.Itoa(limit * 4), "--max-content-length", "300"}
 	if days > 0 {
 		args = append(args, "--days", strconv.Itoa(days))
 	}
-	out, err := runCass(ctx, cassTimeout, args...)
+	t, err := companion.Find(cass)
+	if err != nil {
+		return nil, ErrNoCass
+	}
+	o := companion.Opts{Timeout: searchTimeout, Low: true, Env: cassEnv()}
+	out, err := t.Run(ctx, o, append(args, "--mode", "lexical")...)
+	if err != nil && strings.Contains(err.Error(), "--mode") {
+		out, err = t.Run(ctx, o, args...)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -126,6 +142,41 @@ func IndexAge(ctx context.Context) (time.Duration, bool) {
 		return 0, false
 	}
 	return time.Duration(*st.Index.Age) * time.Second, true
+}
+
+// Health says what is wrong with the cass index, from `cass status`:
+// "" when it is healthy and ready, or when cass is missing or does not
+// say. An unhealthy or unverified index makes every search slow.
+func Health(ctx context.Context) string {
+	out, err := runCass(ctx, cassTimeout, "status", "--json")
+	if err != nil {
+		return ""
+	}
+	var st struct {
+		Level string `json:"health_level"`
+		Index struct {
+			Status string `json:"status"`
+			Reason string `json:"reason"`
+		} `json:"index"`
+	}
+	if json.Unmarshal(out, &st) != nil {
+		return ""
+	}
+	var bad []string
+	if st.Level != "" && st.Level != "healthy" {
+		bad = append(bad, "health "+st.Level)
+	}
+	if st.Index.Status != "" && st.Index.Status != "ready" {
+		bad = append(bad, "index "+st.Index.Status)
+	}
+	if len(bad) == 0 {
+		return ""
+	}
+	msg := "cass " + strings.Join(bad, ", ")
+	if st.Index.Reason != "" {
+		msg += " (" + st.Index.Reason + ")"
+	}
+	return msg
 }
 
 // Refresh runs an incremental `cass index` at low CPU and IO priority
