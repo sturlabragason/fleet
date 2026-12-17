@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/rand"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -220,4 +221,59 @@ func TestPassVerdict(t *testing.T) {
 			t.Errorf("passVerdict(%q) = %v", in, !want)
 		}
 	}
+}
+
+// Round 2 reviews only what changed since round 1's commit, given round 1's
+// findings; without both it is a full review again (ADR-346).
+func TestPlanReviewRoundTwoGetsFindingsAndDiff(t *testing.T) {
+	f, _ := planFleet(t)
+	startReview(t, f, "inc", 3)
+	dir := f.Store.Load().Agents["w"].Dir
+	for _, args := range [][]string{{"init", "-q"}, {"-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "a"}} {
+		if out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	head, _ := exec.Command("git", "-C", dir, "rev-parse", "HEAD").Output()
+	sha := strings.TrimSpace(string(head))
+	passStage(f, "w", "wrote it")
+	f.PlanTick()
+	if ts := planPhase(t, f, "inc", "w"); ts.ReviewedSHA != sha {
+		t.Fatalf("reviewed sha %q, want %q", ts.ReviewedSHA, sha)
+	}
+	passStage(f, "w-review", "findings: off by one at a.go:3")
+	f.PlanTick()
+	ts := planPhase(t, f, "inc", "w")
+	if ts.Round != 2 || !strings.Contains(ts.Findings, "off by one") {
+		t.Fatalf("findings not kept: %+v", ts)
+	}
+
+	task := *planState(t, f, "inc").Plan.Task("w")
+	w := &board.Agent{Name: "w", Profile: "cat"}
+	for _, c := range []struct {
+		name          string
+		round         int
+		sha, findings string
+		incremental   bool
+	}{
+		{"round 2 with both", 2, sha, ts.Findings, true},
+		{"round 1", 1, sha, ts.Findings, false},
+		{"no sha", 2, "", ts.Findings, false},
+		{"no findings", 2, sha, " ", false},
+	} {
+		p := reviewerPrompt(task, w, c.round, c.sha, c.findings)
+		got := strings.Contains(p, "git diff "+c.sha+"..HEAD") && strings.Contains(p, "off by one")
+		if got != c.incremental || strings.Contains(p, "main...HEAD") == c.incremental {
+			t.Errorf("%s: incremental=%v, prompt %q", c.name, got, p)
+		}
+	}
+}
+
+func planState(t *testing.T, f *Fleet, name string) *plan.State {
+	t.Helper()
+	s, err := plan.Load(f.Home, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
 }

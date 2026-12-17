@@ -35,6 +35,11 @@ type TaskState struct {
 	// earlier phase.
 	Since time.Time `json:"since,omitzero"`
 	Note  string    `json:"note,omitempty"`
+	// ReviewedSHA is the writer's HEAD the last review round read, and
+	// Findings that round's report; round 2 on reviews only what changed
+	// since (ADR-346).
+	ReviewedSHA string `json:"reviewed_sha,omitempty"`
+	Findings    string `json:"findings,omitempty"`
 }
 
 // State is a plan on disk with its progress (ADR-4): a restart reads it

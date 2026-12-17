@@ -144,8 +144,11 @@ func (f *Fleet) advanceWriter(s *plan.State, t plan.Task, ts *plan.TaskState, b 
 		return nil
 	case ts.Phase == plan.Write && t.Review != nil:
 		ts.Phase, ts.Since, ts.Note = plan.Reviewing, now, ""
+		prompt := reviewerPrompt(t, a, ts.Round, ts.ReviewedSHA, ts.Findings)
+		head, _ := gitOut(a.Dir, "rev-parse", "--verify", "--quiet", "HEAD") // no sha: the next round falls back to a full review
+		ts.ReviewedSHA = strings.TrimSpace(head)
 		return func() {
-			f.planSpawn(s, t, plan.Reviewing, t.Reviewer(), t.Review.Profile, a.Dir, reviewerPrompt(t, a, ts.Round))
+			f.planSpawn(s, t, plan.Reviewing, t.Reviewer(), t.Review.Profile, a.Dir, prompt)
 		}
 	}
 	ts.Phase, ts.Since, ts.Note = plan.Done, now, ""
@@ -188,6 +191,7 @@ func (f *Fleet) advanceReview(s *plan.State, t plan.Task, ts *plan.TaskState, b 
 		return func() { closeRev(); block() }
 	}
 	ts.Round++
+	ts.Findings = text
 	ts.Phase, ts.Since, ts.Note = plan.Write, now, "review findings"
 	return func() {
 		closeRev()
@@ -337,10 +341,26 @@ func writerPrompt(t plan.Task) string {
 		") reads your committed branch first. Commit, do not merge, and report done; fleet sends you the verdict here."
 }
 
-func reviewerPrompt(t plan.Task, w *board.Agent, round int) string {
+// incrementalReview gives a review round after the first the previous
+// round's findings and the diff since the commit it read (ADR-346). false
+// makes every round a full review of the branch again.
+const incrementalReview = true
+
+// reviewerPrompt asks for a full review of the branch, or from round 2 on,
+// with the previous round's sha and findings known, a check of those
+// findings and of the commits since.
+func reviewerPrompt(t plan.Task, w *board.Agent, round int, reviewedSHA, findings string) string {
 	branch := "the writer's branch"
 	if w.Worktree != nil && w.Worktree.Branch != "" {
 		branch = "branch " + w.Worktree.Branch
+	}
+	if incrementalReview && round >= 2 && reviewedSHA != "" && strings.TrimSpace(findings) != "" {
+		return fmt.Sprintf("You review task %s (round %d of %d), written by agent %s (%s) on %s in this directory. Its task was:\n\n%s\n\n"+
+			"Round %d's review of commit %s found:\n\n%s\n\n"+
+			"You are read-only: do not edit, commit, merge or push anything. Read only what changed since that review (git diff %s..HEAD). "+
+			"Confirm each earlier finding is fixed, and look for bugs that break behaviour in the new commits only, not style; cite file:line for each finding. "+
+			"Then report done. The first word of the report is the verdict: `pass` when every earlier finding is fixed and nothing new must change, otherwise `findings:` followed by the findings.",
+			t.Name, round, t.Review.MaxRounds, w.Name, w.Profile, branch, t.Prompt, round-1, reviewedSHA, strings.TrimSpace(findings), reviewedSHA)
 	}
 	return fmt.Sprintf("You review task %s (round %d of %d), written by agent %s (%s) on %s in this directory. Its task was:\n\n%s\n\n"+
 		"You are read-only: do not edit, commit, merge or push anything. Read the diff against main (git diff main...HEAD) and look for bugs that break behaviour, not style; cite file:line for each finding. "+

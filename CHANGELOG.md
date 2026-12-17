@@ -7,6 +7,7 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
 ## 2026-12-17
+- A `fleet run` plan's second and later review rounds get the previous round's findings and only the diff since the commit it reviewed, and check those fixes and the new commits instead of the whole branch again. (ADR-346)
 - "For you" cards in the panels pane take an answer: `r` or `[↩ reply]` to type one, `y`/`n` or `[yes]`/`[no]` when the ask has a default. It reaches the admiral (or the agent the card is from) quoted under `[re For you card …]`, and the card shows ✓ answered. An open card lists its links, files and agents as rows j/k and Enter or a click open. (ADR-345)
 - Side panes such as Todos stay visible during a call; only a screen share or `fleet present on` hides them.
 
