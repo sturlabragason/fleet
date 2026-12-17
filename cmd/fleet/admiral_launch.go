@@ -116,6 +116,7 @@ func admiralLaunchOf(f *fleet.Fleet, adm, prof, resumeID, boot string) (supLaunc
 		argv, embedded = p.Argv(tools.Vars{Fleet: f.Exe, Name: name, ID: id},
 			tools.Launch{Resume: resumeID != "", Mode: admiralMode(p), Extra: extra, Prompt: boot})
 	}
+	argv = tools.KeyringWait(p, f.Exe, argv)
 	logx.For("up").Info("admiral", "profile", prof, "dir", dir, "argv", argv, "resume", resumeID != "", "driver", driver)
 	sl := supLaunch{Cmd: tools.ShellCommand(argv), Dir: dir, Env: p.EnvList(), ID: id, Profile: prof, Driver: driver}
 	if driver != board.DriverACP {

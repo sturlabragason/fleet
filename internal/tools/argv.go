@@ -197,3 +197,13 @@ func Quote(s string) string {
 // tmux shows a failing command's exit status in view mode over a pane (the
 // wall), even when its output goes to /dev/null.
 func Silent(sh string) string { return sh + " >/dev/null 2>&1 || true" }
+
+// KeyringWait puts `fleet keyring-wait --` in front of argv when the profile
+// keeps its sign-in in the desktop keyring, so the pane starts the tool only
+// once the keyring is unlocked (ADR-347).
+func KeyringWait(p Profile, exe string, argv []string) []string {
+	if !p.Can(CapKeyring) || exe == "" {
+		return argv
+	}
+	return append([]string{exe, "keyring-wait", "--"}, argv...)
+}

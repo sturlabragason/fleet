@@ -125,6 +125,8 @@ var statelessCmds = map[string]func(args []string) error{
 	"browser-guard": cmdBrowserGuard,
 	// rm-guard is run by the rm shim on an agent's PATH for a recursive rm (ADR-334).
 	"rm-guard": cmdRmGuard,
+	// keyring-wait starts a copilot pane once the keyring is unlocked (ADR-347).
+	"keyring-wait": cmdKeyringWait,
 }
 
 // fleetCmds run on an open fleet, keyed by commandName.

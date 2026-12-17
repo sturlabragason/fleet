@@ -345,6 +345,7 @@ func (f *Fleet) start(name, profile string, p tools.Profile, dir, goal, secret, 
 	if err != nil {
 		return nil, err
 	}
+	argv = tools.KeyringWait(p, f.Exe, argv)
 	cmd := tools.ShellCommand(argv)
 	if ex.PromptFile != "" {
 		cmd = tools.ShellCommandFile(argv, secret, ex.PromptFile)
