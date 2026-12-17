@@ -30,6 +30,8 @@ const (
 	CapContextFill = "context-fill"
 	// CapKeyring: the tool reads its sign-in from the desktop secret
 	// service, so fleet starts it only once that is unlocked (ADR-347).
+	// It follows the copilot command, not the family: a profile with
+	// copilot's patterns may run something else.
 	CapKeyring = "keyring"
 )
 
@@ -45,7 +47,7 @@ var keyedCaps = map[string]func(Profile) bool{
 // familyCaps are the listed capabilities a profile with no capabilities
 // key gets from its family: the built-in profiles' defaults.
 var familyCaps = map[string][]string{
-	FamilyCopilot: {CapSubagents, CapAdmiralMCP, CapAdmiralACP, CapSessionEvents, CapContextFill, CapKeyring},
+	FamilyCopilot: {CapSubagents, CapAdmiralMCP, CapAdmiralACP, CapSessionEvents, CapContextFill},
 	FamilyClaude:  {CapSubagents, CapAdmiralMCP},
 }
 

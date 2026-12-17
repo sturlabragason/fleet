@@ -44,6 +44,7 @@ var NotFeatures = []int{
 	341, // [spawn] wrap is a config-only sandbox hook the user sets once; nothing fleet sees to suggest it from
 	340, // [spawn] preflight is a config-only gate the user sets once; nothing fleet sees to suggest it from
 	343, // a slipped click no longer copies; a fix, nothing to suggest
+	347, // copilot panes wait for an unlocked keyring; automatic, nothing to suggest
 }
 
 // Features is the registry: every user-facing feature, roughly in the
