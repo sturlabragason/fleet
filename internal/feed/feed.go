@@ -31,11 +31,15 @@ type Card struct {
 	Actions   []string  `json:"actions,omitempty"` // what the user must do, one line each
 	Body      string    `json:"body"`
 	Links     []Link    `json:"links,omitempty"`
-	Agents    []string  `json:"agents,omitempty"`  // the agents a wake reported on, each resolvable at ingest
-	Session   string    `json:"session,omitempty"` // the admiral session that wrote the reply
-	Files     []string  `json:"files,omitempty"`   // the result files of Agents
+	Agents    []string  `json:"agents,omitempty"`   // the agents a wake reported on, each resolvable at ingest
+	Session   string    `json:"session,omitempty"`  // the admiral session that wrote the reply
+	Files     []string  `json:"files,omitempty"`    // the result files of Agents and the files the reply names
+	Mentions  []string  `json:"mentions,omitempty"` // other agents the reply names, on the board at ingest
+	From      string    `json:"from,omitempty"`     // the agent whose own turn made the card (AgentCard), "" for the admiral
 	Seen      time.Time `json:"seen,omitzero"`
 	Dismissed time.Time `json:"dismissed,omitzero"`
+	Answered  time.Time `json:"answered,omitzero"` // the user answered the card from the pane (ADR-345)
+	Answer    string    `json:"answer,omitempty"`
 }
 
 // WakePrefix starts every prompt fleet types into the admiral.
@@ -235,11 +239,45 @@ func title(body string) string {
 func AgentCard(name string, turnAt, t time.Time, body string, links []Link, files []string, act string) Card {
 	c := Card{
 		ID: turnID(turnAt, "agent "+name), T: t, Body: strings.TrimSpace(body), Links: links,
-		Agents: []string{name}, Files: files, Actions: []string{act},
+		Agents: []string{name}, Files: files, Actions: []string{act}, From: name,
 	}
 	c.Title = name + ": " + title(c.Body)
 	if c.Body == "" {
 		c.Title = name + ": " + act
 	}
 	return c
+}
+
+// defaulted is an ask the user can settle with a yes: it names a default,
+// waits for a yes or go, or is a question.
+var defaulted = regexp.MustCompile(`(?i)\bdefault\b|\byour (yes|ok|okay|go)\b|\?\s*$`)
+
+// Default reports whether c's asks take a quick yes or no (ADR-345).
+func (c Card) Default() bool {
+	return slices.ContainsFunc(c.Actions, defaulted.MatchString)
+}
+
+var (
+	mdPath   = regexp.MustCompile(`\]\(((?:~/|/)[^)\s]+)\)`)
+	barePath = regexp.MustCompile("(?:^|[\\s(`'\"\\[])((?:~/|/)[A-Za-z0-9._~/+-]+\\.[A-Za-z0-9]+)")
+)
+
+// Paths are the local file paths in body, absolute or under ~/, in order,
+// each once: markdown link targets and bare paths with an extension. URLs
+// are Links, not paths.
+func Paths(body string) []string {
+	var out []string
+	add := func(p string) {
+		p = strings.TrimRight(p, ".,;:")
+		if !slices.Contains(out, p) {
+			out = append(out, p)
+		}
+	}
+	for _, m := range mdPath.FindAllStringSubmatch(body, -1) {
+		add(m[1])
+	}
+	for _, m := range barePath.FindAllStringSubmatch(rawURL.ReplaceAllString(mdPath.ReplaceAllString(body, ""), ""), -1) {
+		add(m[1])
+	}
+	return out
 }

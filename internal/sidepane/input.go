@@ -76,10 +76,11 @@ func (s Screen) At(y int) (int, bool) {
 	return s.Line[y], true
 }
 
-// Mouse reporting: button presses (1000) in SGR form (1006).
+// Mouse reporting: button presses (1000) in SGR form (1006), and bracketed
+// paste (2004) so a paste is text, not keys (typing.go).
 const (
-	mouseOn  = "\x1b[?1000h\x1b[?1006h"
-	mouseOff = "\x1b[?1006l\x1b[?1000l"
+	mouseOn  = "\x1b[?1000h\x1b[?1006h\x1b[?2004h"
+	mouseOff = "\x1b[?2004l\x1b[?1006l\x1b[?1000l"
 )
 
 // hintFor is how long an activation's note stays.
@@ -186,6 +187,7 @@ const (
 	evKey   // any other printable key, for Row.Keys and View.Keys
 	evClear // a lone Esc: drop the selection
 	evQuit  // Ctrl-C: raw mode turns it into a byte, not SIGINT
+	evPaste // a bracketed paste starts (key 1) or ends (key 0)
 )
 
 // DelKey is the key Delete and Backspace send to Row.Keys and View.Keys.
@@ -204,10 +206,10 @@ func parseEvents(b []byte) []event {
 	var evs []event
 	for len(b) > 0 {
 		switch {
-		case b[0] == 'j':
-			evs = append(evs, event{kind: evDown})
+		case b[0] == 'j': // key kept: it is a letter while the user types (typing.go)
+			evs = append(evs, event{kind: evDown, key: 'j'})
 		case b[0] == 'k':
-			evs = append(evs, event{kind: evUp})
+			evs = append(evs, event{kind: evUp, key: 'k'})
 		case b[0] == '\r' || b[0] == '\n':
 			evs = append(evs, event{kind: evEnter})
 		case b[0] == 0x03:
@@ -216,12 +218,14 @@ func parseEvents(b []byte) []event {
 			evs = append(evs, event{kind: evKey, key: DelKey})
 		case bytes.HasPrefix(b, []byte("\x1b[3~")):
 			evs, b = append(evs, event{kind: evKey, key: DelKey}), b[3:]
-		case b[0] > ' ' && b[0] < 0x7f:
+		case b[0] >= ' ' && b[0] < 0x7f, b[0] >= 0x80: // UTF-8 bytes and space only matter while typing
 			evs = append(evs, event{kind: evKey, key: b[0]})
 		case bytes.HasPrefix(b, []byte("\x1b[A")), bytes.HasPrefix(b, []byte("\x1bOA")):
 			evs, b = append(evs, event{kind: evUp}), b[2:]
 		case bytes.HasPrefix(b, []byte("\x1b[B")), bytes.HasPrefix(b, []byte("\x1bOB")):
 			evs, b = append(evs, event{kind: evDown}), b[2:]
+		case bytes.HasPrefix(b, []byte("\x1b[200~")), bytes.HasPrefix(b, []byte("\x1b[201~")):
+			evs, b = append(evs, event{kind: evPaste, key: 1 - (b[4] - '0')}), b[5:]
 		case bytes.HasPrefix(b, []byte("\x1b[<")):
 			e, n, ok := parseSGRMouse(b)
 			if ok {
@@ -307,12 +311,17 @@ type session struct {
 	keys   map[byte]string // the view's shortcuts
 	done   chan string     // an activation's note
 	busy   bool
+	typing *typing // the line the user types for an InputTarget, nil when not typing
+	paste  bool    // inside a bracketed paste: its keys are text, never commands
 }
 
 func (s *session) draw(ctx context.Context, out io.Writer, v View, cfg Config, home string, w, h int) {
 	now := time.Now()
 	if s.ui.Hint != "" && !s.busy && now.After(s.until) {
 		s.ui.Hint = ""
+	}
+	if s.typing != nil {
+		s.ui.Hint = s.typing.line(w)
 	}
 	s.screen = Frame(ctx, v, cfg, home, now, w, h, s.ui)
 	s.ui.Sel = min(s.screen.Sel, len(s.screen.Targets)-1)
@@ -324,6 +333,9 @@ func (s *session) draw(ctx context.Context, out io.Writer, v View, cfg Config, h
 func crlf(s string) string { return strings.ReplaceAll(s, "\n", "\r\n") }
 
 func (s *session) handle(ctx context.Context, e event) {
+	if e = s.pasted(e); s.typing != nil && s.typeKey(ctx, e) || s.paste {
+		return
+	}
 	n := len(s.screen.Targets)
 	switch e.kind {
 	case evUp:
@@ -370,6 +382,14 @@ func (s Screen) id(i int) string {
 func (s *session) activate(ctx context.Context, target string) {
 	if s.busy {
 		s.note("still busy with the last one")
+		return
+	}
+	if inner, ok := strings.CutPrefix(target, InputTarget); ok {
+		label := s.screen.label(target)
+		if label == target { // a key, with no button on screen
+			label = "type"
+		}
+		s.typing = &typing{target: inner, label: label}
 		return
 	}
 	s.busy, s.ui.Pressed, s.ui.Hint = true, target, "… "+s.screen.label(target)

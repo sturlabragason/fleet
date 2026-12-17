@@ -132,3 +132,47 @@ func TestIngestRefreshesSources(t *testing.T) {
 		t.Errorf("a result file written later reaches the card, read mark kept: %+v %v", cs, err)
 	}
 }
+
+func TestDefaultAndPaths(t *testing.T) {
+	for _, tc := range []struct {
+		ask  string
+		want bool
+	}{
+		{"Merge the branch, default: yes", true},
+		{"The follow-ups wait for your yes.", true},
+		{"Ship it today?", true},
+		{"Sign in at the shop page.", false},
+	} {
+		if got := (Card{Actions: []string{tc.ask}}).Default(); got != tc.want {
+			t.Errorf("Default(%q) = %v, want %v", tc.ask, got, tc.want)
+		}
+	}
+	body := "See [result-sprint.md](/w/a1/result-sprint.md) and ~/notes/plan.md, also `/tmp/x.log`.\n" +
+		"Page: https://x.test/a/b.html and/or /w/a1/result-sprint.md again."
+	if got, want := Paths(body), []string{"/w/a1/result-sprint.md", "~/notes/plan.md", "/tmp/x.log"}; !slices.Equal(got, want) {
+		t.Errorf("Paths = %q, want %q", got, want)
+	}
+}
+
+// An answer stays when the turn behind the card is read again.
+func TestAnswerSurvivesIngest(t *testing.T) {
+	home := t.TempDir()
+	c := Card{ID: "c1", T: t0, Title: "x", Body: "x", Actions: []string{"ok?"}}
+	if err := Ingest(home, []Card{c}, t0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Answer(home, "c1", "yes", t0.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	c.Body = "x grew"
+	if err := Ingest(home, []Card{c}, t0); err != nil {
+		t.Fatal(err)
+	}
+	cs, _, _ := List(home)
+	if len(cs) != 1 || cs[0].Answer != "yes" || cs[0].Answered.IsZero() || cs[0].Seen.IsZero() || cs[0].Body != "x grew" {
+		t.Errorf("after re-ingest: %+v", cs)
+	}
+	if _, err := Answer(home, "nope", "yes", t0); !errors.Is(err, ErrGone) {
+		t.Errorf("answer to a gone card: %v", err)
+	}
+}

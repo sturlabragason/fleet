@@ -3,6 +3,8 @@ package sidepane
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -14,8 +16,9 @@ import (
 
 // FeedTarget starts a feed card's target (ADR-324): feed:<op>:<card id>,
 // op go (mark read and show the session behind it), x (swipe away), o (open
-// its first link), f<n> (open its n-th result file) or u (bring back the
-// card swiped last; no id).
+// its first link), f<n> (open its n-th file), u (bring back the card swiped
+// last; no id), or an answer (ADR-345): r (the text typed through
+// InputTarget), y (yes to the ask's default) or n (no).
 const FeedTarget = "feed:"
 
 // FeedUndo is the view key that brings back the last swiped card.
@@ -71,12 +74,13 @@ func feedBlock(home string, sel string, now time.Time, width int) []Row {
 			break
 		}
 		id := FeedTarget + c.ID
-		if sel == id && c.Seen.IsZero() {
+		open := sel == id || strings.HasPrefix(sel, id+feedPart)
+		if open && c.Seen.IsZero() {
 			if err := feed.Seen(home, c.ID, now); err != nil {
 				logx.For("sidepane").Warn("feed seen", "err", err)
 			}
 		}
-		rows = append(rows, feedCard(c, sel == id, now, width)...)
+		rows = append(rows, feedCard(c, open, now, width)...)
 	}
 	if old > 0 {
 		rows = append(rows, Row{Text: st.dim.Render(fmt.Sprintf("  … %d older than %d days", old, int(OldAfter.Hours()/24)))})
@@ -123,9 +127,15 @@ func feedWho(c feed.Card) string {
 func feedCard(c feed.Card, open bool, now time.Time, width int) []Row {
 	t := func(op string) string { return FeedTarget + op + ":" + c.ID }
 	swipe := t("x")
-	keys := map[byte]string{'x': swipe, 'd': swipe, DelKey: swipe, 'o': t("o"), 'u': FeedUndo}
+	keys := map[byte]string{'x': swipe, 'd': swipe, DelKey: swipe, 'o': t("o"), 'u': FeedUndo, 'r': InputTarget + t("r")}
+	if quick(c) {
+		keys['y'], keys['n'] = t("y"), t("n")
+	}
 	mark := st.dim.Render("○ ")
-	if c.Seen.IsZero() {
+	switch {
+	case !c.Answered.IsZero():
+		mark = st.ok.Render("✓ ")
+	case c.Seen.IsZero():
 		mark = st.title.Render("● ")
 	}
 	title := oneLine(c.Title)
@@ -137,19 +147,25 @@ func feedCard(c feed.Card, open bool, now time.Time, width int) []Row {
 	head := Row{ID: FeedTarget + c.ID, Target: t("go"), Keys: keys, Buttons: []Button{{Label: "✕", Target: swipe}}}
 	bs := feedButtons(c)
 	if open {
-		return feedOpen(c, head, meta, bs, width)
+		return feedOpen(c, head, meta, width, now)
 	}
 	head.Text = mark + st.dim.Render(meta) + clip(text, max(width-8-len([]rune(meta)), 10))
 	rows := []Row{head}
 	wrap := lipgloss.NewStyle().Width(max(width-4, 10))
+	ask := askStyle(c)
 	for i, a := range c.Actions {
 		if i == feedAsks {
 			rows = append(rows, Row{Text: "  " + st.dim.Render(fmt.Sprintf("+%d more; select the card", len(c.Actions)-i))})
 			break
 		}
 		for l := range strings.Lines(wrap.Render(feed.ActionMark + " " + oneLine(a))) {
-			rows = append(rows, Row{Text: "  " + st.warn.Render(strings.TrimRight(l, "\n"))})
+			rows = append(rows, Row{Text: "  " + ask.Render(strings.TrimRight(l, "\n"))})
 		}
+	}
+	if a := feedAnswered(c, now); a != "" {
+		rows = append(rows, Row{Text: "  " + st.ok.Render(clip(a, max(width-4, 10)))})
+	} else if len(c.Actions) > 0 {
+		bs = append(answerButtons(c), bs...)
 	}
 	if len(bs) > 0 {
 		rows = append(rows, Row{Text: " ", Buttons: bs})
@@ -157,17 +173,52 @@ func feedCard(c feed.Card, open bool, now time.Time, width int) []Row {
 	return rows
 }
 
+// feedPart joins a card's row ID and the ID of one of its link rows.
+const feedPart = "#"
+
+// quick reports whether card c offers yes and no: its ask takes a default
+// and the user has not answered it.
+func quick(c feed.Card) bool { return c.Default() && c.Answered.IsZero() }
+
+// askStyle is how card c's asks show: dimmed once the user answered it.
+func askStyle(c feed.Card) style {
+	if c.Answered.IsZero() {
+		return st.warn
+	}
+	return st.dim
+}
+
+// answerButtons answer card c (ADR-345): reply, and yes and no when quick.
+func answerButtons(c feed.Card) []Button {
+	t := func(op string) string { return FeedTarget + op + ":" + c.ID }
+	bs := []Button{{Label: "↩ reply", Target: InputTarget + t("r")}}
+	if quick(c) {
+		bs = append(bs, Button{Label: "yes", Target: t("y")}, Button{Label: "no", Target: t("n")})
+	}
+	return bs
+}
+
+// feedAnswered is the line an answered card shows, "" while it is not.
+func feedAnswered(c feed.Card, now time.Time) string {
+	if c.Answered.IsZero() {
+		return ""
+	}
+	return "✓ you, " + stamp(c.Answered, now) + ": " + oneLine(c.Answer)
+}
+
 // feedOpen is the selected card in a box, as the deck draws its open card:
-// the title on the border, every ask, the reply's first feedBody lines, and
-// its links and files as buttons.
-func feedOpen(c feed.Card, head Row, meta string, bs []Button, width int) []Row {
+// the title on the border, every ask, the reply's first feedBody lines, the
+// answer or its buttons, and its links, files and agents one a row, so j/k
+// reach them as well as a click (ADR-345).
+func feedOpen(c feed.Card, head Row, meta string, width int, now time.Time) []Row {
 	b := newBox(width, st.link)
 	b.top(st.dim.Render(meta)+st.head.Render(oneLine(c.Title)), head)
 	if len(c.Actions) > 0 {
 		b.blank()
 	}
+	ask := askStyle(c)
 	for _, a := range c.Actions {
-		b.wrap(feed.ActionMark+" "+a, st.warn)
+		b.wrap(feed.ActionMark+" "+a, ask)
 	}
 	var body []string
 	for _, l := range markdown(c.Body) {
@@ -185,11 +236,35 @@ func feedOpen(c feed.Card, head Row, meta string, bs []Button, width int) []Row 
 		}
 		b.line(st.dim.Render(l), nil, "")
 	}
-	if len(bs) > 0 {
-		b.blank()
-		b.line("", bs, "")
+	b.blank()
+	if a := feedAnswered(c, now); a != "" {
+		b.wrap(a, st.ok)
+	}
+	keys := "r reply"
+	if quick(c) {
+		keys += " · y yes · n no"
+	}
+	b.line("", answerButtons(c), st.dim.Render(" "+keys))
+	for i, l := range feedLinks(c) {
+		b.target(st.link.Render(l.Label), Row{ID: head.ID + feedPart + strconv.Itoa(i), Target: l.URL, Keys: head.Keys})
 	}
 	return append(b.end(), Row{})
+}
+
+// feedLinks are a card's links, files and agents as targets: a URL, a
+// file opened like one, an agent shown (ADR-287 kinds).
+func feedLinks(c feed.Card) []feed.Link {
+	var out []feed.Link
+	for _, l := range c.Links {
+		out = append(out, feed.Link{Label: "↗ " + oneLine(l.Label), URL: "url:" + l.URL})
+	}
+	for i, p := range c.Files {
+		out = append(out, feed.Link{Label: "▤ " + filepath.Base(p), URL: fmt.Sprintf("%sf%d:%s", FeedTarget, i, c.ID)})
+	}
+	for _, n := range append(slices.Clone(c.Agents), c.Mentions...) {
+		out = append(out, feed.Link{Label: "→ " + n, URL: "agent:" + n})
+	}
+	return out
 }
 
 // feedButtons are a card's links and result files as buttons.

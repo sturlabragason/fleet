@@ -1,6 +1,7 @@
 package sidepane
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -42,7 +43,7 @@ func TestFeedBlock(t *testing.T) {
 	if head.ID != "feed:ask" || head.Target != "feed:go:ask" || head.Keys['x'] != "feed:x:ask" || head.Keys[DelKey] != "feed:x:ask" || head.Buttons[0].Target != "feed:x:ask" {
 		t.Errorf("card head: %+v", head)
 	}
-	if b := rows[3].Buttons; len(b) != 1 || b[0].Label != "MCP registry" || b[0].Target != "url:https://x.test/r/" {
+	if b := rows[3].Buttons; len(b) != 4 || b[0].Label != "↩ reply" || b[3].Label != "MCP registry" || b[3].Target != "url:https://x.test/r/" {
 		t.Errorf("an action card shows its links as buttons: %+v", rows[3])
 	}
 	var files []Button
@@ -71,5 +72,50 @@ func TestFeedBlock(t *testing.T) {
 	}
 	if got = ansi.Strip(rowsText(feedBlock(home, "", now, 60))); strings.Contains(got, "Three ingests") || !strings.Contains(got, "u undo") {
 		t.Errorf("swiped card leaves, undo offered:\n%s", got)
+	}
+}
+
+// An ask card offers reply, and yes and no when it takes a default; open,
+// its links, files and agents are rows j/k reach; answered, it shows the
+// answer and offers no yes or no.
+func TestFeedAnswerRows(t *testing.T) {
+	home := t.TempDir()
+	now := time.Date(2026, 12, 17, 10, 0, 0, 0, time.Local)
+	c := feed.Card{ID: "ask", T: now.Add(-time.Minute), Title: "Draft ready", Body: "Draft ready", Actions: []string{"Merge it? default: yes"},
+		Links: []feed.Link{{Label: "page", URL: "https://x.test/p/"}}, Files: []string{"/w/a1/result.md"}, Agents: []string{"a1"}, Mentions: []string{"b2"}}
+	if err := feed.Ingest(home, []feed.Card{c}, now); err != nil {
+		t.Fatal(err)
+	}
+	rows := feedBlock(home, "", now, 60)
+	head := rows[1]
+	if head.Keys['r'] != "input:feed:r:ask" || head.Keys['y'] != "feed:y:ask" || head.Keys['n'] != "feed:n:ask" {
+		t.Errorf("head keys %+v", head.Keys)
+	}
+	var labels []string
+	for _, b := range rows[3].Buttons {
+		labels = append(labels, b.Label+"="+b.Target)
+	}
+	if want := []string{"↩ reply=input:feed:r:ask", "yes=feed:y:ask", "no=feed:n:ask", "page=url:https://x.test/p/", "result.md=feed:f0:ask"}; !slices.Equal(labels, want) {
+		t.Errorf("closed card buttons %q, want %q", labels, want)
+	}
+	var targets []string
+	for _, r := range feedBlock(home, "feed:ask#1", now, 60) {
+		if strings.HasPrefix(r.ID, "feed:ask#") {
+			targets = append(targets, r.ID+"="+r.Target)
+		}
+	}
+	if want := []string{"feed:ask#0=url:https://x.test/p/", "feed:ask#1=feed:f0:ask", "feed:ask#2=agent:a1", "feed:ask#3=agent:b2"}; !slices.Equal(targets, want) {
+		t.Errorf("a link row selected keeps the card open with its link rows %q, want %q", targets, want)
+	}
+	if _, err := feed.Answer(home, "ask", "no, wait", now); err != nil {
+		t.Fatal(err)
+	}
+	rows = feedBlock(home, "", now, 60)
+	got := ansi.Strip(rowsText(rows))
+	if !strings.Contains(got, "0 new") || !strings.Contains(got, "✓ 09:59") || !strings.Contains(got, "✓ you, 10:00: no, wait") || strings.Contains(got, "[yes]") {
+		t.Errorf("answered card:\n%s", got)
+	}
+	if _, ok := rows[1].Keys['y']; ok {
+		t.Error("an answered card still takes y")
 	}
 }

@@ -56,6 +56,14 @@ func (b *box) line(text string, bs []Button, tail string) {
 	b.rows = append(b.rows, Row{Text: lead + text, Buttons: bs, Tail: tail + strings.Repeat(" ", max(pad, 0)) + " " + b.edge.Render("│")})
 }
 
+// target is a line of the box that is a row of its own: r's target, ID and
+// keys, so j/k select it and Enter or a click runs it.
+func (b *box) target(text string, r Row) {
+	b.line(text, nil, "")
+	last := &b.rows[len(b.rows)-1]
+	last.Target, last.ID, last.Keys, last.Plain = r.Target, r.ID, r.Keys, true
+}
+
 // wrap puts s in the box over as many lines as it takes, in style s.
 func (b *box) wrap(s string, in style) {
 	for l := range strings.Lines(lipgloss.NewStyle().Width(b.inner).Render(oneLine(s))) {

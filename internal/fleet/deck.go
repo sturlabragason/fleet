@@ -130,20 +130,28 @@ func (f *Fleet) DeckAnswer(c deck.Card, pick, text string, now time.Time) (strin
 			return "", err
 		}
 		to = "the admiral"
-	} else {
-		if why, code := f.SendBlock(to, true); why != "" {
-			f.Intervene(to, board.KindSendRefused, code)
-			return "", fmt.Errorf("not sent: %s", why)
-		}
-		if p, err := f.Prompting(to); err == nil && p != "" {
-			return "", fmt.Errorf("not sent: %s is on a prompt; answer it in its pane", to)
-		}
-		if _, err := f.Deliver(to, msg, false, false); err != nil {
-			return "", fmt.Errorf("deliver to %s: %w", to, err)
-		}
+	} else if err := f.deliverAnswer(to, msg); err != nil {
+		return "", err
 	}
 	logx.For("deck").Info("answer delivered", "card", c.ID, "to", to)
 	return to, deck.Answered(f.Home, c.ID, now)
+}
+
+// deliverAnswer steers the user's answer into a running agent: refused when
+// fleet may not type there (the user is typing, ADR-158) or it shows a
+// prompt, so an answer never answers something else.
+func (f *Fleet) deliverAnswer(to, msg string) error {
+	if why, code := f.SendBlock(to, true); why != "" {
+		f.Intervene(to, board.KindSendRefused, code)
+		return fmt.Errorf("not sent: %s", why)
+	}
+	if p, err := f.Prompting(to); err == nil && p != "" {
+		return fmt.Errorf("not sent: %s is on a prompt; answer it in its pane", to)
+	}
+	if _, err := f.Deliver(to, msg, false, false); err != nil {
+		return fmt.Errorf("deliver to %s: %w", to, err)
+	}
+	return nil
 }
 
 // deckAsk hands the answer to an admiral's open ask to that admiral and

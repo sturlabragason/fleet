@@ -88,11 +88,11 @@ func Run(ctx context.Context, out io.Writer, in io.Reader, act Activate, v View,
 			if !ok {
 				keys = nil
 			}
-			for _, e := range evs {
+			for i, e := range evs {
 				if e.kind == evQuit {
 					return nil
 				}
-				s.handle(ctx, e)
+				s.handle(ctx, inBatch(s.typing != nil, e, i < len(evs)-1))
 			}
 		case msg := <-s.done:
 			s.busy, s.ui.Pressed = false, ""

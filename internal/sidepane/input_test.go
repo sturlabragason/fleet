@@ -16,12 +16,12 @@ func TestParseEvents(t *testing.T) {
 		in   string
 		want []event
 	}{
-		{"jk\r\x03", []event{{kind: evDown}, {kind: evUp}, {kind: evEnter}, {kind: evQuit}}},
+		{"jk\r\x03", []event{{kind: evDown, key: 'j'}, {kind: evUp, key: 'k'}, {kind: evEnter}, {kind: evQuit}}},
 		{"\x1b[A\x1b[B\x1bOB", []event{{kind: evUp}, {kind: evDown}, {kind: evDown}}},
 		{"\x1b[3~\x7fx", []event{{kind: evKey, key: DelKey}, {kind: evKey, key: DelKey}, {kind: evKey, key: 'x'}}},
 		{"\x1b[<0;12;5M\x1b[<0;12;5m", []event{{kind: evClick, x: 11, y: 4}}},
-		{"\x1b[<2;1;3M\x1b[<64;1;3M", nil},                                                 // right button, wheel
-		{"\x1b[<0;1;", nil},                                                                // cut short
+		{"\x1b[<2;1;3M\x1b[<64;1;3M", nil}, // right button, wheel
+		{"\x1b[<0;1;", nil},                // cut short
 		{"x\x1b[C\x1bOD\x1bsq", []event{{kind: evKey, key: 'x'}, {kind: evKey, key: 'q'}}}, // arrows and Alt-s dropped whole
 		{"\x1b", []event{{kind: evClear}}},                                                 // a lone Esc
 	} {
@@ -219,5 +219,60 @@ func TestSelectionFollowsID(t *testing.T) {
 		if got := drawRows(tc.rows, tc.ui, 40).sel; got != tc.want {
 			t.Errorf("%s: sel %d, want %d", tc.name, got, tc.want)
 		}
+	}
+}
+
+// An input: target opens a line on the hint row; keys (j, k and space
+// too) type into it, Delete takes back a rune, Enter activates the inner
+// target with the text, and Esc drops the line unsent.
+func TestTyping(t *testing.T) {
+	var got []string
+	s := session{ui: UI{Sel: -1}, done: make(chan string, 1), act: func(_ context.Context, target string) (string, error) {
+		got = append(got, target)
+		return "ok", nil
+	}}
+	s.screen = Screen{Hits: [][]Hit{{{X0: 0, X1: 7, Target: "input:feed:r:c1", Label: "↩ reply"}}}}
+	s.handle(t.Context(), event{kind: evClick, x: 1, y: 0})
+	for _, e := range parseEvents([]byte("ok jké\x7f\x7fa")) {
+		s.handle(t.Context(), e)
+	}
+	if line := s.typing.line(40); line != "↩ reply › ok ja▏ ⏎ send · esc" {
+		t.Errorf("line %q", line)
+	}
+	s.handle(t.Context(), event{kind: evEnter})
+	<-s.done
+	s.busy = false
+	if want := []string{"feed:r:c1\nok ja"}; !slices.Equal(got, want) || s.typing != nil {
+		t.Errorf("activated %q, want %q", got, want)
+	}
+	if target, text := SplitInput(got[0]); target != "feed:r:c1" || text != "ok ja" {
+		t.Errorf("SplitInput = %q, %q", target, text)
+	}
+	s.activate(t.Context(), "input:feed:r:c1")
+	evs := parseEvents([]byte("a\nx"))
+	for i, e := range evs {
+		s.handle(t.Context(), inBatch(s.typing != nil, e, i < len(evs)-1))
+	}
+	if len(got) != 1 || string(s.typing.buf) != "a x" {
+		t.Errorf("a pasted newline sent the line or ran keys: %q %q", got, s.typing.buf)
+	}
+	for _, read := range []string{"\x1b[200~b\r", "c\x1b[201~"} { // one paste, two reads
+		for _, e := range parseEvents([]byte(read)) {
+			s.handle(t.Context(), e)
+		}
+	}
+	if len(got) != 1 || string(s.typing.buf) != "a xb c" || s.paste {
+		t.Errorf("a paste split over reads sent the line: %q %q", got, s.typing.buf)
+	}
+	s.handle(t.Context(), event{kind: evClear})
+	s.keys = map[byte]string{'x': "swipe"}
+	for _, e := range parseEvents([]byte("\x1b[200~x\r\x1b[201~")) {
+		s.handle(t.Context(), e)
+	}
+	if len(got) != 1 {
+		t.Errorf("a paste outside a typed line ran keys: %q", got)
+	}
+	if len(got) != 1 || s.typing != nil || s.ui.Hint != "not sent" {
+		t.Errorf("Esc sent or kept the line: %q %+v", got, s.typing)
 	}
 }

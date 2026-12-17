@@ -6,10 +6,13 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/feed"
@@ -65,6 +68,8 @@ func ingestFeed(f *fleet.Fleet, now time.Time) error {
 	for i := range cards {
 		cards[i].Session = s.SessionID
 		cards[i].Agents, cards[i].Files = sources(b, &cards[i])
+		cards[i].Files = appendNew(cards[i].Files, localFiles(feed.Paths(cards[i].Body))...)
+		cards[i].Mentions = namedAgents(b, cards[i].Body, cards[i].Agents)
 	}
 	return feed.Ingest(f.Home, cards, now)
 }
@@ -98,6 +103,46 @@ func sources(b *board.Board, c *feed.Card) (agents, files []string) {
 	return agents, files
 }
 
+// localFiles are the paths that name a file on this machine, ~ expanded.
+func localFiles(paths []string) []string {
+	home, _ := os.UserHomeDir() // no home: ~/ paths stay as written and fail the stat
+	var out []string
+	for _, p := range paths {
+		if rest, ok := strings.CutPrefix(p, "~/"); ok && home != "" {
+			p = filepath.Join(home, rest)
+		}
+		if fi, err := os.Stat(p); err == nil && fi.Mode().IsRegular() {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func appendNew(xs []string, add ...string) []string {
+	for _, x := range add {
+		if !slices.Contains(xs, x) {
+			xs = append(xs, x)
+		}
+	}
+	return xs
+}
+
+// namedAgents are the board's agents body names as whole words, in the
+// order it names them, other than the card's own agents (ADR-345).
+func namedAgents(b *board.Board, body string, own []string) []string {
+	var out []string
+	words := strings.FieldsFunc(body, func(r rune) bool {
+		return r != '-' && r != '_' && r != '.' && !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	})
+	for _, w := range words {
+		w = strings.TrimRight(w, ".")
+		if _, ok := b.Agents[w]; ok && !slices.Contains(own, w) && !slices.Contains(out, w) {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
 func readHead(path string, n int64) ([]byte, error) {
 	fh, err := os.Open(path)
 	if err != nil {
@@ -109,10 +154,26 @@ func readHead(path string, n int64) ([]byte, error) {
 
 // feedAct runs a card's key, button or click: go marks it read and shows
 // the session behind it, x swipes it away, o opens its first link, f<n> its
-// n-th result file, u brings back the last swiped one.
+// n-th file, u brings back the last swiped one, and r (with the typed
+// text), y and n answer it (ADR-345).
 func feedAct(ctx context.Context, f *fleet.Fleet, target string) (string, error) {
+	target, text := sidepane.SplitInput(target)
 	op, id, _ := sidepane.ParseFeedTarget(target)
 	now := time.Now()
+	if answer, ok := feedQuick[op]; ok {
+		if op == "r" {
+			answer = text
+		}
+		c, err := feedCard(f.Home, id)
+		if err != nil {
+			return "", err
+		}
+		to, err := f.FeedAnswer(c, answer, now)
+		if err != nil {
+			return "", err
+		}
+		return "✓ sent to " + to + ": " + clipHint(strings.TrimSpace(answer)), nil
+	}
 	if n, ok := strings.CutPrefix(op, "f"); ok && n != "" {
 		c, err := feedCard(f.Home, id)
 		if err != nil {
@@ -161,6 +222,10 @@ func feedAct(ctx context.Context, f *fleet.Fleet, target string) (string, error)
 	}
 	return "", fmt.Errorf("not a feed target: %s", target)
 }
+
+// feedQuick are the answer ops and what each sends; r sends what the user
+// typed (ADR-345).
+var feedQuick = map[string]string{"r": "", "y": "yes, go ahead with your default", "n": "no"}
 
 func feedCard(home, id string) (feed.Card, error) {
 	cards, _, err := feed.List(home)

@@ -122,7 +122,7 @@ func Ingest(home string, in []Card, now time.Time) error {
 				continue
 			}
 			if !same(cs[i], n) {
-				n.Seen, n.Dismissed = cs[i].Seen, cs[i].Dismissed
+				n.Seen, n.Dismissed, n.Answered, n.Answer = cs[i].Seen, cs[i].Dismissed, cs[i].Answered, cs[i].Answer
 				cs[i], changed = n, true
 			}
 		}
@@ -149,7 +149,8 @@ func Ingest(home string, in []Card, now time.Time) error {
 // keeps; the user's marks are not part of it.
 func same(a, b Card) bool {
 	return a.Body == b.Body && a.T.Equal(b.T) && a.Session == b.Session &&
-		slices.Equal(a.Agents, b.Agents) && slices.Equal(a.Files, b.Files) && slices.Equal(a.Links, b.Links)
+		slices.Equal(a.Agents, b.Agents) && slices.Equal(a.Files, b.Files) && slices.Equal(a.Links, b.Links) &&
+		slices.Equal(a.Mentions, b.Mentions)
 }
 
 // ErrGone is a card id the store no longer has.
@@ -185,6 +186,18 @@ func Seen(home, id string, now time.Time) error {
 		return true
 	})
 	return err
+}
+
+// Answer marks the card answered with the user's answer, and read
+// (ADR-345); it stays until swiped.
+func Answer(home, id, answer string, now time.Time) (Card, error) {
+	return mark(home, id, func(c *Card) bool {
+		if c.Seen.IsZero() {
+			c.Seen = now
+		}
+		c.Answered, c.Answer = now, answer
+		return true
+	})
 }
 
 // Dismiss swipes the card away: it leaves the pane and stays for Undo. It
