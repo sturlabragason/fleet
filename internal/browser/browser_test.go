@@ -88,6 +88,7 @@ func TestSignal(t *testing.T) {
 		{"meet in a browser", []string{node("running", "Stream/Input/Audio", `,"application.name":"Brave","application.process.binary":"brave"`)}, "call (Brave brave)"},
 		{"teams running, no call", []string{node("idle", "Stream/Input/Audio", `,"application.name":"teams-for-linux"`)}, ""},
 		{"music player recording is no call", []string{node("running", "Stream/Input/Audio", `,"application.name":"audacity"`)}, ""},
+		{"share during a call", []string{node("running", "Stream/Input/Audio", `,"application.name":"teams-for-linux"`), node("running", "Video/Source", `,"node.name":"gnome-shell-screencast"`)}, "screen share (gnome-shell-screencast)"},
 		{"not json", []string{"oops"}, ""},
 	}
 	for _, c := range cases {

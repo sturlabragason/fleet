@@ -78,14 +78,19 @@ type pwObject struct {
 	} `json:"info"`
 }
 
+// CallPrefix starts the reason Signal gives for a call without a screen
+// share; side panes stay visible for it, the browser guard does not.
+const CallPrefix = "call ("
+
 // Signal finds a presenting signal in pw-dump's JSON, or "": a screen
-// share's video node in any state, or a call app's running mic or camera
+// share's video node in any state, else a call app's running mic or camera
 // capture stream. A webcam alone or an idle call app is not presenting.
 func Signal(dump []byte) string {
 	var objs []pwObject
 	if json.Unmarshal(dump, &objs) != nil {
 		return ""
 	}
+	call := ""
 	for _, o := range objs {
 		if o.Type != "PipeWire:Interface:Node" || o.Info == nil {
 			continue
@@ -96,11 +101,11 @@ func Signal(dump []byte) string {
 			return "screen share (" + p("node.name") + ")"
 		}
 		app := p("application.name") + " " + p("application.process.binary")
-		if strings.HasPrefix(class, "Stream/Input/") && o.Info.State == "running" && callRe.MatchString(app) {
-			return "call (" + strings.TrimSpace(app) + ")"
+		if call == "" && strings.HasPrefix(class, "Stream/Input/") && o.Info.State == "running" && callRe.MatchString(app) {
+			call = CallPrefix + strings.TrimSpace(app) + ")"
 		}
 	}
-	return ""
+	return call
 }
 
 // Blocked is one refused open, kept until it is handed over.

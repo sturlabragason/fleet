@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/sturlabragason/fleet/internal/browser"
 )
 
 func TestParseEvents(t *testing.T) {
@@ -48,6 +50,36 @@ func TestFrameTargets(t *testing.T) {
 	lines := strings.Split(ansi.Strip(sc.Text), "\n")
 	if want := []string{"▸ todos ↗", "  • plain", "› • reply page ↗", "agent a9 is gone"}; !slices.Equal(lines[1:], want) {
 		t.Errorf("lines %q, want %q", lines[1:], want)
+	}
+}
+
+// A call alone keeps the body; a screen share or `fleet present on` hides it.
+func TestFramePresenting(t *testing.T) {
+	t.Cleanup(func() { detect = nil })
+	v := View{Name: "t", Title: "T", Rows: func(context.Context, Req) ([]Row, error) {
+		return []Row{{Text: "• my todo"}}, nil
+	}}
+	for _, tc := range []struct {
+		name, signal string
+		manual, hide bool
+	}{
+		{"call", "call (teams-for-linux)", false, false},
+		{"screen share", "screen share (gnome-shell-screencast)", false, true},
+		{"present on during a call", "call (zoom)", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			detect = func(context.Context) string { return tc.signal }
+			home := t.TempDir()
+			if tc.manual {
+				if err := browser.SetPresent(home, true); err != nil {
+					t.Fatal(err)
+				}
+			}
+			txt := ansi.Strip(Frame(t.Context(), v, Config{Every: 2e9}, home, now, 40, 10, UI{Sel: -1}).Text)
+			if hidden := !strings.Contains(txt, "my todo"); hidden != tc.hide {
+				t.Errorf("hidden = %v, want %v: %q", hidden, tc.hide, txt)
+			}
+		})
 	}
 }
 

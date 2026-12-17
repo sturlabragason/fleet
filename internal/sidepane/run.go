@@ -102,14 +102,15 @@ func Run(ctx context.Context, out io.Writer, in io.Reader, act Activate, v View,
 }
 
 // Frame is one screen of v: a title line, then the body cut to h rows, or
-// only the title while the user presents. ui marks the selected row and
+// only the title while the user shares the screen or turned present on; a
+// call alone keeps the body. ui marks the selected row and
 // puts its hint on the last line.
 func Frame(ctx context.Context, v View, cfg Config, home string, now time.Time, w, h int, ui UI) Screen {
 	if w < stripBelow {
 		return Screen{Text: strip(v.Name, h)}
 	}
 	title, closeHit := titleLine(v, cfg, now, w)
-	if why := browser.Presenting(ctx, home, detect); why != "" {
+	if why := browser.Presenting(ctx, home, detect); why != "" && !strings.HasPrefix(why, browser.CallPrefix) {
 		return Screen{Text: title + "\n\n" + st.dim.Render("hidden while presenting ("+why+")"), Hits: [][]Hit{closeHit}}
 	}
 	rows, err := v.rows(ctx, Req{Config: cfg, Home: home, Now: now, Width: w, Sel: ui.SelID, Pressed: ui.Pressed})
