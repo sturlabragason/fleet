@@ -11,6 +11,7 @@ The release notes are built from these lines (`scripts/release-notes.sh`), group
 - Worker reports can carry a `dead-ends:` line (approaches tried and dropped, and why), and a worker sends a fix for another agent's live work to that agent as a one-line suggestion it adopts or answers.
 
 ## 2026-12-17
+- With `enabled = true` under `[leases]`, `fleet lease <file> --ttl 1h` reserves files for your worktree before you edit them: `fleet touching` lists other worktrees' leases (a leased file is an overlap), and `fleet lease check` in a pre-commit hook refuses a commit that touches a file another worktree holds until its lease runs out. `fleet lease ls` and `fleet lease release` show and drop them. (ADR-348)
 - A copilot admiral or agent started right after login waits for the desktop keyring to unlock instead of starting signed out; if it stays locked for 20 s the pane says how to unlock it and keeps retrying. `FLEET_BUSCTL=off` turns the wait off. (ADR-347)
 - A `fleet run` plan's second and later review rounds get the previous round's findings and only the diff since the commit it reviewed, and check those fixes and the new commits instead of the whole branch again. (ADR-346)
 - "For you" cards in the panels pane take an answer: `r` or `[↩ reply]` to type one, `y`/`n` or `[yes]`/`[no]` when the ask has a default. It reaches the admiral (or the agent the card is from) quoted under `[re For you card …]`, and the card shows ✓ answered. An open card lists its links, files and agents as rows j/k and Enter or a click open. (ADR-345)

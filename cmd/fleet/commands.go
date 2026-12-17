@@ -101,6 +101,7 @@ var statelessCmds = map[string]func(args []string) error{
 	"playbook":  cmdPlaybook,
 	"rule":      cmdRule,
 	"touching":  cmdTouching,
+	"lease":     cmdLease,
 	"exec":      cmdExec,
 	"adr":       cmdADR,
 	"clara":     cmdClara,

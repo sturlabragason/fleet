@@ -63,6 +63,7 @@ var CLIParity = map[string]string{
 	"rule":            "fleet_note",
 	"playbook":        "agent: prints the playbook fleet already prepends to every spawn prompt",
 	"touching":        "fleet_repo action=touching",
+	"lease":           "agent: declares the files it is about to edit from its own worktree, and its pre-commit hook runs `fleet lease check` (ADR-348); the admiral sees leases in fleet touching",
 	"exec":            "agent: runs a build or test from its own worktree",
 	"worktrees":       "fleet_repo action=worktrees",
 	"branches":        "fleet_repo action=branches",

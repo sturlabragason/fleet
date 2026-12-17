@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"testing"
 	"time"
@@ -18,6 +20,17 @@ func TestMain(m *testing.M) {
 	if len(os.Args) > 1 && os.Args[1] == "clip-clean" {
 		if err := cmdClipClean(nil); err != nil {
 			os.Exit(1)
+		}
+		os.Exit(0)
+	}
+	// The lease tests' pre-commit hook runs this binary as `fleet lease check`.
+	if len(os.Args) > 1 && os.Args[1] == "lease" {
+		var code exitCode
+		if err := cmdLease(os.Args[2:]); errors.As(err, &code) {
+			os.Exit(int(code))
+		} else if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
 		}
 		os.Exit(0)
 	}

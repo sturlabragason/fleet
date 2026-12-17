@@ -91,7 +91,7 @@ func resultFiles() []string { return fleet.ResultFiles(board.NewStore(logx.Home(
 // arguments it reports only overlaps. Exit 0: no overlap, 1: overlap, 2: error
 // (so a failed check never reads as all-clear).
 func cmdTouching(args []string) error {
-	code, err := touching(args)
+	code, err := touchingWithLeases(args)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "fleet touching:", err)
 		return exitCode(2)
@@ -100,6 +100,38 @@ func cmdTouching(args []string) error {
 		return exitCode(code)
 	}
 	return nil
+}
+
+// touchingWithLeases is touching plus the live leases other worktrees hold
+// (ADR-348): listed after the overlaps, and with files a leased one is an
+// overlap for the exit code. --json keeps its shape; the leases go to stderr.
+func touchingWithLeases(args []string) (int, error) {
+	code, err := touching(args)
+	if err != nil {
+		return code, err
+	}
+	fs := flag.NewFlagSet("touching", flag.ContinueOnError)
+	dir := fs.String("C", ".", "")
+	asJSON := fs.Bool("json", false, "")
+	fs.Bool("all", false, "")
+	fs.Bool("graph", false, "")
+	_ = fs.Parse(args) // touching parsed the same flags without error
+	ls, err := touchingLeases(context.Background(), *dir, fs.Args())
+	if err != nil {
+		return 0, fmt.Errorf("leases: %w", err)
+	}
+	if len(ls) == 0 {
+		return code, nil
+	}
+	w := os.Stdout
+	if *asJSON {
+		w = os.Stderr
+	}
+	fmt.Fprint(w, "leased by other worktrees:\n"+leaseText(ls))
+	if fs.NArg() > 0 {
+		return 1, nil
+	}
+	return code, nil
 }
 
 func touching(args []string) (int, error) {

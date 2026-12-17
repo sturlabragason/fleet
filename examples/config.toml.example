@@ -270,6 +270,15 @@ mode_args = { autopilot = "--allow-all --autopilot", plan = "--plan" }
 # agent_max = "8GB"      # park an agent above this RSS + swap, whatever its status (default: RAM/4, at least 2GB; "off")
 # agent_max_cpu = "2"    # park an idle agent burning more cores than this for 5 min (default: 2; "off")
 
+# Declared file leases (ADR-348): `fleet lease <file> --ttl 1h` reserves a file
+# for this worktree before the edit, `fleet touching` lists other worktrees'
+# leases, and `fleet lease check` in a pre-commit hook refuses a commit that
+# touches a file another worktree holds. A lease is free once its ttl passes.
+# Hook: put `fleet lease check` in the repo's pre-commit hook; it passes when off.
+# [leases]
+# enabled = true         # default false
+# guard = "warn"         # print and let the commit through (default "refuse")
+
 # Feature tips (ADR-259): one "did you know" line at a time on the status
 # line, fleet web and the admiral's next wake or brief, picked from what fleet
 # sees (open questions, a broken agent, a phone) or a slow rotation. Features

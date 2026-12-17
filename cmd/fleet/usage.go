@@ -268,6 +268,15 @@ var usage = `usage:
                                             answer. A file both sides have committed that git merge-tree
                                             merges without a conflict is marked "merges clean" and is
                                             no overlap; so is an append-only doc
+  fleet lease [-C dir] [--ttl 1h] <file>...  declare files this worktree is about to edit (ADR-348);
+                                            refused while another worktree holds one. Needs
+                                            enabled = true under [leases]; a lease is free after its ttl
+  fleet lease release [-C dir] [file...]    drop this worktree's leases (all without files)
+  fleet lease ls [-C dir] [--json]          the repo's live leases; fleet touching lists other worktrees'
+                                            leases too, and a leased file given to it is an overlap
+  fleet lease check [-C dir]                pre-commit check: exit 1 when a staged file is leased by
+                                            another worktree (guard = "warn" under [leases] only warns);
+                                            passes when leases are off
   fleet clara [ls] [-C dir] [--all] [--json]
                                             the repo's Clara board (.clara/, ADR-310), read from the main
                                             checkout: blocked, in-review, READY and in-progress cards;
