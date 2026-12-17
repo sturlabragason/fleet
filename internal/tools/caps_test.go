@@ -25,7 +25,7 @@ func TestCaps(t *testing.T) {
 		profile string
 		want    []string
 	}{
-		{"copilot", []string{CapACP, CapAdmiralACP, CapAdmiralMCP, CapContextFill, CapMCP, CapModelSelect, CapPlanMode, CapResume, CapSessionEvents, CapSubagents}},
+		{"copilot", []string{CapACP, CapAdmiralACP, CapAdmiralMCP, CapContextFill, CapKeyring, CapMCP, CapModelSelect, CapPlanMode, CapResume, CapSessionEvents, CapSubagents}},
 		{"claude", []string{CapACP, CapAdmiralMCP, CapMCP, CapModelSelect, CapPlanMode, CapResume, CapSubagents}},
 		{"agy", []string{CapACP, CapModelSelect, CapPlanMode, CapResume}},
 		{"vibe", []string{CapACP, CapMCP, CapResume}},
@@ -33,13 +33,20 @@ func TestCaps(t *testing.T) {
 		// A list replaces the family's defaults; acp there is not its keys.
 		{"lister", []string{CapSubagents}},
 		{"none", nil},
-		// Copilot's session events follow the command too (ADR-74 (i)); it
-		// also takes copilot's acp and peer keys by its command.
-		{"cp-work", []string{CapACP, CapMCP, CapModelSelect, CapSessionEvents}},
+		// Copilot's session events and keyring follow the command too
+		// (ADR-74 (i), ADR-347); it also takes copilot's acp and peer keys.
+		{"cp-work", []string{CapACP, CapKeyring, CapMCP, CapModelSelect, CapSessionEvents}},
 	} {
 		if got := ps[c.profile].Caps(); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: caps %v, want %v", c.profile, got, c.want)
 		}
+	}
+	// A keyring profile's pane waits for the unlock first (ADR-347).
+	if got := KeyringWait(ps["cp-work"], "/f", []string{"copilot"}); !reflect.DeepEqual(got, []string{"/f", "keyring-wait", "--", "copilot"}) {
+		t.Errorf("KeyringWait(cp-work) = %v", got)
+	}
+	if got := KeyringWait(ps["claude"], "/f", []string{"claude"}); !reflect.DeepEqual(got, []string{"claude"}) {
+		t.Errorf("KeyringWait(claude) = %v", got)
 	}
 	if !ps["claude"].HasACP() || ps["lister"].HasACP() || ps["pi"].HasACP() {
 		t.Error("HasACP does not follow the acp capability")

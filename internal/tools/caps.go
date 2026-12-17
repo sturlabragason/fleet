@@ -28,6 +28,9 @@ const (
 	// CapContextFill: fleet reads the agent's context fill from its
 	// session files (supervisor.Fill).
 	CapContextFill = "context-fill"
+	// CapKeyring: the tool reads its sign-in from the desktop secret
+	// service, so fleet starts it only once that is unlocked (ADR-347).
+	CapKeyring = "keyring"
 )
 
 // keyedCaps are the capabilities read from profile keys, never from the list.
@@ -42,12 +45,12 @@ var keyedCaps = map[string]func(Profile) bool{
 // familyCaps are the listed capabilities a profile with no capabilities
 // key gets from its family: the built-in profiles' defaults.
 var familyCaps = map[string][]string{
-	FamilyCopilot: {CapSubagents, CapAdmiralMCP, CapAdmiralACP, CapSessionEvents, CapContextFill},
+	FamilyCopilot: {CapSubagents, CapAdmiralMCP, CapAdmiralACP, CapSessionEvents, CapContextFill, CapKeyring},
 	FamilyClaude:  {CapSubagents, CapAdmiralMCP},
 }
 
 // listedCaps are the capabilities a `capabilities` list can grant.
-var listedCaps = []string{CapSubagents, CapAdmiralMCP, CapAdmiralACP, CapSessionEvents, CapContextFill}
+var listedCaps = []string{CapSubagents, CapAdmiralMCP, CapAdmiralACP, CapSessionEvents, CapContextFill, CapKeyring}
 
 // Can reports whether the profile has capability c.
 func (p Profile) Can(c string) bool {
@@ -56,7 +59,8 @@ func (p Profile) Can(c string) bool {
 	}
 	// The Copilot CLI sends its session events under any profile that runs
 	// it: such a profile takes copilot's acp keys by its command (ADR-74 (i)).
-	if c == CapSessionEvents && filepath.Base(p.Command) == "copilot" {
+	// The same goes for its sign-in in the keyring.
+	if (c == CapSessionEvents || c == CapKeyring) && filepath.Base(p.Command) == "copilot" {
 		return true
 	}
 	if p.Capabilities == nil {

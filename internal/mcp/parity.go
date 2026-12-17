@@ -100,6 +100,7 @@ var CLIParity = map[string]string{
 	"web":             "user: a browser view the user starts",
 	"canvas":          "agent: an agent publishes a visual from its shell (ADR-332); the admiral opens the canvas with fleet_wall action=canvas",
 	"hook":            "infra: tool hooks call it",
+	"keyring-wait":    "infra: fleet puts it in front of a copilot pane so the tool starts once the keyring is unlocked (ADR-347)",
 	"kagent":          "infra: the kagent profile's ACP adapter, run by acp-host; spawn it with fleet_spawn profile=kagent (ADR-145)",
 }
 

@@ -4517,3 +4517,12 @@ Decision: when a review round starts, fleet stores the writer's HEAD sha in the 
 Rejected: tiering reviewers by diff size or filtering findings here: those belong to the review-firewall skill, not to the plan engine. Asking the reviewer to record the sha itself: fleet reads HEAD at spawn, which a read-only reviewer cannot get wrong.
 
 Trade-offs: a fix that breaks code outside the new commits is caught only if the new diff shows it; the final merge still runs the task's done-check. A rebase of the writer's branch between rounds makes `<reviewed_sha>..HEAD` include main's commits, a larger diff but not a wrong one.
+**ADR-347: a copilot pane starts only once the desktop keyring is unlocked** (§6.14; extends ADR-254, ADR-126, ADR-341) — accepted 2026-12-17.
+
+Context: the Copilot CLI keeps its sign-in in the desktop secret service. After a reboot, `fleet up` can start the admiral before the login keyring is unlocked (on Fedora 45 oo7 replaced gnome-keyring, and a leftover gnome-keyring won the bus name at login and never unlocked it). Copilot then fails with "Saved sign-in could not be read from credential storage" and the admiral starts signed out, or dies until someone runs `fleet up` by hand.
+
+Decision: (a) A capability `keyring`: the copilot family has it, and so does any profile whose command is `copilot`, like `session-events`. (b) `tools.KeyringWait` puts `fleet keyring-wait --` in front of the argv of such a profile, in `start` (every worker spawn, wake, adopt and ACP host, after the spawn wrap) and in the admiral launch (both drivers). (c) `fleet keyring-wait` reads the `Locked` property of `/org/freedesktop/secrets/aliases/default` with `busctl --user` every 2 s; `b false` execs the argv in place. After 20 s it prints one line in the pane saying the keyring is locked and how to unlock it, then keeps retrying until it unlocks or the pane is closed. (d) Nothing to wait for starts the tool at once: not Linux, no `busctl`, `FLEET_BUSCTL=off`, no session bus, nothing that provides `org.freedesktop.secrets`, or no default collection.
+
+Rejected: waiting in `fleet up` before it opens the pane: the user would see no pane and no reason. A timeout that gives up and starts the tool anyway: that is the signed-out start this prevents. Talking D-Bus from Go: the dependency rule allows only the stdlib and Charm, and `busctl` ships with systemd.
+
+Trade-offs: every copilot start runs one `busctl` call (a few ms). A keyring that stays locked holds the pane until the user unlocks it; the line in the pane says so.
