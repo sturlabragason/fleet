@@ -37,3 +37,7 @@ func (p *Prefs) AgentMail() string {
 	}
 	return p.agentMail
 }
+
+// HookMail is [defaults] hook_mail: an agent's PostToolUse hook hands it its
+// unread fleet mail mid-turn (ADR-350). Default true.
+func (p *Prefs) HookMail() bool { return p == nil || !p.noHookMail }

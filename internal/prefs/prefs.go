@@ -140,6 +140,7 @@ type Prefs struct {
 	admiralDrv   string
 	admiralRC    []string // [admiral] remote_control: admiral names, "*" = all (ADR-309)
 	agentMail    string
+	noHookMail   bool
 	summary      Summary
 	memory       Memory
 	squad        Squad
@@ -300,6 +301,9 @@ func Load() (*Prefs, error) {
 		}
 		p.landSound = landingSound(sec)
 		p.profile = strings.TrimSpace(conf.Str(sec, "profile"))
+		if v, ok := conf.Bool(sec, "hook_mail"); ok {
+			p.noHookMail = !v
+		}
 		if p.agentMail, err = parseAgentMail(sec); err != nil {
 			return nil, fmt.Errorf("%s: %w", path, err)
 		}

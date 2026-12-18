@@ -45,6 +45,7 @@ var NotFeatures = []int{
 	340, // [spawn] preflight is a config-only gate the user sets once; nothing fleet sees to suggest it from
 	343, // a slipped click no longer copies; a fix, nothing to suggest
 	347, // copilot panes wait for an unlocked keyring; automatic, nothing to suggest
+	350, // mid-turn mail through the PostToolUse hook; automatic, nothing to suggest
 }
 
 // Features is the registry: every user-facing feature, roughly in the

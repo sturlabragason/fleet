@@ -142,6 +142,9 @@ ready_timeout = "15s"
 # Every message is logged (`fleet access log`), and `fleet access revoke A B`
 # still stops any pair. Fleet-wide, [defaults] only; takes effect at once.
 # agent_mail = "team"
+# Hand a working agent its unread fleet mail after its next tool call, through
+# the fleet plugin's PostToolUse hook (Claude and Copilot; ADR-350). [defaults] only.
+# hook_mail = true
 # Tell an agent's owner (admiral or squad leader), once per agent, to hand its
 # work to a fresh agent after this many context compactions or this many AI
 # credits (Copilot agents; DESIGN §7b, ADR-71). Agents that compacted cost

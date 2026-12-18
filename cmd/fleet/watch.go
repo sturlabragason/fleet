@@ -274,7 +274,8 @@ const hookStdinMax = 64 << 10
 // owns its status file. A prompt fleet did not type goes on the agent's
 // queue as the user's (ADR-164). A hook fired inside a subagent (its
 // payload names one) changes no status. A Stop/agentStop of an agent that holds a task and
-// has not reported is blocked once per prompt (ADR-105). It never fails loudly: a broken hook must not
+// has not reported is blocked once per prompt (ADR-105). A PostToolUse hands
+// the agent its unread mail (ADR-350). It never fails loudly: a broken hook must not
 // break the agent.
 func cmdHook(f *fleet.Fleet, args []string) error {
 	fs := flag.NewFlagSet("hook", flag.ContinueOnError)
@@ -303,6 +304,9 @@ func cmdHook(f *fleet.Fleet, args []string) error {
 	}
 	if strings.EqualFold(ev, "pretooluse") {
 		hookAskPush(f, *agent, p)
+	}
+	if status.PostToolEvent(ev) && p.AgentID == "" {
+		hookMail(f, *agent, p)
 	}
 	if err := status.RecordSubs(f.Home, *agent, ev, p, now); err != nil {
 		logx.For("status").Warn("hook subagents", "agent", *agent, "err", err)
