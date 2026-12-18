@@ -110,3 +110,7 @@ grep usage_usec "$S"/*.scope/cpu.stat; sleep 60; grep usage_usec "$S"/*.scope/cp
 # what is forking
 pidstat -u -p ALL 60 1
 ```
+
+### Measuring a change
+
+To compare before and after a change, measure both on the same machine, the same build profile and the same fixture (the same agents, panes and workload), and name all three. Commit the raw samples (`ps`, `pidstat`, `smaps_rollup` and `cpu.stat` output) in a dated file beside this doc, so anyone can recompute the numbers. List what the run does not measure, for example GPU, network, cold start or a workload the fixture leaves out.
