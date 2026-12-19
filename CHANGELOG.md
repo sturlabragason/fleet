@@ -6,6 +6,9 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
+## 2026-12-19
+- An agent that may not merge and has only its committed branch left now reports done ("awaiting merge", with the `fleet merge --queue` command) to its squad leader or the admiral, instead of blocked. (ADR-351)
+
 ## 2026-12-18
 - A message to a Claude or Copilot agent that is mid-turn now reaches it after its next tool call, instead of waiting for the turn to end; `hook_mail = false` under `[defaults]` turns it off. (ADR-350)
 - Worker reports can carry a `dead-ends:` line (approaches tried and dropped, and why), and a worker sends a fix for another agent's live work to that agent as a one-line suggestion it adopts or answers.

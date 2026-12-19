@@ -114,9 +114,10 @@ func TestDoneGatePassesCleanSupersededAndShared(t *testing.T) {
 	}
 }
 
-// A standard agent without merge-local commits but can't merge: the admiral
-// gets it as blocked at once, and no bounce asks it to merge.
-func TestDoneGateUnmergedWithoutMergeRightEscalates(t *testing.T) {
+// A standard agent without merge-local commits but can't merge: its done is
+// filed as done, awaiting merge by its reader (ADR-351), the reader is
+// woken, no bounce asks it to merge and the agent stays open.
+func TestDoneGateUnmergedWithoutMergeRightAwaitsMerge(t *testing.T) {
 	for _, tc := range []struct {
 		name, effort string
 		may          []string
@@ -128,7 +129,17 @@ func TestDoneGateUnmergedWithoutMergeRightEscalates(t *testing.T) {
 		{"review-only pro", "pro", []string{ReviewOnly}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			f, dir, told, _ := gateFleet(t, tc.effort, tc.may...)
+			f, dir, told, pasted := gateFleet(t, tc.effort, tc.may...)
+			closed := false
+			f.CloseLater = func(string) error { closed = true; return nil }
+			cfg := filepath.Join(t.TempDir(), "config.toml")
+			os.WriteFile(cfg, []byte("[defaults]\nauto_close_done = true\n"), 0o644)
+			t.Setenv("FLEET_CONFIG", cfg)
+			pr, err := prefs.Load()
+			if err != nil {
+				t.Fatal(err)
+			}
+			f.Prefs = pr
 			git(t, dir, "checkout", "-q", "-b", "feat")
 			os.WriteFile(filepath.Join(dir, "g"), []byte("mine"), 0o644)
 			git(t, dir, "add", "g")
@@ -147,8 +158,11 @@ func TestDoneGateUnmergedWithoutMergeRightEscalates(t *testing.T) {
 			}
 			if !tc.bounce {
 				got := lastReport(t, f)
-				if !strings.HasPrefix(got, "blocked: ") || !strings.Contains(got, "merge-local") || !strings.Contains(got, "not merged into main") {
-					t.Fatalf("escalation: %q", got)
+				if !strings.HasPrefix(got, "done: "+AwaitingMerge+": ") || !strings.Contains(got, "not merged into main") || !strings.HasSuffix(got, "shipped") {
+					t.Fatalf("awaiting merge: %q", got)
+				}
+				if st := f.Store.Load().Agents["w"].Report.State; st != "done" || len(*pasted) != 1 || closed {
+					t.Fatalf("state %q pasted %q closed %v", st, *pasted, closed)
 				}
 			}
 		})
