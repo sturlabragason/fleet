@@ -46,6 +46,7 @@ var NotFeatures = []int{
 	343, // a slipped click no longer copies; a fix, nothing to suggest
 	347, // copilot panes wait for an unlocked keyring; automatic, nothing to suggest
 	350, // mid-turn mail through the PostToolUse hook; automatic, nothing to suggest
+	351, // a no-merge-right done is filed as awaiting merge, not blocked; automatic, nothing to suggest
 }
 
 // Features is the registry: every user-facing feature, roughly in the
