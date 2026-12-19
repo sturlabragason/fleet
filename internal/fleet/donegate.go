@@ -39,8 +39,8 @@ type gateVerdict struct {
 // todo item, uncommitted changes, an unmerged branch or tweaks the agent has
 // not had yet (left) goes back to the agent, at most MaxDoneBounces times,
 // then to the admiral as blocked.
-// An agent that may not merge and has only an unmerged branch left goes to
-// the admiral as blocked at once. The work check lets through what fleet
+// An agent that may not merge and has only an unmerged branch left is done,
+// filed as awaiting merge for its reader (ADR-351). The work check lets through what fleet
 // can't attribute: no spawn baseline, a checkout shared with another agent,
 // git state it can't read, a remote agent and an agent the user is talking
 // to. A code change with no code-map read goes back once (ADR-282, mapGate).
@@ -79,10 +79,10 @@ func (f *Fleet) doneGate(me, summary string, left []todo.Item) gateVerdict {
 	}
 	switch {
 	case reason != "" && !merge && !uncommitted:
-		f.Store.AppendEvent(board.Intervention(time.Now(), a, board.KindDoneRefused, "no_merge_perm"))
-		return gateVerdict{state: "blocked", summary: fmt.Sprintf(
-			"done, but %s and this agent may not merge (effort %s, no merge-local): merge its branch or grant merge-local. %s",
-			reason, effortOf(a), summary)}
+		if a.DoneBounces > 0 || a.MapNudged {
+			f.resetBounces(me)
+		}
+		return gateVerdict{state: "done", summary: awaitingMerge(a, reason, summary)}
 	case reason != "":
 		reply = bounceText(reason, merge)
 		if uncommitted {
@@ -103,6 +103,22 @@ func (f *Fleet) doneGate(me, summary string, left []todo.Item) gateVerdict {
 		shown = uuids(left) // the reply lists them
 	}
 	return f.bounce(me, summary, reason, code, reply, shown)
+}
+
+// AwaitingMerge starts the done fleet files for an agent that may not merge
+// and left only its committed branch (ADR-351): the work is finished and
+// the report's reader merges it.
+const AwaitingMerge = "awaiting merge"
+
+// awaitingMerge is the summary of such a done: what is left, who merges
+// it and how, then the agent's own summary.
+func awaitingMerge(a *board.Agent, reason, summary string) string {
+	how := "merge its branch"
+	if a.Worktree != nil && a.Worktree.Branch != "" {
+		how = "`fleet merge --queue " + a.Worktree.Branch + "`"
+	}
+	return fmt.Sprintf("%s: %s; this agent may not merge (effort %s, no merge-local), so you merge it: %s. %s",
+		AwaitingMerge, reason, effortOf(a), how, summary)
 }
 
 // bounce refuses agent me's done for reason: it sends reply back, at most
