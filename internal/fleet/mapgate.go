@@ -22,7 +22,7 @@ const mapShown = 5
 // once per task with the command that reads it. It has its own flag
 // (MapNudged), so it never uses up one of the MaxDoneBounces for work left
 // behind. ok false lets the done on to the rest of the gate: no baseline, a
-// remote agent, no fresh graph, only docs changed, a read on record, or
+// remote agent, no fresh graph, no code changed, a read on record, or
 // already sent back once.
 func (f *Fleet) mapBounce(a *board.Agent, summary string) (gateVerdict, bool) {
 	files := f.mapUnread(a)
@@ -83,20 +83,37 @@ func readsSince(ctx context.Context, a *board.Agent) time.Time {
 	return t
 }
 
-// codeChanged are the files changed between base and the working tree in
-// dir, committed or not, other than docs. nil when git can't say.
+// codeExt are the source extensions the code map is about (#76). Docs,
+// diagrams, images, data and config files don't count.
+var codeExt = map[string]bool{
+	".go": true, ".py": true, ".sh": true, ".bash": true, ".ps1": true,
+	".js": true, ".mjs": true, ".cjs": true, ".ts": true, ".tsx": true, ".jsx": true,
+	".rs": true, ".java": true, ".kt": true, ".cs": true, ".rb": true, ".php": true,
+	".swift": true, ".c": true, ".h": true, ".cc": true, ".cpp": true, ".hpp": true,
+	".lua": true, ".scala": true,
+}
+
+// codeChanged are the code files the agent in dir changed since base,
+// committed or not. The diff starts at HEAD's merge-base with main when that
+// is past base, so commits pulled in from main after spawn (a rebase, a
+// merge, a fast-forward) are not counted as the agent's own (#76). nil when
+// git can't say.
 func codeChanged(ctx context.Context, dir, base string) []string {
+	if mb, err := exec.CommandContext(ctx, "git", "-C", dir, "merge-base", "HEAD", "main").Output(); err == nil {
+		mb := strings.TrimSpace(string(mb))
+		if exec.CommandContext(ctx, "git", "-C", dir, "merge-base", "--is-ancestor", base, mb).Run() == nil {
+			base = mb
+		}
+	}
 	out, err := exec.CommandContext(ctx, "git", "-C", dir, "diff", "--name-only", base).Output()
 	if err != nil {
 		return nil
 	}
 	var files []string
 	for f := range strings.FieldsSeq(string(out)) {
-		switch strings.ToLower(filepath.Ext(f)) {
-		case ".md", ".txt", ".rst", ".adoc":
-			continue
+		if codeExt[strings.ToLower(filepath.Ext(f))] {
+			files = append(files, f)
 		}
-		files = append(files, f)
 	}
 	return files
 }

@@ -196,9 +196,10 @@ func TestSpawnReviewOnlyNeedsWorktree(t *testing.T) {
 	}
 }
 
-// ADR-282: a code change with no code-map read since spawn goes back once,
-// naming the changed files; a read on record, a docs-only change or no graph
-// lets the done through, and the second done passes.
+// ADR-282: a code change on the agent's branch with no code-map read since
+// spawn goes back once, naming the changed files; a read on record, a
+// docs-only change or no graph lets the done through, and the second done,
+// once merged, passes.
 func TestDoneGateCodeMapRead(t *testing.T) {
 	for _, tc := range []struct {
 		name, file  string
@@ -225,6 +226,7 @@ func TestDoneGateCodeMapRead(t *testing.T) {
 				t.Setenv(sysx.OwnerEnv, OwnerTag(f.Home, "w"))
 				graph.Record(f.Home, "recall", false, 1)
 			}
+			git(t, dir, "checkout", "-q", "-b", "work")
 			os.WriteFile(filepath.Join(dir, tc.file), []byte("package x"), 0o644)
 			git(t, dir, "add", tc.file)
 			git(t, dir, "commit", "-q", "-m", "x")
@@ -232,8 +234,8 @@ func TestDoneGateCodeMapRead(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := Refused(note); got != tc.bounce {
-				t.Fatalf("refused = %v, want %v: %q", got, tc.bounce, note)
+			if got := strings.Contains(note, "code map"); got != tc.bounce {
+				t.Fatalf("code-map refusal = %v, want %v: %q", got, tc.bounce, note)
 			}
 			if !tc.bounce {
 				return
@@ -241,6 +243,8 @@ func TestDoneGateCodeMapRead(t *testing.T) {
 			if a := f.Store.Load().Agents["w"]; !strings.Contains(note, "fleet recall "+tc.file) || len(*told) != 1 || a.DoneBounces != 0 || !a.MapNudged {
 				t.Fatalf("reply %q told %q bounces %d nudged %v", note, *told, a.DoneBounces, a.MapNudged)
 			}
+			git(t, dir, "checkout", "-q", "main")
+			git(t, dir, "merge", "-q", "--ff-only", "work")
 			if note, _ := f.Report("w", "done", "shipped"); Refused(note) || !strings.HasPrefix(lastReport(t, f), "done: ") {
 				t.Fatalf("second done: %q / %q", note, lastReport(t, f))
 			}
