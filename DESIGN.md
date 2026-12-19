@@ -1442,6 +1442,8 @@ Registrations compose: commands, keys and tools merge, and a name registered twi
 
 A default build registers nothing and behaves as if the seams were not there. The extension's files are new files in the same packages, so they can use package internals without the public structs carrying their fields; state they need per `*Fleet`, `*Server` or `*Model` is kept beside it, keyed by the pointer. A public example extension under the build tag `extexample` (`ext_example.go` in each package above) fills every seam, with one test per seam; CI runs `go vet -tags extexample ./...` and those packages' tests with the tag, so a public change that breaks a seam fails in public CI first. `make tags` (`scripts/build-tags.sh`, in the same CI job) vets every build-tag set read from the `//go:build` lines, each alone and all together, on linux, and builds them for darwin and windows; a downstream overlay can run it on its merged tree, so a tag-gated file that misses an API move fails in CI rather than at upgrade.
 
+**Companion CLIs in agent mode (ADR-349).** A companion that fleet or an agent drives should offer an agent mode, and a fleet adapter for it should read that mode instead of parsing the human text. Agent mode is a flag (`--json` or the tool's own name for it) that writes NDJSON to stdout: one JSON object per line, each with a `type` field (`progress`, `result`, `error` or the tool's own kinds), the last line a `result` or an `error` that agrees with the exit code, and anything meant for people on stderr. Beside it the tool has one triage command that describes itself in a single call: its version, whether what it depends on is present and working, its commands with their arguments, and the next command to run. An agent then reads one line at a time and one triage answer, rather than scraping `--help` and a progress display. This is a convention for picking or writing a companion, checked by review, not by code: a companion without agent mode keeps its text adapter and its `fleet doctor` line, and fleet's own `--json` output stays one JSON document per call.
+
 ## 16. Keeping maintenance low (R15)
 
 The biggest maintenance risk is not the language. It's the four agent tools changing their screens every week, which breaks status detection. The design limits this:
@@ -4526,6 +4528,16 @@ Decision: (a) A capability `keyring`: any profile whose command is `copilot` has
 Rejected: waiting in `fleet up` before it opens the pane: the user would see no pane and no reason. A timeout that gives up and starts the tool anyway: that is the signed-out start this prevents. Talking D-Bus from Go: the dependency rule allows only the stdlib and Charm, and `busctl` ships with systemd.
 
 Trade-offs: every copilot start runs one `busctl` call (a few ms). A keyring that stays locked holds the pane until the user unlocks it; the line in the pane says so.
+
+**ADR-349: companion CLIs offer an NDJSON agent mode and a triage command** (§15 Extensions; extends ADR-126) — accepted 2026-12-17.
+
+Context: fleet reaches other tools only through companion CLIs (ADR-126), and each adapter so far parses that tool's human output or `--help`. Agents do the same when they call a companion themselves. Text output changes between releases and mixes progress with results, so every adapter carries its own parser and breaks quietly when the text moves.
+
+Decision: a companion fleet picks or writes should have an agent mode: a flag that streams NDJSON on stdout (one object per line with a `type`, ending in a `result` or `error` that matches the exit code, human text on stderr), plus one triage command that reports version, dependency health, commands and the next step in a single call (§15 Extensions, "Companion CLIs in agent mode"). A fleet adapter for such a tool reads agent mode, not the human text. Idea from Dicklesworthstone/franken_whisper README.md @ fb69599 (MIT+rider); no code copied.
+
+Rejected: requiring it in code (a companion is someone else's tool, and fleet cannot change one it did not write); making fleet's own `--json` output NDJSON (its readers expect one document per call, and none of those commands streams).
+
+Trade-offs: a convention only, so it holds as far as review holds it. A companion without agent mode still needs its text parser.
 
 **ADR-350: an agent's PostToolUse hook hands it its unread fleet mail mid-turn** (§6.6, §7c; extends ADR-99, ADR-92, ADR-298) — accepted 2026-12-18.
 
