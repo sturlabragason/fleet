@@ -1742,18 +1742,23 @@ Measured on 2026-11-04 with the same one-line question: about 160k input tokens 
 
 ## 17. Development process (based on Anthropic's Claude Code best practices)
 
-Source: https://code.claude.com/docs/en/best-practices (fetched 2026-11-04).
+Source: https://code.claude.com/docs/en/best-practices (fetched 2026-12-20; the page was rewritten
+between July and October 2026, and this table follows the new outline). agent-hub `watch.toml`
+watches the page as `claude-code-best-practices` (sha256 of the `.md`), so the next change shows
+up in the weekly `hub upstream` run.
 
 | Guide's point | How it applies here |
 |---|---|
+| Deterministic and non-deterministic instructions | Rules that can't have exceptions go in code or hooks (socket name is a constant, bash-guard and its plugins); preferences stay in `AGENTS.md` and the playbooks. |
 | Tell the agent what it can't see; keep CLAUDE.md short | `AGENTS.md` holds only commands, hard rules, conventions and gotchas. `CLAUDE.md` just points to it. Anything corrected twice gets a line there. |
-| Write the spec first, then build in a fresh session | This file is the spec. Builder agents start fresh and read it, instead of inheriting a long chat. |
-| Give the agent a check to run | `make test` per package, the fake-agent end-to-end check, and a screen snapshot of the TUI. Agents verify by running the tool, not by saying it's done. |
-| Rules that can't have exceptions belong in deterministic checks, not prompts | Socket isolation (`fleet*` only) and "never push" go into the code (socket name is a constant, no push target) and later into a hook. Preferences stay in `AGENTS.md`. |
-| One agent writes, another reviews | A separate reviewer agent reads each slice's diff against this spec. The builder doesn't review its own work. |
-| Run independent work in parallel with subagents | Builder (code), designer (layout), researcher (tool sessions and hooks) run at the same time; each gets a narrow brief and reports back briefly. |
-| Course-correct early | Small commits every working piece; I watch `git log` and the running TUI and redirect the builder by message, not by restarting it. |
-| Put repeated instructions where they load automatically | Fleet's own workers get the worker playbook at spawn (§4, ADR-22); the admiral stops repeating process rules in prompts. |
+| Write a specific prompt; `be ambitious` when the fuller version is wanted | The admiral writes ready prompts (fleet-admiral skill); `be ambitious: <list>` names the extras when Sturla wants more than the smallest working change. |
+| Put team procedures in skills; repeated instructions where they load automatically | Workers get the playbook at spawn (§4, ADR-22); procedures live in agent-hub skills, not in prompts. |
+| Audit instruction files (`/doctor prompt-audit`) | The sprint-review skill audits CLAUDE.md, `~/AGENTS.md`, the playbooks and pinned rules after each model upgrade; output only. |
+| Give the agent a check to run; review against the spec | `make test` per package, the fake-agent end-to-end check, the task card's done-check. A separate reviewer reads each diff against this spec; the builder doesn't review its own work. |
+| Enforce rules with hooks; limit access with permissions | bash-guard (PreToolUse) and its plugins block destructive commands and local LLM runners without an OK; read-only agents in agent-hub set a `tools:` list without Edit or Write. |
+| Know what subagents cost; keep cost and context down | A fresh agent per round instead of compacting one (fleet-admiral skill); search and summary go to a cheaper model, code and review stay on Opus. |
+| Steer the session: two failed corrections, then start over | The admiral steers by message; after two failed corrections it closes the agent and spawns a fresh one with one prompt that folds in the lesson. |
+| Let Claude run without you; runs on a schedule; sessions in parallel | Routes in `~/.fleet/routes.toml` start unattended runs on a schedule; each worker gets its own worktree and branch, and fleet merges on green CI. |
 
 ---
 
