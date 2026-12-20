@@ -149,6 +149,11 @@ type Profile struct {
 	// PromptNote is appended after the worker playbook for this profile's
 	// agents: the tool's own quirks, kept out of the shared text (ADR-156).
 	PromptNote string
+	// Brief is "lean" for a tool whose agents should get the short built-in
+	// brief (playbook.Lean) instead of the effort-level playbook and the
+	// user's worker.md: a pay-per-token tool resends its whole history on
+	// every call (ADR-352). "" is the normal playbook.
+	Brief string
 	// EffortPrefix starts a message that runs one turn at higher effort
 	// ("ultrathink" for Claude Code); fleet_info shows it (ADR-156).
 	EffortPrefix string
@@ -289,3 +294,6 @@ func (p Profile) HasMode(mode string) bool {
 	_, k := p.ModeKeys[mode]
 	return a || k
 }
+
+// BriefLean is the brief key's value for the short built-in brief (ADR-352).
+const BriefLean = "lean"

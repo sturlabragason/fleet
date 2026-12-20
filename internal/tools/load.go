@@ -151,6 +151,9 @@ func inheritTool(p, b Profile) Profile {
 	if p.EffortPrefix == "" {
 		p.EffortPrefix = b.EffortPrefix
 	}
+	if p.Brief == "" {
+		p.Brief = b.Brief
+	}
 	return p
 }
 
@@ -234,6 +237,7 @@ func apply(p *Profile, sec map[string]conf.Value) {
 	setRaw(sec, "acp_model_env", &p.ACPModelEnv)
 	setRaw(sec, "prompt_note", &p.PromptNote)
 	setRaw(sec, "effort_prefix", &p.EffortPrefix)
+	setStr(sec, "brief", &p.Brief)
 	setList(sec, "capabilities", &p.Capabilities) // [] = none, not the family's
 	setStr(sec, "install", &p.Install)
 	setList(sec, "reported_tokens", &p.ReportedTokens)

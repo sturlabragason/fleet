@@ -6,6 +6,9 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
+## 2026-12-20
+- A tool profile with `brief = "lean"` gives its agents a short brief (about 400 tokens instead of about 6,000) with a no-polling, batch-your-calls rule; `~/.fleet/worker-lean.md` holds your short standing rules for them. Set it on per-token tools such as opencode.
+
 ## 2026-12-19
 - An agent that may not merge and has only its committed branch left now reports done ("awaiting merge", with the `fleet merge --queue` command) to its squad leader or the admiral, instead of blocked. (ADR-351)
 - The done gate's code-map check no longer sends back agents that changed only docs, diagrams, images or data files, or that rebased on or fast-forwarded main: it counts only source files the agent changed itself. (#76, ADR-282)

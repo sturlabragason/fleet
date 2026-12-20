@@ -27,7 +27,8 @@ func (e exitCode) Error() string { return fmt.Sprintf("exit %d", int(e)) }
 // level (ADR-57). The level is the flag's, not the one a spawn into that dir
 // would pick: --effort shows any of them, and the default is pro. --profile
 // adds what that profile's agents get after it: the tool family's layer and
-// the prompt_note (ADR-194).
+// the prompt_note (ADR-194); a lean profile's brief replaces the level's
+// playbook (ADR-352).
 func cmdPlaybook(args []string) error {
 	fs := flag.NewFlagSet("playbook", flag.ContinueOnError)
 	effort := fs.String("effort", string(playbook.Pro), "effort level: light, standard or pro")
@@ -49,9 +50,12 @@ func cmdPlaybook(args []string) error {
 	}
 	text, src := playbook.Resolve(lvl, logx.Home(), dir)
 	if *profile != "" {
-		tl, err := profileLayers(*profile)
+		tl, lean, err := profileLayers(*profile)
 		if err != nil {
 			return err
+		}
+		if lean {
+			text, src = playbook.ResolveLean(logx.Home(), dir)
 		}
 		if tl != "" {
 			text = strings.TrimRight(text, "\n") + "\n\n" + tl
@@ -67,21 +71,22 @@ func cmdPlaybook(args []string) error {
 }
 
 // profileLayers is fleet.ToolLayers for the named profile as tools.toml and
-// config.toml define it.
-func profileLayers(name string) (string, error) {
+// config.toml define it, and whether the profile gets the lean brief, which
+// replaces the level's playbook (ADR-352).
+func profileLayers(name string) (layers string, lean bool, err error) {
 	pr, err := prefs.Load()
 	if err != nil {
-		return "", fmt.Errorf("config.toml: %w", err)
+		return "", false, fmt.Errorf("config.toml: %w", err)
 	}
 	ps, err := tools.LoadWith(logx.Home(), pr.ToolsDoc())
 	if err != nil {
-		return "", fmt.Errorf("tools.toml: %w", err)
+		return "", false, fmt.Errorf("tools.toml: %w", err)
 	}
 	p, ok := ps[name]
 	if !ok {
-		return "", fmt.Errorf("unknown profile %q (have %v)", name, tools.Names(ps))
+		return "", false, fmt.Errorf("unknown profile %q (have %v)", name, tools.Names(ps))
 	}
-	return fleet.ToolLayers(p, ps), nil
+	return fleet.ToolLayers(p, ps), p.Brief == tools.BriefLean, nil
 }
 
 // resultFiles are the task-card result files of every agent on the board.

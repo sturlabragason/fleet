@@ -252,7 +252,8 @@ var usage = `usage:
                                             print the worker playbook prepended to a spawn prompt in dir
                                             (built-in + ~/.fleet/worker.md + the repo's .fleet/worker.md;
                                             --effort light|standard|pro, default pro; --profile adds that
-                                            profile's tool guide and prompt_note)
+                                            profile's tool guide and prompt_note, and a brief = "lean"
+                                            profile's short brief in place of the playbook)
   fleet rule add|ls|rm [--repo DIR] [--json] ["text" | N]
                                             standing rules every new spawn's playbook carries: bullets in
                                             ~/.fleet/worker.md, or with --repo the repo's .fleet/worker.md

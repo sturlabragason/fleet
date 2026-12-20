@@ -140,8 +140,9 @@ func (f *Fleet) firstPrompt(name, dir, prompt string, p tools.Profile, pr prefs.
 	tb := f.seedTodo(name, prompt, card, pr.Playbook)
 	switch {
 	case pr.Playbook && prompt != "":
-		trial, arm = f.trialArm(name, dir)
-		text, src := playbook.ResolveTrial(lvl, f.Home, dir, trial)
+		var text string
+		var src []string
+		text, src, trial, arm = f.playbookFor(name, dir, p, lvl)
 		if tl := ToolLayers(p, f.Profiles); tl != "" {
 			text = strings.TrimRight(text, "\n") + "\n\n" + tl
 		}
@@ -167,6 +168,9 @@ func (f *Fleet) firstPrompt(name, dir, prompt string, p tools.Profile, pr prefs.
 	if fam := layerFamily(p, f.Profiles); pr.Playbook && ex.Config.Layers != nil && playbook.Family(fam) != "" {
 		ex.Config.Layers["family:"+fam] = runs.Hash([]byte(playbook.Family(fam)))
 	}
+	if p.Brief == tools.BriefLean { // no graph brief or earlier work either (ADR-352)
+		lvl = playbook.Light
+	}
 	if gb := f.graphBrief(dir, prompt, lvl); gb != "" {
 		full = strings.TrimRight(full, "\n") + "\n\n" + gb
 	}
@@ -185,6 +189,20 @@ func (f *Fleet) firstPrompt(name, dir, prompt string, p tools.Profile, pr prefs.
 		full += cp
 	}
 	return full
+}
+
+// playbookFor is the playbook text an agent of profile p gets before its
+// tool layers, with its sources and its trial arm: the lean brief for a lean
+// profile, which no trial varies (ADR-352), else the level's playbook with
+// the user's, trial's and repo's layers.
+func (f *Fleet) playbookFor(name, dir string, p tools.Profile, lvl playbook.Level) (text string, src []string, trial, arm string) {
+	if p.Brief == tools.BriefLean {
+		text, src = playbook.ResolveLean(f.Home, dir)
+		return text, src, "", ""
+	}
+	trial, arm = f.trialArm(name, dir)
+	text, src = playbook.ResolveTrial(lvl, f.Home, dir, trial)
+	return text, src, trial, arm
 }
 
 // startedLine tells an agent when it started, so it can reason about

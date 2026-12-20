@@ -144,6 +144,24 @@ func TestToolLayersAppended(t *testing.T) {
 	}
 }
 
+// A lean profile's agents get the lean brief in place of the level's
+// playbook, then the profile's tool layers (ADR-352).
+func TestLeanBriefReplacesThePlaybook(t *testing.T) {
+	f, out := argvFleet(t, "")
+	p := f.Profiles["pa"]
+	p.PromptNote = "Tool note."
+	p.Brief = tools.BriefLean
+	f.Profiles["pl"] = p
+	if _, err := f.Spawn("pl1", "pl", t.TempDir(), "fix the bug"); err != nil {
+		t.Fatal(err)
+	}
+	lean, _ := playbook.ResolveLean(f.Home, t.TempDir())
+	want := playbook.Compose(withTodo(f, "pl1", strings.TrimRight(lean, "\n")+"\n\nTool note."), "fix the bug")
+	if got := readArg(t, out); got != want {
+		t.Errorf("lean prompt:\n%.300q\nwant\n%.300q", got, want)
+	}
+}
+
 // The suite is hermetic: a spawn into a temp dir reads no layer from above
 // the temp root, even when the home directory the walk stops at is not an
 // ancestor of it (a symlinked home, or a test that sets HOME) and TMPDIR sits

@@ -89,7 +89,20 @@ var (
 	standardSrc string
 
 	worker, light, standard = WithAskPolicy(workerSrc), WithAskPolicy(lightSrc), WithAskPolicy(standardSrc)
+
+	// lean is the short brief for a profile with brief = "lean" (ADR-352):
+	// the essentials and the no-polling rule, for tools that resend the
+	// whole history on every call.
+	//go:embed lean.md
+	lean string
 )
+
+// LeanSource is the source name of the lean brief.
+const LeanSource = BuiltIn + " (lean)"
+
+// LeanUserFile is the user's layer for lean agents, read instead of
+// worker.md so their standing rules can be kept short too.
+const LeanUserFile = "worker-lean.md"
 
 //go:embed leader.md
 var leader string
@@ -150,8 +163,20 @@ const TrialSource = "trial"
 // right after the user layer, where `fleet retro promote` would put it, and
 // before the repo layer. An empty trial is no layer.
 func ResolveTrial(l Level, home, dir, trial string) (text string, sources []string) {
-	text, sources = Text(l), []string{BuiltIn + " (" + string(l) + ")"}
-	user := filepath.Join(home, "worker.md")
+	return layered(Text(l), BuiltIn+" ("+string(l)+")", filepath.Join(home, "worker.md"), dir, trial)
+}
+
+// ResolveLean is the brief for a lean profile (ADR-352): Lean, then
+// <home>/worker-lean.md, then the repo layer. It takes no effort level and
+// no trial, and the user's worker.md is not read.
+func ResolveLean(home, dir string) (text string, sources []string) {
+	return layered(lean, LeanSource, filepath.Join(home, LeanUserFile), dir, "")
+}
+
+// layered applies the user layer at user, a trial's variant and dir's repo
+// layer onto the built-in text base.
+func layered(base, baseSrc, user, dir, trial string) (text string, sources []string) {
+	text, sources = base, []string{baseSrc}
 	if layer, ok := read(user); ok {
 		text = apply(text, layer)
 		sources = append(sources, user)
