@@ -6,6 +6,10 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
+## 2026-12-22
+
+- The `claude` profile's worker playbook now names its `opus` default as Opus 5.6, the model the alias resolves to.
+
 ## 2026-12-20
 - A tool profile with `brief = "lean"` gives its agents a short brief (about 400 tokens instead of about 6,000) with a no-polling, batch-your-calls rule; `~/.fleet/worker-lean.md` holds your short standing rules for them. Set it on per-token tools such as opencode.
 
