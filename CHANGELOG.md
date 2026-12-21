@@ -7,6 +7,8 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
 ## 2026-12-22
+- **Changed default:** a spawn on a Claude account whose login has ended now moves to the route's `fallback`, or waits in the queue with "logged out, needs /login", instead of starting an agent that fails at once. Sign in again and it starts; to skip the check, set `CLAUDE_CODE_OAUTH_TOKEN` or an API key for that profile. (ADR-353)
+- A spawn that names no profile can follow the work: `context_profiles` under `[defaults]` in `config.toml` sets a default profile per task context, and `fallback` lists the profiles to try while the default one's account is limited, full or logged out. (ADR-353)
 
 - The `claude` profile's worker playbook now names its `opus` default as Opus 5.6, the model the alias resolves to.
 

@@ -70,17 +70,18 @@ func (s *Server) spawnCall(_ string, a args, raw json.RawMessage) (string, error
 			return "", err
 		}
 	}
-	prof, err := s.spawnProfile(a.Profile, "fleet_profiles")
+	prof, steered, err := s.spawnProfile(a.Profile, a.Dir, "fleet_profiles")
 	if err != nil {
 		return "", err
 	}
+	via += steered
 	ag, err := s.F.SpawnWith(fleet.SpawnOpts{Worktree: a.Worktree, Card: a.card(), Role: fleet.Role{Leader: a.Leader, Interactive: a.Interactive, Admiral: s.Me()}, Effort: a.Effort, Driver: a.Driver, Model: a.Model, Mode: a.Mode, Place: a.Position}, a.Name, prof, a.Dir, a.Prompt)
 	if err != nil {
 		return "", err
 	}
 	basis := fleet.BasisNote(ag, a.Prompt)
 	if ag.Status == string(status.Queued) {
-		return s.queuedReply(ag) + cardNote(ag) + basis, nil
+		return s.queuedReply(ag) + cardNote(ag) + basis + steered, nil
 	}
 	if w := ag.Worktree; w != nil {
 		return fmt.Sprintf("spawned %s (%s) in its own worktree %s on branch %s (of %s)", ag.Name, s.spawnLabel(ag), w.Path, w.Branch, w.Repo) + s.F.AccountNote(ag.Profile) + cardNote(ag) + leaderNote(ag) + s.mapNote(ag) + basis + via, nil

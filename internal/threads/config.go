@@ -74,13 +74,13 @@ func expand(d string) string {
 	return d
 }
 
-// ctxFor is the context of dir: the one with the longest dir that holds
+// CtxFor is the context of dir: the one with the longest dir that holds
 // it, else CtxDefault. A worktree <repo>.wt/<name> counts as in <repo>.
-func (c Config) ctxFor(dir string) string {
+func (c Config) CtxFor(dir string) string {
 	if dir == "" {
 		return c.CtxDefault
 	}
-	dir = filepath.Clean(dir)
+	dir = filepath.Clean(expand(dir))
 	repo := dir
 	if i := strings.Index(dir, ".wt"+string(filepath.Separator)); i > 0 {
 		repo = dir[:i]

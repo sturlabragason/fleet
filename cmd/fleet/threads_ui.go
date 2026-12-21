@@ -42,7 +42,8 @@ func (b *backend) ResumeThread(ctx context.Context, t threads.Thread) (string, e
 		return "adopted " + t.Title + " as " + ag.Name, nil
 	case t.Dir != "":
 		name := threadSpawnName(t)
-		if _, err := b.f.Spawn(name, b.f.DefaultProfile(), t.Dir, threadResumePrompt(t)); err != nil {
+		profile, _ := b.f.DefaultProfile(t.Dir)
+		if _, err := b.f.Spawn(name, profile, t.Dir, threadResumePrompt(t)); err != nil {
 			return "", err
 		}
 		return "started " + name + " on " + t.Title, nil

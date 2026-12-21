@@ -70,7 +70,8 @@ func (f *Fleet) answerAsk(ctx context.Context, a pages.Ask) {
 		c = p.Integration("task").Value("context")
 	}
 	dir := askDir(p, c, f.Home)
-	profile := askProfile(p, c, f.DefaultProfile(), f.Profiles)
+	def, _ := f.contextProfile(c)
+	profile := askProfile(p, c, def, f.Profiles)
 	name := askName(a)
 	page, err := f.saveAsk(ctx, name, a, askContentOnly(p))
 	if err == nil {

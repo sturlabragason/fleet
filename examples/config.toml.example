@@ -45,6 +45,13 @@
 # (see `fleet profiles`). Unset: claude-copilot, whatever tool the admiral runs.
 # Re-read on every spawn. The spawn reply always names the profile and model.
 # profile = "claude-copilot"
+# Profiles such a spawn moves to, in order, while that profile's account is
+# held: limit hit, max_agents, reserve, or a dead login (ADR-353). Needs
+# `profile` set: the built-in default is never moved.
+# fallback = ["claude"]
+# Another default for the dirs of a task context ([integrations.task.contexts]),
+# so work is billed to whoever it is for. fallback never moves these.
+# context_profiles = { work = "copilot" }
 # Starting mode, looked up in the profile's mode_args / mode_keys.
 # "" (or omitted) leaves the tool alone. An unknown mode is logged and ignored.
 # "auto" is defined by every built-in profile and means "run every tool call
@@ -449,6 +456,8 @@ mode_args = { autopilot = "--allow-all --autopilot", plan = "--plan" }
 # are one account: named by the basename of their CLAUDE_CONFIG_DIR (or other
 # *_CONFIG_DIR / *_HOME env), without the dot, unless `profiles` lists them.
 # A held account queues its spawns with the reason; other accounts still start.
+# A Claude account whose login is dead is held too, with or without a section
+# here, until you sign in again (ADR-353).
 #[account.claude-personal]
 #max_agents = 2                       # agents with a pane on this account (0 = no cap)
 #reserve = 25                         # keep 25% of the 5-hour window free (needs usagebar)

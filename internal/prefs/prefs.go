@@ -135,6 +135,8 @@ type Prefs struct {
 	still        bool
 	landSound    string // [defaults] landing_sound: the file to play, "" = off (ADR-247)
 	profile      string
+	ctxProfiles  map[string]string
+	fallback     []string
 	admiral      string
 	admiralMax   int
 	admiralDrv   string
@@ -263,6 +265,25 @@ func (p *Prefs) DefaultProfile() string {
 	return p.profile
 }
 
+// ContextProfile is [defaults] context_profiles for a task context: the
+// profile that replaces DefaultProfile in that context's dirs, "" = none
+// (ADR-353).
+func (p *Prefs) ContextProfile(ctx string) string {
+	if p == nil {
+		return ""
+	}
+	return strings.TrimSpace(p.ctxProfiles[ctx])
+}
+
+// DefaultFallback is [defaults] fallback: the profiles a spawn that got
+// DefaultProfile moves to, in order, while that profile's account is held.
+func (p *Prefs) DefaultFallback() []string {
+	if p == nil {
+		return nil
+	}
+	return p.fallback
+}
+
 // Load reads the config file. A missing file is not an error.
 func Load() (*Prefs, error) {
 	path := Path()
@@ -301,6 +322,8 @@ func Load() (*Prefs, error) {
 		}
 		p.landSound = landingSound(sec)
 		p.profile = strings.TrimSpace(conf.Str(sec, "profile"))
+		p.ctxProfiles = conf.Map(sec, "context_profiles")
+		p.fallback = conf.List(sec, "fallback")
 		if v, ok := conf.Bool(sec, "hook_mail"); ok {
 			p.noHookMail = !v
 		}

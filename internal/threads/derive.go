@@ -424,7 +424,7 @@ func (d *deriver) finish(t *Thread, st *stored) (idea report, ok bool) {
 		}
 		t.Next = ""
 	}
-	t.Ctx = d.cfg.ctxFor(t.Dir)
+	t.Ctx = d.cfg.CtxFor(t.Dir)
 	if r != nil && r.Ctx != "" {
 		t.Ctx = r.Ctx
 	}

@@ -16,5 +16,7 @@ func Hermetic(m interface{ Run() int }) int {
 	defer cleanup()
 	DefaultDir = dir
 	os.Setenv("FLEET_ARTIFACT", "off")
+	// The user's own ended Claude login must not hold a test's spawns (ADR-353).
+	os.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "test")
 	return testenv.Main(m)
 }

@@ -38,9 +38,13 @@ func cmdConfig(f *fleet.Fleet, args []string) error {
 	if fs.NArg() > 1 {
 		return errors.New(usage)
 	}
-	profile := f.DefaultProfile()
-	if fs.NArg() == 1 {
-		profile = fs.Arg(0)
+	profile := fs.Arg(0)
+	if fs.NArg() == 0 {
+		wd, err := os.Getwd()
+		if err != nil {
+			return fmt.Errorf("working dir: %w", err)
+		}
+		profile, _ = f.DefaultProfile(wd)
 	}
 	if _, ok := f.Profiles[profile]; !ok {
 		return fmt.Errorf("unknown profile %q (fleet profiles lists them)", profile)

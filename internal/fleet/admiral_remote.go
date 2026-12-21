@@ -1,10 +1,6 @@
 package fleet
 
 import (
-	"os"
-	"path/filepath"
-	"strings"
-
 	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/sessions"
 	"github.com/sturlabragason/fleet/internal/supervisor"
@@ -35,22 +31,8 @@ func (f *Fleet) AdmiralRemote(name string) string {
 	if !ok || p.Family() != tools.FamilyClaude || s.Driver == board.DriverACP {
 		return ""
 	}
-	if on, _ := sessions.ClaudeRemote(claudeConfigDir(p), Session, pane); on {
+	if on, _ := sessions.ClaudeRemote(p.ClaudeConfigDir(), Session, pane); on {
 		return RemoteOn
 	}
 	return RemoteOff
-}
-
-// claudeConfigDir is the profile's CLAUDE_CONFIG_DIR, else ~/.claude.
-func claudeConfigDir(p tools.Profile) string {
-	home, _ := os.UserHomeDir()
-	dir := strings.TrimSpace(os.ExpandEnv(p.Env["CLAUDE_CONFIG_DIR"]))
-	if dir == "" {
-		return filepath.Join(home, ".claude")
-	}
-	dir = strings.TrimPrefix(dir, "~/")
-	if !filepath.IsAbs(dir) {
-		dir = filepath.Join(home, dir)
-	}
-	return dir
 }

@@ -3,6 +3,7 @@ package fleet
 import (
 	"github.com/sturlabragason/fleet/internal/logx"
 	"github.com/sturlabragason/fleet/internal/prefs"
+	"github.com/sturlabragason/fleet/internal/threads"
 )
 
 // Live settings (DESIGN §7, §7a, ADR-44). max_working and the [memory]
@@ -31,14 +32,27 @@ func (f *Fleet) MemPrefs() prefs.Memory { return f.livePrefs().Memory() }
 // a Copilot-driven profile, whatever tool the admiral itself runs (ADR-144).
 const FallbackProfile = "claude-copilot"
 
-// DefaultProfile is what a spawn tool uses when the call names no profile:
-// [defaults] profile, else FallbackProfile if it is defined ("" = neither).
-func (f *Fleet) DefaultProfile() string {
-	if p := f.livePrefs().DefaultProfile(); p != "" {
-		return p
+// DefaultProfile is what a spawn in dir uses when it names no profile: the
+// [defaults] context_profiles entry of dir's task context, else [defaults]
+// profile, or the first of [defaults] fallback that admits while that one's
+// account is held (ADR-353), else FallbackProfile if it is defined ("" = none
+// of them). A context's profile never moves: its work stays on the account it
+// was given. note says when and why the spawn was steered.
+func (f *Fleet) DefaultProfile(dir string) (profile, note string) {
+	return f.contextProfile(threads.Load().CtxFor(dir))
+}
+
+// contextProfile is DefaultProfile for a task context.
+func (f *Fleet) contextProfile(ctx string) (profile, note string) {
+	p := f.livePrefs()
+	if c := p.ContextProfile(ctx); c != "" {
+		return c, ""
+	}
+	if d := p.DefaultProfile(); d != "" {
+		return f.SteerProfile(d, p.DefaultFallback())
 	}
 	if _, ok := f.Profiles[FallbackProfile]; ok {
-		return FallbackProfile
+		return FallbackProfile, ""
 	}
-	return ""
+	return "", ""
 }

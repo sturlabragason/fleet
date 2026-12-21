@@ -36,7 +36,14 @@ const limitLines = 12
 
 // capacityGate is the account gate for now, without the board counted.
 func (f *Fleet) capacityGate(now time.Time) *capacity.Gate {
-	return capacity.New(now, f.livePrefs().Accounts(), f.Profiles, capacity.Load(f.Home))
+	g := capacity.New(now, f.livePrefs().Accounts(), f.Profiles, capacity.Load(f.Home))
+	for name, p := range f.Profiles {
+		p.Env = f.agentEnv(name, p)
+		if p.ClaudeLoggedOut(now) {
+			g.LoggedOut(name)
+		}
+	}
+	return g
 }
 
 // gateNow is capacityGate with the current board counted.

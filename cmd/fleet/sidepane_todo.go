@@ -70,7 +70,8 @@ func todoSpawn(ctx context.Context, f *fleet.Fleet, c *taskcli.Client, uuid stri
 		return "", fmt.Errorf("spawn dir: %w", err)
 	}
 	name := sidepane.TodoAgent(uuid)
-	if _, err := f.T.Run(todoSpawnPopup(f.Exe, ts[0].Description, name, f.DefaultProfile(), dir)...); err != nil {
+	profile, _ := f.DefaultProfile(dir)
+	if _, err := f.T.Run(todoSpawnPopup(f.Exe, ts[0].Description, name, profile, dir)...); err != nil {
 		return "", fmt.Errorf("spawn popup: %w", err)
 	}
 	if _, ok := f.Store.Load().Agents[name]; ok {

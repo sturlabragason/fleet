@@ -316,8 +316,8 @@ var usage = `usage:
                                             the repo's fleet/ branches on origin, merged or not, and the
                                             agent on each. --prune deletes the merged ones (by ancestry or
                                             equal patch) no live, parked or recently closed agent is on
-  fleet config explain [--json] [profile]   the settings a spawn of profile gets (default: [defaults]
-                                            profile, else claude-copilot), each with the layer that set it: --driver,
+  fleet config explain [--json] [profile]   the settings a spawn of profile gets (default: what a
+                                            spawn here without a profile takes, ADR-353), each with the layer that set it: --driver,
                                             [profile.<name>], [defaults], the tool profile or built-in;
                                             and the FLEET_* variables set here
   fleet adr claim [--for AGENT] [-C dir]    take the next free ADR number (DESIGN.md §14, or [adr] in

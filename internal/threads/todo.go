@@ -234,7 +234,7 @@ func (s *todoStore) Hand(ctx context.Context, agent, leader, admiral string) (in
 	return len(is), nil
 }
 
-func (s *todoStore) Context(dir string) string { return s.cfg.ctxFor(dir) }
+func (s *todoStore) Context(dir string) string { return s.cfg.CtxFor(dir) }
 
 // Note annotates the task with uuid ref, done or not, else the one pending
 // fleet item whose uuid starts with ref, else the one completed one.

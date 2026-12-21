@@ -11,16 +11,17 @@ import (
 // names the profile and model the agent got, and a queued one says where it
 // stands, so a wrong default or a full queue is seen at once.
 
-// spawnProfile is the profile a spawn call uses: its own, else [defaults]
-// profile from config.toml. list names the tool that lists the profiles.
-func (s *Server) spawnProfile(p, list string) (string, error) {
+// spawnProfile is the profile a spawn call uses: its own, else fleet's
+// default for dir from config.toml. note ends the reply when the default was
+// steered. list names the tool that lists the profiles.
+func (s *Server) spawnProfile(p, dir, list string) (prof, note string, err error) {
 	if p = strings.TrimSpace(p); p != "" {
-		return p, nil
+		return p, "", nil
 	}
-	if d := s.F.DefaultProfile(); d != "" {
-		return d, nil
+	if d, note := s.F.DefaultProfile(dir); d != "" {
+		return d, note, nil
 	}
-	return "", fmt.Errorf("profile is required: pass one (%s lists them), or set [defaults] profile in config.toml", list)
+	return "", "", fmt.Errorf("profile is required: pass one (%s lists them), or set [defaults] profile in config.toml", list)
 }
 
 // spawnLabel is fleet's SpawnLabel: the profile and model.

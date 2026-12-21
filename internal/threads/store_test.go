@@ -503,8 +503,8 @@ func TestCtxFor(t *testing.T) {
 		"/g/workshop":           "home",
 		"":                      "home",
 	} {
-		if got := c.ctxFor(dir); got != want {
-			t.Errorf("ctxFor(%q) = %q, want %q", dir, got, want)
+		if got := c.CtxFor(dir); got != want {
+			t.Errorf("CtxFor(%q) = %q, want %q", dir, got, want)
 		}
 	}
 }
