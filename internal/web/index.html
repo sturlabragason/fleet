@@ -110,11 +110,14 @@ async function peek() {
   if (key === menu) return;
   menu = key;
   const m = $("menu"); m.replaceChildren();
-  if (j.menu && j.menu.Question) {
+  if (j.menu && (j.menu.Question || j.menu.Target)) {
     const q = document.createElement("span"); q.textContent = j.menu.Question; m.appendChild(q);
+    if (j.menu.Target && j.menu.Target !== j.menu.Question) { const c = document.createElement("code"); c.textContent = j.menu.Target; m.appendChild(c); }
+    if (j.menu.Cut) { const c = document.createElement("span"); c.textContent = "command cut off: read it in the pane before you approve"; m.appendChild(c); }
     j.menu.Options.forEach((o, i) => {
+      if (j.menu.Cut && !/^\d+\. (no|deny|reject|cancel|don't|do not)/i.test(o)) return;
       const b = document.createElement("button"); b.type = "button"; b.textContent = o;
-      b.onclick = () => post("/api/choose", {option: i + 1, expect: j.menu.Question}, who);
+      b.onclick = () => post("/api/choose", {option: i + 1, expect: j.expect}, who);
       m.appendChild(b);
     });
   } else if (j.menu) {
@@ -138,6 +141,7 @@ for (const k of ["Enter", "Escape", "Up", "Down", "Tab", "BTab", "y", "n", "1", 
   $("keys").appendChild(b);
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape" && open && document.activeElement !== $("text")) $("close").click(); });
+if (location.hash.length > 1) show(decodeURIComponent(location.hash.slice(1))); // /phone's "Open the pane"
 </script>
 </body>
 </html>

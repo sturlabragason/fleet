@@ -162,7 +162,7 @@ patterns = "fake"
 subagent_log = "`+home+`/{id}.jsonl"
 [menu]
 command = "sh"
-args = ["-c", "stty -echo; printf '│ Do you want to allow this?                 │\n│ ❯ 1. Yes                                   │\n│   2. Yes, and add these directories to the allowed list │\n│   3. No, and tell Copilot what to do differently │\n╰────────────────────────────────────────────╯\n'; cat -v"]
+args = ["-c", "stty -echo; printf '╭────────────────────────────────────────────╮\n│ /tmp/data                                  │\n│                                            │\n│ Do you want to allow this?                 │\n│ ❯ 1. Yes                                   │\n│   2. Yes, and add these directories to the allowed list │\n│   3. No, and tell Copilot what to do differently │\n╰────────────────────────────────────────────╯\n'; cat -v"]
 patterns = "copilot"
 `), 0o644)
 	repo := filepath.Join(home, "repo")
@@ -192,7 +192,7 @@ patterns = "copilot"
 
 	// The fakes' screens settle at their own pace on a loaded runner: poll
 	// rather than sleep a fixed time.
-	const menu = "Do you want to allow this? [1 Yes | 2 Yes, and add these directorie… | 3 No, and tell Copilot what to …]"
+	const menu = "Do you want to allow this? `/tmp/data` [1 Yes | 2 Yes, and add these directorie… | 3 No, and tell Copilot what to …]"
 	var st string
 	for end := time.Now().Add(10 * time.Second); ; time.Sleep(100 * time.Millisecond) {
 		st, _ = call("fleet_status", nil)
@@ -234,10 +234,10 @@ patterns = "copilot"
 			t.Errorf("answer %v: %q", a, out)
 		}
 	}
-	if out, isErr := call("fleet_answer", map[string]any{"name": "m", "option": 2, "expect": "run this command", "confirmed": true}); !isErr || out != "prompt changed: now 'Do you want to allow this?'" {
+	if out, isErr := call("fleet_answer", map[string]any{"name": "m", "option": 2, "expect": "Do you want to allow this? | /tmp/other", "confirmed": true}); !isErr || !strings.HasPrefix(out, "prompt changed: now 'Do you want to allow this? | /tmp/data | 1. Yes") {
 		t.Errorf("expect mismatch: %v %q", isErr, out)
 	}
-	if out, isErr := call("fleet_answer", map[string]any{"name": "m", "option": 2, "expect": "Allow This", "confirmed": true}); isErr || out != `answered "2. Yes, and add these directories to the allowed list" to m (prompt: "Do you want to allow this?")` {
+	if out, isErr := call("fleet_answer", map[string]any{"name": "m", "option": 2, "expect": "do you want to allow this? | /tmp/data", "confirmed": true}); isErr || out != `answered "2. Yes, and add these directories to the allowed list" to m (prompt: "Do you want to allow this?")` {
 		t.Errorf("option: %v %q", isErr, out)
 	}
 	var pane string

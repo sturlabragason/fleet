@@ -91,7 +91,7 @@ func TestACPEndToEnd(t *testing.T) {
 	if !strings.Contains(w.LastLine, "Allow") || !strings.Contains(w.LastLine, "Reject") {
 		t.Errorf("waiting line %q lacks Allow/Reject", w.LastLine)
 	}
-	if c, err := f.Answer("a1", "y", ""); err != nil || !strings.Contains(c.Label, "Allow") {
+	if c, err := f.Answer("a1", "y", "fake tool"); err != nil || !strings.Contains(c.Label, "Allow") {
 		t.Fatalf("answer y: %+v %v", c, err)
 	}
 	waitStatus(t, f, "a1", "working", 10*time.Second)
@@ -273,7 +273,7 @@ acp_command = ["{fleet}", "fakeagent", "{name}", "--acp", "--resume"]
 		t.Fatalf("[profile.fakeclaude] driver = acp: got %q", a.Driver)
 	}
 	waitStatus(t, f, "c1", "waiting", 15*time.Second)
-	if c, err := f.Answer("c1", "y", ""); err != nil || !strings.Contains(c.Label, "Allow") {
+	if c, err := f.Answer("c1", "y", "fake tool"); err != nil || !strings.Contains(c.Label, "Allow") {
 		t.Fatalf("answer y: %+v %v", c, err)
 	}
 	sid := waitStatus(t, f, "c1", "idle", 20*time.Second).SessionID
@@ -374,7 +374,7 @@ func TestClaudeCopilotACPEndToEnd(t *testing.T) {
 		t.Fatalf("claude-copilot with no driver configured: board driver %q, want acp", a.Driver)
 	}
 	waitStatus(t, f, "cc1", "waiting", 15*time.Second)
-	if c, err := f.Answer("cc1", "y", ""); err != nil || !strings.Contains(c.Label, "Allow") {
+	if c, err := f.Answer("cc1", "y", "fake tool"); err != nil || !strings.Contains(c.Label, "Allow") {
 		t.Fatalf("answer y: %+v %v", c, err)
 	}
 	sid := waitStatus(t, f, "cc1", "idle", 20*time.Second).SessionID

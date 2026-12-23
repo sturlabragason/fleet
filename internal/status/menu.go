@@ -19,6 +19,11 @@ type Menu struct {
 	// Numbered is false when the options were not numbered on screen, so a
 	// caller can say so instead of quoting numbers the user cannot see.
 	Numbered bool
+	// Target is what the prompt approves, as shown above the question: the
+	// command, path or tool call (ADR-357). Cut is true when it is not all
+	// on screen, so nothing may approve it from outside the pane.
+	Target string
+	Cut    bool
 }
 
 // LabelMax caps an option label.
@@ -40,10 +45,13 @@ func (s Set) Menu(text string) (Menu, bool) {
 			best, found, i = m, true, end
 		}
 	}
-	if found {
-		return best, true
+	if !found {
+		best, found = s.plainMenu(tailRaw(text, 2*Window))
 	}
-	return s.plainMenu(tailRaw(text, 2*Window))
+	if found {
+		s.target(text, &best)
+	}
+	return best, found
 }
 
 // menuAt reads a run of options starting at lines[i] ("1. …").

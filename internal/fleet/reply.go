@@ -14,16 +14,15 @@ type Pending struct {
 	Question string   // menu question, waiting line, or the report's text
 	Options  []string // the picker's options; none for a waiting line or a report
 	Report   string   // "question" or "blocked" when Question is a report
+	Target   string   // what the picker approves, shown above it (ADR-357)
+	Cut      bool     // Target is not all on screen: only deny from outside the pane
 }
 
-// Expect is the text the user saw, question and options, which Reply
-// requires unchanged: a pick means nothing against another option list.
+// Expect is the text the user saw, question, target and options, which
+// Reply requires unchanged: a pick means nothing against another option
+// list, and a yes means nothing for another command (ADR-357).
 func (p Pending) Expect() string {
-	parts := p.Options
-	if p.Question != "" {
-		parts = append([]string{p.Question}, p.Options...)
-	}
-	return strings.Join(parts, " | ")
+	return status.Menu{Question: p.Question, Target: p.Target, Options: p.Options}.Text()
 }
 
 // Pending reads what the agent waits on right now; an error when nothing.
@@ -33,7 +32,7 @@ func (f *Fleet) Pending(name string) (Pending, error) {
 		return Pending{}, err
 	}
 	if ok {
-		return Pending{Question: m.Question, Options: m.Options}, nil
+		return Pending{Question: m.Question, Options: m.Options, Target: m.Target, Cut: m.Cut}, nil
 	}
 	w, err := f.Prompting(name)
 	if err != nil {
@@ -116,11 +115,7 @@ func (f *Fleet) replyOption(name string, now Pending, r Reply) (string, error) {
 	if why := f.SendBlocker(name, false); why != "" {
 		return "", fmt.Errorf("not sent: %s", why)
 	}
-	ex := now.Question
-	if ex == "" {
-		ex = status.Label(now.Options[r.Option-1])
-	}
-	c, err := f.Choose(name, r.Option, ex)
+	c, err := f.Choose(name, r.Option, now.Expect())
 	if err != nil {
 		return "", err
 	}

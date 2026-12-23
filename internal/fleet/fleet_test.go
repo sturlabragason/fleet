@@ -211,7 +211,7 @@ patterns = "pend"
 		return ""
 	}
 	waitFor("m", "3. No, stop")
-	if _, err := f.Choose("m", 1, "run this command"); err == nil || err.Error() != "prompt changed: now 'Do you want to?'" {
+	if _, err := f.Choose("m", 1, "run this command"); err == nil || !strings.HasPrefix(err.Error(), "prompt changed: now 'Do you want to? | 1. Yes") {
 		t.Fatalf("expect mismatch: %v", err)
 	}
 	if c, err := f.Choose("m", 1, "do YOU want"); err != nil || c.Label != "1. Yes" || c.Question != "Do you want to?" {

@@ -47,8 +47,9 @@ func (s *Server) waitingFor(a *board.Agent) string {
 	return status.Cut(wf+MenuCell(m), 200)
 }
 
-// MenuCell renders menu options compactly: " [1 Yes | 2 No, and …]". An
-// unnumbered ❯ list says so, because those numbers are ours and the user
+// MenuCell renders menu options compactly: " [1 Yes | 2 No, and …]", after
+// the command the menu approves, if any (ADR-357). An unnumbered ❯ list
+// says so, because those numbers are ours and the user
 // cannot see them on screen; answer it by label or option index.
 func MenuCell(m status.Menu) string {
 	var opts []string
@@ -57,6 +58,12 @@ func MenuCell(m status.Menu) string {
 		opts = append(opts, n+" "+status.Cut(l, 30))
 	}
 	out := " [" + strings.Join(opts, " | ") + "]"
+	if m.Target != "" && m.Target != m.Question {
+		out = " `" + strings.ReplaceAll(m.Target, "\n", " ⏎ ") + "`" + out
+	}
+	if m.Cut {
+		out += " (command cut off: deny only, approve in the pane)"
+	}
 	if !m.Numbered {
 		out += " (unnumbered: answer by label)"
 	}

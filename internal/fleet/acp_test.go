@@ -582,12 +582,25 @@ patterns = "fake"
 	if m, ok, err := f.Menu("a1"); err != nil || !ok || m.Question != "Run tests?" || m.Options[1] != "2. Reject" {
 		t.Errorf("menu %+v %v %v", m, ok, err)
 	}
+	// The title is the target (ADR-357): part of it binds nothing, and the
+	// refusal is decided on the question just read.
+	if _, err := f.Answer("a1", "n", "tests"); err == nil || !strings.Contains(err.Error(), "prompt changed") {
+		t.Errorf("a part of the title must not answer: %v", err)
+	}
 	// One state read per answer: the option id comes from the question it answers.
-	if c, err := f.Answer("a1", "n", "tests"); err != nil || c.Label != "2. Reject" {
+	if c, err := f.Answer("a1", "n", "Run tests?"); err != nil || c.Label != "2. Reject" {
 		t.Errorf("answer n: %+v %v", c, err)
 	}
 	if _, err := f.Answer("a1", "y", ""); err == nil {
 		t.Error("answer with no open question")
+	}
+	// A digit key answers the question on screen, as in a tmux pane.
+	stub.mu.Lock()
+	stub.question = &acphost.Question{Title: "Run tests?", Options: []acphost.Option{
+		{ID: "ok", Name: "Allow", Kind: "allow_once"}, {ID: "no", Name: "Reject", Kind: "reject_once"}}}
+	stub.mu.Unlock()
+	if err := f.SendKeys("a1", "", []string{"2"}); err != nil {
+		t.Errorf("key 2: %v", err)
 	}
 	if err := f.SendKeys("a1", "", []string{"Escape"}); err != nil {
 		t.Error(err)
@@ -595,7 +608,7 @@ patterns = "fake"
 	if err := f.SendKeys("a1", "half", nil); err == nil {
 		t.Error("text without Enter to an acp agent should be refused")
 	}
-	if got, want := stub.ops(), []string{"prompt:more", "state", "state", "answer:no", "state", "cancel"}; !reflect.DeepEqual(got, want) {
+	if got, want := stub.ops(), []string{"prompt:more", "state", "state", "state", "answer:no", "state", "state", "state", "answer:no", "cancel"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("ops %q want %q", got, want)
 	}
 	if n := captures(t, log, a.PaneID); n != 0 {

@@ -83,7 +83,15 @@ func (f *Fleet) acpKeys(name, text string, keys []string) error {
 		_, err := f.acpCall(name, acphost.Request{Op: acphost.OpCancel})
 		return err
 	case text == "" && len(keys) == 1 && len(keys[0]) == 1 && keys[0] >= "1" && keys[0] <= "9":
-		_, err := f.Choose(name, int(keys[0][0]-'0'), "")
+		// A key press answers the question on screen, as in a tmux pane.
+		q, err := f.acpQuestion(name)
+		if err != nil {
+			return err
+		}
+		if q == nil {
+			return fmt.Errorf("%s has no permission question to answer", name)
+		}
+		_, err = f.Choose(name, int(keys[0][0]-'0'), acpMenu(q).Text())
 		return err
 	}
 	return fmt.Errorf("%s runs over ACP: send text alone (a prompt), keys=[Escape] to cancel, or answer with fleet_answer", name)
@@ -104,7 +112,9 @@ func (f *Fleet) acpQuestion(name string) (*acphost.Question, error) {
 // acpMenu shows an ACP question as a numbered menu, so fleet_answer,
 // waiting_for and the web view need nothing new.
 func acpMenu(q *acphost.Question) status.Menu {
-	m := status.Menu{Question: q.Title, Selected: 1, Numbered: true}
+	// The title is the tool call as the agent named it, usually with its
+	// command: it is the target too, and the host's stand-in is no target.
+	m := status.Menu{Question: q.Title, Target: q.Title, Selected: 1, Numbered: true, Cut: q.Title == "permission"}
 	for i, o := range q.Options {
 		m.Options = append(m.Options, fmt.Sprintf("%d. %s", i+1, status.Cut(o.Name, status.LabelMax)))
 	}
@@ -131,9 +141,10 @@ func (f *Fleet) acpAnswerIn(name string, q *acphost.Question, option int, expect
 	if option < 1 || option > len(m.Options) {
 		return Choice{}, fmt.Errorf("option %d not offered (have 1-%d)", option, len(m.Options))
 	}
-	c := Choice{Label: m.Options[option-1], Question: m.Question}
-	if !expected(expect, c.Question, status.Label(c.Label)) {
-		return Choice{}, fmt.Errorf("prompt changed: now '%s'", c.Question)
+	o := q.Options[option-1]
+	c, err := pick(m, option, expect, !strings.HasPrefix(o.Kind, "reject") && status.Approves(o.Name))
+	if err != nil {
+		return Choice{}, err
 	}
 	if _, err := f.acpCall(name, acphost.Request{Op: acphost.OpAnswer, OptionID: q.Options[option-1].ID}); err != nil {
 		return Choice{}, err

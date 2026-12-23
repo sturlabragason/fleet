@@ -41,6 +41,14 @@ patterns = "fake"
 command = "sh"
 args = ["-c", "stty -echo; printf 'Do you want to?\n❯ 1. Yes\n  2. No\n'; cat -v"]
 patterns = "fake"
+[cmd]
+command = "sh"
+args = ["-c", "stty -echo; printf '────────────\n Bash command\n   rm -rf build\n Do you want to proceed?\n❯ 1. Yes\n  2. No\n'; cat -v"]
+patterns = "fake"
+[cutcmd]
+command = "sh"
+args = ["-c", "stty -echo; printf '────────────\n Bash command\n   make clean; make rele…\n Do you want to proceed?\n❯ 1. Yes\n  2. No\n'; cat -v"]
+patterns = "fake"
 `), 0o644)
 	f, err := fleet.New(tc, home, "/nonexistent")
 	if err != nil {
@@ -298,6 +306,45 @@ func TestPhoneListsAndAnswersPrompts(t *testing.T) {
 		}
 	}
 	waitScreen(t, s.F, "m1", "^[")
+}
+
+// A prompt is bound to the command it approves (ADR-357): the phone lists
+// it, an answer with only the question is refused, and a cut-off command
+// can be denied but not approved.
+func TestPhoneBindsTheCommand(t *testing.T) {
+	s, hs := testServer(t)
+	hdr := map[string]string{"Authorization": "Bearer " + tok, "Content-Type": "application/json", "Origin": hs.URL}
+	for n, p := range map[string]string{"k1": "cmd", "k2": "cutcmd"} {
+		if _, err := s.F.Spawn(n, p, t.TempDir(), ""); err != nil {
+			t.Fatal(err)
+		}
+		waitScreen(t, s.F, n, "2. No")
+	}
+	if err := s.F.Store.Update(func(b *board.Board) error {
+		b.Agents["k1"].Status, b.Agents["k2"].Status = "waiting", "waiting"
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got := req(t, hs, "GET", "/api/pending", "", hdr).Body
+	full := "Do you want to proceed? | Bash command\\nrm -rf build | 1. Yes | 2. No"
+	if !strings.Contains(got, `"target":"Bash command\nrm -rf build"`) || !strings.Contains(got, `"cut":true`) {
+		t.Fatalf("pending lacks the command: %s", got)
+	}
+	for _, c := range []struct {
+		name, path, body string
+		want             int
+	}{
+		{"question only", "/api/choose", `{"name":"k1","option":1,"expect":"Do you want to proceed?"}`, 409},
+		{"another command", "/api/reply", `{"name":"k1","option":1,"expect":"Do you want to proceed? | ls -la | 1. Yes | 2. No"}`, 409},
+		{"cut-off approve", "/api/reply", `{"name":"k2","yn":"y","expect":"Do you want to proceed? | Bash command\nmake clean; make rele… | 1. Yes | 2. No"}`, 409},
+		{"cut-off deny", "/api/reply", `{"name":"k2","yn":"n","expect":"Do you want to proceed? | Bash command\nmake clean; make rele… | 1. Yes | 2. No"}`, 200},
+		{"the command as shown", "/api/reply", `{"name":"k1","option":1,"expect":"` + full + `"}`, 200},
+	} {
+		if r := req(t, hs, "POST", c.path, c.body, hdr); r.StatusCode != c.want {
+			t.Errorf("%s: %d %s", c.name, r.StatusCode, r.Body)
+		}
+	}
 }
 
 // A report line carries its state's colour and glyph from the same table,

@@ -36,7 +36,7 @@ func (f *Fleet) Prompting(name string) (string, error) {
 		if err != nil || q == nil {
 			return "", err
 		}
-		return strings.TrimSpace(q.Title + " " + strings.Join(acpMenu(q).Options, " | ")), nil
+		return acpMenu(q).Text(), nil
 	}
 	p, err := f.Pane(name)
 	if err != nil {
@@ -56,7 +56,7 @@ func (f *Fleet) Prompting(name string) (string, error) {
 	}
 	// A numbered picker counts even when the tool's patterns miss it.
 	if m, ok := set.Menu(text); ok {
-		return strings.TrimSpace(m.Question + " " + strings.Join(m.Options, " | ")), nil
+		return m.Text(), nil
 	}
 	return "", nil
 }
@@ -140,7 +140,9 @@ type Choice struct {
 // Choose picks option (1-based) in the numbered prompt on screen: Up/Down
 // from the current ❯ item, then Enter. A non-empty expect must be a
 // case-insensitive substring of the question or of the option's label, so a
-// prompt that changed since the user said yes is not answered.
+// prompt that changed since the user said yes is not answered; a prompt
+// with a target (the command it approves) needs all of it in expect, and
+// is never approved while that target is cut off (ADR-357).
 func (f *Fleet) Choose(name string, option int, expect string) (Choice, error) {
 	return f.choose(name, option, expect, "no prompt with options on screen")
 }
@@ -192,18 +194,31 @@ func (f *Fleet) choose(name string, option int, expect, gone string) (Choice, er
 	if option < 1 || option > len(m.Options) {
 		return Choice{}, fmt.Errorf("option %d not on screen (have 1-%d)", option, len(m.Options))
 	}
-	c := Choice{Label: m.Options[option-1], Question: m.Question}
-	if !expected(expect, c.Question, status.Label(c.Label)) {
-		now := c.Question
-		if now == "" {
-			now = strings.Join(m.Options, " | ")
-		}
-		return Choice{}, fmt.Errorf("prompt changed: now '%s'", now)
+	c, err := pick(m, option, expect, status.Approves(m.Options[option-1]))
+	if err != nil {
+		return Choice{}, err
 	}
 	if err := f.T.SendKeys(p, MenuKeys(m.Selected, option)...); err != nil {
 		return Choice{}, err
 	}
 	logx.For("fleet").Info("chose", "agent", name, "option", c.Label, "question", c.Question)
+	return c, nil
+}
+
+// pick checks option of m against what the user confirmed: expect must
+// still describe the prompt and, with a target on screen, hold all of it,
+// and an approving option is refused when the target is cut off (ADR-357).
+func pick(m status.Menu, option int, expect string, approves bool) (Choice, error) {
+	c := Choice{Label: m.Options[option-1], Question: m.Question}
+	if m.Target != "" && strings.TrimSpace(expect) == "" {
+		return Choice{}, fmt.Errorf("this prompt approves %q: pass expect with it as shown", status.Cut(m.Target, 200))
+	}
+	if !m.Bound(expect) || (m.Target == "" && !expected(expect, m.Question, status.Label(c.Label), m.Text())) {
+		return Choice{}, fmt.Errorf("prompt changed: now '%s'", status.Cut(m.Text(), 300))
+	}
+	if m.Cut && approves {
+		return Choice{}, fmt.Errorf("what %q approves is cut off on screen: open the pane to approve it (a deny still works)", status.Label(c.Label))
+	}
 	return c, nil
 }
 

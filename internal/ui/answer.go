@@ -117,16 +117,38 @@ func (m *Model) answerKey(k string) tea.Cmd {
 		m.ans = nil
 	case !a.loaded || a.p.Expect() == "":
 		return nil
+	case a.p.Cut && k == "enter":
+		return m.answerInPane()
 	case k == "y" || k == "n":
-		a.pick, a.confirm, a.err = fleet.Reply{YN: k}, true, ""
+		a.choose(fleet.Reply{YN: k}, k == "y")
 	case k == "t" && len(a.p.Options) == 0:
 		a.typing, a.err = true, ""
 	default:
 		if n, err := strconv.Atoi(k); err == nil && n >= 1 && n <= len(a.p.Options) {
-			a.pick, a.confirm, a.err = fleet.Reply{Option: n}, true, ""
+			a.choose(fleet.Reply{Option: n}, status.Approves(a.p.Options[n-1]))
 		}
 	}
 	return nil
+}
+
+// cutOff is the refusal for approving a prompt whose command is not all on
+// screen (ADR-357): only the pane shows what the yes would run.
+const cutOff = "the command is cut off on screen: ⏎ opens the pane to approve it there"
+
+// choose asks to confirm r, unless it approves a cut-off command.
+func (a *answerView) choose(r fleet.Reply, approves bool) {
+	if a.p.Cut && approves {
+		a.err = cutOff
+		return
+	}
+	a.pick, a.confirm, a.err = r, true, ""
+}
+
+// answerInPane closes the answer view (and the waits list under it) and
+// opens the agent's pane, where a cut-off command can be read in full.
+func (m *Model) answerInPane() tea.Cmd {
+	m.sel, m.ans, m.wv = m.ans.agent, nil, nil
+	return m.enter()
 }
 
 // typeKey edits the reply line: ⏎ goes to confirm, Esc back to the prompt.
@@ -184,6 +206,14 @@ func (m *Model) answerLines() []string {
 		for l := range strings.SplitSeq(ansi.Wordwrap(a.p.Question, max(m.w-4, 20), ""), "\n") {
 			lines = append(lines, "  "+text.Bold(true).Render(l))
 		}
+		if a.p.Target != "" && a.p.Target != a.p.Question {
+			for l := range strings.SplitSeq(ansi.Wrap(a.p.Target, max(m.w-6, 20), ""), "\n") {
+				lines = append(lines, "    "+lipgloss.NewStyle().Foreground(colSelect).Render(l))
+			}
+		}
+		if a.p.Cut {
+			lines = append(lines, "  "+warn.Render("⚠ "+cutOff))
+		}
 		for _, o := range a.p.Options {
 			lines = append(lines, "  "+text.Render(o))
 		}
@@ -201,6 +231,8 @@ func (m *Model) answerLines() []string {
 		lines = append(lines, "  reply> "+text.Render(string(a.text))+lipgloss.NewStyle().Foreground(colSelect).Render("▏")+dim.Render("  ⏎ next · esc back"))
 	case !a.loaded || a.p.Expect() == "":
 		lines = append(lines, dim.Render("  esc close"))
+	case a.p.Cut:
+		lines = append(lines, dim.Render("  ⏎ open the pane · n no · esc close"))
 	case len(a.p.Options) > 0:
 		lines = append(lines, dim.Render(fmt.Sprintf("  1-%d pick · y yes · n no · esc close", len(a.p.Options))))
 	default:

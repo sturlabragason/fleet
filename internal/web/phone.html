@@ -18,6 +18,9 @@ main{display:flex;flex-direction:column;gap:14px;padding:14px;max-width:640px;ma
 .who{font-weight:bold}
 .meta{color:var(--sub);font-size:14px}
 .q{margin:8px 0 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.cmd{margin:0 0 12px;padding:8px 10px;background:var(--crust);border-radius:6px;font:15px/1.4 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.cut{color:var(--stuck);margin:0 0 12px}
+a.pane{display:block;min-height:48px;padding:12px;border:1px solid var(--surface1);border-radius:8px;color:var(--fg);text-decoration:none}
 .btns{display:flex;flex-direction:column;gap:8px}
 button{min-height:48px;font:inherit;border-radius:8px;border:1px solid var(--surface1);background:var(--surface);color:var(--fg);padding:10px 12px;text-align:left;cursor:pointer}
 button.yes{border-color:var(--working)}
@@ -46,16 +49,25 @@ function card(a) {
   c.appendChild(el("div", "who", a.name));
   c.appendChild(el("div", "meta", a.profile + (a.report ? " · " + a.report : " · prompt")));
   c.appendChild(el("div", "q", a.question));
+  if (a.target && a.target !== a.question) c.appendChild(el("pre", "cmd", a.target));
+  if (a.cut) c.appendChild(el("div", "cut", "The command is cut off on screen: approve it in the pane."));
   const msg = el("div", "msg");
   const send = body => reply(c, msg, Object.assign({name: a.name, expect: a.expect}, body));
   const btns = el("div", "btns");
   if (a.options && a.options.length) {
     a.options.forEach((o, i) => {
       const low = o.replace(/^[^A-Za-z]*/, "").toLowerCase();
-      const b = el("button", low.startsWith("yes") ? "yes" : low.startsWith("no") ? "no" : "", o);
+      const deny = /^(no|deny|reject|cancel|don't|do not)/.test(low);
+      if (a.cut && !deny) return; // no approve for a command not all on screen
+      const b = el("button", low.startsWith("yes") ? "yes" : deny ? "no" : "", o);
       b.onclick = () => send({option: i + 1});
       btns.appendChild(b);
     });
+    if (a.cut) {
+      const p = el("a", "pane", "Open the pane");
+      p.href = "/#" + encodeURIComponent(a.name);
+      btns.appendChild(p);
+    }
   } else {
     const y = el("button", "yes", "Approve (yes)"), n = el("button", "no", "Deny (no)");
     y.onclick = () => send({yn: "y"});

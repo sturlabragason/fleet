@@ -297,10 +297,12 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// Peek is one agent's screen and the menu on it, if any.
+// Peek is one agent's screen and the menu on it, if any; Expect is the
+// menu's whole text, which /api/choose takes back (ADR-357).
 type Peek struct {
 	HTML   string       `json:"html"`
 	Menu   *status.Menu `json:"menu,omitempty"`
+	Expect string       `json:"expect,omitempty"`
 	Prompt string       `json:"prompt,omitempty"`
 }
 
@@ -313,7 +315,7 @@ func (s *Server) peek(w http.ResponseWriter, r *http.Request) {
 	}
 	p := Peek{HTML: ANSIToHTML(strings.TrimRight(raw, "\n "))}
 	if m, ok, _ := s.F.Menu(name); ok {
-		p.Menu = &m
+		p.Menu, p.Expect = &m, m.Text()
 	} else if pr, _ := s.F.Prompting(name); pr != "" {
 		p.Prompt = pr
 	}
@@ -379,8 +381,8 @@ func (s *Server) keys(a Action) (string, error) {
 	return "pressed", s.F.SendKeys(a.Name, "", a.Keys)
 }
 
-// choose picks a menu option; expect is the question the user saw, so a
-// prompt that changed since is refused.
+// choose picks a menu option; expect is the prompt the user saw (with the
+// command it approves, ADR-357), so a prompt that changed since is refused.
 func (s *Server) choose(a Action) (string, error) {
 	if a.Expect == "" {
 		return "", fmt.Errorf("expect is required: the prompt's question as shown")

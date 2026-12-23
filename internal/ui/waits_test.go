@@ -429,3 +429,31 @@ func TestWaitsEnter(t *testing.T) {
 		t.Fatalf("⏎ on an agent's prompt opens the answer input: ans=%v acts %q", m.ans, be.acts)
 	}
 }
+
+// The answer view shows the command a prompt approves; with the command cut
+// off it takes no approve, only a deny (ADR-357).
+func TestAnswerCutCommand(t *testing.T) {
+	be := &waitsBE{prompt: fleet.Pending{Question: "Do you want to proceed?", Target: "rm -rf build && git push --fo…",
+		Cut: true, Options: []string{"1. Yes", "2. No"}}}
+	zone.NewGlobal()
+	m := New(be, "")
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+	as, _ := be.Refresh()
+	m.setAgents(as)
+	run(m, "w")
+	run(m, "T")
+	run(m, "r")
+	if v := ansi.Strip(m.View().Content); !strings.Contains(v, "rm -rf build && git push --fo…") || !strings.Contains(v, "⏎ open the pane") {
+		t.Fatalf("the command and the way to the pane must show:\n%s", v)
+	}
+	for _, k := range []string{"1", "y"} {
+		run(m, k)
+		if m.ans == nil || m.ans.confirm {
+			t.Fatalf("%s must not offer to approve a cut-off command", k)
+		}
+	}
+	run(m, "2")
+	if !m.ans.confirm {
+		t.Fatal("deny must still work")
+	}
+}
