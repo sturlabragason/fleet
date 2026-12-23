@@ -160,9 +160,15 @@ func TestGuardParksIdleAgentBurningCPU(t *testing.T) {
 	since := time.Now().Add(-time.Minute)
 	setState(t, f, "hot", "idle", since)
 	setState(t, f, "busy", "working", since)
-	f.guardProcs(f.Store.Load().Sorted(), time.Now()) // first sample
-	time.Sleep(600 * time.Millisecond)
-	f.guardProcs(f.Store.Load().Sorted(), time.Now())
+	// Each pass after agentCPUFor measures a fresh window; a runner starved
+	// under -race can give the spinner less than 0.3 cores in any one, so
+	// sample until it is parked or the deadline passes.
+	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(agentCPUFor) {
+		f.guardProcs(f.Store.Load().Sorted(), time.Now())
+		if f.Store.Load().Agents["hot"].Status == string(status.Parked) {
+			break
+		}
+	}
 	b := f.Store.Load()
 	if st := b.Agents["hot"].Status; st != string(status.Parked) {
 		t.Errorf("idle agent burning a core: status %s, want parked", st)
