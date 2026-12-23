@@ -297,7 +297,9 @@ var usage = `usage:
                                             look up the repo's floorplan (query.mjs, run with node):
                                             find lists the parts, files and symbols matching the words,
                                             show one of them with what it belongs to. Counts as a
-                                            code-map read for the done gate (ADR-282)
+                                            code-map read for the done gate (ADR-282). On stderr: how
+                                            many commits the graph is behind and which files in the
+                                            answer changed since ([graph] stale_note = false: off)
   fleet worktrees [--repo DIR] [--json] [--prune [--min-age DUR]]
                                             the repo's leftover worktrees under <repo>.wt/: size, merged,
                                             dirty, and which agent holds each (merged: in main by ancestry

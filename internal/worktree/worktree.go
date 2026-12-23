@@ -346,6 +346,28 @@ func changes(ctx context.Context, wt string, ignore ...string) ([]string, error)
 	return files, nil
 }
 
+// ChangedSince is which of files (repo-relative) differ from commit rev in the
+// work tree holding dir, uncommitted edits included, sorted. A renamed file
+// counts under its old path.
+func ChangedSince(ctx context.Context, dir, rev string, files []string) ([]string, error) {
+	if len(files) == 0 {
+		return nil, nil // no pathspec would mean every file
+	}
+	top, err := topLevel(ctx, dir)
+	if err != nil {
+		return nil, err
+	}
+	// Literal pathspecs: a path may hold glob characters (app/[id]/page.tsx).
+	cmd := gitCmd(ctx, top, []string{"GIT_LITERAL_PATHSPECS=1", "GIT_OPTIONAL_LOCKS=0"},
+		append([]string{"diff", "--name-only", "--no-renames", "-z", rev, "--"}, files...)...)
+	cmd.WaitDelay = time.Second // a clean filter (git-lfs) can outlive a killed git and hold its pipes
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("git diff %.8s: %w", rev, err)
+	}
+	return strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 }), nil
+}
+
 // Ignored maps the absolute paths in ignore that lie inside the work tree
 // holding dir to their repo-relative form, as git status prints them.
 func Ignored(dir string, ignore []string) map[string]bool {

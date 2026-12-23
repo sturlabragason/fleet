@@ -7,11 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -39,14 +37,10 @@ func Fresh(ctx context.Context, home, dir string) (string, error) {
 	if !ok {
 		return "", ErrNoGraph
 	}
-	if st.Commit == "" {
-		return "", fmt.Errorf("%w: no commit in its stamp", ErrStale)
-	}
-	b, err := exec.CommandContext(ctx, "git", "-C", st.Root, "rev-list", "--count", st.Commit+"..HEAD").Output()
+	n, err := st.behind(ctx)
 	if err != nil {
-		return "", fmt.Errorf("%w: commit %.8s unknown", ErrStale, st.Commit)
+		return "", fmt.Errorf("%w: %w", ErrStale, err)
 	}
-	n, _ := strconv.Atoi(strings.TrimSpace(string(b)))
 	if n > StaleCommits {
 		return "", fmt.Errorf("%w: %d commits behind; fleet graph rebuilds it", ErrStale, n)
 	}

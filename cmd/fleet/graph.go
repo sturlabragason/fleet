@@ -12,6 +12,7 @@ import (
 	"github.com/sturlabragason/fleet/internal/companion"
 	"github.com/sturlabragason/fleet/internal/graph"
 	"github.com/sturlabragason/fleet/internal/logx"
+	"github.com/sturlabragason/fleet/internal/prefs"
 )
 
 // cmdGraph builds or locates the repo's code graph (DESIGN §6.15, ADR-128).
@@ -68,7 +69,8 @@ func cmdGraph(args []string) error {
 
 // cmdGraphQuery is `fleet graph find|show`: the floorplan's query.mjs for
 // the repo holding -C, or $GRAPHIFY_OUT outside one, recorded as a code-map
-// read for the done gate (ADR-282).
+// read for the done gate (ADR-282). A graph behind the main checkout is
+// said on stderr; stdout and the exit code stay the query's own.
 func cmdGraphQuery(ctx context.Context, verb string, args []string) error {
 	fs := flag.NewFlagSet("graph "+verb, flag.ContinueOnError)
 	dir := fs.String("C", ".", "directory inside the repo")
@@ -76,7 +78,7 @@ func cmdGraphQuery(ctx context.Context, verb string, args []string) error {
 		return fmt.Errorf("usage: fleet graph %s [-C dir] <words|file>", verb)
 	}
 	home := logx.Home()
-	_, out, ok := graph.Find(home, *dir)
+	st, out, ok := graph.Find(home, *dir)
 	if !ok {
 		out = os.Getenv("GRAPHIFY_OUT")
 	}
@@ -86,6 +88,9 @@ func cmdGraphQuery(ctx context.Context, verb string, args []string) error {
 	}
 	res, err := graph.Query(ctx, home, out, verb, fs.Args())
 	fmt.Print(string(res))
+	if ok && prefs.GraphStaleNote() {
+		fmt.Fprint(os.Stderr, graph.StaleNote(ctx, st, *dir, res))
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "fleet graph:", err)
 		return exitCode(1)
