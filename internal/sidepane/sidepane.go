@@ -74,7 +74,7 @@ type View struct {
 	Height int
 }
 
-var views = []View{boardView, panelsView, pomodoroView}
+var views = []View{boardView, panelsView, pomodoroView, todosView}
 
 // Register adds a view (DESIGN §15 Extensions): an extension calls it from
 // init. A second view with a taken name panics, at start-up.

@@ -53,7 +53,7 @@ var NotFeatures = []int{
 // order a new user meets them.
 var Features = []Feature{
 	{ID: "deck", Name: "decision deck", ADRs: []int{245, 305}, Say: "go through the open questions with me one by one", Tool: "fleet_wall action=deck", When: "two or more agents wait on the user", Default: "on", Uses: []string{"fleet_wall.deck", "cli.deck", "deck"}, Tip: "deck"},
-	{ID: "panels", Name: "panels side pane with the For-you feed and live todos", ADRs: []int{281, 289, 295, 324, 345}, Say: "open the panels beside you", Tool: "fleet_wall action=sidepane_open name=panels", When: "the panels side pane is not open", Default: "on", Uses: []string{"panels"}, Tip: "panels"},
+	{ID: "panels", Name: "panels side pane with the For-you feed and live todos", ADRs: []int{281, 289, 295, 324, 345, 355}, Say: "open the panels beside you", Tool: "fleet_wall action=sidepane_open name=panels", When: "the panels side pane is not open", Default: "on", Uses: []string{"panels"}, Tip: "panels"},
 	{ID: "day", Name: "what waits on you", ADRs: []int{130, 266}, Say: "what's waiting on me?", Tool: "fleet_recall / fleet day", When: "an ask is older than two hours", Default: "on", Uses: []string{"cli.day", "day"}, Tip: "day"},
 	{ID: "phone", Name: "phone page", ADRs: []int{253}, Say: "how do I answer from my phone?", Tool: "fleet web, then /phone", When: "the user is away from the desk", Default: "opt-in", Uses: []string{"/phone"}, Tip: "phone"},
 	{ID: "away", Name: "away recap", ADRs: []int{246, 270}, Say: "what happened while I was away?", Tool: "fleet away", When: "the user comes back after an hour or more", Default: "on", Uses: []string{"cli.away", "away"}, Tip: "away"},

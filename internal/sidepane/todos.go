@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/companion"
 	"github.com/sturlabragason/fleet/internal/conf"
 	"github.com/sturlabragason/fleet/internal/logx"
@@ -29,6 +30,18 @@ const todoRows = 6
 // todoLive keeps the export until the task data changes, so the 1 s
 // redraw stats a directory instead of running task.
 var todoLive taskcli.Live
+
+// TodosView is the live todos (ADR-289) as a tile of their own (ADR-355),
+// for a side column without the panels view.
+const TodosView = "todos"
+
+var todosView = View{Name: TodosView, Title: "todos", Line: "your task list as a live tree by project, the next task first",
+	Defaults: Config{Every: time.Second}, Rows: todosRows}
+
+func todosRows(ctx context.Context, r Req) ([]Row, error) {
+	agents := board.NewStore(r.Home).Load().Agents
+	return todosBlock(ctx, r.Now, r.Width, func(name string) bool { _, ok := agents[name]; return ok }), nil
+}
 
 // todosBlock is the live todos (ADR-289) under the pomodoro: what
 // the task CLI holds now, never a copy. Nothing when the task CLI is
