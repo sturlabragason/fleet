@@ -72,6 +72,9 @@ func (f *Fleet) SpawnWith(o SpawnOpts, name, profile, dir, prompt string) (*boar
 	if err != nil {
 		return nil, err
 	}
+	if err := f.checkAccountScope(profile, dir); err != nil {
+		return nil, err
+	}
 	wt := f.Prefs.For(profile).Worktree
 	if o.Worktree != nil {
 		wt = *o.Worktree

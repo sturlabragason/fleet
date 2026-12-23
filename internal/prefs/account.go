@@ -24,6 +24,10 @@ type Account struct {
 	// Profiles names the tool profiles on this account when their config
 	// dir doesn't say it.
 	Profiles []string
+	// Contexts are the task contexts ([integrations.task.contexts]) whose
+	// dirs may run on this account; empty = any. A launch in another
+	// context's dir is refused (ADR-354).
+	Contexts []string
 }
 
 // Accounts is the [account.<name>] sections by name; nil when there are none.
@@ -35,7 +39,7 @@ func (p *Prefs) Accounts() map[string]Account {
 }
 
 func applyAccount(sec map[string]conf.Value, path, name string) (Account, error) {
-	a := Account{UsageBar: strings.TrimSpace(conf.Str(sec, "usagebar")), Profiles: conf.List(sec, "profiles")}
+	a := Account{UsageBar: strings.TrimSpace(conf.Str(sec, "usagebar")), Profiles: conf.List(sec, "profiles"), Contexts: conf.List(sec, "contexts")}
 	if v := strings.TrimSpace(conf.Str(sec, "max_agents")); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 0 {

@@ -463,6 +463,7 @@ mode_args = { autopilot = "--allow-all --autopilot", plan = "--plan" }
 #reserve = 25                         # keep 25% of the 5-hour window free (needs usagebar)
 #usagebar = "anthropic@example"       # the ai-usagebar account that reads its usage
 #profiles = ["claude-personal", "claude-personal-admiral"]
+#contexts = ["personal", "business"]  # only dirs of these task contexts run here (ADR-354)
 
 # Ops the admiral may run at once with fleet_wall action=run op=<name>
 # (ADR-263), beside its own (overview, up, layout, refresh, deck, open).

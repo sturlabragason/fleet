@@ -337,6 +337,9 @@ func redactArgv(argv []string, prompt string) []string {
 // ex carries the board fields worked out before the pane exists.
 func (f *Fleet) start(name, profile string, p tools.Profile, dir, goal, secret, id string, argv []string, claimed bool, ex startExtra) (*board.Agent, error) {
 	log := logx.For("fleet")
+	if err := f.checkAccountScope(profile, dir); err != nil {
+		return nil, err
+	}
 	if extra := f.Prefs.For(profile).Env; len(extra) > 0 {
 		env := make(map[string]string, len(p.Env)+len(extra))
 		maps.Copy(env, p.Env)
