@@ -5,6 +5,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 
+	"github.com/sturlabragason/fleet/internal/board"
 	"github.com/sturlabragason/fleet/internal/theme"
 )
 
@@ -52,6 +53,20 @@ func statusColor(st string) color.Color { return lipgloss.Color(theme.Status(st)
 func reportStyle(state string) (string, color.Color) {
 	g, hex := theme.Report(state)
 	return g, lipgloss.Color(hex)
+}
+
+// answeredMark opens an answered question or blocked report on a tile.
+const answeredMark = "↺"
+
+// reportHead is the glyph, label and colour of the agent's latest report.
+// An answered ask is dimmed under answeredMark, not drawn red or amber: the
+// agent has moved past it. Callers check a.Report is set.
+func reportHead(a *board.Agent) (glyph, label string, c color.Color) {
+	if a.Answered() {
+		return answeredMark, a.ReportLabel(), colIdle
+	}
+	g, c := reportStyle(a.Report.State)
+	return g, a.ReportLabel(), c
 }
 
 // cursorStyle marks the overview cursor (ADR-37): an underline, in whatever

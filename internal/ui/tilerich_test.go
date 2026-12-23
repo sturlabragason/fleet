@@ -135,3 +135,28 @@ func TestRichTileBarRowFits(t *testing.T) {
 		t.Fatalf("narrow medium card:\n%s", v)
 	}
 }
+
+// TestReportHeadAnswered: a blocked report the agent has moved past is
+// dimmed and relabelled; one still waiting on an answer stays red.
+func TestReportHeadAnswered(t *testing.T) {
+	now := time.Now()
+	rep := &board.Report{State: "blocked", At: now.Add(-6 * time.Minute), Summary: "release failed"}
+	_, red := reportStyle("blocked")
+	for _, tc := range []struct {
+		name         string
+		a            *board.Agent
+		glyph, label string
+		dim          bool
+	}{
+		{"answered and working", &board.Agent{Status: "working", TurnAt: now.Add(-time.Minute), Report: rep}, answeredMark, "answered (was blocked)", true},
+		{"still waiting", &board.Agent{Status: "idle", TurnAt: now.Add(-time.Hour), Report: rep}, "✗", "blocked", false},
+	} {
+		g, l, c := reportHead(tc.a)
+		if g != tc.glyph || l != tc.label {
+			t.Errorf("%s: got %q %q, want %q %q", tc.name, g, l, tc.glyph, tc.label)
+		}
+		if want := map[bool]any{true: colIdle, false: red}[tc.dim]; c != want {
+			t.Errorf("%s: colour %v, want %v", tc.name, c, want)
+		}
+	}
+}

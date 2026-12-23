@@ -223,11 +223,7 @@ var badgeStyle = lipgloss.NewStyle().Foreground(colWaitA)
 // working (DESIGN §6.7), else the last screen line.
 func line3(a *board.Agent, w int) string {
 	if r := a.Report; r != nil && a.Status != "working" {
-		g, c := reportStyle(r.State)
-		st := r.State
-		if a.Answered() {
-			st += " (answered)"
-		}
+		g, st, c := reportHead(a)
 		return lipgloss.NewStyle().Foreground(c).Render(ansi.Truncate(g+" "+st+": "+r.Summary, w, "…"))
 	}
 	return lipgloss.NewStyle().Foreground(colText).Render(shorten(a.LastLine, w))

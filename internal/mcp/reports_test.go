@@ -126,7 +126,7 @@ func TestReportCellAgeAnsweredAndStatus(t *testing.T) {
 		t.Fatalf("open question status %q", got)
 	}
 	a.TurnAt, a.Status = asked.Add(time.Minute), "working"
-	if got := reportCellAt(a, now); got != "question (answered), 8h ago: which option?" {
+	if got := reportCellAt(a, now); got != "answered (was question), 8h ago: which option?" {
 		t.Fatalf("answered cell %q", got)
 	}
 	if got := statusWord(a); got != "working" {

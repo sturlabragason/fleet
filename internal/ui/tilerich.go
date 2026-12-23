@@ -99,11 +99,7 @@ func (m *Model) reportRows(a *board.Agent, w, span int) []string {
 	if r == nil {
 		return []string{lipgloss.NewStyle().Foreground(colIdle).Render("no report yet")}
 	}
-	g, c := reportStyle(r.State)
-	st := r.State
-	if a.Answered() {
-		st += " (answered)"
-	}
+	g, st, c := reportHead(a)
 	head, _, _ := strings.Cut(strings.TrimSpace(r.Summary), "\n")
 	pre := strings.TrimSpace(g+" "+st+" "+since(r.At, m.now())) + ": "
 	return styled(lipgloss.NewStyle().Foreground(c), wrapN(head, pre, w, span))

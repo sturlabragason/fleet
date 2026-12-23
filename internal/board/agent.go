@@ -114,6 +114,19 @@ func (a *Agent) Answered() bool {
 	return r != nil && (r.State == "question" || r.State == "blocked") && (a.TurnAt.After(r.At) || a.AskHandled.After(r.At))
 }
 
+// ReportLabel is the latest report's state as tiles and fleet_status show
+// it: "answered (was blocked)" once its ask is answered, so a block the
+// agent has moved past never reads as a live one; else the state itself.
+func (a *Agent) ReportLabel() string {
+	if a.Report == nil {
+		return ""
+	}
+	if a.Answered() {
+		return "answered (was " + a.Report.State + ")"
+	}
+	return a.Report.State
+}
+
 // OpenAsk reports whether the agent's newest report is a question or
 // blocked report nobody has answered yet: no turn started and nothing was
 // sent to it since, and the admiral has not closed it (ADR-90). It waits on

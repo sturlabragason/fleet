@@ -201,8 +201,8 @@ func (s *Server) reportsSuffix() string {
 const reportCellW = 60
 
 // reportCell is the fleet_status report column: the done-check verdict when
-// fleet has one (ADR-43), then the state, "(answered)" once the agent works
-// again after a question or blocked report, the report's age (ADR-90) and
+// fleet has one (ADR-43), then the state ("answered (was blocked)" once the
+// agent works again after a question or blocked report), the report's age (ADR-90) and
 // the summary, ~80 chars.
 func reportCell(a *board.Agent) string { return reportCellAt(a, time.Now()) }
 
@@ -211,10 +211,7 @@ func reportCellAt(a *board.Agent, now time.Time) string {
 	if r == nil {
 		return ""
 	}
-	head := r.State
-	if a.Answered() {
-		head += " (answered)"
-	}
+	head := a.ReportLabel()
 	if !r.At.IsZero() {
 		head += ", " + ago(now.Sub(r.At)) + " ago"
 	}
