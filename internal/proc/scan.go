@@ -14,6 +14,7 @@ type Info struct {
 	// Daemon: it leads its own session and has no terminal, like a
 	// browser, an ssh master or a tmux server some command started.
 	Daemon bool
+	SID    int // its session id; 0 where the OS doesn't say (darwin)
 }
 
 // clockTick is USER_HZ, 100 on every Linux build fleet runs on; darwin's

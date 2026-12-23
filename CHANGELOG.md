@@ -7,6 +7,7 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
 ## 2026-12-23
+- Closing an agent no longer takes down a sandboxed desktop app it started, such as the shared agent Brave run as a flatpak: the process guard now spares the app's `bwrap` wrappers, dbus proxy and crash handler too, so the browser and its sign-ins survive. (ADR-142)
 - An account can be kept to its own work: `contexts = [..]` under `[account.<name>]` in `config.toml` lists the task contexts whose dirs may run on it, and fleet refuses any spawn, queued start, wake or resume of an agent in another context's dir on that account, whatever profile, route or prompt asked for it. (ADR-354)
 
 ## 2026-12-22
