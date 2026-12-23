@@ -134,8 +134,12 @@ func (f *Fleet) Orphans() ([]Orphan, error) {
 	if !ok {
 		return nil, fmt.Errorf("reading tmux panes failed")
 	}
-	orph := f.orphans(scanProcs(), roots)
+	ps := scanProcs()
+	orph := f.orphans(ps, roots)
+	kids := childrenOf(ps)
+	gui := guiTrees(orph, ps, kids)
 	for i := range orph {
+		orph[i].GUI = orph[i].GUI || gui[orph[i].PID]
 		orph[i].Mem += proc.Swap(orph[i].PID)
 		if proc.Office(orph[i].Comm) {
 			orph[i].Docs = proc.Docs(orph[i].PID)
@@ -206,22 +210,11 @@ func (f *Fleet) reapOrphans(orph []Orphan, ps []proc.Info, capMem uint64) {
 }
 
 // reapPlan picks the processes reapOrphans kills, by agent. A spared
-// daemon is killed only over capMem (0: never). A GUI app and its subtree
-// are never killed.
+// daemon is killed only over capMem (0: never). A GUI app, its subtree and
+// its sandbox wrappers (guiTrees) are never killed.
 func reapPlan(orph []Orphan, ps []proc.Info, capMem uint64) ([]proc.Proc, map[string][]Orphan) {
-	kids := map[int][]proc.Info{}
-	for _, p := range ps {
-		kids[p.PPID] = append(kids[p.PPID], p)
-	}
-	// A GUI app's own helpers (a browser's zygote) need not map a display
-	// library: the app's whole subtree stays.
-	gui := map[int]bool{}
-	for _, o := range orph {
-		for q := []proc.Info{o.proc}; o.GUI && len(q) > 0; q = q[1:] {
-			gui[q[0].PID] = true
-			q = append(q, kids[q[0].PID]...)
-		}
-	}
+	kids := childrenOf(ps)
+	gui := guiTrees(orph, ps, kids)
 	by := map[string][]Orphan{}
 	var kill []proc.Proc
 	for _, o := range orph {
@@ -239,13 +232,66 @@ func reapPlan(orph []Orphan, ps []proc.Info, capMem uint64) ([]proc.Proc, map[st
 		for q := []proc.Info{o.proc}; len(q) > 0; q = q[1:] {
 			kill = append(kill, q[0].Proc)
 			for _, k := range kids[q[0].PID] {
-				if k.Owner == o.proc.Owner && !isGUI(k.PID) {
+				if k.Owner == o.proc.Owner && !gui[k.PID] && !isGUI(k.PID) {
 					q = append(q, k)
 				}
 			}
 		}
 	}
 	return kill, by
+}
+
+// childrenOf maps each pid to its children in ps.
+func childrenOf(ps []proc.Info) map[int][]proc.Info {
+	kids := map[int][]proc.Info{}
+	for _, p := range ps {
+		kids[p.PPID] = append(kids[p.PPID], p)
+	}
+	return kids
+}
+
+// guiTrees is every process a GUI orphan needs to keep running. Its own
+// helpers (a browser's zygote) need not map a display library, and a
+// sandboxed app (flatpak) runs under bwrap wrappers that end it when they
+// die (--die-with-parent): so the app's root is its topmost ancestor with
+// the same owner tag below a shell, and that root's subtree stays, with
+// every same-tagged process in a session one of those ancestors leads (the
+// flatpak's xdg-dbus-proxy, reparented to init). Without this, closing the
+// agent that launched the shared agent Brave signs every agent out.
+func guiTrees(orph []Orphan, ps []proc.Info, kids map[int][]proc.Info) map[int]bool {
+	byPID := make(map[int]proc.Info, len(ps))
+	for _, p := range ps {
+		byPID[p.PID] = p
+	}
+	keep := map[int]bool{}
+	spare := func(p proc.Info) {
+		for q := []proc.Info{p}; len(q) > 0; q = q[1:] {
+			if !keep[q[0].PID] {
+				keep[q[0].PID] = true
+				q = append(q, kids[q[0].PID]...)
+			}
+		}
+	}
+	for _, o := range orph {
+		if !o.GUI {
+			continue
+		}
+		top, lead := o.proc, map[int]bool{o.PID: true}
+		for {
+			up, ok := byPID[top.PPID]
+			if !ok || up.PID <= 1 || up.Owner != o.proc.Owner || proc.Shells[up.Comm] {
+				break
+			}
+			top, lead[up.PID] = up, true
+		}
+		spare(top)
+		for _, p := range ps {
+			if p.Owner == o.proc.Owner && lead[p.SID] {
+				spare(p)
+			}
+		}
+	}
+	return keep
 }
 
 // agentMax is the per-agent memory cap in bytes; 0 = no cap.

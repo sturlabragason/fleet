@@ -203,3 +203,36 @@ func TestReapPlanSparesDesktopApps(t *testing.T) {
 		t.Errorf("reported %+v, want the shell and the build only", by["a"])
 	}
 }
+
+// The shared agent Brave, launched by an agent as a flatpak, inherits its
+// owner tag. Closing that agent must not reap the bwrap wrappers, dbus proxy
+// or crashpad around the browser: bwrap --die-with-parent takes Brave down.
+func TestReapPlanSparesSandboxedBrowser(t *testing.T) {
+	old := isGUI
+	isGUI = func(pid int) bool { return pid == 32 }
+	t.Cleanup(func() { isGUI = old })
+	const tag = "a@/h"
+	info := func(pid, ppid, sid int, comm string) proc.Info {
+		return proc.Info{Proc: proc.Proc{PID: pid, Start: 1}, PPID: ppid, SID: sid, Comm: comm, Owner: tag}
+	}
+	ps := []proc.Info{
+		info(30, 1, 30, "bwrap"), info(31, 30, 30, "bwrap"), info(32, 31, 30, "brave"),
+		info(33, 31, 33, "chrome_crashpad"), info(34, 1, 30, "bwrap"), info(35, 34, 30, "xdg-dbus-proxy"),
+		info(36, 31, 36, "bwrap"), info(37, 36, 36, "brave"),
+		info(40, 1, 40, "cat"), info(41, 1, 41, "bash"), info(42, 41, 41, "sleep"),
+	}
+	var orph []Orphan
+	for _, p := range ps {
+		orph = append(orph, Orphan{Agent: "a", PID: p.PID, Comm: p.Comm, proc: p, GUI: isGUI(p.PID)})
+	}
+	kill, _ := reapPlan(orph, ps, 0)
+	var got []int
+	for _, p := range kill {
+		got = append(got, p.PID)
+	}
+	slices.Sort(got)
+	got = slices.Compact(got)
+	if want := []int{40, 41, 42}; !slices.Equal(got, want) {
+		t.Errorf("killed %v, want %v: the sandboxed browser or its wrappers were reaped", got, want)
+	}
+}

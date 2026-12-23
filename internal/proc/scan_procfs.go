@@ -55,7 +55,7 @@ func info(pid int, up time.Duration) (Info, bool) {
 	ppid, _ := strconv.Atoi(f[1])
 	start := n(19)
 	sid, _ := strconv.Atoi(f[3])
-	in := Info{Proc: Proc{pid, start}, PPID: ppid, Comm: s[i+1 : j], Ticks: n(11) + n(12), RSS: n(21) * pageSize,
+	in := Info{Proc: Proc{pid, start}, PPID: ppid, Comm: s[i+1 : j], Ticks: n(11) + n(12), RSS: n(21) * pageSize, SID: sid,
 		Daemon: sid == pid && n(4) == 0}
 	if up > 0 {
 		in.Age = up - time.Duration(start)*time.Second/clockTick
