@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -188,6 +189,8 @@ const (
 	evClear // a lone Esc: drop the selection
 	evQuit  // Ctrl-C: raw mode turns it into a byte, not SIGINT
 	evPaste // a bracketed paste starts (key 1) or ends (key 0)
+	evPgUp
+	evPgDn
 )
 
 // DelKey is the key Delete and Backspace send to Row.Keys and View.Keys.
@@ -224,6 +227,8 @@ func parseEvents(b []byte) []event {
 			evs, b = append(evs, event{kind: evUp}), b[2:]
 		case bytes.HasPrefix(b, []byte("\x1b[B")), bytes.HasPrefix(b, []byte("\x1bOB")):
 			evs, b = append(evs, event{kind: evDown}), b[2:]
+		case bytes.HasPrefix(b, []byte("\x1b[5~")), bytes.HasPrefix(b, []byte("\x1b[6~")):
+			evs, b = append(evs, event{kind: evPgUp + eventKind(b[2]-'5')}), b[3:]
 		case bytes.HasPrefix(b, []byte("\x1b[200~")), bytes.HasPrefix(b, []byte("\x1b[201~")):
 			evs, b = append(evs, event{kind: evPaste, key: 1 - (b[4] - '0')}), b[5:]
 		case bytes.HasPrefix(b, []byte("\x1b[<")):
@@ -313,6 +318,8 @@ type session struct {
 	busy   bool
 	typing *typing // the line the user types for an InputTarget, nil when not typing
 	paste  bool    // inside a bracketed paste: its keys are text, never commands
+	page   int     // how many rows PgUp and PgDn move: the last frame's body
+	stale  bool    // a fold changed the rows: draw before the next event
 }
 
 func (s *session) draw(ctx context.Context, out io.Writer, v View, cfg Config, home string, w, h int) {
@@ -323,7 +330,7 @@ func (s *session) draw(ctx context.Context, out io.Writer, v View, cfg Config, h
 	if s.typing != nil {
 		s.ui.Hint = s.typing.line(w)
 	}
-	s.screen = Frame(ctx, v, cfg, home, now, w, h, s.ui)
+	s.screen, s.page, s.stale = Frame(ctx, v, cfg, home, now, w, h, s.ui), max(h-3, 1), false
 	s.ui.Sel = min(s.screen.Sel, len(s.screen.Targets)-1)
 	s.ui.SelID = s.screen.id(s.ui.Sel)
 	// \r\n: the pane's terminal may be raw, with no newline translation.
@@ -342,6 +349,10 @@ func (s *session) handle(ctx context.Context, e event) {
 		s.ui.Sel = max(min(s.ui.Sel-1, n-1), 0)
 	case evDown:
 		s.ui.Sel = min(s.ui.Sel+1, n-1)
+	case evPgUp:
+		s.ui.Sel = max(min(s.ui.Sel-max(s.page, 1), n-1), 0)
+	case evPgDn:
+		s.ui.Sel = min(max(s.ui.Sel, 0)+max(s.page, 1), n-1)
 	case evEnter:
 		if s.ui.Sel >= 0 && s.ui.Sel < n {
 			s.activate(ctx, s.screen.Targets[s.ui.Sel])
@@ -380,6 +391,13 @@ func (s Screen) id(i int) string {
 
 // activate runs target off the draw loop; one at a time.
 func (s *session) activate(ctx context.Context, target string) {
+	if id, ok := foldTree(target); ok { // a fold is the pane's own, at once
+		if i := slices.Index(s.screen.IDs, id); id != "" && i >= 0 {
+			s.ui.Sel = i
+		}
+		s.stale = true
+		return
+	}
 	if s.busy {
 		s.note("still busy with the last one")
 		return

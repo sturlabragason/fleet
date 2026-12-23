@@ -436,9 +436,9 @@ var usage = `usage:
                                             a live read-only view beside the admiral as a pinned wall tile
                                             (ADR-261): board (the agents by status), deck (the open questions,
                                             answered with j/k y n s 1-5, ADR-305), todos (your task list
-                                            tree, ADR-355), or a view an extension adds; ls lists them;
-                                            [sidepanes] open sets a new window's stack; [sidepanes.<name>]
-                                            every, filter
+                                            as a foldable tree, ADR-355, ADR-356), or a view an extension
+                                            adds; ls lists them; [sidepanes] open sets a new window's stack;
+                                            [sidepanes.<name>] every, filter
   fleet changes [--json]                    what's new in fleet: its latest features, newest first (Alt-g)
   fleet version                             the release tag and commit this binary was built from
   fleet logo [--no-anim]                    play the start-up banner again (ADR-171)

@@ -24,6 +24,7 @@ func TestParseEvents(t *testing.T) {
 		{"\x1b[<0;1;", nil},                // cut short
 		{"x\x1b[C\x1bOD\x1bsq", []event{{kind: evKey, key: 'x'}, {kind: evKey, key: 'q'}}}, // arrows and Alt-s dropped whole
 		{"\x1b", []event{{kind: evClear}}},                                                 // a lone Esc
+		{"\x1b[5~\x1b[6~", []event{{kind: evPgUp}, {kind: evPgDn}}},
 	} {
 		if got := parseEvents([]byte(tc.in)); !slices.Equal(got, tc.want) {
 			t.Errorf("parseEvents(%q) = %v, want %v", tc.in, got, tc.want)

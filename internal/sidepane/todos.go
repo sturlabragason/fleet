@@ -32,21 +32,22 @@ const todoRows = 6
 var todoLive taskcli.Live
 
 // TodosView is the live todos (ADR-289) as a tile of their own (ADR-355),
-// for a side column without the panels view.
+// for a side column without the panels view, drawn as a foldable tree
+// (ADR-356).
 const TodosView = "todos"
 
-var todosView = View{Name: TodosView, Title: "todos", Line: "your task list as a live tree by project, the next task first",
+var todosView = View{Name: TodosView, Title: "todos", Line: "your task list as a live tree(1) by project; ⏎ and ⌫ fold, j/k and PgUp/PgDn scroll",
 	Defaults: Config{Every: time.Second}, Rows: todosRows}
 
 func todosRows(ctx context.Context, r Req) ([]Row, error) {
 	agents := board.NewStore(r.Home).Load().Agents
-	return todosBlock(ctx, r.Now, r.Width, func(name string) bool { _, ok := agents[name]; return ok }), nil
+	return todosBlock(ctx, r.Now, r.Width, func(name string) bool { _, ok := agents[name]; return ok }, todoTreeRows), nil
 }
 
 // todosBlock is the live todos (ADR-289) under the pomodoro: what
-// the task CLI holds now, never a copy. Nothing when the task CLI is
+// the task CLI holds now, never a copy, drawn by draw. Nothing when the task CLI is
 // missing or the block is off.
-func todosBlock(ctx context.Context, now time.Time, width int, live func(string) bool) []Row {
+func todosBlock(ctx context.Context, now time.Time, width int, live func(string) bool, draw func([]taskcli.Task, time.Time, func(string) bool) []Row) []Row {
 	filter := todosFilter()
 	if filter == "off" {
 		return nil
@@ -59,7 +60,7 @@ func todosBlock(ctx context.Context, now time.Time, width int, live func(string)
 		logx.For("sidepane").Warn("todos export", "err", err)
 		return []Row{{Text: st.head.Render("▸ Todos") + st.dim.Render(" · task · "+clip(companion.FirstLine(err.Error()), max(width-26, 10)))}, {}}
 	}
-	return todoRowsOf(ts, now, live)
+	return draw(ts, now, live)
 }
 
 // todosFilter is [sidepanes.panels] todos, else TodosFilter.

@@ -92,6 +92,9 @@ func Run(ctx context.Context, out io.Writer, in io.Reader, act Activate, v View,
 				if e.kind == evQuit {
 					return nil
 				}
+				if s.stale { // keys after a fold in one read act on the folded rows
+					s.draw(ctx, out, v, cfg, home, w, h)
+				}
 				s.handle(ctx, inBatch(s.typing != nil, e, i < len(evs)-1))
 			}
 		case msg := <-s.done:

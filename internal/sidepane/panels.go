@@ -47,7 +47,7 @@ func panelsRows(ctx context.Context, r Req) ([]Row, error) {
 	agents := board.NewStore(r.Home).Load().Agents
 	live := func(name string) bool { _, ok := agents[name]; return ok }
 	rows := feedBlock(r.Home, r.Sel, r.Now, r.Width)
-	rows = append(rows, todosBlock(ctx, r.Now, r.Width, live)...)
+	rows = append(rows, todosBlock(ctx, r.Now, r.Width, live, todoRowsOf)...)
 	return append(rows, panelRows(Live(ps, agents), r.Now, r.Width)...), nil
 }
 
