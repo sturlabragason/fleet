@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -58,11 +59,18 @@ func PushHooks(ctx context.Context, dir, command string) []Hook {
 	return out
 }
 
+// redirect is an output or input redirection with its target: 2>&1, >log,
+// 2> /dev/null, &>out. Left in, its & would split the command and its words
+// would read as the push remote. The fd digits count only at a word start:
+// in `git push r2>log` the remote is r2.
+var redirect = regexp.MustCompile(`(?:(^|[\s;&|()])(?:\d+|&))?(?:>>?|<)(?:&(?:\d+|-)|\s*[^\s;&|()<>]+)`)
+
 // shellSegments splits a command at ; & | and newlines into word lists,
-// with simple quotes stripped. It is not a shell parser: it only has to find
-// the git words of an ordinary command line.
+// with redirections dropped and simple quotes stripped. It is not a shell
+// parser: it only has to find the git words of an ordinary command line.
 func shellSegments(command string) [][]string {
 	var out [][]string
+	command = redirect.ReplaceAllString(command, "${1} ")
 	for s := range strings.FieldsFuncSeq(command, func(r rune) bool { return strings.ContainsRune(";&|\n()", r) }) {
 		w := strings.Fields(s)
 		for i := range w {

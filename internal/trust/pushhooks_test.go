@@ -48,6 +48,16 @@ func TestPushHooks(t *testing.T) {
 			setup: hook("repo/.git/hooks/pre-push", 0o755), want: []string{"repo/.git/hooks/pre-push"}},
 		{name: "local remote", command: "git push origin main", dir: "repo",
 			setup: hook("remote.git/hooks/post-receive", 0o755), want: []string{"remote:remote.git/hooks/post-receive"}},
+		{name: "redirects are not the remote", command: "git push 2>&1 | tail; git push origin main >log 2>/dev/null; git push &> /dev/null", dir: "repo",
+			setup: hook("remote.git/hooks/post-receive", 0o755),
+			want:  []string{"remote:remote.git/hooks/post-receive", "remote:remote.git/hooks/post-receive", "remote:remote.git/hooks/post-receive"}},
+		{name: "digits ending the remote stay on it", command: "git push ../r2>/dev/null", dir: "repo",
+			setup: func(t *testing.T, root string) {
+				t.Helper()
+				git(t, root, "init", "-q", "--bare", "r2")
+				hook("r2/hooks/post-receive", 0o755)(t, root)
+			},
+			want: []string{"remote:r2/hooks/post-receive"}},
 		{name: "-c core.hooksPath", command: "git -c core.hooksPath=x push", dir: "repo",
 			setup: hook("repo/x/pre-push", 0o755), want: []string{"repo/x/pre-push"}},
 		{name: "cd ~ and pushd", command: "cd ~ && pushd repo && git push", dir: "remote.git",
