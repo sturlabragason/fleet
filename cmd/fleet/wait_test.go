@@ -30,4 +30,8 @@ func testRunWait(t *testing.T) {
 	if err := runWait(t.Context(), &out, f, "", "", []string{"zz"}, time.Second); err == nil {
 		t.Fatal("unknown agent accepted")
 	}
+	// An agent waits on its own box; --admiral must not be dropped silently.
+	if err := runWait(t.Context(), &out, f, "a", "main", nil, time.Second); err == nil || errors.As(err, &code) {
+		t.Fatalf("--admiral as an agent: %v", err)
+	}
 }

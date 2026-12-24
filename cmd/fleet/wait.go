@@ -53,6 +53,9 @@ func runWait(ctx context.Context, w io.Writer, f *fleet.Fleet, as, adm string, f
 	if err != nil {
 		return err
 	}
+	if me != "" && adm != "" {
+		return fmt.Errorf("--admiral works only outside an agent pane; as %s, fleet wait waits on your own mailbox", me)
+	}
 	// An agent (a leader too) waits on its own mailbox; a shell outside
 	// every agent pane waits on the admiral's.
 	box, readWith := mail.BoxOf(adm), "fleet reports reads reports, fleet mail inbox other messages"
