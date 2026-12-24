@@ -352,6 +352,9 @@ func (s *Server) close(a args) (string, error) {
 		return "", errors.New("name or names is required")
 	}
 	for _, n := range names {
+		if strings.TrimSpace(n) == "" {
+			return "", errors.New("names has an empty name")
+		}
 		if err := s.scope(n); err != nil {
 			return "", err
 		}

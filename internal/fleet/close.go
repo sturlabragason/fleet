@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/sturlabragason/fleet/internal/board"
@@ -17,6 +18,11 @@ import (
 // Close stops the agent and drops it from the board. Closing a leader
 // leaves its members running and hands them back to the admiral (ADR-53).
 func (f *Fleet) Close(name string) error {
+	if strings.TrimSpace(name) == "" {
+		// paneOf("") is the first agentless pane (an admiral), and
+		// PluginDir(home, "") is every agent's plugins.
+		return errors.New("agent name required")
+	}
 	if p := f.paneOf(name); p != "" {
 		// The mark also tells the reaper an acp host's exit is not a death.
 		if !f.claimClosing(name, time.Now()) {

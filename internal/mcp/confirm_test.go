@@ -267,3 +267,11 @@ func TestCloseConfirmBackOn(t *testing.T) {
 		t.Fatalf("closed without a yes: %v", err)
 	}
 }
+
+// A blank entry in names is refused before anything closes.
+func TestCloseRefusesBlankName(t *testing.T) {
+	s := capsServer(t, "claude-code", "2.1.327", `{}`)
+	if _, err := s.close(args{Names: []string{"a", ""}, Confirmed: true}); err == nil || !onBoard(s, "a") {
+		t.Fatalf("closed with a blank name: %v", err)
+	}
+}
