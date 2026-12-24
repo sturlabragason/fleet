@@ -31,7 +31,7 @@ For a feature that adds an ADR or touches more than one package, run the `review
 - `CHANGELOG.md`: one line for the user-facing change under today's date, newest first (what the user can do now, ADR in brackets). It is embedded; `Alt-g` shows it.
 - `AGENTS.md`: only if a command or rule changed. Keep it short.
 - `fleet --help` usage text and `internal/mcp/instructions.md` (admiral rules) if the CLI or MCP surface changed.
-- Commit locally with a clear message and an `Assisted-by:` trailer (see AGENTS.md; never an AI `Co-authored-by:`). Push only the `fleet/<name>` branch, for CI; never main.
+- Commit locally with a clear message and an `Assisted-by:` trailer (see AGENTS.md; never an AI `Co-authored-by:`). A bug fix also names the commit that caused the bug in an `Introduced-by: <sha>` trailer when you know it; read that commit first, since line blame can point at one that only moved the code. Push only the `fleet/<name>` branch, for CI; never main.
 
 ## 6. Roll out to the live fleet
 The user runs real agents on tmux socket `fleet`. Never kill that server.
