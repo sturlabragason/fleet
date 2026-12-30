@@ -54,3 +54,25 @@ func TestKillSparesSelfAndReusedPids(t *testing.T) {
 		t.Error("tree of pid <= 0")
 	}
 }
+
+func TestDescendantOf(t *testing.T) {
+	self, ppid := os.Getpid(), os.Getppid()
+	cases := []struct {
+		name          string
+		pid, ancestor int
+		want          bool
+	}{
+		{"self", self, self, true},
+		{"parent", self, ppid, true},
+		{"reverse", ppid, self, false},
+		{"zero pid", 0, self, false},
+		{"zero ancestor", self, 0, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := DescendantOf(tc.pid, tc.ancestor); got != tc.want {
+				t.Errorf("DescendantOf(%d, %d) = %v, want %v", tc.pid, tc.ancestor, got, tc.want)
+			}
+		})
+	}
+}

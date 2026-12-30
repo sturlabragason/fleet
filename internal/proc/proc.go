@@ -103,3 +103,22 @@ func Running(pid int) bool {
 	_, state, _, ok := stat(pid)
 	return ok && state != 'Z' && state != 'X'
 }
+
+// DescendantOf reports whether pid is ancestor or has ancestor in its parent
+// chain, bounded to avoid cycles.
+func DescendantOf(pid, ancestor int) bool {
+	if pid <= 0 || ancestor <= 0 {
+		return false
+	}
+	for range 64 {
+		if pid == ancestor {
+			return true
+		}
+		ppid, _, _, ok := stat(pid)
+		if !ok || ppid <= 1 || ppid == pid {
+			return false
+		}
+		pid = ppid
+	}
+	return false
+}

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -634,5 +635,74 @@ func TestWakeUrgentSkipsSettle(t *testing.T) {
 		if want := ReportLine("a", state, "x"); len(a.submitted) != 1 || a.submitted[0] != want {
 			t.Fatalf("%s: submitted %q, want %q at once", state, a.submitted, want)
 		}
+	}
+}
+
+// A Copilot CLI admiral (such as gemini-copilot) only wakes when session.json
+// names a copilot-pattern profile: if a swap from agy leaves session.json on
+// agy, admiralView runs agy's patterns against Copilot's box and never wakes.
+func TestAdmiralWakeGeminiCopilotAfterSwap(t *testing.T) {
+	f, _ := mailFleet(t)
+	settleWake(t, 0, 0)
+	toolsTOML := `[cat]
+command = "sh"
+args = ["-c", "cat"]
+patterns = "fake"
+[agy]
+command = "sh"
+patterns = "agy"
+[gemini-copilot]
+command = "sh"
+patterns = "copilot"
+`
+	if err := os.WriteFile(filepath.Join(f.Home, "tools.toml"), []byte(toolsTOML), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f2, err := New(f.T, f.Home, f.Exe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f = f2
+	// Real Copilot CLI (gemini-copilot) idle screen with an empty input box.
+	screen := "╻▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄\n┃\n╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀\n Interactive · Manual Approval · @ files/sessions · # issues  Gemini 4 Neon\nctx ██████░░ 79% (157k/200k)\n"
+	sup, err := f.T.Run("new-window", "-d", "-t", Session, "-n", "main", "-P", "-F", "#{pane_id}", "sh", "-c", "printf '%b' "+strconv.Quote(screen)+"; sleep 300")
+	if err != nil {
+		t.Fatalf("new-window main: %v", err)
+	}
+	f.T.SetPaneOption(sup, "@role", "sup")
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if out, _ := f.T.Capture(sup, 0); strings.Contains(out, "Gemini 4 Neon") {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+
+	// Stale session.json stamped as agy: agy patterns never match Copilot's box.
+	if err := supervisor.Save(f.Home, supervisor.Session{Profile: "agy", PaneID: sup, Generation: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if v := f.admiralView("main"); v.Box {
+		t.Fatalf("stale agy profile unexpectedly matched Copilot box: %+v", v)
+	}
+
+	// Once session.json records gemini-copilot (patterns = "copilot"), the pane
+	// reads idle with an empty input box and DeliverWake types the report.
+	if err := supervisor.Save(f.Home, supervisor.Session{Profile: "gemini-copilot", PaneID: sup, Generation: 2}); err != nil {
+		t.Fatal(err)
+	}
+	v := f.admiralView("main")
+	if !v.Idle || !v.Box || v.Input != "" {
+		t.Fatalf("gemini-copilot view = %+v, want Idle=true Box=true Input=\"\"", v)
+	}
+	var typed string
+	f.TypeText = func(pane, text string) error {
+		typed = text
+		return nil
+	}
+	f.PressKeys = func(pane string, keys ...string) error { return nil }
+	f.Report("a", "done", "ready")
+	if want := ReportLine("a", "done", "ready"); typed != want {
+		t.Fatalf("typed = %q, want %q", typed, want)
 	}
 }

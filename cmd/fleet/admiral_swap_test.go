@@ -1,7 +1,9 @@
 package main
 
 import (
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -280,4 +282,46 @@ func TestRestartResumesSameSession(t *testing.T) {
 	if msg, err := swapAdmiralOf(f, supervisor.Main, "res"); err != nil || msg != "admiral restarted on res (resumed sess-1)" {
 		t.Errorf("profile <current>: %q %v", msg, err)
 	}
+}
+
+// Running `fleet admiral profile` or `fleet admiral reset` from inside the
+// admiral's own pane must detach via tmux run-shell instead of killing itself
+// with respawn-pane -k before saving session.json, choice, and pane options
+// (live, 2026-12-29: agy ran `fleet admiral profile gemini-copilot` from %0,
+// leaving session.json stamped as agy and stalling every [fleet] report wake).
+func TestSwapAndResetFromInsideAdmiralPane(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "fleet")
+	if out, err := exec.CommandContext(t.Context(), "go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
+		t.Fatalf("build fleet: %v\n%s", err, out)
+	}
+	f, sup := admiralFleet(t)
+	supervisor.Save(f.Home, supervisor.Session{SessionID: "old-id", Profile: "fake", PaneID: sup, Started: time.Now().Add(-time.Hour), Generation: 1})
+	f.T.SetPaneOption(sup, "@fleet_admiral_profile", "fake")
+
+	env := fmt.Sprintf("FLEET_HOME=%s FLEET_SOCKET=%s FLEET_CONFIG=%s FLEET_ADMIRAL_START_WAIT=300ms FLEET_ADMIRAL_DIR=%s",
+		tools.Quote(f.Home), tools.Quote(f.T.Socket), tools.Quote(filepath.Join(f.Home, "no-config.toml")), tools.Quote(f.Home))
+
+	// Case 1: invoked inside the admiral pane with TMUX_PANE stripped
+	// (tests both in-pane detection and process-ancestry fallback).
+	cmd := fmt.Sprintf("env -u TMUX -u TMUX_PANE %s %s admiral profile envy; sleep 300", env, tools.Quote(bin))
+	if _, err := f.T.Run("respawn-pane", "-k", "-t", sup, "sh", "-c", cmd); err != nil {
+		t.Fatal(err)
+	}
+	testenv.Eventually(t, 5*time.Second, "in-pane swap to persist session.json and @fleet_admiral_profile", func() bool {
+		s, ok := supervisor.Load(f.Home)
+		return ok && s.Profile == "envy" && s.Generation == 2 && paneFmt(t, f, sup, "#{@fleet_admiral_profile}") == "envy"
+	})
+	if got := supervisor.LoadChoice(f.Home); got != "envy" {
+		t.Errorf("choice after in-pane swap: %q, want envy", got)
+	}
+
+	// Case 2: `fleet admiral reset` invoked inside the admiral pane.
+	cmd = fmt.Sprintf("%s %s admiral reset; sleep 300", env, tools.Quote(bin))
+	if _, err := f.T.Run("respawn-pane", "-k", "-t", sup, "sh", "-c", cmd); err != nil {
+		t.Fatal(err)
+	}
+	testenv.Eventually(t, 5*time.Second, "in-pane reset to persist generation 3", func() bool {
+		s, ok := supervisor.Load(f.Home)
+		return ok && s.Profile == "envy" && s.Generation == 3
+	})
 }

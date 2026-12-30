@@ -7,6 +7,7 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
 ## 2026-12-30
+- Running `fleet admiral profile`, `fleet admiral restart`, or `fleet admiral reset` from inside the admiral pane now detaches before respawning the pane so the new profile, session metadata, and `[fleet]` report wakes persist instead of being killed mid-swap.
 - Background `agy` quota polls (`fleet ui` and `fleet burn`) no longer open a browser window for interactive sign-in when your laptop wakes offline or your token has expired.
 
 ## 2026-12-29

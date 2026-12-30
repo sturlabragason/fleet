@@ -112,6 +112,23 @@ func cmdSupervisor(f *fleet.Fleet, args []string) error {
 		if err := fs.Parse(rest); err != nil {
 			return err
 		}
+		if err := refuseExternal(f, adm, "reset"); err != nil {
+			display(f, err.Error())
+			return err
+		}
+		if pane, err := supervisor.FindPaneOf(f.T, mainTarget(), adm); err == nil && inPane(f, pane) {
+			rargs := []string{"admiral", "reset"}
+			if adm != supervisor.Main {
+				rargs = append(rargs, "--name", adm)
+			}
+			if *handoff {
+				rargs = append(rargs, "--handoff")
+			}
+			if *only != "" {
+				rargs = append(rargs, "--session", *only)
+			}
+			return detachAdmiralCmd(f, rargs...)
+		}
 		gen, err := resetSupervisorOf(f, adm, *handoff, *only)
 		if errors.Is(err, errResetDone) {
 			fmt.Println(err)

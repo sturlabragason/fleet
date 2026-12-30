@@ -4,12 +4,14 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/sturlabragason/fleet/internal/fleet"
 	"github.com/sturlabragason/fleet/internal/logx"
+	"github.com/sturlabragason/fleet/internal/proc"
 	"github.com/sturlabragason/fleet/internal/supervisor"
 	"github.com/sturlabragason/fleet/internal/theme"
 	"github.com/sturlabragason/fleet/internal/tools"
@@ -32,6 +34,20 @@ func runSwapOf(f *fleet.Fleet, adm, name string) error {
 	if err := refuseExternal(f, adm, "swap the profile of"); err != nil {
 		return err
 	}
+	if _, ok := f.Profiles[name]; !ok {
+		oldName := runningAdmiralOf(f, adm, supervisor.CurrentOf(f.Home, f.T, mainTarget(), adm))
+		err := fmt.Errorf("no profile %q; kept %s", name, oldName)
+		f.T.Run("display-message", "-d", "8000", "-l", err.Error())
+		return err
+	}
+	if pane, err := supervisor.FindPaneOf(f.T, mainTarget(), adm); err == nil && inPane(f, pane) {
+		args := []string{"admiral", "profile"}
+		if adm != supervisor.Main {
+			args = append(args, "--name", adm)
+		}
+		args = append(args, name)
+		return detachAdmiralCmd(f, args...)
+	}
 	msg, err := swapAdmiralOf(f, adm, name)
 	if err != nil {
 		f.T.Run("display-message", "-d", "8000", "-l", err.Error())
@@ -40,6 +56,51 @@ func runSwapOf(f *fleet.Fleet, adm, name string) error {
 	display(f, msg)
 	fmt.Println(msg)
 	return nil
+}
+
+// inPane reports whether this process is running inside pane on f.T's tmux
+// server, by $TMUX_PANE or by process ancestry under #{pane_pid}. Respawning
+// our own pane with respawn-pane -k would kill this process before it writes
+// session.json, profile choice, and @fleet_admiral_profile.
+func inPane(f *fleet.Fleet, pane string) bool {
+	if pane == "" {
+		return false
+	}
+	if os.Getenv("TMUX_PANE") == pane {
+		if sock, _, _ := strings.Cut(os.Getenv("TMUX"), ","); sock != "" && sock == f.T.SocketPath() {
+			return true
+		}
+	}
+	out, err := f.T.Run("display-message", "-p", "-t", pane, "#{pane_pid}")
+	if err != nil {
+		return false
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(out))
+	return err == nil && proc.DescendantOf(os.Getpid(), pid)
+}
+
+// detachAdmiralCmd runs a fleet subcommand outside the admiral pane via tmux
+// run-shell -b, unsetting TMUX_PANE and preserving fleet env so respawning
+// the pane cannot kill the command mid-flight.
+func detachAdmiralCmd(f *fleet.Fleet, args ...string) error {
+	parts := []string{"env", "-u", "TMUX_PANE"}
+	if f.Home != "" {
+		parts = append(parts, "FLEET_HOME="+tools.Quote(f.Home))
+	}
+	if f.T != nil && f.T.Socket != "" {
+		parts = append(parts, "FLEET_SOCKET="+tools.Quote(f.T.Socket))
+	}
+	for _, k := range []string{"FLEET_CONFIG", "FLEET_ADMIRAL_START_WAIT", "FLEET_ADMIRAL_DIR", "FLEET_SUPERVISOR_DIR"} {
+		if v := os.Getenv(k); v != "" {
+			parts = append(parts, k+"="+tools.Quote(v))
+		}
+	}
+	parts = append(parts, tools.Quote(f.Exe))
+	for _, a := range args {
+		parts = append(parts, tools.Quote(a))
+	}
+	_, err := f.T.Run("run-shell", "-b", tools.Silent(strings.Join(parts, " ")))
+	return err
 }
 
 // swapAdmiralOf moves admiral adm to profile name (DESIGN §6.10): a resume
