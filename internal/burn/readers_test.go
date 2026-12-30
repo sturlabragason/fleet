@@ -503,6 +503,92 @@ func TestCompanionReadersWithMockRunner(t *testing.T) {
 	}
 }
 
+func TestAgyReaderSuppressesBrowser(t *testing.T) {
+	origLookPath, origRunner := companion.LookPath, companion.Runner
+	t.Cleanup(func() {
+		companion.LookPath = origLookPath
+		companion.Runner = origRunner
+	})
+
+	companion.LookPath = func(file string) (string, error) { return "/usr/bin/" + file, nil }
+
+	wantSuppressed := map[string]string{
+		"BROWSER":             "false",
+		"DISPLAY":             "",
+		"NO_BROWSER":          "1",
+		"WAYLAND_DISPLAY":     "",
+		"XDG_CURRENT_DESKTOP": "X-Generic",
+	}
+
+	tests := []struct {
+		name      string
+		env       map[string]string
+		wantExtra map[string]string
+	}{
+		{
+			name: "nil profile env sets browser suppression",
+		},
+		{
+			name:      "preserves unrelated profile env",
+			env:       map[string]string{"AGY_CUSTOM": "1"},
+			wantExtra: map[string]string{"AGY_CUSTOM": "1"},
+		},
+		{
+			name: "overrides display and browser vars from profile env",
+			env: map[string]string{
+				"BROWSER":             "brave",
+				"DISPLAY":             ":0",
+				"NO_BROWSER":          "0",
+				"WAYLAND_DISPLAY":     "wayland-0",
+				"XDG_CURRENT_DESKTOP": "GNOME",
+				"AGY_CUSTOM":          "keep",
+			},
+			wantExtra: map[string]string{"AGY_CUSTOM": "keep"},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var gotArgs []string
+			var gotEnv []string
+			companion.Runner = func(_ context.Context, _ string, args []string, o companion.Opts) ([]byte, error) {
+				gotArgs = args
+				gotEnv = o.Env
+				return []byte(agyFixture), nil
+			}
+
+			q := (AgyReader{}).Read(t.Context(), "agy", prefs.BurnProfile{}, tc.env)
+			if !q.Available {
+				t.Fatalf("Available = false (err=%q)", q.Error)
+			}
+			if strings.Join(gotArgs, " ") != "-p /quota" {
+				t.Fatalf("args = %v, want [-p /quota]", gotArgs)
+			}
+
+			envMap := make(map[string]string, len(gotEnv))
+			for _, kv := range gotEnv {
+				k, v, ok := strings.Cut(kv, "=")
+				if !ok {
+					t.Fatalf("malformed env entry %q", kv)
+				}
+				envMap[k] = v
+			}
+
+			for k, want := range wantSuppressed {
+				got, ok := envMap[k]
+				if !ok || got != want {
+					t.Errorf("env[%q] = (%q, present=%v), want (%q, present=true)", k, got, ok, want)
+				}
+			}
+			for k, want := range tc.wantExtra {
+				if got := envMap[k]; got != want {
+					t.Errorf("env[%q] = %q, want %q", k, got, want)
+				}
+			}
+		})
+	}
+}
+
 func assertWindowEqual(t *testing.T, got, want Window) {
 	t.Helper()
 	if got.Group != want.Group || got.Kind != want.Kind || got.Label != want.Label ||

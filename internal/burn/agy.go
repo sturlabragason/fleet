@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"sort"
 	"strconv"
@@ -50,7 +51,7 @@ func (r AgyReader) Read(ctx context.Context, profile string, _ prefs.BurnProfile
 
 	out, err := tool.Run(ctx, companion.Opts{
 		Timeout: 15 * time.Second,
-		Env:     mapToEnvSlice(env),
+		Env:     agyNoBrowserEnv(env),
 	}, "-p", "/quota")
 	if err != nil {
 		q.Available = false
@@ -208,6 +209,22 @@ func classifyWindowKind(label string) string {
 	default:
 		return "other"
 	}
+}
+
+// agyNoBrowserEnv returns env with browser-launch suppression applied so a
+// background `agy -p /quota` poll fails instead of opening an interactive OAuth
+// browser window when offline or logged out. XDG_CURRENT_DESKTOP=X-Generic stops
+// xdg-open from falling back to GNOME/D-Bus (`gio open`), while keeping D-Bus
+// intact so agy can still read its token from the desktop keyring.
+func agyNoBrowserEnv(env map[string]string) []string {
+	merged := make(map[string]string, len(env)+5)
+	maps.Copy(merged, env)
+	merged["BROWSER"] = "false"
+	merged["DISPLAY"] = ""
+	merged["NO_BROWSER"] = "1"
+	merged["WAYLAND_DISPLAY"] = ""
+	merged["XDG_CURRENT_DESKTOP"] = "X-Generic"
+	return mapToEnvSlice(merged)
 }
 
 func mapToEnvSlice(env map[string]string) []string {
