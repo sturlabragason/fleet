@@ -49,7 +49,7 @@ emails=()
 [[ ! -s $info/public-emails ]] || mapfile -t -O "${#emails[@]}" emails < <(lines <"$info/public-emails")
 [[ -z ${PUBLIC_EMAILS:-} ]] || mapfile -t -O "${#emails[@]}" emails < <(lines <<<"$PUBLIC_EMAILS")
 email_re='[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}'
-email_ok=(-e noreply -e example. -e git@github.com)
+email_ok=(-e noreply -e example. -e git@github.com -e support@github.com)
 for a in "${emails[@]}"; do email_ok+=(-e "$a"); done
 
 # Reads "<where>: <text>" lines and prints the denied ones. Allowed substrings are cut out of a
@@ -112,7 +112,7 @@ commits=$(git rev-list "$@")
 if ((check_emails)); then
   for c in $commits; do
     for e in $(git log -1 --format='%ae %ce' "$c"); do
-      [[ $e == noreply@github.com || $e =~ ^[A-Za-z0-9+-]+@users\.noreply\.github\.com$ ]] && continue
+      [[ $e == noreply@github.com || $e =~ ^[A-Za-z0-9+-]+(\[bot\])?@users\.noreply\.github\.com$ ]] && continue
       printf '%s\n' "${emails[@]}" | grep -qxF -- "$e" || err "$(git log -1 --format=%h "$c"): email $e is not allowed"
     done
   done

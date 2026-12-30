@@ -6,6 +6,10 @@ To add an entry: one line under today's `## YYYY-MM-DD` heading (add the heading
 
 The release notes are built from these lines (`scripts/release-notes.sh`), grouped by the commit type: `feat` is New, `fix` is Fixed, `test`/`ci`/`chore` is Internal. One change per line. Start the line with `**Changed default:**` when an existing setup behaves differently after the upgrade, and say how to keep the old behaviour; start it with `Contributors:` when only people working on fleet itself notice. Name only built-in profiles (`claude`, `copilot`, ...), never your own, and explain units and measurements a reader cannot check.
 
+## 2026-12-30
+- Claude over ACP runs claude-agent-acp 0.120.1 (was 0.115.0). (ADR-76)
+- Contributors: `scripts/check-public.sh` accepts Dependabot's `support@github.com` sign-off address and bot noreply author email so weekly dependency PRs pass the public check.
+
 ## 2026-12-29
 - **Changed default:** idle and waiting agents no longer block new spawns on an account. `[account.<name>]` now gates active work on `token_budget` and `agent_budget` (default per-agent budgets by effort: `light` 500k, `standard` 2M, `pro` 5M tokens, overridable via `--token-budget`, `fleet_spawn token_budget`, or route `token_budget`) alongside the 5-hour `reserve` floor and RAM/CPU capacity, tracking live token spend across active agents in `fleet_status` and `fleet info`. Legacy `max_agents` in `config.toml` still parses as an active-only cap (idle panes never block). (ADR-363)
 
